@@ -2043,6 +2043,33 @@ input[type="checkbox"]:checked::after {
     padding: 0 0.625rem;
     min-height: 0;
     position: relative;
+    --chat-fade: var(--space-6);
+}
+
+/* Messages fade out at both edges instead of being cut off, so the chat
+   melts into the composer below and the frame or header above. Painted over
+   the transcript in the page's colour rather than masked out of it: a
+   mask-image on the scroller left whole paragraphs unpainted as an iPhone
+   scrolled a long chat, under the sticky phone header, as the same pair
+   once dropped rows from the drawer's list. */
+#chat-history::before,
+#chat-history::after {
+    content: '';
+    position: absolute;
+    inset-inline: 0;
+    height: var(--chat-fade);
+    z-index: 1;
+    pointer-events: none;
+}
+
+#chat-history::before {
+    top: 0;
+    background: linear-gradient(var(--bg-color), transparent);
+}
+
+#chat-history::after {
+    bottom: 0;
+    background: linear-gradient(transparent, var(--bg-color));
 }
 
 /* ── Transcript ──────────────────────────────────────────────────────────── */
@@ -2094,15 +2121,10 @@ input[type="checkbox"]:checked::after {
     gap: var(--space-4);
     border-radius: var(--radius);
     min-height: 0;
-    /* Messages fade out at both edges instead of being cut off, so the chat
-       melts into the composer below and the frame or header above. The
-       padding lets the first and newest messages rest clear of the fade once
-       scrolled to either end. */
-    --chat-fade: var(--space-6);
+    /* The padding lets the first and newest messages rest clear of the fade
+       (#chat-history::before and ::after) once scrolled to either end. */
     padding-block: var(--chat-fade);
     scroll-padding-block: var(--chat-fade);
-    mask-image: linear-gradient(to bottom, transparent, #000 var(--chat-fade),
-                                #000 calc(100% - var(--chat-fade)), transparent);
     /* The scripts place this view themselves: following a reply, jumping on
        send, holding still as older pages draw in. The browser's own scroll
        anchoring (new in Safari 27) moves it as well and pulls it back up. */
