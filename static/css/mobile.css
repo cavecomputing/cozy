@@ -863,7 +863,9 @@ body:not(.mobile-drawer-open) #main-content > header {
     gap: 0;
 }
 
-#settings-close-btn { display: none; }
+/* The phone goes back with the arrow at the top left and titles the page there
+   instead, so the desktop's close X, logo and menu foot are left out. */
+:is(#settings-close-btn, .settings-brand, .settings-nav-foot) { display: none; }
 
 /* The list is one group: each page's icon, name and current value. */
 .settings-nav-item {
