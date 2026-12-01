@@ -4597,15 +4597,19 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
         grid-area: 1 / 2 / 4;
         border-left: 1px solid var(--line);
     }
-    /* Over the page's pinned header, level with its title. */
+    /* Over the page's pinned header, level with its title and as tall as the
+       buttons on it. It is pinned inside the page's scroller, not laid over it,
+       so a scrollbar that takes room moves it with the content's edge; the
+       margin under it gives back the height it would take. */
     #settings-close-btn {
-        grid-area: 1 / 2;
-        justify-self: end;
-        align-self: start;
+        position: sticky;
+        top: 1.25rem;
+        align-self: flex-end;
+        flex: none;
         z-index: 6;
-        width: 36px;
-        height: 36px;
-        margin: 1.25rem var(--settings-gutter) 0 0;
+        width: 34px;
+        height: 34px;
+        margin: 1.25rem var(--settings-gutter) calc(-1.25rem - 34px) 0;
         border-radius: 10px;
         color: var(--fg-quiet);
     }
@@ -4650,7 +4654,7 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
 
 .settings-page-header {
     /* The right side leaves room for the close X, which sits over the header. */
-    padding: 1.25rem calc(var(--settings-gutter) + 48px) var(--space-5) var(--settings-gutter);
+    padding: 1.25rem calc(var(--settings-gutter) + 42px) var(--space-5) var(--settings-gutter);
     border-bottom: 1px solid transparent;
     background-color: var(--bg-color);
     /* Page headers pin to the top of the scroll pane, so a long page keeps its
