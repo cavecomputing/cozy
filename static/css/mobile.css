@@ -266,8 +266,19 @@ input[type="checkbox"]:checked::after { transform: translateX(18px); }
     margin-right: var(--space-1);
 }
 
+/* A persona row keeps the height its words need, as on a computer: the list
+   is a flex column that scrolls, and a row allowed to shrink was squeezed to
+   the 48px above, pushing the default persona's badge and tagline out past
+   the selected fill. Its 44px ⋯ reaches through the row's padding rather
+   than adding to it, so a one-line-and-tagline row stays 48px. */
 .persona-option {
+    flex: none;
     padding-right: var(--space-1);
+}
+
+.persona-actions {
+    align-self: stretch;
+    margin-block: -0.45rem;
 }
 
 .char-item-actions .icon-btn,
