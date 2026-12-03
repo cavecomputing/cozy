@@ -352,8 +352,7 @@ input[type="checkbox"]:checked::after { transform: translateX(18px); }
 #persona-dropup:has(#persona-inline-form:not([hidden])) {
     inset: 0;
     max-height: none;
-    padding: calc(var(--frame-top) + var(--space-2)) var(--space-4)
-        calc(var(--frame-bottom-uncovered) + var(--space-4));
+    padding: calc(var(--frame-top) + var(--space-4)) var(--space-4) 0;   /* the buttons pad the foot */
     border: 0;
     border-radius: 0;
 }
@@ -367,9 +366,13 @@ input[type="checkbox"]:checked::after { transform: translateX(18px); }
     display: contents;
 }
 
-/* The form, only ever seen filling the drawer: no box of its own, a title
-   line, labelled fields, the description taking the height left over, and
-   Cancel and Save side by side at the foot, just above the keyboard. */
+/* The form, only ever seen filling the drawer: no box of its own, the
+   avatar and name at the top, labelled fields, the description taking the
+   height left over, and Cancel and Save side by side at the foot, just above
+   the keyboard. With the keyboard up an iPhone leaves it as little as 350px
+   (Safari's address bar, the keyboard and its accessory bar), so nothing
+   else takes a line; and where even that is too short, the buttons stay
+   pinned to the foot while the fields scroll under them. */
 .persona-inline-form {
     flex: 1 0 auto;
     display: flex;
@@ -379,13 +382,6 @@ input[type="checkbox"]:checked::after { transform: translateX(18px); }
     padding: 0;
     border: 0;
     background: none;
-}
-
-.pf-title {
-    display: flex;
-    align-items: center;
-    min-height: var(--mobile-tap-target);
-    font-size: var(--text-lg);
 }
 
 .pf-row {
@@ -426,7 +422,10 @@ input[type="checkbox"]:checked::after { transform: translateX(18px); }
 }
 
 .pf-buttons {
-    padding-top: var(--space-1);
+    position: sticky;
+    bottom: 0;
+    padding: var(--space-1) 0 calc(var(--frame-bottom-uncovered) + var(--space-4));
+    background-color: var(--sidebar-bg);
 }
 
 .pf-buttons .btn {

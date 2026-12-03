@@ -1821,7 +1821,6 @@ input[type="checkbox"]:checked::after {
 }
 
 /* The phone's own (mobile.css), where the form takes the whole drawer. */
-.pf-title,
 .pf-label {
     display: none;
 }

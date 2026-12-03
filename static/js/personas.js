@@ -281,7 +281,6 @@ export function showPersonaForm(editPersona = null) {
     const cancelBtnEl = el.personaForm.querySelector('#pf-cancel');
     const fileInput = el.personaForm.querySelector('#pf-avatar-input');
 
-    el.personaForm.querySelector('#pf-title').textContent = editPersona ? 'Edit Persona' : 'New Persona';
     nameInput.value = editPersona?.name || '';
     taglineInput.value = editPersona?.tagline || '';
     descInput.value = editPersona?.description || '';
