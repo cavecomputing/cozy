@@ -1820,6 +1820,12 @@ input[type="checkbox"]:checked::after {
     background-color: var(--surface-raised);
 }
 
+/* The phone's own (mobile.css), where the form takes the whole drawer. */
+.pf-title,
+.pf-label {
+    display: none;
+}
+
 .pf-row {
     display: flex;
     align-items: center;
@@ -1868,8 +1874,9 @@ input[type="checkbox"]:checked::after {
     pointer-events: none;
 }
 
-/* Persona form inputs inherit from .form-input / .form-textarea */
-.persona-inline-form .form-input {
+/* Persona form inputs inherit from .form-input / .form-textarea; the name
+   takes the row beside the avatar. */
+.pf-row .form-input {
     flex: 1;
     min-width: 0;
 }

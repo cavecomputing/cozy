@@ -219,6 +219,9 @@
 
                 <!-- Inline create/edit form (hidden by default) -->
                 <div id="persona-inline-form" class="persona-inline-form" hidden>
+                    <!-- The title and the two labels show on the phone only, where
+                         the form takes the whole drawer (mobile.css). -->
+                    <span id="pf-title" class="section-label pf-title">Edit Persona</span>
                     <div class="pf-row">
                         <label class="pf-avatar-wrap" title="Upload avatar">
                             <div class="avatar small user-avatar" id="pf-avatar-preview">?</div>
@@ -229,7 +232,9 @@
                         </label>
                         <input type="text" id="pf-name" class="form-input" placeholder="Name">
                     </div>
+                    <label class="pf-label" for="pf-tagline">Tagline</label>
                     <input type="text" id="pf-tagline" class="form-input" placeholder="Tagline (shown below name)">
+                    <label class="pf-label" for="pf-description">Description</label>
                     <textarea id="pf-description" class="form-textarea pf-textarea" rows="2" placeholder="Description (sent to LLM)"></textarea>
                     <div class="pf-buttons">
                         <button id="pf-cancel" class="btn btn-secondary btn-sm"><span>Cancel</span></button>

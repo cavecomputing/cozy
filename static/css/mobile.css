@@ -17,6 +17,8 @@
     --frame-right:  env(safe-area-inset-right, 0px);
     --frame-bottom: env(safe-area-inset-bottom, 0px);
     --frame-left:   env(safe-area-inset-left, 0px);
+    /* What the keyboard leaves of the home indicator's inset (see body). */
+    --frame-bottom-uncovered: max(0px, var(--frame-bottom) - (100dvh - var(--settings-viewport-height, 100dvh)));
 }
 
 /* The page is pinned to the view the keyboard leaves, as Settings is. iOS
@@ -32,9 +34,7 @@ body {
     left: 0;
     width: 100%;
     height: var(--settings-viewport-height, 100dvh);
-    padding: var(--frame-top) var(--frame-right)
-        max(0px, var(--frame-bottom) - (100dvh - var(--settings-viewport-height, 100dvh)))
-        var(--frame-left);
+    padding: var(--frame-top) var(--frame-right) var(--frame-bottom-uncovered) var(--frame-left);
     overscroll-behavior: auto;
     touch-action: manipulation;
     /* Turned sideways, an iPhone enlarges text it judges small for the wider
@@ -327,7 +327,7 @@ input[type="checkbox"]:checked::after { transform: translateX(18px); }
     right: 0;
     bottom: calc(100% + 0.55rem);
     max-height: min(46dvh, 360px);
-    overflow-y: auto;   /* only when the open form and heading alone outgrow it */
+    overflow-y: auto;   /* only when the open form outgrows a short screen */
     border-radius: var(--radius);
     z-index: 240;
     padding-top: 0;   /* the 44px header band already clears the eyebrow */
@@ -338,9 +338,99 @@ input[type="checkbox"]:checked::after { transform: translateX(18px); }
     padding: 0;
 }
 
-/* And the form for a new persona as far from the menu's foot as its sides. */
-#persona-dropup > #persona-inline-form {
+/* Editing or making a persona, the menu becomes the whole drawer, on the
+   rail's own surface, and the form starts at its top. Low on the screen, a
+   field made iOS pan the view up to clear the keyboard before the drawer
+   shrank to the space left, so the whole menu jumped and its heading went
+   off the top; at the top there is nothing to pan. The card lets go of the
+   menu so it is placed against the drawer, and the list steps aside so an
+   edit form seated in it is the menu's own child. */
+#user-profile-container:has(#persona-inline-form:not([hidden])) {
+    position: static;
+}
+
+#persona-dropup:has(#persona-inline-form:not([hidden])) {
+    inset: 0;
+    max-height: none;
+    padding: calc(var(--frame-top) + var(--space-2)) var(--space-4)
+        calc(var(--frame-bottom-uncovered) + var(--space-4));
+    border: 0;
+    border-radius: 0;
+}
+
+#persona-dropup:has(#persona-inline-form:not([hidden])) > .panel-header,
+#persona-dropup:has(#persona-inline-form:not([hidden])) .persona-option {
+    display: none;
+}
+
+#persona-dropup:has(#persona-inline-form:not([hidden])) #persona-list {
+    display: contents;
+}
+
+/* The form, only ever seen filling the drawer: no box of its own, a title
+   line, labelled fields, the description taking the height left over, and
+   Cancel and Save side by side at the foot, just above the keyboard. */
+.persona-inline-form {
+    flex: 1 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+}
+
+.pf-title {
+    display: flex;
+    align-items: center;
+    min-height: var(--mobile-tap-target);
+    font-size: var(--text-lg);
+}
+
+.pf-row {
+    gap: var(--space-3);
+    margin-bottom: var(--space-1);
+}
+
+.pf-avatar-wrap .avatar {
+    width: 56px;
+    height: 56px;
+    font-size: var(--text-3xl);
+}
+
+.pf-avatar-badge {
+    border-color: var(--sidebar-bg);
+}
+
+.pf-label {
+    display: block;
+    margin-top: var(--space-2);
+    font-family: var(--font-mono);
+    font-size: var(--text-md);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--text-secondary);
+}
+
+#pf-tagline,
+.pf-textarea {
     margin-bottom: 0;
+}
+
+.pf-textarea {
+    flex: 1;
+    min-height: 6rem;
+    resize: none;
+    line-height: 1.45;
+}
+
+.pf-buttons {
+    padding-top: var(--space-1);
+}
+
+.pf-buttons .btn {
+    flex: 1;
 }
 
 /* ── Chat ────────────────────────────────────────────────────────────── */
