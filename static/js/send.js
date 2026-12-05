@@ -3,10 +3,11 @@ import {
     autoResize, showToast, showApiNotice, scrollToBottom, maybeScrollToBottom,
     setSendButtonMode, updateComposerState, beginGeneration, endGeneration, whenGenerationEnds,
 } from './utils.js';
-import { appendMessage, streamInto, regenerateLastAssistantMessage } from './messages.js';
+import { appendMessage, streamInto, regenerateLastAssistantMessage, drawnMessages, markSaved } from './messages.js';
+import { API } from './api.js';
 import { refreshOpenChat } from './chats.js';
 import { generateResponse } from './request-builder.js';
-import { clearDraft, saveDraft } from './drafts.js';
+import { clearDraft, holdUnsent, returnToDraft } from './drafts.js';
 import { executeSlashCommand } from './slash-commands.js';
 import { ensureSummaryReadyForSend, maybeTriggerSummary } from './summaries.js';
 import { flushLLMSettingsSave } from './llm-settings.js';
@@ -61,7 +62,8 @@ async function sendOnce(text) {
 
     // The reply belongs to the chat that was open when the request went out —
     // switching chats mid-stream must not redirect it into the new one.
-    const chatId = state.activeChat.id;
+    const chat = state.activeChat;
+    const chatId = chat.id;
 
     llm.abortController = new AbortController();
     const { signal } = llm.abortController;
@@ -69,32 +71,64 @@ async function sendOnce(text) {
     el.sendBtn.disabled = false;
     updateComposerState();
 
+    // The message is drawn now and saved by the request for its reply, so the
+    // two can't be parted. Saved by a request of its own, a phone locked
+    // straight after Send kept the message and never asked for the reply.
+    let sent = {};
+    let msg = null;
+    let container = null;
     if (text) {
-        if (!await appendMessage('user', text, true)) {
-            // Not saved, and the toast said so. Back into the composer, ahead
-            // of anything typed meanwhile, unless another chat owns it by now.
-            if (state.activeChat?.id === chatId) {
-                el.userInput.value = [text, el.userInput.value].filter(Boolean).join('\n');
-                autoResize(el.userInput);
-                saveDraft();
-            }
-            return;
-        }
-        clearDraft();
+        container = await appendMessage('user', text);
+        const bubble = container.querySelector('.message');
+        msg = drawnMessages.get(bubble);
+        clearDraft(chatId);
+        holdUnsent(chatId, text);
+        sent = {
+            sending: { content: text, persona_id: state.activePersona?.id ?? null },
+            onSent: saved => markSaved(chat, msg, bubble, saved),
+        };
     }
 
-    await receiveReply(chatId, onToken => generateResponse(0, onToken, signal, chatId), true);
+    await receiveReply(chatId, onToken => {
+        // Kept until the request leaves, for a page closed while the chat's
+        // memory was being brought up to date.
+        if (msg) holdUnsent(chatId, null);
+        return generateResponse(0, onToken, signal, chatId, sent);
+    }, true);
+
+    if (msg && !msg.id) await takeBack(chatId, msg, container);
+}
+
+/**
+ * Take a message off the screen that the server never said it saved, and give
+ * its text back to be sent again unless the chat has it after all: the
+ * request can reach the server and its answer be what was lost.
+ */
+async function takeBack(chatId, msg, container) {
+    holdUnsent(chatId, null);
+    const rows = await API.getMessages(chatId).catch(() => []);
+    const last = rows.findLast(row => row.role === 'user');
+    const open = state.activeChat?.id === chatId;
+    const at = open ? state.messages.indexOf(msg) : -1;
+    if (at !== -1) {
+        container.remove();
+        state.messages.splice(at, 1);
+    }
+    // The page's next look at the chat draws it with its reply.
+    if (last?.content === msg.text && !state.messages.some(m => m.id === last.id)) return;
+    returnToDraft(chatId, msg.text);
 }
 
 /**
  * Say that the reply to chat `chatId` failed, with a Retry. `kept` is whether
  * there is a reply to take again, part of this one or the one a new swipe was
- * for: Retry then asks for another take beside it, and otherwise for the reply
- * this chat is still waiting on. /retry is not the same thing: it regenerates
- * the reply before it.
+ * for: Retry then asks for another take beside it, and otherwise sends the
+ * composer, which holds the message again where the server never took it, or
+ * with nothing in it asks for the reply this chat is still waiting on. /retry
+ * is not the same thing: it regenerates the reply before it.
  */
 export function showReplyFailure(chatId, message, kept, cutShort = kept) {
-    const retry = kept ? regenerateLastAssistantMessage : () => handleSend('');
+    const retry = kept ? regenerateLastAssistantMessage : () => handleSend();
     showToast(`${cutShort ? 'Reply cut short. ' : ''}${message}`, 'error', 8000, {
         label: 'Retry',
         onClick: () => { if (state.activeChat?.id === chatId) retry(); },

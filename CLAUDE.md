@@ -312,7 +312,11 @@ comes back or from another device; each is played the reply from its first event
 connection therefore means nothing. Only `DELETE` ends a reply, which is what the Stop button sends,
 and `_finish()` holds the one rule for what a reply cut short keeps: the part that arrived, unless
 that was reasoning alone. The stream ends by saying what was saved (`{"saved": row}`), and that row
-is what the page shows; **the page never posts a reply**. In the page, aborting
+is what the page shows; **the page never posts a reply**. Nor does it save the message it sends
+on its own: that travels in the same POST as `user_message`, is saved by `llm_chat()` before the
+reply starts, and comes back first on the stream as `{"sent": row}`. Saved by a request of its own,
+a phone locked straight after Send kept the message and never asked for the reply; a message the
+server never named goes back into the composer (`takeBack()` in [send.js](static/js/send.js)). In the page, aborting
 `llm.abortController` only stops listening, as leaving a chat does, and `stopGeneration()` is what
 asks the server to stop. A reply that **failed** stays in `_replies` until the next `GET` for its
 chat, which is answered once with why as JSON, or until the chat is sent another: the page that

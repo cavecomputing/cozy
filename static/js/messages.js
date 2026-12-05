@@ -252,7 +252,7 @@ export async function receiveSwipe(msgEl, followed = null) {
 
     let saved = null;
     const stream = streamInto(msgBody, contentEl);
-    const read = followed || (onToken => generateResponse(1, onToken, regenSignal, chatId, msg.id));
+    const read = followed || (onToken => generateResponse(1, onToken, regenSignal, chatId, { swipeOf: msg.id }));
     // The memory update and the reply can be pointed at different endpoints, so
     // an upstream error is only actionable if the toast says which one failed.
     let source = 'Settings could not be saved';
@@ -708,13 +708,23 @@ export function renderMessages() {
     updateContextBoundary();
 }
 
+/** Give the message drawn in `bubble` of `chat` the row the server saved it as. */
+export function markSaved(chat, msg, bubble, saved) {
+    // The server bumped the chat's updated_at too; the chats list reads it.
+    chat.updated_at = saved.created_at;
+    if (msg.role === 'user') noteChatActivity(chat.character_id, saved.created_at);
+    bubble.dataset.msgId = saved.id;
+    msg.id = saved.id;
+    msg.created_at = saved.created_at;
+}
+
 /**
- * Draw a new message at the end of the chat and, unless `persist` is false,
- * save it and add it to state.messages. `saved` is its row when the server
- * holds it already, as it does a reply. Resolves with its container, or null
- * for a user message that could not be saved.
+ * Draw a new message at the end of the chat and, unless `listed` is false, add
+ * it to state.messages. `saved` is its row where the server holds it already,
+ * as it does a reply. A message being sent has none yet: the request for its
+ * reply saves it. Resolves with its container.
  */
-export async function appendMessage(role, text, persist = true, saved = null) {
+export async function appendMessage(role, text, listed = true, saved = null) {
     hideEmptyState();
     const persona = role === 'user' ? state.activePersona : null;
     const msg = {
@@ -723,31 +733,10 @@ export async function appendMessage(role, text, persist = true, saved = null) {
     };
     const { container, message } = buildMessageEl(msg);
     el.chatHistory.appendChild(container);
-    // Scroll before the save rather than after it. The browser paints while
-    // the request is out, and a finished reply that came out taller than its
-    // stream would sit pushed below the fold until then.
     maybeScrollToBottom();
 
-    if (persist && state.activeChat) {
-        const chat = state.activeChat;
-        try {
-            saved ??= await API.addMessage(chat.id, role, text, persona ? persona.id : null);
-            // The server bumped the chat's updated_at too; the chats list reads it.
-            chat.updated_at = saved.created_at;
-            if (role === 'user') noteChatActivity(chat.character_id, saved.created_at);
-            message.dataset.msgId = saved.id;
-            msg.id = saved.id;
-            msg.created_at = saved.created_at;
-        } catch (err) {
-            console.error('Could not save message:', err);
-            showToast('Message failed to save: ' + err.message);
-            // An unsaved bubble reads as sent and is gone on the next load, so
-            // the sender gets the text back. A reply has nowhere to go back to.
-            if (role === 'user') {
-                container.remove();
-                return null;
-            }
-        }
+    if (listed && state.activeChat) {
+        if (saved) markSaved(state.activeChat, msg, message, saved);
         state.messages.push(msg);
     }
 

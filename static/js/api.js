@@ -54,12 +54,13 @@ async function jsonRequest(url, { method = 'GET', body, fallback = 'Request fail
 
 /**
  * Read a reply stream to its end, handing `onToken` the text so far as it
- * grows. Resolves with what the server saved of it, the message or the swipe,
- * or null when it kept nothing. A stream cut off by an error rejects with
- * `saved` on the error, and one the connection dropped with `dropped`: the
- * server is still writing that reply, or has it saved.
+ * grows, and `onSent` the message it is the reply to where the request saved
+ * that too. Resolves with what the server saved of it, the message or the
+ * swipe, or null when it kept nothing. A stream cut off by an error rejects
+ * with `saved` on the error, and one the connection dropped with `dropped`:
+ * the server is still writing that reply, or has it saved.
  */
-async function readReply(res, onToken) {
+async function readReply(res, onToken, onSent) {
     const reader = res.body.getReader();
     const decoder = new TextDecoder();
     let reasoning = '';
@@ -75,6 +76,7 @@ async function readReply(res, onToken) {
         let json;
         // Ignore unparseable fragments (e.g. a line truncated mid-stream)
         try { json = JSON.parse(line.slice(6)); } catch { return; }
+        if (json?.sent) { onSent?.(json.sent); return; }
         if (json?.saved) { saved = json.saved; return; }
         if (json?.error) throw Object.assign(new Error(json.error), { saved });
         finishReason = json?.choices?.[0]?.finish_reason || finishReason;
@@ -289,17 +291,23 @@ export const API = {
     /**
      * Ask for the reply to a chat and read it as it is written. The server
      * saves it: as a new message, or as a new swipe of message `swipeOf`.
+     * A `payload.user_message` is saved first, and handed to `onSent` once it is.
      */
-    async streamChatCompletion(payload, onToken, signal, chatId, swipeOf = null) {
+    async streamChatCompletion(payload, onToken, signal, chatId, { swipeOf = null, onSent } = {}) {
         const target = swipeOf ? `&message_id=${swipeOf}` : '';
         const res = await fetch(`/api/llm/chat?chat_id=${chatId}${target}`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(payload),
             signal,
+        }).catch(err => {
+            // The request may have reached the server before the connection
+            // went, a phone locked as it left, so the page goes to look.
+            if (err.name !== 'AbortError') err.dropped = true;
+            throw err;
         });
         if (!res.ok) throw new Error(await apiError(res, 'LLM request failed'));
-        return readReply(res, onToken);
+        return readReply(res, onToken, onSent);
     },
     /**
      * The reply the server is writing for a chat, to read from its first word:

@@ -22,7 +22,7 @@ from flask import Blueprint, request, jsonify, Response
 
 from cozy.routes.messages import insert_message, insert_swipe
 from cozy.routes.settings import get_settings
-from cozy.shared import get_db, json_body, not_found
+from cozy.shared import get_db, json_body, not_found, text_field
 from cozy.summarizer import close_incomplete_thinking, strip_thinking_content
 
 log = logging.getLogger('cozy')
@@ -583,7 +583,12 @@ def llm_chat():
     """Start the reply to a chat and follow it.
 
     ``chat_id`` names the chat, and ``message_id`` the message to add the
-    reply to as a new swipe, where it is not a new message.
+    reply to as a new swipe, where it is not a new message. ``user_message`` in
+    the body is the message being sent, ``{content, persona_id}``, saved here
+    with the reply started, and named first on the stream as ``{"sent": row}``.
+    Saved by a request of its own, it was parted from its reply whenever the
+    page was stopped between the two: a phone locked straight after Send kept
+    the message and never asked for the reply.
     """
     endpoint, api_key, _ = _llm_settings()
     if not endpoint:
@@ -591,6 +596,10 @@ def llm_chat():
     data = json_body()
     if not data:
         return jsonify({'ok': False, 'error': 'Invalid or missing JSON body'}), 400
+    # Cozy's, not the model's, so it goes no further than here.
+    sent = data.pop('user_message', None)
+    if sent is not None and not (isinstance(sent, dict) and text_field(sent, 'content')):
+        return jsonify({'ok': False, 'error': 'user_message needs content'}), 400
     if not data.get('model'):
         return jsonify({'ok': False, 'error': 'No model specified'}), 400
     chat_id = request.args.get('chat_id', type=int)
@@ -620,6 +629,10 @@ def llm_chat():
         running = _replies.get(chat_id)
         if running and not running.done:
             return jsonify({'ok': False, 'error': 'A reply is already being written in this chat'}), 409
+        if sent:
+            with get_db() as conn:
+                row = insert_message(conn, chat_id, 'user', text_field(sent, 'content'), sent.get('persona_id'))
+            reply.events.append(json.dumps({'sent': row}))
         _replies[chat_id] = reply
 
     # One line at INFO says what was asked of which server. Chat text is

@@ -92,7 +92,7 @@ def test_stream_resolves_with_what_the_server_saved():
 
         // A new swipe names the message it belongs to.
         stubStream(['data: [DONE]\n']);
-        assert.equal(await API.streamChatCompletion({ model: 'm' }, () => {}, null, 7, 12), null);
+        assert.equal(await API.streamChatCompletion({ model: 'm' }, () => {}, null, 7, { swipeOf: 12 }), null);
         assert.equal(requests[1].url, '/api/llm/chat?chat_id=7&message_id=12');
     """)
 
@@ -304,7 +304,7 @@ SWIPE_SETUP = r"""
 def test_stop_asks_the_server_and_lands_the_swipe_it_kept():
     run_node_module(SWIPE_SETUP + r"""
         let aborted;
-        API.streamChatCompletion = async (payload, onToken, signal, chatId, swipeOf) => {
+        API.streamChatCompletion = async (payload, onToken, signal, chatId, { swipeOf }) => {
             assert.deepEqual([chatId, swipeOf], [7, 2]);
             onToken('a half-finished ');
             onToken('a half-finished repl');

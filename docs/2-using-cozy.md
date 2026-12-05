@@ -59,6 +59,10 @@ the reply and saves it to the chat. You do not need to keep the page open:
 - You can lock your phone, switch to another chat, or close the page. The
   reply is in the chat when you come back. If it is still being written, you
   see it continue from where it has got to.
+- When [Auto Summaries](4-prompts-and-memory.md#auto-summaries) is updating the chat's memory as you send, the reply
+  waits for that update, and the page does the waiting. Locking your phone
+  pauses it until you come back. If the page was closed meanwhile, your
+  message is back in the chat box, not sent.
 - A second device that opens the same chat sees the same reply arrive.
 - In a browser, the tab shows the open character's name. A dot in front of the
   name means a reply finished while you were on another tab.

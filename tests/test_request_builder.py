@@ -973,3 +973,40 @@ def test_the_analysis_cannot_read_app_state_behind_its_inputs():
         imports = [line for line in handle if line.startswith(('import', '} from'))]
     assert imports
     assert not any('state.js' in line for line in imports)
+
+
+def test_a_message_being_sent_goes_in_the_prompt_and_with_the_request():
+    """The message is saved by the request for its reply, so it is in the
+    prompt before it has an id, and travels beside the model's payload."""
+    code = BASE_NODE_SETUP + r"""
+        import { API } from './static/js/api.js';
+        import { generateResponse } from './static/js/request-builder.js';
+        state.activeCharacter = { name: 'Mira', description: '' };
+        state.activeChat = { id: 7 };
+        usePrompt('');
+        state.messages = [
+            { id: 1, role: 'character', text: 'Hello.' },
+            { role: 'user', text: 'Not saved yet' },
+        ];
+        let asked;
+        API.streamChatCompletion = async (payload, onToken, signal, chatId, options) => {
+            asked = { payload, chatId, options };
+            options.onSent?.({ id: 2 });
+            return null;
+        };
+        const sent = [];
+        await generateResponse(0, () => {}, null, 7, {
+            sending: { content: 'Not saved yet', persona_id: 3 },
+            onSent: row => sent.push(row),
+        });
+        assert.deepEqual(asked.payload.messages.at(-1), { role: 'user', content: 'Not saved yet' });
+        assert.deepEqual(asked.payload.user_message, { content: 'Not saved yet', persona_id: 3 });
+        assert.equal(asked.chatId, 7);
+        assert.deepEqual(sent, [{ id: 2 }]);
+
+        // A new swipe carries no message of its own.
+        await generateResponse(1, () => {}, null, 7, { swipeOf: 1 });
+        assert.equal('user_message' in asked.payload, false);
+        assert.equal(asked.options.swipeOf, 1);
+    """
+    run_node_module(code)

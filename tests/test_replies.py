@@ -371,3 +371,40 @@ def test_a_stopped_reply_closes_the_block_the_model_left_open_in_its_text(client
     reading.get_data()
     assert texts(client, sample_chat) == ['<think>second thoughts</think>An answer.']
     upstream.release.set()
+
+
+def test_the_message_sent_is_saved_with_its_reply_and_named_first(client, sample_chat, sample_persona, model):
+    upstream = model(HOLD, said('Hi back'), '[DONE]')
+    sent = {'content': ' Hello ', 'persona_id': sample_persona['id']}
+    # Gone the moment the request is out, as a phone locked straight after Send.
+    client.post(f'/api/llm/chat?chat_id={sample_chat["id"]}', json={**PAYLOAD, 'user_message': sent}).close()
+    rows = client.get(f'/api/chats/{sample_chat["id"]}/messages').get_json()
+    assert [(r['role'], r['content'], r['persona_id']) for r in rows] == [('user', 'Hello', sample_persona['id'])]
+
+    following = client.get(f'/api/llm/chat?chat_id={sample_chat["id"]}')
+    upstream.release.set()
+    stream = events(following)
+    assert stream[0] == {'sent': rows[0]}
+    assert texts(client, sample_chat) == ['Hello', 'Hi back']
+
+
+def test_a_message_sent_into_a_busy_chat_is_not_saved(client, sample_chat, model):
+    upstream = model(HOLD, said('first'), '[DONE]')
+    client.post(f'/api/llm/chat?chat_id={sample_chat["id"]}', json=PAYLOAD).close()
+    refused = client.post(f'/api/llm/chat?chat_id={sample_chat["id"]}',
+                          json={**PAYLOAD, 'user_message': {'content': 'too soon'}})
+    assert refused.status_code == 409
+    assert client.post(f'/api/llm/chat?chat_id={sample_chat["id"]}',
+                       json={**PAYLOAD, 'user_message': {'content': '  '}}).status_code == 400
+    upstream.release.set()
+    wait_for(lambda: texts(client, sample_chat) == ['first'])
+
+
+def test_the_message_sent_is_not_passed_to_the_model(client, sample_chat, monkeypatch, model):
+    upstream = model('[DONE]')
+    asked = {}
+    monkeypatch.setattr(llm.http_requests, 'post', lambda url, json, **kwargs: asked.update(json) or upstream)
+    client.post(f'/api/llm/chat?chat_id={sample_chat["id"]}',
+                json={**PAYLOAD, 'user_message': {'content': 'hi'}}).close()
+    wait_for(lambda: asked)
+    assert 'user_message' not in asked
