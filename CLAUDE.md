@@ -309,7 +309,9 @@ always streams SSE — so **never introduce middleware that buffers responses**.
 message or as a new swipe of `message_id`, so a locked phone or a closed tab loses nothing. The
 response to that POST only *follows* the reply, and so does a `GET` of the same URL from a page that
 comes back or from another device; each is played the reply from its first event. A closed
-connection therefore means nothing. Only `DELETE` ends a reply, which is what the Stop button sends,
+connection therefore means nothing, and nor does a dead one: iOS can hand a woken page back a stream
+whose connection died without an error, so a page back in front that hears nothing on it for
+`SILENT_STREAM_MS` ([main.js](static/js/main.js)) lets it go and follows the reply again. Only `DELETE` ends a reply, which is what the Stop button sends,
 and `_finish()` holds the one rule for what a reply cut short keeps: the part that arrived, unless
 that was reasoning alone. The stream ends by saying what was saved (`{"saved": row}`), and that row
 is what the page shows; **the page never posts a reply**. Nor does it save the message it sends

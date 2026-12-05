@@ -52,6 +52,9 @@ async function jsonRequest(url, { method = 'GET', body, fallback = 'Request fail
     return r.json();
 }
 
+// When the reply stream being read last heard from the server, as performance.now().
+export let replyHeardAt = 0;
+
 /**
  * Read a reply stream to its end, handing `onToken` the text so far as it
  * grows, and `onSent` the message it is the reply to where the request saved
@@ -101,6 +104,7 @@ async function readReply(res, onToken, onSent) {
             if (err.name !== 'AbortError') err.dropped = true;
             throw err;
         });
+        replyHeardAt = performance.now();
         if (done) {
             // Flush any trailing data left in the buffer. A stream that ends
             // without a final newline (e.g. a cut-off llama.cpp response)

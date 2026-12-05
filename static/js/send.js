@@ -178,7 +178,7 @@ export async function receiveReply(chatId, read, memoryFirst = false) {
         // written, or is saved, and the page goes back for it.
         saved = err.saved;
         explained = true;
-        if (err.dropped) {
+        if (err.dropped || signal.reason?.dropped) {
             whenGenerationEnds(() => refreshOpenChat(true));
         } else if (err.name !== 'AbortError') {
             console.error('LLM error:', err);

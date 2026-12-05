@@ -271,7 +271,7 @@ export async function receiveSwipe(msgEl, followed = null) {
         // reachable by swiping left. A lost connection ends neither the swipe
         // nor this page's interest in it.
         saved = err.saved;
-        if (err.dropped) {
+        if (err.dropped || regenSignal.reason?.dropped) {
             whenGenerationEnds(() => refreshOpenChat(true));
         } else if (err.name !== 'AbortError') {
             console.error('Regen error:', err);
