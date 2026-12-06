@@ -1235,11 +1235,7 @@ body:not(.mobile-drawer-open) #main-content > header {
     background-origin: border-box;
 }
 
-.settings-pane .settings-row :is(.form-input[type="number"], .prompt-version-input) { text-align: right; }
-
-/* The label beside it names the field, so an empty version shows nothing
-   where the desktop's placeholder would read as a value of "Version". */
-.prompt-version-input::placeholder { color: transparent; }
+.settings-pane .settings-row .form-input[type="number"] { text-align: right; }
 
 /* A cell whose value cannot be saved or sent shows it on its leading edge, in
    the danger colour, with the hint that says what it takes if it has one. */
@@ -1253,11 +1249,11 @@ body:not(.mobile-drawer-open) #main-content > header {
    width, a phone on its side included, which is wider than the card width
    the desktop rule goes by. The number is as wide as its longest value,
    which leaves "Max response tokens" one line on the narrowest phone. */
-.settings-pane .settings-row.settings-row--field:has(> :is(.cozy-select, .form-input[type="number"], .prompt-version-input)) {
+.settings-pane .settings-row.settings-row--field:has(> :is(.cozy-select, .form-input[type="number"])) {
     grid-template-columns: minmax(0, 1fr) auto;
 }
 
-.settings-pane .settings-row--field > :is(.form-input[type="number"], .prompt-version-input) { width: 5rem; }
+.settings-pane .settings-row--field > .form-input[type="number"] { width: 5rem; }
 
 .settings-row > .cozy-select { flex-basis: 150px; }
 

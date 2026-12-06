@@ -4950,9 +4950,9 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     justify-content: space-between;
 }
 
-/* Numbers and versions are technical values, so they read in mono wherever a
-   settings page asks for one. */
-.settings-pane :is(.form-input[type="number"], .prompt-version-input) {
+/* Numbers are technical values, so they read in mono wherever a settings page
+   asks for one. */
+.settings-pane .form-input[type="number"] {
     font-family: var(--font-mono);
 }
 
@@ -4990,7 +4990,7 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
         border-top: 1px solid var(--line-faint);
     }
     :is(.settings-card-header, .settings-card-desc) + .settings-row,
-    :is(.prompt-meta-row, #settings-lorebook-meta) > .settings-row:first-child,
+    #settings-lorebook-meta > .settings-row:first-child,
     .sampler-card .settings-row:nth-child(1 of .settings-row:not([hidden])) {
         border-top: 0;
     }
@@ -5322,13 +5322,6 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
 
 .prompt-section-controls {
     grid-column: 1 / -1;
-}
-
-/* Scoped to the description and version rows on purpose: the extra class
-   outweighs .form-input's own `width: 100%`, so the version box keeps its
-   width wherever the two rules sit. */
-.prompt-meta-row .prompt-version-input {
-    width: 7.5rem;
 }
 
 /* Name plain, version as a pill, in both the trigger and the open menu. */
@@ -6307,10 +6300,10 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
 }
 
 @container (max-width: 640px) {
-    .settings-row.settings-row--field:not(:has(> .form-input[type="number"], > .prompt-version-input)) {
+    .settings-row.settings-row--field:not(:has(> .form-input[type="number"])) {
         grid-template-columns: minmax(0, 1fr);
     }
-    .settings-row.settings-row--field:has(> .form-input[type="number"], > .prompt-version-input) {
+    .settings-row.settings-row--field:has(> .form-input[type="number"]) {
         grid-template-columns: minmax(0, 1fr) auto;
     }
     .about-storage-grid { grid-template-columns: minmax(0, 1fr); }

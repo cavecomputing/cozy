@@ -172,18 +172,20 @@ prompts are not.
 - Prompts are the exception to every line above: no flag, and **restored on every start**. Anything
   in [cozy/bundled/prompts/](cozy/bundled/prompts/) missing from `system_prompts` is reinserted, so the
   directory is the source of truth and a deleted preset comes back — removing one means deleting
-  its file. A title is the **filename**, and a preset is identified by that title **together with
-  its `version`** — the same pair `/api/system-prompts` rejects a duplicate on. So shipping a
-  revision means **bumping `version` inside the existing file**, not adding a new one: an install
-  holding `NanoBear` 2.1 gains `NanoBear` 2.2 beside it. An existing title *at that version* is
-  skipped, never overwritten, so user edits survive — and editing a file without bumping its
-  version reaches nobody who already has it. A fresh install activates the **standard NanoBear
-  carrying the greatest version** (`STANDARD_NANOBEAR_RE` in [cozy/defaults.py](cozy/defaults.py),
-  mirrored in [system-prompts.js](static/js/system-prompts.js)), compared numerically by
-  `version_key()` so `2.10` outranks `2.2`. An `Author` variant never wins, and with no standard
-  title the default falls back to the last preset seeded. A version is a number with at most one
-  decimal part and never carries the `v`; the picker's badge adds that. See the prompt section of
-  [docs/database-schema.md](docs/database-schema.md).
+  its file. A preset's name is the **filename**, version included: `NanoBear v3.0.json` holds only
+  `content` and `post_history_content` and seeds as `NanoBear v3.0`. There is no version or
+  description field. A trailing ` v<number>` (at most one decimal part) is the version, read off
+  the name by `VERSIONED_NAME_RE` in [cozy/defaults.py](cozy/defaults.py), mirrored by
+  `splitVersion()` in [preset-match.js](static/js/preset-match.js): the picker shows it as a pill,
+  the list sorts by it, `/prompt` picks the newest edition by it, and `version_key()` compares it
+  numerically so `v2.10` outranks `v2.2`. A name is unique on its own, so shipping a revision means **a new
+  file named for the new version** (delete the old one): an install holding `NanoBear v3.0` gains
+  `NanoBear v3.1` beside it. An existing name is skipped, never overwritten, so user edits survive
+  — and editing a file without renaming it reaches nobody who already has it. A fresh install
+  activates the **standard NanoBear carrying the greatest version** (`STANDARD_NANOBEAR_RE` in
+  [cozy/defaults.py](cozy/defaults.py), mirrored in [system-prompts.js](static/js/system-prompts.js)).
+  An `Author` variant never wins, and with no standard name the default falls back to the last
+  preset seeded. See the prompt section of [docs/database-schema.md](docs/database-schema.md).
 
 A seeded character is ordinary user data afterwards — deleting it keeps it deleted.
 A seeded prompt is a copy of a file that outranks it.
@@ -206,7 +208,7 @@ On 2026-11-14 the owner had the 21 migrations and every column upgrade removed, 
 the only install. `BASELINE_VERSION` (21) is what a new database is created at and the oldest one
 `init_db()` opens: on an older one it raises, before touching it, and names `LAST_UPGRADING_COMMIT`,
 the last build that can still upgrade it. The column upgrades are `message_swipes.output_tokens` and `chats.scene_persona_ids`; `MIGRATIONS` holds
-22, and the next migration is 23.
+22 and 23, and the next migration is 24.
 
 ### The database version, and backups
 

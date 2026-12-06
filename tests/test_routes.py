@@ -132,7 +132,7 @@ class TestSystemPrompts:
         names = {p['name'] for p in prompts}
         assert set(bundled_prompt_titles()) <= names
 
-        house = next(p for p in prompts if p['name'] == 'NanoBear')
+        house = next(p for p in prompts if defaults.STANDARD_NANOBEAR_RE.match(p['name']))
         # Two boxes of plain text: Cozy places the card and the memory itself.
         assert house['content'].strip()
         assert house['post_history_content'].strip()
@@ -142,29 +142,19 @@ class TestSystemPrompts:
     def test_list_groups_editions_by_name_newest_first(self, client):
         # Inserted deliberately out of order, the way an upgrade lands them:
         # the seeder appends new editions after every existing row.
-        for name, version in (
-            ('NanoBear', '2.1'), ('NanoBear Author', '2.1'),
-            ('NanoBear', '2.10'), ('NanoBear Author', '2.2'),
-            ('NanoBear', '2.2'), ('Mine', ''),
-        ):
+        for name in ('NanoBear v2.1', 'NanoBear Author v2.1', 'NanoBear v2.10',
+                     'NanoBear Author v2.2', 'NanoBear v2.2', 'NanoBear', 'Mine'):
             assert client.post(
-                '/api/system-prompts',
-                json={'name': name, 'version': version, 'content': 'x'},
+                '/api/system-prompts', json={'name': name, 'content': 'x'},
             ).status_code == 201
 
-        listed = [
-            (p['name'], p['version'])
-            for p in client.get('/api/system-prompts').get_json()
-        ]
-        # Names group alphabetically; inside a group the version descends, and
-        # "2.10" outranks "2.2" because the halves compare as numbers.
+        listed = [p['name'] for p in client.get('/api/system-prompts').get_json()]
+        # Names group alphabetically without their versions; inside a group the
+        # version descends, "v2.10" above "v2.2", and no version comes last.
         assert listed == [
-            ('Mine', ''),
-            ('NanoBear', '2.10'),
-            ('NanoBear', '2.2'),
-            ('NanoBear', '2.1'),
-            ('NanoBear Author', '2.2'),
-            ('NanoBear Author', '2.1'),
+            'Mine',
+            'NanoBear v2.10', 'NanoBear v2.2', 'NanoBear v2.1', 'NanoBear',
+            'NanoBear Author v2.2', 'NanoBear Author v2.1',
         ]
 
     def test_create_prompt(self, client):
@@ -228,9 +218,7 @@ class TestSystemPrompts:
 
     def test_export_prompt_round_trips_through_import(self, client):
         created = client.post('/api/system-prompts', json={
-            'name': 'Roundtrip',
-            'version': '1.4',
-            'description': 'A short note about this prompt.',
+            'name': 'Roundtrip v1.4',
             'content': 'You are {{char}}. End.',
             'post_history_content': '((OOC: End with motion.))',
         }).get_json()
@@ -242,14 +230,12 @@ class TestSystemPrompts:
         assert 'attachment' in r.headers['Content-Disposition']
         body = json.loads(r.data.decode('utf-8'))
         assert body == {
-            'name': 'Roundtrip',
-            'version': '1.4',
-            'description': 'A short note about this prompt.',
+            'name': 'Roundtrip v1.4',
             'content': 'You are {{char}}. End.',
             'post_history_content': '((OOC: End with motion.))',
         }
 
-        # Re-importing the same name at the same version is a duplicate.
+        # Re-importing a name already taken is a duplicate.
         exported = r.data
         r = client.post(
             '/api/system-prompts/import',
@@ -257,10 +243,11 @@ class TestSystemPrompts:
             content_type='multipart/form-data',
         )
         assert r.status_code == 409
+        assert 'already exists' in r.get_json()['error']
 
-        # Import it under a name that is free — every field survives the trip.
+        # The next version of it is a name that is free, and sits beside it.
         payload = json.loads(exported.decode('utf-8'))
-        payload['name'] = 'Roundtrip Copy'
+        payload['name'] = 'Roundtrip v1.5'
         r = client.post(
             '/api/system-prompts/import',
             data={'file': (BytesIO(json.dumps(payload).encode('utf-8')), 'roundtrip.json')},
@@ -268,135 +255,36 @@ class TestSystemPrompts:
         )
         assert r.status_code == 201
         imported = r.get_json()
-        assert imported['name'] == 'Roundtrip Copy'
-        assert imported['version'] == '1.4'
-        assert imported['description'] == 'A short note about this prompt.'
+        assert imported['name'] == 'Roundtrip v1.5'
         assert imported['content'] == 'You are {{char}}. End.'
         assert imported['post_history_content'] == '((OOC: End with motion.))'
         assert imported['id'] != created['id']
 
-    def test_prompt_description_defaults_to_empty(self, client):
-        created = client.post('/api/system-prompts', json={'name': 'NoDesc'}).get_json()
-        assert created['description'] == ''
-        prompts = client.get('/api/system-prompts').get_json()
-        assert next(p for p in prompts if p['id'] == created['id'])['description'] == ''
-
-    def test_update_prompt_description(self, client):
-        created = client.post('/api/system-prompts', json={'name': 'Desc'}).get_json()
-        r = client.put(f'/api/system-prompts/{created["id"]}', json={'description': 'Hello.'})
-        assert r.status_code == 200
-        assert r.get_json()['description'] == 'Hello.'
-        # Omitted on update means preserved, not cleared.
-        r = client.put(f'/api/system-prompts/{created["id"]}', json={'content': 'Edited.'})
-        assert r.get_json()['description'] == 'Hello.'
-
-    def test_export_filename_carries_the_version(self, client):
-        # Two editions otherwise download as the same "NanoBear.json", where
-        # the browser quietly renames the second.
+    def test_export_filename_keeps_the_versions_dot(self, client):
+        # safe_download_name() strips dots, which would save "NanoBear v2.1"
+        # as "NanoBear v21.json", so the version goes back on after it.
         created = client.post('/api/system-prompts', json={
-            'name': 'NanoBear', 'version': '2.1', 'content': 'x',
+            'name': 'NanoBear v2.1', 'content': 'x',
         }).get_json()
         r = client.get(f'/api/system-prompts/{created["id"]}/export')
-        assert 'filename="NanoBear 2.1.json"' in r.headers['Content-Disposition']
+        assert 'filename="NanoBear v2.1.json"' in r.headers['Content-Disposition']
 
-        # The dot survives: safe_download_name() would strip it, so the version
-        # is appended after sanitizing rather than passed through it.
         plain = client.post('/api/system-prompts', json={
             'name': 'Mine', 'content': 'x',
         }).get_json()
         r = client.get(f'/api/system-prompts/{plain["id"]}/export')
         assert 'filename="Mine.json"' in r.headers['Content-Disposition']
 
-    def test_prompt_version_defaults_to_empty(self, client):
-        created = client.post('/api/system-prompts', json={'name': 'NoVer'}).get_json()
-        assert created['version'] == ''
-        prompts = client.get('/api/system-prompts').get_json()
-        assert next(p for p in prompts if p['id'] == created['id'])['version'] == ''
-
-    def test_prompt_version_must_read_as_a_number(self, client):
-        # The UI prepends the "v" for the badge, so a stored one would double up.
-        for bad in ('v2.1', '2.1.3', '2.', 'two', '-1', '2 .1'):
-            r = client.post('/api/system-prompts', json={'name': f'Bad {bad}', 'version': bad})
-            assert r.status_code == 400, bad
-            assert 'no "v"' in r.get_json()['error']
-        for good in ('2', '2.1', '10', '0.9', '2.10'):
-            r = client.post('/api/system-prompts', json={'name': f'Good {good}', 'version': good})
-            assert r.status_code == 201, good
-            assert r.get_json()['version'] == good
-
-    def test_same_prompt_at_two_versions_lives_side_by_side(self, client):
-        first = client.post(
-            '/api/system-prompts', json={'name': 'NanoBear', 'version': '2.1'})
-        second = client.post(
-            '/api/system-prompts', json={'name': 'NanoBear', 'version': '2.2'})
-        assert first.status_code == 201
-        assert second.status_code == 201
-        assert second.get_json()['name'] == 'NanoBear'
-        # Same name *and* version is still a clash.
-        dupe = client.post('/api/system-prompts', json={'name': 'NanoBear', 'version': '2.2'})
-        assert dupe.status_code == 409
-        # And so is an update that would collide with the other edition.
-        r = client.put(f'/api/system-prompts/{second.get_json()["id"]}', json={'version': '2.1'})
-        assert r.status_code == 409
-        # Saving a row without moving it is not a clash with itself.
-        r = client.put(f'/api/system-prompts/{second.get_json()["id"]}',
-                       json={'version': '2.2', 'content': 'edited'})
-        assert r.status_code == 200
-
-    def test_importing_another_version_keeps_the_name(self, client):
-        client.post('/api/system-prompts', json={'name': 'NanoBear', 'version': '2.1'})
-        payload = b'{"name":"NanoBear","version":"2.2","content":"x"}'
-        r = client.post(
-            '/api/system-prompts/import',
-            data={'file': (BytesIO(payload), 'nb.json')},
-            content_type='multipart/form-data',
-        )
-        assert r.status_code == 201
-        assert r.get_json()['name'] == 'NanoBear'
-        # The same name at the same version is a duplicate, not a second copy.
-        r = client.post(
-            '/api/system-prompts/import',
-            data={'file': (BytesIO(payload), 'nb.json')},
-            content_type='multipart/form-data',
-        )
-        assert r.status_code == 409
-        assert 'already exists' in r.get_json()['error']
-
-    def test_update_prompt_version(self, client):
-        created = client.post('/api/system-prompts', json={'name': 'Ver'}).get_json()
-        r = client.put(f'/api/system-prompts/{created["id"]}', json={'version': ' 3.0 '})
-        assert r.status_code == 200
-        # Surrounding whitespace would show up inside the dropdown's badge.
-        assert r.get_json()['version'] == '3.0'
-        # Omitted on update means preserved, not cleared.
-        r = client.put(f'/api/system-prompts/{created["id"]}', json={'content': 'Edited.'})
-        assert r.get_json()['version'] == '3.0'
-        # An explicit empty string does clear it.
-        r = client.put(f'/api/system-prompts/{created["id"]}', json={'version': ''})
-        assert r.get_json()['version'] == ''
-
-    def test_prompt_version_must_be_a_string(self, client):
-        r = client.post('/api/system-prompts', json={'name': 'BadVer', 'version': 2.1})
-        assert r.status_code == 400
-        created = client.post('/api/system-prompts', json={'name': 'BadVerUpdate'}).get_json()
-        r = client.put(f'/api/system-prompts/{created["id"]}', json={'version': ['x']})
-        assert r.status_code == 400
-        r = client.post(
-            '/api/system-prompts/import',
-            data={'file': (BytesIO(b'{"name":"BadVerImport","version":2.1}'), 'bad.json')},
-            content_type='multipart/form-data',
-        )
-        assert r.status_code == 400
-
-    def test_prompt_description_must_be_a_string(self, client):
-        r = client.post('/api/system-prompts', json={'name': 'Bad', 'description': 5})
+    def test_prompt_text_must_be_a_string(self, client):
+        r = client.post('/api/system-prompts', json={'name': 'Bad', 'content': 5})
         assert r.status_code == 400
         created = client.post('/api/system-prompts', json={'name': 'BadUpdate'}).get_json()
-        r = client.put(f'/api/system-prompts/{created["id"]}', json={'description': ['x']})
+        r = client.put(f'/api/system-prompts/{created["id"]}',
+                       json={'post_history_content': ['x']})
         assert r.status_code == 400
         r = client.post(
             '/api/system-prompts/import',
-            data={'file': (BytesIO(b'{"name":"BadImport","description":5}'), 'bad.json')},
+            data={'file': (BytesIO(b'{"name":"BadImport","content":5}'), 'bad.json')},
             content_type='multipart/form-data',
         )
         assert r.status_code == 400

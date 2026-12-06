@@ -5,7 +5,7 @@ import { exportChat } from './export.js';
 import { clearDraft } from './drafts.js';
 import { regenerateLastAssistantMessage } from './messages.js';
 import { jumpToContextBoundary, setContextMeterVisible } from './context-meter.js';
-import { matchPresetByName, labelPresets } from './preset-match.js';
+import { matchPresetByName } from './preset-match.js';
 import { activatePreset, flushLLMSettingsSave } from './llm-settings.js';
 import { selectSystemPrompt } from './system-prompts.js';
 import { selectPersona, toggleScenePersona } from './personas.js';
@@ -22,7 +22,7 @@ const COMMANDS = [
     { name: '/sidebar', description: 'Hide or show the character sidebar', run: toggleSidebar },
     { name: '/context', description: 'Set max context tokens: /context <tokens>', run: setContextTokens },
     { name: '/auto-summary', description: 'Turn auto summaries on or off: /auto-summary [on|off]', run: setAutoSummary },
-    { name: '/prompt', description: 'Switch prompt preset: /prompt <name> [version]', run: switchPromptPreset },
+    { name: '/prompt', description: 'Switch prompt preset: /prompt <name>', run: switchPromptPreset },
     { name: '/api',    description: 'Switch API preset: /api <name>', run: switchApiPreset },
     { name: '/persona', description: 'Switch persona: /persona <name>, or +<name> / -<name> for who else is in the chat', run: switchPersona },
     { name: '/char',   description: 'Switch character: /char <name>', run: switchCharacter },
@@ -97,16 +97,16 @@ function presetSuggestions(value) {
     const typed = m[2].trim();
     const sign = key === '/persona' && /^[+-]/.test(typed) ? typed[0] : '';
     const partial = typed.slice(sign.length).toLowerCase();
-    // Labels qualify a repeated name with its version, and a label is itself a
-    // valid query — so each edition gets its own row that selects that edition.
-    const named = source.list().filter(p => typeof p?.name === 'string');
-    return labelPresets(named)
-        .filter(label => label.toLowerCase().startsWith(partial))
+    // A name is itself a valid query, version and all, so each edition of a
+    // prompt gets its own row that selects that edition.
+    return source.list()
+        .map(p => p?.name)
+        .filter(name => typeof name === 'string' && name.toLowerCase().startsWith(partial))
         .slice(0, 8)
-        .map(label => ({
-            name: `${key} ${sign}${label}`,
+        .map(name => ({
+            name: `${key} ${sign}${name}`,
             description: { '+': 'Bring into this chat', '-': 'Take out of this chat' }[sign] || source.description,
-            args: sign + label,
+            args: sign + name,
             run: source.run,
         }));
 }
@@ -304,7 +304,7 @@ function candidateNames(candidates) {
 }
 
 async function switchPromptPreset(args) {
-    const { preset, label, error, candidates } = matchPresetByName(state.systemPrompts, args);
+    const { preset, error, candidates } = matchPresetByName(state.systemPrompts, args);
     if (!preset) {
         if (candidates.length === 0) return showToast('No prompt presets yet — create one in Settings → Prompt');
         const active = state.systemPrompts.find(p => p.id === state.activeSystemPromptId);
@@ -315,7 +315,7 @@ async function switchPromptPreset(args) {
     }
     await selectSystemPrompt(preset.id);
     if (el.syspromptSelect) el.syspromptSelect.value = String(preset.id);
-    showToast(`Prompt preset: ${label}`, 'success');
+    showToast(`Prompt preset: ${preset.name}`, 'success');
 }
 
 async function switchApiPreset(args) {

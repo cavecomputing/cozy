@@ -12,7 +12,7 @@ and the database holds only an index of those files.
 |---|---|
 | Tables | 10 |
 | Indexes | 3 |
-| Database version | 22 |
+| Database version | 23 |
 | Journal mode | WAL |
 | `synchronous` | NORMAL |
 | `foreign_keys` | ON, set on every connection |
@@ -315,18 +315,14 @@ Each prompt is a pair of plain text: `content` is the System prompt, sent in
 front of the chat, and `post_history_content` the Post-History prompt, sent
 after it. Cozy owns the layout around them, so neither holds tags or
 placeholders for the card, the persona or the memory. Bundled prompts are
-restored from `cozy/bundled/prompts/` on every start, so a deleted one comes back
-and the filename is the title, with the edition in `version`. A revision is a
-version bump inside the existing file. **Name and version identify a prompt
-together**: two editions of one prompt sit side by side, while the same name at
-the same version is refused.
+restored from `cozy/bundled/prompts/` on every start, so a deleted one comes back,
+and the filename is the name. A name that ends in ` v` and a number, such as
+`NanoBear v3.0`, carries its version; there is no other version field.
 
 | Column | Type | Default | Notes |
 |---|---|---|---|
 | `id` | INTEGER | none | Primary key, autoincrement. |
-| `name` | TEXT | none | NOT NULL. No UNIQUE constraint. The routes reject a clash with 409 instead, on **name and version together**. |
-| `version` | TEXT | `''` | A number, optionally with one decimal part, such as `2` or `2.1`, or blank. Never stores the `v`; the picker's pill adds it. |
-| `description` | TEXT | `''` | One line under the selector. |
+| `name` | TEXT | none | NOT NULL. No UNIQUE constraint. The routes reject a clash with 409 instead. A trailing ` v` and a number with at most one decimal part is the version, which the picker shows as a pill and the list sorts by, numerically. |
 | `content` | TEXT | `''` | The System prompt, as typed. Sent inside `<system_instructions>`, ahead of the character, persona, lore and memory Cozy places after it. |
 | `post_history_content` | TEXT | `''` | The Post-History prompt, as typed. Sent after the history inside `<post_history_instructions>`; travels with its partner through import/export. |
 | `created_at` | DATETIME | `CURRENT_TIMESTAMP` | Creation. |
@@ -336,8 +332,6 @@ the same version is refused.
 CREATE TABLE system_prompts (
     id         INTEGER PRIMARY KEY AUTOINCREMENT,
     name       TEXT NOT NULL,
-    version    TEXT NOT NULL DEFAULT '',
-    description TEXT NOT NULL DEFAULT '',
     content    TEXT NOT NULL DEFAULT '',
     post_history_content TEXT NOT NULL DEFAULT '',
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
@@ -380,11 +374,12 @@ character's chats and the transcript that opens from it.
 A new database is created at version 21, which is the baseline, and
 `schema_migrations` records it as one row named `baseline`. The migrations in
 the registry in `cozy/schema.py` then run on it like on any other database.
-The next migration is number 23.
+The next migration is number 24.
 
 | Version | Name | What it does |
 |---|---|---|
 | 22 | `drop_summary_bonds` | Deletes the **Bonds** entries from every saved Auto Summary and the `section` key from its story entries, since Auto Summary keeps only the story. |
+| 23 | `version_into_prompt_name` | Adds each prompt's `version` to the end of its name, so `NanoBear` at `3.0` becomes `NanoBear v3.0`, then drops the `version` and `description` columns from `system_prompts`. Does nothing on a database created without them. |
 
 Each migration runs once, in order, in its own transaction. An entry that has
 shipped is never renumbered, renamed or reordered. Cozy refuses to start when
@@ -404,7 +399,7 @@ database holds the one `baseline` row. Both are at version 21.
 There is no separate version number. The highest entry in the migration
 registry is the schema this build understands, or the baseline while the
 registry is empty. The highest row in a database's `schema_migrations` table
-is the schema that database is at. Both are currently 22.
+is the schema that database is at. Both are currently 23.
 
 Two other numbers are not the database version: the `version` in
 `pyproject.toml` is the release number, and the build string on the About
@@ -493,7 +488,7 @@ install starts at `1`, so an existing library is never seeded.
 
 Prompts are the exception to all of the above. `seed_default_prompts()` keeps no
 bookkeeping and is deliberately not once-only: on every start it inserts any
-bundled preset whose title **and version** are missing from `system_prompts`.
+bundled preset whose name is missing from `system_prompts`.
 The directory, not the database, is the source of truth for which presets exist.
 
 - Dropping a JSON file into `cozy/bundled/prompts/` makes it appear on the next
@@ -501,37 +496,31 @@ The directory, not the database, is the source of truth for which presets exist.
 - Deleting a preset in Settings removes it until the next start, then it is
   back. Removing one for good means deleting its file. Under Docker, that
   means rebuilding the image, since only `data/` is mounted.
-- A title at a version already present is skipped, never overwritten, so edits
-  to a bundled preset survive a restart. Renaming one does not: the original
-  pair is missing again, so the bundled copy returns beside the renamed row.
+- A name already present is skipped, never overwritten, so edits to a bundled
+  preset survive a restart. Renaming one does not: the original name is
+  missing again, so the bundled copy returns beside the renamed row.
 - A file that fails to parse is logged and skipped; the next start retries it.
 
-A preset's title is its **filename** minus `.json`, not the `name` inside it.
-The two are kept identical so a hand-import lands under the same title.
+A bundled file holds only `content` and `post_history_content`. The preset's
+name is the **filename** minus `.json`, version included: `NanoBear v3.0.json`
+seeds as `NanoBear v3.0`.
 
-A bundled file carries a `version` string, which seeds into the row's `version`
-column and shows as a pill beside the name in the prompt picker. It must read as
-a number with at most one decimal part, such as `2` or `2.1`, and must **not** include
-the `v`, which the pill adds for you. A file without one seeds blank.
-
-Name and version identify a prompt together, which is what makes a revision a
-**version bump inside the existing file** rather than a new file: an install
-holding `NanoBear` at `2.1` gains `NanoBear` at `2.2` beside it, and the older
-row is left untouched. Editing a file without bumping its version changes
-nothing on an install that already has that pair. A second `NanoBear` at `2.1`
-is refused, by the seeder and the import route alike.
+So a revision ships as a **new file named for the new version**, with the old
+file deleted: an install holding `NanoBear v3.0` gains `NanoBear v3.1` beside
+it, and the older row is left untouched. Editing a file without renaming it
+changes nothing on an install that already has that name.
 
 On a fresh install the bundle also picks the starting selection: seeding sets
 `active_system_prompt` to the **standard NanoBear carrying the greatest
-version**, which is how a newer house version takes over: bumping
-`NanoBear.json` to `2.2` is the whole change. "Standard" is
-`STANDARD_NANOBEAR_RE` in `cozy/defaults.py`: a title starting `NanoBear` whose
+version** in its name, which is how a newer house version takes over:
+shipping `NanoBear v3.1.json` is the whole change. "Standard" is
+`STANDARD_NANOBEAR_RE` in `cozy/defaults.py`: a name starting `NanoBear` whose
 next word is not `Author`, so the Author variant never claims the default
-whatever version it carries. With no standard title in the bundle at all the
+whatever version it carries. With no standard name in the bundle at all the
 pick falls back to the last preset seeded. An install that already has prompts
 keeps its own selection, so this only ever applies once.
 
-Versions compare as numbers, not text, so `2.10` ranks above `2.2`.
+Versions compare as numbers, not text, so `v2.10` ranks above `v2.2`.
 
 Seeded characters become ordinary cards on disk. The `characters` index picks
 them up on the next listing request, and deleting one deletes it for good.

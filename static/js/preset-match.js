@@ -1,19 +1,28 @@
 // ═══════════════════════════════════════════════════════════════════════════
-// PRESET MATCH — name lookup for the /prompt and /api slash commands
+// PRESET MATCH — name lookup for the slash commands that pick by name
 // ═══════════════════════════════════════════════════════════════════════════
 // Pure logic, free of DOM and app state so it stays importable under bare
 // `node` (see Testing gotchas in CLAUDE.md).
 
-const VERSION_RE = /^\d+(?:\.\d+)?$/;
+// "NanoBear v3.0" is NanoBear at version 3.0: a name may end in " v" and a
+// number with at most one decimal part. Mirrors VERSIONED_NAME_RE in
+// cozy/defaults.py.
+const VERSIONED_NAME_RE = /^(.+?) v(\d+(?:\.\d+)?)$/;
+
+/** A name as [the name before its version, the version], '' when it has none. */
+export function splitVersion(name) {
+    const match = VERSIONED_NAME_RE.exec(name);
+    return match ? [match[1], match[2]] : [name, ''];
+}
 
 /**
- * Order a preset's version the way cozy/defaults.py's version_key() does:
- * the two halves as integers, anything unparseable lowest. API presets carry
- * no version at all, so they all tie here and keep their listed order.
+ * Order a preset by the version its name ends in, the way cozy/defaults.py's
+ * version_key() does: the two halves as integers, a name without one lowest.
  */
 function versionKey(preset) {
-    const [major, minor = '0'] = String(preset?.version ?? '').split('.');
-    if (!/^\d+$/.test(major) || !/^\d+$/.test(minor)) return [-1, 0];
+    const [, version] = splitVersion(String(preset?.name ?? ''));
+    if (!version) return [-1, 0];
+    const [major, minor = '0'] = version.split('.');
     return [Number(major), Number(minor)];
 }
 
@@ -26,72 +35,28 @@ export function newestPreset(list) {
     });
 }
 
-/**
- * Display labels for *list*, qualifying a name only where it repeats —
- * "NanoBear 2.2" and "NanoBear 2.1" once two editions are installed, plain
- * "NanoBear" while there is only one. A label is also a valid query, so the
- * slash-command menu can offer it straight back.
- */
-export function labelPresets(list) {
-    const counts = new Map();
-    for (const p of list) counts.set(p.name, (counts.get(p.name) || 0) + 1);
-    return list.map(p => (
-        counts.get(p.name) > 1 && p.version ? `${p.name} ${p.version}` : p.name
-    ));
-}
-
-function resolve(list, name, version) {
-    const q = name.toLowerCase();
-    let pool = list.filter(p => p.name.toLowerCase() === q);
-    if (!pool.length) {
-        pool = list.filter(p => p.name.toLowerCase().startsWith(q));
-        // A prefix reaching several *different* names is ambiguous; several
-        // editions of one name is not — that is what the version picks between.
-        if (new Set(pool.map(p => p.name.toLowerCase())).size > 1) {
-            return { error: 'ambiguous', candidates: labelPresets(pool) };
-        }
-    }
-    if (!pool.length) return { error: 'unknown', candidates: labelPresets(list) };
-    if (version !== null) {
-        const wanted = pool.filter(p => String(p.version ?? '') === version);
-        // Offer this name's editions rather than the whole library: the name
-        // was right and only the version missed.
-        if (!wanted.length) return { error: 'unknown', candidates: labelPresets(pool) };
-        pool = wanted;
-    }
-    return { preset: newestPreset(pool) };
-}
+const names = list => list.map(p => p.name);
+const title = preset => splitVersion(preset.name)[0].toLowerCase();
 
 /**
- * Resolve a typed preset name against [{id, name, version?}, …].
+ * Resolve a typed name against [{id, name}, …], case-insensitively.
  *
- * The query is `<name>` or `<name> <version>`. Case-insensitive exact match
- * wins; otherwise a unique case-insensitive prefix match wins. With no version
- * given, the newest edition of the matched name wins. Anything else resolves
- * to an error carrying the labels the caller should offer.
+ * A whole name wins. Otherwise the name without its version, then the start
+ * of a name, picks the newest edition among the presets it reaches, as long as
+ * they all share one name: "nanobear" is the newest NanoBear, never NanoBear
+ * Author. Anything else resolves to an error carrying the names the caller
+ * should offer.
  */
 export function matchPresetByName(presets, query) {
     const list = Array.isArray(presets) ? presets.filter(p => typeof p?.name === 'string') : [];
-    const raw = String(query ?? '').trim();
-    if (!raw) return { error: 'missing', candidates: labelPresets(list) };
+    const typed = String(query ?? '').trim().toLowerCase();
+    if (!typed) return { error: 'missing', candidates: names(list) };
 
-    const words = raw.split(/\s+/);
-    const tail = words.length > 1 && VERSION_RE.test(words[words.length - 1])
-        ? { name: words.slice(0, -1).join(' '), version: words[words.length - 1] }
-        : null;
-
-    // Read a trailing number as a version first, then fall back to the whole
-    // string as a name — so a preset actually called "NanoBear 2.1" is still
-    // reachable by typing exactly that.
-    const versioned = tail ? resolve(list, tail.name, tail.version) : null;
-    const whole = versioned?.preset ? null : resolve(list, raw, null);
-    const hit = versioned?.preset ? versioned : (whole?.preset ? whole : null);
-    if (hit) {
-        // The label the caller should name it by, qualified the same way the
-        // slash-command menu qualifies it.
-        return { preset: hit.preset, label: labelPresets(list)[list.indexOf(hit.preset)] };
-    }
-    // The versioned read found the name and missed only the version, which
-    // says more than "no preset called 'NanoBear 2.9'".
-    return versioned || whole;
+    const whole = list.find(p => p.name.toLowerCase() === typed);
+    if (whole) return { preset: whole };
+    let pool = list.filter(p => title(p) === typed);
+    if (!pool.length) pool = list.filter(p => p.name.toLowerCase().startsWith(typed));
+    if (!pool.length) return { error: 'unknown', candidates: names(list) };
+    if (new Set(pool.map(title)).size > 1) return { error: 'ambiguous', candidates: names(pool) };
+    return { preset: newestPreset(pool) };
 }

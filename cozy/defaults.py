@@ -118,31 +118,29 @@ def seed_default_characters():
         )
 
 
-# Titles like "NanoBear": the standard house prompt. Anything with an "Author"
-# second word ("NanoBear Author") is a variant and never the default, however
-# it sorts or whatever version it carries.
+# Names like "NanoBear v3.0": the standard house prompt. Anything with an
+# "Author" second word ("NanoBear Author v3.0") is a variant and never the
+# default, however it sorts or whatever version it carries.
 STANDARD_NANOBEAR_RE = re.compile(r'^NanoBear(?!\s+Author\b)')
 
 
-# A version is a plain number, optionally with one decimal part: "2", "2.1".
-# Shared with the routes, which reject anything else, and mirrored in
-# static/js/system-prompts.js. Never holds the "v" — the picker's badge adds it.
-VERSION_RE = re.compile(r'^\d+(?:\.\d+)?$')
+# "NanoBear v3.0" is NanoBear at version 3.0: a name may end in " v" and a
+# number with at most one decimal part. Mirrored in static/js/preset-match.js,
+# which reads the picker's pill and /prompt's newest edition off it the same way.
+VERSIONED_NAME_RE = re.compile(r'^(.+?) v(\d+(?:\.\d+)?)$')
 
 
-def version_key(version):
-    """Order two preset versions: "2.10" is above "2.2", blank below both.
+def version_key(name):
+    """Order two preset names by their version: "v2.10" above "v2.2", none below both.
 
-    Versions are numbers with at most one decimal part, so the two halves
-    compare as integers rather than as text — which is what retires the old
-    rule's caveat that "v10.0" sorted below "v2.1". Anything unparseable sorts
-    lowest instead of raising: the bundle is a nicety and must not stop startup.
+    The two halves compare as integers rather than as text, which is what keeps
+    "NanoBear v10.0" from sorting below "NanoBear v2.1".
     """
-    major, _, minor = version.partition('.')
-    try:
-        return (int(major), int(minor or 0))
-    except ValueError:
+    match = VERSIONED_NAME_RE.match(name)
+    if not match:
         return (-1, 0)
+    major, _, minor = match.group(2).partition('.')
+    return (int(major), int(minor or 0))
 
 
 def seed_default_prompts():
@@ -155,87 +153,62 @@ def seed_default_prompts():
     trade for the folder being the whole interface: drop a JSON file in and it
     appears on the next start, on new and existing installs alike.
 
-    A title is the *filename* minus .json, and a preset is identified by that
-    title **together with its version** — the same pair the routes reject a
-    duplicate on. So a revision ships by bumping `version` inside the existing
-    file: an install holding "NanoBear" 2.1 gains "NanoBear" 2.2 beside it and
-    the older row is left exactly as it is. Editing a file without bumping its
-    version changes nothing on an install that already has that pair.
+    A preset's name is its *filename* minus .json, version included, as in
+    "NanoBear v3.0.json". So a revision ships as a new file, "NanoBear
+    v3.1.json", with the old one deleted: an install holding NanoBear v3.0
+    gains v3.1 beside it and the older row is left exactly as it is.
 
-    A title *and* version already present is skipped, never overwritten, so
-    edits to a bundled preset survive a restart. Renaming one does not — the
-    original pair is missing again, and the bundled copy comes back beside it.
+    A name already present is skipped, never overwritten, so edits to a
+    bundled preset survive a restart, and editing a file without renaming it
+    reaches nobody who already has it. Renaming a bundled preset in Cozy does
+    not stick: the original name is missing again, and it comes back beside it.
 
     On a fresh install the *standard NanoBear* carrying the greatest version
     also becomes the active prompt, which is how a new house version takes over
-    without a constant to maintain: bumping NanoBear.json to 2.2 is the whole
-    change. An "Author" variant never wins, whatever version it carries, and
-    with no standard title in the bundle the default falls back to the last
-    preset seeded.
+    without a constant to maintain. An "Author" variant never wins, whatever
+    version it carries, and with no standard name in the bundle the default
+    falls back to the last preset seeded.
     """
     if not os.path.isdir(shared.BUNDLED_PROMPTS_DIR):
         return
 
     with get_db() as conn:
-        existing = {
-            (r['name'], r['version']) for r in
-            conn.execute('SELECT name, version FROM system_prompts').fetchall()
-        }
+        existing = {r['name'] for r in conn.execute('SELECT name FROM system_prompts').fetchall()}
         # No prompts of the user's own means a fresh install, where the bundle
         # also decides which preset starts out active.
         fresh_install = not existing
         last_id = None
-        best_nanobear = None  # (version_key, id) of the greatest standard title
+        best_nanobear = None  # (version_key, id) of the greatest standard name
 
         for filename in sorted(os.listdir(shared.BUNDLED_PROMPTS_DIR)):
             if not filename.lower().endswith('.json') or filename.startswith('.'):
                 continue
-            title = filename[:-len('.json')]
+            name = filename[:-len('.json')]
+            if name in existing:
+                continue
             source = os.path.join(shared.BUNDLED_PROMPTS_DIR, filename)
             try:
                 with open(source, encoding='utf-8') as handle:
                     preset = json.load(handle)
                 content = preset['content']
                 post_history = preset.get('post_history_content', '')
-                description = preset.get('description', '')
-                if not isinstance(description, str):
-                    description = ''
-                version = preset.get('version', '')
-                # Anything the routes would reject is dropped rather than
-                # stored: a bundled file is not validated input, and a bad
-                # version would reach the picker's badge and the export
-                # filename. Seeding blank is the same as shipping none.
-                if not isinstance(version, str) or not VERSION_RE.match(version):
-                    if version:
-                        log.warning(
-                            'Ignoring malformed version %r in bundled prompt %s',
-                            version, filename,
-                        )
-                    version = ''
             except (OSError, ValueError, KeyError, TypeError):
                 # A bundled preset is a nicety, not a reason to refuse to start.
                 # Log it and move on; the next start retries the file.
                 log.exception('Could not seed bundled prompt %s', filename)
                 continue
 
-            # Checked only once the version is in hand, since it is half the
-            # identity: the same title at a new version is a preset this
-            # install has not seen.
-            if (title, version) in existing:
-                continue
-
             cursor = conn.execute(
-                'INSERT INTO system_prompts (name, version, description, content, post_history_content) '
-                'VALUES (?, ?, ?, ?, ?)',
-                (title, version, description, content, post_history),
+                'INSERT INTO system_prompts (name, content, post_history_content) VALUES (?, ?, ?)',
+                (name, content, post_history),
             )
-            existing.add((title, version))
-            log.info('Added the bundled prompt %s %s', title, version)
+            existing.add(name)
+            log.info('Added the bundled prompt %s', name)
             last_id = cursor.lastrowid
-            # The greatest version wins, not the last file read — filenames no
-            # longer carry the version, so their order says nothing about it.
-            key = version_key(version)
-            if STANDARD_NANOBEAR_RE.match(title) and (
+            # The greatest version wins, not the last file read: "v10.0" sorts
+            # below "v2.1" as a filename.
+            key = version_key(name)
+            if STANDARD_NANOBEAR_RE.match(name) and (
                 best_nanobear is None or key > best_nanobear[0]
             ):
                 best_nanobear = (key, cursor.lastrowid)

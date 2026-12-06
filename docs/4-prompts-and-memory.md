@@ -71,9 +71,20 @@ see its name.
 | **Delete** | Bin | Deletes the selected preset. |
 | **Import/export** | Two arrows | Loads a preset from a file, or saves the selected one to a file. |
 
-The pill next to a preset's name, such as **v3.0**, is its version. An update
-to Cozy can add a newer version of a bundled preset. The older version stays,
-so both are in the list.
+Cozy comes with two presets:
+
+- **NanoBear** is the default. It is ordinary roleplay: you play your persona
+  and the AI plays everyone else.
+- **NanoBear Author** is for reading a story you are not in. You give
+  directions and the AI writes the story.
+
+A name that ends in a space, a `v` and a number, such as `NanoBear v3.0`, gives
+the preset a version. The picker shows the number as a pill, **v3.0**, after
+the rest of the name. The number is a whole number or has one decimal part:
+`v2`, `v2.1` and `v2.10` are versions, and `v2.1.3` is part of the name. Two
+presets cannot have the same name, so two versions of one preset sit side by
+side in the list. An update to Cozy can add a newer version of a bundled
+preset, and the older version stays.
 
 Do not rename or delete **NanoBear** or **NanoBear Author**. Cozy puts the
 bundled presets back each time it starts. To make your own version, click

@@ -42,9 +42,22 @@ def _drop_summary_bonds(conn):
                      (json.dumps({'lines': story}, ensure_ascii=False), row['id']))
 
 
+def _version_into_prompt_name(conn):
+    """Make a prompt's version part of its name, "NanoBear" at 3.0 becoming
+    "NanoBear v3.0", and drop the version and description columns: the name is
+    all a prompt carries besides its two boxes now."""
+    columns = {row[1] for row in conn.execute('PRAGMA table_info(system_prompts)')}
+    if 'version' not in columns:
+        return  # Created without them, as every new database is.
+    conn.execute("UPDATE system_prompts SET name = name || ' v' || version WHERE version != ''")
+    conn.execute('ALTER TABLE system_prompts DROP COLUMN version')
+    conn.execute('ALTER TABLE system_prompts DROP COLUMN description')
+
+
 # (version, name, function taking the connection), numbered from the baseline up.
 MIGRATIONS = (
     (22, 'drop_summary_bonds', _drop_summary_bonds),
+    (23, 'version_into_prompt_name', _version_into_prompt_name),
 )
 
 
@@ -223,8 +236,6 @@ def init_db():
             CREATE TABLE IF NOT EXISTS system_prompts (
                 id         INTEGER PRIMARY KEY AUTOINCREMENT,
                 name       TEXT NOT NULL,
-                version    TEXT NOT NULL DEFAULT '',
-                description TEXT NOT NULL DEFAULT '',
                 content    TEXT NOT NULL DEFAULT '',
                 post_history_content TEXT NOT NULL DEFAULT '',
                 created_at DATETIME DEFAULT CURRENT_TIMESTAMP,

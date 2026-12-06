@@ -122,8 +122,6 @@ export function initElements() {
         modelPickerMenu:   document.getElementById('model-picker-menu'),
         testApi:           document.getElementById('settings-test-api'),
         syspromptSelect:   document.getElementById('settings-sysprompt-select'),
-        syspromptDescription: document.getElementById('settings-sysprompt-description'),
-        syspromptVersion:  document.getElementById('settings-sysprompt-version'),
         syspromptContent:  document.getElementById('settings-sysprompt-content'),
         syspromptNew:      document.getElementById('settings-sysprompt-new'),
         syspromptRename:   document.getElementById('settings-sysprompt-rename'),

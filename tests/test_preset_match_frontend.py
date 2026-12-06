@@ -62,64 +62,51 @@ def test_preset_match_picks_the_newest_edition_by_default():
         // Deliberately not in the order /api/system-prompts returns: the pick
         // must come from the version, not from the position in the list.
         const presets = [
-            { id: 1, name: 'NanoBear', version: '2.1' },
-            { id: 2, name: 'NanoBear', version: '2.10' },
-            { id: 3, name: 'NanoBear', version: '2.2' },
+            { id: 1, name: 'NanoBear v2.1' },
+            { id: 2, name: 'NanoBear v2.10' },
+            { id: 3, name: 'NanoBear v2.2' },
+            { id: 4, name: 'NanoBear Author v9.0' },
         ];
-        // No version given: the newest wins, and "2.10" beats "2.2" numerically.
+        // The name without its version: the newest wins, "v2.10" over "v2.2",
+        // and never the Author variant.
         assert.equal(matchPresetByName(presets, 'NanoBear').preset.id, 2);
-        assert.equal(matchPresetByName(presets, 'NanoBear').label, 'NanoBear 2.10');
         // Several editions of one name are not an ambiguous prefix.
-        assert.equal(matchPresetByName(presets, 'nano').preset.id, 2);
+        assert.equal(matchPresetByName(presets, 'nanobear v').preset.id, 2);
+        // Two names under one prefix are.
+        assert.equal(matchPresetByName(presets, 'nano').error, 'ambiguous');
     """)
 
 
-def test_preset_match_accepts_an_explicit_version():
+def test_preset_match_takes_a_whole_name_with_its_version():
     run_node_module(r"""
         import assert from 'node:assert/strict';
         import { matchPresetByName } from './static/js/preset-match.js';
 
         const presets = [
-            { id: 1, name: 'NanoBear', version: '2.1' },
-            { id: 2, name: 'NanoBear', version: '2.2' },
-            { id: 3, name: 'NanoBear Author', version: '2.1' },
+            { id: 1, name: 'NanoBear v2.1' },
+            { id: 2, name: 'NanoBear v2.2' },
+            { id: 3, name: 'NanoBear Author v2.1' },
+            { id: 4, name: 'Grimdark 2.0' },
         ];
-        assert.equal(matchPresetByName(presets, 'NanoBear 2.1').preset.id, 1);
-        assert.equal(matchPresetByName(presets, 'nanobear author 2.1').preset.id, 3);
-
-        // A version that is not installed offers that name's editions, not
-        // the whole library.
-        const missed = matchPresetByName(presets, 'NanoBear 9.9');
-        assert.equal(missed.preset, undefined);
-        assert.equal(missed.error, 'unknown');
-        assert.deepEqual(missed.candidates, ['NanoBear 2.1', 'NanoBear 2.2']);
+        assert.equal(matchPresetByName(presets, 'NanoBear v2.1').preset.id, 1);
+        assert.equal(matchPresetByName(presets, 'nanobear author v2.1').preset.id, 3);
+        // A number without the "v" is part of the name.
+        assert.equal(matchPresetByName(presets, 'Grimdark 2.0').preset.id, 4);
+        assert.equal(matchPresetByName(presets, 'NanoBear v9.9').error, 'unknown');
     """)
 
 
-def test_preset_match_falls_back_to_a_name_ending_in_a_number():
+def test_split_version_reads_only_a_trailing_v_number():
     run_node_module(r"""
         import assert from 'node:assert/strict';
-        import { matchPresetByName } from './static/js/preset-match.js';
+        import { splitVersion } from './static/js/preset-match.js';
 
-        // Someone's own preset literally called "Grimdark 2.0": reading the
-        // trailing number as a version finds nothing, so the whole string is
-        // retried as a name.
-        const presets = [{ id: 1, name: 'Grimdark 2.0' }, { id: 2, name: 'Cozy' }];
-        assert.equal(matchPresetByName(presets, 'Grimdark 2.0').preset.id, 1);
-    """)
-
-
-def test_preset_labels_qualify_only_repeated_names():
-    run_node_module(r"""
-        import assert from 'node:assert/strict';
-        import { labelPresets } from './static/js/preset-match.js';
-
-        assert.deepEqual(labelPresets([
-            { id: 1, name: 'NanoBear', version: '2.1' },
-            { id: 2, name: 'NanoBear', version: '2.2' },
-            { id: 3, name: 'NanoBear Author', version: '2.1' },
-            { id: 4, name: 'Mine' },
-        ]), ['NanoBear 2.1', 'NanoBear 2.2', 'NanoBear Author', 'Mine']);
+        assert.deepEqual(splitVersion('NanoBear v3.0'), ['NanoBear', '3.0']);
+        assert.deepEqual(splitVersion('My long preset name v12'), ['My long preset name', '12']);
+        assert.deepEqual(splitVersion('NanoBear'), ['NanoBear', '']);
+        assert.deepEqual(splitVersion('Grimdark 2.0'), ['Grimdark 2.0', '']);
+        assert.deepEqual(splitVersion('Bear v2.1.3'), ['Bear v2.1.3', '']);
+        assert.deepEqual(splitVersion('v3'), ['v3', '']);
     """)
 
 
@@ -128,11 +115,10 @@ def test_api_presets_without_versions_keep_their_listed_order():
         import assert from 'node:assert/strict';
         import { matchPresetByName } from './static/js/preset-match.js';
 
-        // API presets carry no version at all, so a tie must resolve to the
-        // first entry exactly as it did before versions existed.
+        // API presets carry no version, so a tie must resolve to the first entry.
         const presets = [{ id: 1, name: 'Local' }, { id: 2, name: 'Local' }];
         assert.equal(matchPresetByName(presets, 'Local').preset.id, 1);
-        assert.deepEqual(matchPresetByName(presets, 'Local').label, 'Local');
+        assert.equal(matchPresetByName(presets, 'Loc').preset.id, 1);
     """)
 
 
@@ -144,8 +130,8 @@ def test_newest_preset_is_exported_for_the_default_prompt_pick():
         // system-prompts.js picks the fallback default with this, mirroring
         // what seed_default_prompts() activates on a fresh install.
         assert.equal(newestPreset([
-            { id: 1, name: 'NanoBear', version: '2.2' },
-            { id: 2, name: 'NanoBear', version: '2.10' },
+            { id: 1, name: 'NanoBear v2.2' },
+            { id: 2, name: 'NanoBear v2.10' },
         ]).id, 2);
         // No versions anywhere: the first entry stands.
         assert.equal(newestPreset([{ id: 5, name: 'A' }, { id: 6, name: 'B' }]).id, 5);

@@ -14,7 +14,7 @@ from datetime import datetime, timezone
 from flask import Blueprint, request, jsonify, Response
 
 from cozy import shared
-from cozy.defaults import VERSION_RE, plain_prompt, seed_default_prompts, version_key
+from cozy.defaults import VERSIONED_NAME_RE, plain_prompt, seed_default_prompts, version_key
 from cozy.schema import BASELINE_VERSION, before_update_path, database_version, init_db
 from cozy.shared import get_db, json_body, json_download, not_found, safe_download_name, text_field
 
@@ -164,15 +164,6 @@ def upsert_setting(conn, key, value):
     )
 
 
-def _invalid_version(version):
-    """The 400 response for a malformed version, or None when it is fine."""
-    if version == '' or VERSION_RE.match(version):
-        return None
-    return jsonify({
-        'error': '"version" must be a number like "2" or "2.1", with no "v"'
-    }), 400
-
-
 @settings_bp.route('/api/settings', methods=['GET'])
 def read_settings():
     s = get_settings()
@@ -211,13 +202,12 @@ def write_settings():
 def _prompt_order(prompt):
     """Group a prompt's editions together, newest first.
 
-    Sorted here rather than in SQL because `version` is TEXT, where "2.10"
-    would rank below "2.2". `created_at` breaks a tie between two rows sharing
-    a name and a version, which only an old database can hold — the routes
-    reject that pair now.
+    Sorted here rather than in SQL, where "NanoBear v2.10" would rank below
+    "NanoBear v2.2".
     """
-    major, minor = version_key(prompt['version'])
-    return (prompt['name'].lower(), -major, -minor, prompt['created_at'] or '')
+    match = VERSIONED_NAME_RE.match(prompt['name'])
+    major, minor = version_key(prompt['name'])
+    return ((match.group(1) if match else prompt['name']).lower(), -major, -minor)
 
 
 @settings_bp.route('/api/system-prompts', methods=['GET'])
@@ -230,8 +220,6 @@ def list_system_prompts():
 # What a prompt holds besides its name, and what each is when a new prompt
 # leaves it out.
 NEW_PROMPT_TEXT = {
-    'version': '',
-    'description': '',
     'content': '',
     'post_history_content': '',
 }
@@ -243,24 +231,21 @@ def _prompt_text(data, fallback):
     A field ``data`` leaves out takes its value from ``fallback``: the defaults
     for a new prompt, the stored row for an edit. Returns ``(fields, invalid)``,
     where ``invalid`` is None, or the 400 response for a field that is not a
-    string or a version that is not a number.
+    string.
     """
     fields = {}
     for key in NEW_PROMPT_TEXT:
         fields[key] = data.get(key, fallback[key])
         if not isinstance(fields[key], str):
             return None, (jsonify({'error': f'"{key}" must be a string'}), 400)
-    fields['version'] = fields['version'].strip()
-    return fields, _invalid_version(fields['version'])
+    return fields, None
 
 
 def _insert_prompt(conn, name, fields):
     """Store a new prompt and return its row as a dict."""
     cur = conn.execute(
-        'INSERT INTO system_prompts (name, version, description, content, post_history_content) '
-        'VALUES (?, ?, ?, ?, ?)',
-        (name, fields['version'], fields['description'], fields['content'],
-         fields['post_history_content'])
+        'INSERT INTO system_prompts (name, content, post_history_content) VALUES (?, ?, ?)',
+        (name, fields['content'], fields['post_history_content'])
     )
     return dict(conn.execute(
         'SELECT * FROM system_prompts WHERE id = ?', (cur.lastrowid,)
@@ -278,9 +263,7 @@ def create_system_prompt():
         return invalid
     fields['content'] = fields['content'].strip()
     with get_db() as conn:
-        if conn.execute(
-            'SELECT 1 FROM system_prompts WHERE name = ? AND version = ?', (name, fields['version'])
-        ).fetchone():
+        if conn.execute('SELECT 1 FROM system_prompts WHERE name = ?', (name,)).fetchone():
             return jsonify({'error': f'A prompt named "{name}" already exists'}), 409
         return jsonify(_insert_prompt(conn, name, fields)), 201
 
@@ -296,20 +279,14 @@ def update_system_prompt(prompt_id):
         fields, invalid = _prompt_text(data, row)
         if invalid:
             return invalid
-        version = fields['version']
-        # Name and version identify a prompt together, so a rename only clashes
-        # with a row that matches both — the same prompt at another version is
-        # meant to sit beside this one.
-        if (name, version) != (row['name'], row['version']) and conn.execute(
-            'SELECT 1 FROM system_prompts WHERE name = ? AND version = ? AND id != ?',
-            (name, version, prompt_id)
+        if conn.execute(
+            'SELECT 1 FROM system_prompts WHERE name = ? AND id != ?', (name, prompt_id)
         ).fetchone():
             return jsonify({'error': f'A prompt named "{name}" already exists'}), 409
         conn.execute(
-            'UPDATE system_prompts SET name = ?, version = ?, description = ?, content = ?, '
-            'post_history_content = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?',
-            (name, version, fields['description'], fields['content'],
-             fields['post_history_content'], prompt_id)
+            'UPDATE system_prompts SET name = ?, content = ?, post_history_content = ?, '
+            'updated_at = CURRENT_TIMESTAMP WHERE id = ?',
+            (name, fields['content'], fields['post_history_content'], prompt_id)
         )
         updated = conn.execute('SELECT * FROM system_prompts WHERE id = ?', (prompt_id,)).fetchone()
         return jsonify(dict(updated))
@@ -333,15 +310,13 @@ def import_system_prompt():
     """Create a paired prompt from an uploaded JSON file.
 
     Expects multipart upload with a ``file`` field whose contents parse as
-    ``{"name": str, "version": str, "description": str, "content": str,
-    "post_history_content": str}``. ``version`` and ``description`` are
-    optional; a version must read as a number ("2", "2.1"). A file exported
-    before the fixed layout holds two templates, and comes in as their plain
-    text (plain_prompt() in cozy/defaults.py).
+    ``{"name": str, "content": str, "post_history_content": str}``. A file
+    exported before the fixed layout holds two templates, and comes in as their
+    plain text (plain_prompt() in cozy/defaults.py).
 
-    Name and version identify a prompt together: importing a newer edition of
-    one already installed keeps its own name and sits beside it, while the
-    same name at the same version is a duplicate and is refused with 409.
+    The name carries the version ("NanoBear v3.1"), so a newer edition of one
+    already installed sits beside it, while a name already taken is refused
+    with 409.
     """
     if not request.files or 'file' not in request.files:
         return jsonify({'error': 'No file uploaded'}), 400
@@ -360,43 +335,37 @@ def import_system_prompt():
         fields['content'], fields['post_history_content'])[:2]
 
     with get_db() as conn:
-        if conn.execute(
-            'SELECT 1 FROM system_prompts WHERE name = ? AND version = ?', (name, fields['version'])
-        ).fetchone():
-            return jsonify({
-                'error': f'A prompt named "{name}" at that version already exists'
-            }), 409
+        if conn.execute('SELECT 1 FROM system_prompts WHERE name = ?', (name,)).fetchone():
+            return jsonify({'error': f'A prompt named "{name}" already exists'}), 409
         prompt = _insert_prompt(conn, name, fields)
-        log.info('Imported the prompt %s %s', name, fields['version'])
+        log.info('Imported the prompt %s', name)
         return jsonify(prompt), 201
 
 
 @settings_bp.route('/api/system-prompts/<int:prompt_id>/export', methods=['GET'])
 def export_system_prompt(prompt_id):
-    """Download a paired prompt as a {name, version, description, content, post_history_content} JSON file."""
+    """Download a paired prompt as a {name, content, post_history_content} JSON file."""
     with get_db() as conn:
         row = conn.execute(
-            'SELECT name, version, description, content, post_history_content '
-            'FROM system_prompts WHERE id = ?', (prompt_id,)
+            'SELECT name, content, post_history_content FROM system_prompts WHERE id = ?',
+            (prompt_id,)
         ).fetchone()
         if not row:
             return not_found('System prompt')
 
     body = {
         'name': row['name'],
-        'version': row['version'],
-        'description': row['description'],
         'content': row['content'],
         'post_history_content': row['post_history_content'],
     }
-    # Two editions of one prompt would otherwise land in a downloads folder
-    # under the same filename, where the second silently becomes "… (1)".
-    # Appended after sanitizing, because safe_download_name() drops the dot —
-    # a version is digits and at most one dot, so it carries nothing the
-    # quoted Content-Disposition header needs protecting from.
-    stem = safe_download_name(row['name'], 'prompt')
-    if VERSION_RE.match(row['version'] or ''):
-        stem = f"{stem} {row['version']}"
+    # The version is put back after sanitizing, because safe_download_name()
+    # drops its dot and two editions would share "NanoBear v30.json". A version
+    # is digits and at most one dot, so it carries nothing the quoted
+    # Content-Disposition header needs protecting from.
+    match = VERSIONED_NAME_RE.match(row['name'])
+    stem = safe_download_name(match.group(1) if match else row['name'], 'prompt')
+    if match:
+        stem = f'{stem} v{match.group(2)}'
     return json_download(body, f'{stem}.json')
 
 
