@@ -317,7 +317,7 @@ after it. Cozy owns the layout around them, so neither holds tags or
 placeholders for the card, the persona or the memory. Bundled prompts are
 restored from `cozy/bundled/prompts/` on every start, so a deleted one comes back,
 and the filename is the name. A name that ends in ` v` and a number, such as
-`NanoBear v3.0`, carries its version; there is no other version field.
+`NanoBear v4.0`, carries its version; there is no other version field.
 
 | Column | Type | Default | Notes |
 |---|---|---|---|
@@ -502,18 +502,18 @@ The directory, not the database, is the source of truth for which presets exist.
 - A file that fails to parse is logged and skipped; the next start retries it.
 
 A bundled file holds only `content` and `post_history_content`. The preset's
-name is the **filename** minus `.json`, version included: `NanoBear v3.0.json`
-seeds as `NanoBear v3.0`.
+name is the **filename** minus `.json`, version included: `NanoBear v4.0.json`
+seeds as `NanoBear v4.0`.
 
 So a revision ships as a **new file named for the new version**, with the old
-file deleted: an install holding `NanoBear v3.0` gains `NanoBear v3.1` beside
+file deleted: an install holding `NanoBear v4.0` gains `NanoBear v4.1` beside
 it, and the older row is left untouched. Editing a file without renaming it
 changes nothing on an install that already has that name.
 
 On a fresh install the bundle also picks the starting selection: seeding sets
 `active_system_prompt` to the **standard NanoBear carrying the greatest
 version** in its name, which is how a newer house version takes over:
-shipping `NanoBear v3.1.json` is the whole change. "Standard" is
+shipping `NanoBear v4.1.json` is the whole change. "Standard" is
 `STANDARD_NANOBEAR_RE` in `cozy/defaults.py`: `NanoBear` with nothing after it
 but a version, so a variant with another word, such as `NanoBear Story`, never
 claims the default whatever version it carries. With no standard name in the bundle at all the

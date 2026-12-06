@@ -45,7 +45,7 @@ the **System** / **Post-History** switch beside its title picks which one you se
 | **System** | First, before everything else. | How the AI should tell the story. |
 | **Post-History** | Last, after the chat, just before each reply. | A short reminder. It is the last thing the AI reads before it writes. |
 
-Cozy comes with two ready-made presets, **NanoBear** and **NanoBear Author**.
+Cozy comes with two ready-made presets, **NanoBear** and **NanoBear Story**.
 A fresh install uses **NanoBear**.
 
 ### See what will be sent
@@ -74,19 +74,22 @@ see its name.
 Cozy comes with two presets:
 
 - **NanoBear** is the default. It is ordinary roleplay: you play your persona
-  and the AI plays everyone else.
-- **NanoBear Author** is for reading a story you are not in. You give
-  directions and the AI writes the story.
+  and the AI plays the character and everyone else, in replies of about 150 to
+  250 words.
+- **NanoBear Story** is for reading a story you are not in. The AI treats your
+  message as stage directions and writes the story.
 
-A name that ends in a space, a `v` and a number, such as `NanoBear v3.0`, gives
-the preset a version. The picker shows the number as a pill, **v3.0**, after
+Both have an empty Post-History text.
+
+A name that ends in a space, a `v` and a number, such as `NanoBear v4.0`, gives
+the preset a version. The picker shows the number as a pill, **v4.0**, after
 the rest of the name. The number is a whole number or has one decimal part:
 `v2`, `v2.1` and `v2.10` are versions, and `v2.1.3` is part of the name. Two
 presets cannot have the same name, so two versions of one preset sit side by
 side in the list. An update to Cozy can add a newer version of a bundled
 preset, and the older version stays.
 
-Do not rename or delete **NanoBear** or **NanoBear Author**. Cozy puts the
+Do not rename or delete **NanoBear** or **NanoBear Story**. Cozy puts the
 bundled presets back each time it starts. To make your own version, click
 **New** and edit the copy.
 

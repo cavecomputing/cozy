@@ -37,8 +37,8 @@ BUILTIN_THEMES_DIR = os.path.join(BASE_DIR, 'static', 'themes')
 BUNDLED_CHARACTERS_DIR = os.path.join(BASE_DIR, 'cozy', 'bundled', 'characters')
 # Prompt presets shipped with Cozy as {content, post_history_content} JSON. The
 # *filename* minus .json is the name each one is seeded under, version included,
-# so shipping a revision means a new file: "NanoBear v3.1.json" seeds beside
-# "NanoBear v3.0" and neither disturbs the other. Anything missing from
+# so shipping a revision means a new file: "NanoBear v4.1.json" seeds beside
+# "NanoBear v4.0" and neither disturbs the other. Anything missing from
 # system_prompts is restored from here on every start, so this directory — not
 # the database — is the source of truth for which presets exist; see
 # seed_default_prompts().

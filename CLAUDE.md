@@ -172,15 +172,15 @@ prompts are not.
 - Prompts are the exception to every line above: no flag, and **restored on every start**. Anything
   in [cozy/bundled/prompts/](cozy/bundled/prompts/) missing from `system_prompts` is reinserted, so the
   directory is the source of truth and a deleted preset comes back — removing one means deleting
-  its file. A preset's name is the **filename**, version included: `NanoBear v3.0.json` holds only
-  `content` and `post_history_content` and seeds as `NanoBear v3.0`. There is no version or
+  its file. A preset's name is the **filename**, version included: `NanoBear v4.0.json` holds only
+  `content` and `post_history_content` and seeds as `NanoBear v4.0`. There is no version or
   description field. A trailing ` v<number>` (at most one decimal part) is the version, read off
   the name by `VERSIONED_NAME_RE` in [cozy/defaults.py](cozy/defaults.py), mirrored by
   `splitVersion()` in [preset-match.js](static/js/preset-match.js): the picker shows it as a pill,
   the list sorts by it, `/prompt` picks the newest edition by it, and `version_key()` compares it
   numerically so `v2.10` outranks `v2.2`. A name is unique on its own, so shipping a revision means **a new
-  file named for the new version** (delete the old one): an install holding `NanoBear v3.0` gains
-  `NanoBear v3.1` beside it. An existing name is skipped, never overwritten, so user edits survive
+  file named for the new version** (delete the old one): an install holding `NanoBear v4.0` gains
+  `NanoBear v4.1` beside it. An existing name is skipped, never overwritten, so user edits survive
   — and editing a file without renaming it reaches nobody who already has it. A fresh install
   activates the **standard NanoBear carrying the greatest version** (`STANDARD_NANOBEAR_RE` in
   [cozy/defaults.py](cozy/defaults.py), mirrored in [system-prompts.js](static/js/system-prompts.js)).

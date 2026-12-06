@@ -135,7 +135,6 @@ class TestSystemPrompts:
         house = next(p for p in prompts if defaults.STANDARD_NANOBEAR_RE.match(p['name']))
         # Two boxes of plain text: Cozy places the card and the memory itself.
         assert house['content'].strip()
-        assert house['post_history_content'].strip()
         assert '{{description}}' not in house['content']
         assert '<system_instructions' not in house['content']
 

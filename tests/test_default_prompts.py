@@ -66,7 +66,6 @@ class TestBundledPresets:
             preset = _read_preset(filename)
             assert set(preset) == {'content', 'post_history_content'}, filename
             assert preset['content'].strip(), filename
-            assert preset['post_history_content'].strip(), filename
             # Plain text: Cozy adds the tags and places the card itself.
             text = (preset['content'], preset['post_history_content'])
             assert defaults.plain_prompt(*text) == (*text, True), filename

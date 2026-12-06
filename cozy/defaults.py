@@ -154,9 +154,9 @@ def seed_default_prompts():
     appears on the next start, on new and existing installs alike.
 
     A preset's name is its *filename* minus .json, version included, as in
-    "NanoBear v3.0.json". So a revision ships as a new file, "NanoBear
-    v3.1.json", with the old one deleted: an install holding NanoBear v3.0
-    gains v3.1 beside it and the older row is left exactly as it is.
+    "NanoBear v4.0.json". So a revision ships as a new file, "NanoBear
+    v4.1.json", with the old one deleted: an install holding NanoBear v4.0
+    gains v4.1 beside it and the older row is left exactly as it is.
 
     A name already present is skipped, never overwritten, so edits to a
     bundled preset survive a restart, and editing a file without renaming it
