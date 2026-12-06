@@ -4717,17 +4717,6 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     color: var(--fg-heading);
 }
 
-.settings-page-header p {
-    margin: var(--space-2) 0 0;
-    font-size: var(--text-xl);
-    line-height: 1.65;
-    color: var(--fg-quiet);
-    /* Measured in ch so the line length tracks the reader's font size rather
-       than a fixed rem width. Replaces the rem caps that used to bound the
-       header box and the card column instead of the text inside them. */
-    max-width: 65ch;
-}
-
 .settings-section-stack,
 .settings-section-body {
     display: flex;

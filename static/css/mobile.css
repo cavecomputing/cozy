@@ -1069,11 +1069,10 @@ body:not(.mobile-drawer-open) #main-content > header {
    descriptions go, as every hint on the phone does. */
 .settings-page-header { position: static; display: block; padding: 0 var(--space-5); }
 
-:is(.settings-page-header h3, .settings-page-header p, .settings-page-header [data-help]) { display: none; }
+:is(.settings-page-header h3, .settings-page-header [data-help]) { display: none; }
 
 /* What says how the page stands stays: the endpoint's detected format, a
    card's prompt, why the samplers are dimmed. */
-.settings-row-hint:not([id="api-endpoint-hint"]),
 .settings-hint:not([id="prompt-card-none"]),
 .settings-card-desc,
 .lorebook-empty-panel span {
@@ -1238,12 +1237,10 @@ body:not(.mobile-drawer-open) #main-content > header {
 .settings-pane .settings-row .form-input[type="number"] { text-align: right; }
 
 /* A cell whose value cannot be saved or sent shows it on its leading edge, in
-   the danger colour, with the hint that says what it takes if it has one. */
+   the danger colour. */
 .settings-row:has(:is(.form-input, .form-textarea)[aria-invalid="true"]) {
     box-shadow: inset 3px 0 0 var(--status-danger);
 }
-
-.settings-row:has([aria-invalid="true"]) .settings-row-hint { display: block; }
 
 /* A picker or a number is at the end of its label's line at every phone
    width, a phone on its side included, which is wider than the card width
