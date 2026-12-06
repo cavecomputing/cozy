@@ -174,7 +174,7 @@ prompts are not.
   directory is the source of truth and a deleted preset comes back — removing one means deleting
   its file. A preset's name is the **filename**, version included: `NanoBear v4.0.json` holds only
   `content` and `post_history_content` and seeds as `NanoBear v4.0`. There is no version or
-  description field. A trailing ` v<number>` (at most one decimal part) is the version, read off
+  description field. A trailing ` v<major>.<minor>` (digits only) is the version, read off
   the name by `VERSIONED_NAME_RE` in [cozy/defaults.py](cozy/defaults.py), mirrored by
   `splitVersion()` in [preset-match.js](static/js/preset-match.js): the picker shows it as a pill,
   the list sorts by it, `/prompt` picks the newest edition by it, and `version_key()` compares it

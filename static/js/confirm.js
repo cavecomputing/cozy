@@ -5,6 +5,8 @@
 // Both share one overlay. They differ only in whether the text field shows
 // and what the promise resolves to, so `isPrompt` is the whole distinction.
 // ═══════════════════════════════════════════════════════════════════════════
+import { VERSION_RE } from './preset-match.js';
+
 let overlay = null;
 let resolveFn = null;
 let returnFocus = null;
@@ -19,8 +21,13 @@ function build() {
              aria-labelledby="confirm-title" aria-describedby="confirm-message">
             <h3 class="confirm-title" id="confirm-title"></h3>
             <p class="confirm-message" id="confirm-message"></p>
-            <input type="text" class="form-input confirm-input" id="confirm-input"
-                   autocomplete="off" spellcheck="false" hidden>
+            <div class="confirm-fields">
+                <input type="text" class="form-input confirm-input" id="confirm-input"
+                       aria-label="Name" autocomplete="off" spellcheck="false" hidden>
+                <input type="text" class="form-input confirm-version" placeholder="Version"
+                       aria-label="Version, like 1.0" title="Version, like 1.0"
+                       inputmode="decimal" autocomplete="off" spellcheck="false" hidden>
+            </div>
             <div class="confirm-actions">
                 <button type="button" class="btn btn-secondary confirm-cancel"><span>Cancel</span></button>
                 <button type="button" class="btn confirm-accept"><span></span></button>
@@ -38,10 +45,19 @@ function build() {
     overlay.querySelector('.confirm-accept').addEventListener('click', () => close(true));
     // A nameless preset is never what the caller wants, and a button that
     // accepts a blank field and then silently does nothing is the thing this
-    // dialog replaced.
-    overlay.querySelector('.confirm-input').addEventListener('input', e => {
-        overlay.querySelector('.confirm-accept').disabled = !e.target.value.trim();
+    // dialog replaced. Nor is a version that the name could not carry.
+    overlay.querySelector('.confirm-fields').addEventListener('input', () => {
+        overlay.querySelector('.confirm-accept').disabled = !answerable();
     });
+}
+
+/** Whether the fields hold a name, and a version that is blank or <major>.<minor>. */
+function answerable() {
+    const version = overlay.querySelector('.confirm-version');
+    const typed = version.value.trim();
+    const valid = version.hidden || !typed || VERSION_RE.test(typed);
+    version.setAttribute('aria-invalid', String(!valid));
+    return valid && !!overlay.querySelector('.confirm-input').value.trim();
 }
 
 function onKeydown(e) {
@@ -52,14 +68,14 @@ function onKeydown(e) {
     } else if (e.key === 'Enter' && isPrompt) {
         // Submit from the field, the way the OS box did.
         e.preventDefault();
-        if (overlay.querySelector('.confirm-input').value.trim()) close(true);
+        if (answerable()) close(true);
     } else if (e.key === 'Tab') {
         // Focus trap over whatever the dialog is currently showing — the text
         // field joins the cycle in prompt mode and drops out of it otherwise.
         e.preventDefault();
-        const input = overlay.querySelector('.confirm-input');
+        const fields = [...overlay.querySelectorAll('.confirm-fields > input')];
         const stops = [
-            ...(input.hidden ? [] : [input]),
+            ...fields.filter(field => !field.hidden),
             overlay.querySelector('.confirm-cancel'),
             overlay.querySelector('.confirm-accept'),
         ];
@@ -70,9 +86,12 @@ function onKeydown(e) {
 }
 
 function close(result) {
-    // Read the field before hiding: cancel, Escape and the backdrop all land
-    // here as close(false), which is how they come back as null.
-    const value = overlay.querySelector('.confirm-input').value.trim();
+    // Read the fields before hiding: cancel, Escape and the backdrop all land
+    // here as close(false), which is how they come back as null. A version
+    // goes on the end of the name, which is where a preset keeps it.
+    const name = overlay.querySelector('.confirm-input').value.trim();
+    const version = overlay.querySelector('.confirm-version');
+    const value = !version.hidden && version.value.trim() ? `${name} v${version.value.trim()}` : name;
     const answer = isPrompt ? (result ? value : null) : result;
     isPrompt = false;
     overlay.hidden = true;
@@ -107,6 +126,7 @@ export function confirmDialog({
     // left over from a prompt would show up inside the next delete.
     isPrompt = false;
     overlay.querySelector('.confirm-input').hidden = true;
+    overlay.querySelector('.confirm-version').hidden = true;
 
     overlay.querySelector('.confirm-title').textContent = title || 'Are you sure?';
     const msgEl = overlay.querySelector('.confirm-message');
@@ -134,10 +154,13 @@ export function confirmDialog({
  * @param {object} opts
  * @param {string} opts.title           — what is being named ("Rename preset")
  * @param {string} [opts.value='']      — starting text, selected on open
+ * @param {string} [opts.version]       — shows a Version box beside the name,
+ *   holding this; a version typed there comes back on the end of the name,
+ *   as " v<version>"
  * @param {string} [opts.confirmLabel='Save']
  * @returns {Promise<string|null>}
  */
-export function promptDialog({ title, value = '', confirmLabel = 'Save' } = {}) {
+export function promptDialog({ title, value = '', version, confirmLabel = 'Save' } = {}) {
     if (!overlay) build();
     if (resolveFn) close(false);
     isPrompt = true;
@@ -155,6 +178,10 @@ export function promptDialog({ title, value = '', confirmLabel = 'Save' } = {}) 
     const input = overlay.querySelector('.confirm-input');
     input.hidden = false;
     input.value = value;
+    const versionInput = overlay.querySelector('.confirm-version');
+    versionInput.hidden = version === undefined;
+    versionInput.value = version || '';
+    versionInput.setAttribute('aria-invalid', 'false');
 
     returnFocus = document.activeElement;
     overlay.hidden = false;

@@ -322,7 +322,7 @@ and the filename is the name. A name that ends in ` v` and a number, such as
 | Column | Type | Default | Notes |
 |---|---|---|---|
 | `id` | INTEGER | none | Primary key, autoincrement. |
-| `name` | TEXT | none | NOT NULL. No UNIQUE constraint. The routes reject a clash with 409 instead. A trailing ` v` and a number with at most one decimal part is the version, which the picker shows as a pill and the list sorts by, numerically. |
+| `name` | TEXT | none | NOT NULL. No UNIQUE constraint. The routes reject a clash with 409 instead. A trailing ` v<major>.<minor>`, digits only, is the version, which the picker shows as a pill and the list sorts by, numerically. |
 | `content` | TEXT | `''` | The System prompt, as typed. Sent inside `<system_instructions>`, ahead of the character, persona, lore and memory Cozy places after it. |
 | `post_history_content` | TEXT | `''` | The Post-History prompt, as typed. Sent after the history inside `<post_history_instructions>`; travels with its partner through import/export. |
 | `created_at` | DATETIME | `CURRENT_TIMESTAMP` | Creation. |

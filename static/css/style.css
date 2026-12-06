@@ -4310,8 +4310,19 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     color: var(--text-secondary);
 }
 
-/* The prompt field. */
-.confirm-input { margin-top: 0.2rem; }
+/* The prompt field, and the Version box beside it when one is asked for. */
+.confirm-fields {
+    display: flex;
+    gap: 0.5rem;
+    margin-top: 0.2rem;
+}
+
+.confirm-input { flex: 1; min-width: 0; }
+
+.confirm-version {
+    flex: 0 0 6.5rem;
+    font-family: var(--font-mono);
+}
 
 .confirm-actions {
     display: flex;

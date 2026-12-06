@@ -131,10 +131,10 @@ class TestSeeding:
 
     def test_with_no_standard_nanobear_the_greatest_title_wins(self, tmp_path):
         _seed_custom_bundle(tmp_path, {
-            'Alpha v1.json': _preset_file(),
-            'Zulu v1.json': _preset_file(),
+            'Alpha v1.0.json': _preset_file(),
+            'Zulu v1.0.json': _preset_file(),
         })
-        assert _active_prompt_name() == 'Zulu v1'
+        assert _active_prompt_name() == 'Zulu v1.0'
 
     def test_a_new_version_reaches_an_install_that_already_has_the_old_one(self, tmp_path):
         # A release is a file named for the new version, and it lands beside
@@ -175,11 +175,11 @@ class TestSeeding:
     def test_a_broken_last_title_falls_back_to_the_one_below_it(self, tmp_path):
         bundle = tmp_path / 'default_prompts'
         bundle.mkdir()
-        (bundle / 'Alpha v1.json').write_text(
+        (bundle / 'Alpha v1.0.json').write_text(
             json.dumps({'content': 'a', 'post_history_content': ''}),
             encoding='utf-8',
         )
-        (bundle / 'Zulu v1.json').write_text('{not json', encoding='utf-8')
+        (bundle / 'Zulu v1.0.json').write_text('{not json', encoding='utf-8')
 
         original_dir = shared.BUNDLED_PROMPTS_DIR
         shared.BUNDLED_PROMPTS_DIR = str(bundle)
@@ -188,7 +188,7 @@ class TestSeeding:
         finally:
             shared.BUNDLED_PROMPTS_DIR = original_dir
 
-        assert _active_prompt_name() == 'Alpha v1'
+        assert _active_prompt_name() == 'Alpha v1.0'
 
     def test_seeding_does_not_duplicate_on_restart(self):
         defaults.seed_default_prompts()
@@ -283,7 +283,7 @@ class TestSeeding:
 
     def test_a_newly_bundled_preset_reaches_an_existing_install(self, tmp_path):
         defaults.seed_default_prompts()
-        assert 'Later Release v1' not in _prompt_names()
+        assert 'Later Release v1.0' not in _prompt_names()
 
         later = tmp_path / 'default_prompts'
         later.mkdir()
@@ -291,7 +291,7 @@ class TestSeeding:
             (later / filename).write_text(
                 json.dumps(_read_preset(filename)), encoding='utf-8'
             )
-        (later / 'Later Release v1.json').write_text(
+        (later / 'Later Release v1.0.json').write_text(
             json.dumps({'content': 'new', 'post_history_content': ''}),
             encoding='utf-8',
         )
@@ -303,24 +303,24 @@ class TestSeeding:
         finally:
             shared.BUNDLED_PROMPTS_DIR = original_dir
 
-        assert _prompt_names() == sorted([*_bundled_titles(), 'Later Release v1'])
+        assert _prompt_names() == sorted([*_bundled_titles(), 'Later Release v1.0'])
 
     def test_a_broken_preset_is_skipped_and_retried(self, tmp_path):
         broken = tmp_path / 'default_prompts'
         broken.mkdir()
-        (broken / 'Good v1.json').write_text(
+        (broken / 'Good v1.0.json').write_text(
             json.dumps({'content': 'fine', 'post_history_content': ''}),
             encoding='utf-8',
         )
-        (broken / 'Broken v1.json').write_text('{not json', encoding='utf-8')
+        (broken / 'Broken v1.0.json').write_text('{not json', encoding='utf-8')
 
         original_dir = shared.BUNDLED_PROMPTS_DIR
         shared.BUNDLED_PROMPTS_DIR = str(broken)
         try:
             defaults.seed_default_prompts()
-            assert _prompt_names() == ['Good v1']
+            assert _prompt_names() == ['Good v1.0']
 
-            (broken / 'Broken v1.json').write_text(
+            (broken / 'Broken v1.0.json').write_text(
                 json.dumps({'content': 'fixed', 'post_history_content': ''}),
                 encoding='utf-8',
             )
@@ -328,4 +328,4 @@ class TestSeeding:
         finally:
             shared.BUNDLED_PROMPTS_DIR = original_dir
 
-        assert _prompt_names() == ['Broken v1', 'Good v1']
+        assert _prompt_names() == ['Broken v1.0', 'Good v1.0']

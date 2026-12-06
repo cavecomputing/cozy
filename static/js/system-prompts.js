@@ -16,7 +16,7 @@ import { newestPreset, splitVersion } from './preset-match.js';
 // The standard house prompt, "NanoBear" and "NanoBear v4.0". Any other word
 // after NanoBear ("NanoBear Story v4.0") makes a variant, never the default.
 // Mirrors STANDARD_NANOBEAR_RE in cozy/defaults.py.
-const STANDARD_NANOBEAR_RE = /^NanoBear(?: v\d+(?:\.\d+)?)?$/;
+const STANDARD_NANOBEAR_RE = /^NanoBear(?: v\d+\.\d+)?$/;
 
 function defaultPromptId() {
     // The standard NanoBear whose name carries the greatest version, mirroring
@@ -117,7 +117,7 @@ export async function selectSystemPrompt(id) {
 }
 
 export async function createSystemPrompt() {
-    const name = await promptDialog({ title: 'New prompt', confirmLabel: 'Create' });
+    const name = await promptDialog({ title: 'New prompt', version: '', confirmLabel: 'Create' });
     if (!name || !name.trim()) return;
     // A new prompt starts as a copy of the selected one, editors included, so
     // a prompt you have been working on can be forked without retyping it.
@@ -143,8 +143,9 @@ export async function createSystemPrompt() {
 export async function renameSystemPrompt() {
     if (!state.activeSystemPromptId) return;
     const active = activePrompt();
+    const [title, version] = splitVersion(active?.name || '');
     const name = await promptDialog({
-        title: 'Rename prompt', value: active?.name || '', confirmLabel: 'Rename',
+        title: 'Rename prompt', value: title, version, confirmLabel: 'Rename',
     });
     if (!name || !name.trim() || name.trim() === active?.name) return;
     try {

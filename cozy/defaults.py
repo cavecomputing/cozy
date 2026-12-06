@@ -121,13 +121,13 @@ def seed_default_characters():
 # "NanoBear" and "NanoBear v4.0": the standard house prompt. Any other word
 # after NanoBear ("NanoBear Story v4.0") makes a variant, never the default,
 # however it sorts or whatever version it carries.
-STANDARD_NANOBEAR_RE = re.compile(r'^NanoBear(?: v\d+(?:\.\d+)?)?$')
+STANDARD_NANOBEAR_RE = re.compile(r'^NanoBear(?: v\d+\.\d+)?$')
 
 
-# "NanoBear v3.0" is NanoBear at version 3.0: a name may end in " v" and a
-# number with at most one decimal part. Mirrored in static/js/preset-match.js,
+# "NanoBear v4.0" is NanoBear at version 4.0: a name may end in " v" and a
+# version, <major>.<minor> in digits. Mirrored in static/js/preset-match.js,
 # which reads the picker's pill and /prompt's newest edition off it the same way.
-VERSIONED_NAME_RE = re.compile(r'^(.+?) v(\d+(?:\.\d+)?)$')
+VERSIONED_NAME_RE = re.compile(r'^(.+?) v(\d+\.\d+)$')
 
 
 def version_key(name):
@@ -139,8 +139,8 @@ def version_key(name):
     match = VERSIONED_NAME_RE.match(name)
     if not match:
         return (-1, 0)
-    major, _, minor = match.group(2).partition('.')
-    return (int(major), int(minor or 0))
+    major, minor = match.group(2).split('.')
+    return (int(major), int(minor))
 
 
 def seed_default_prompts():

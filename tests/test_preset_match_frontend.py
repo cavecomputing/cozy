@@ -102,11 +102,24 @@ def test_split_version_reads_only_a_trailing_v_number():
         import { splitVersion } from './static/js/preset-match.js';
 
         assert.deepEqual(splitVersion('NanoBear v3.0'), ['NanoBear', '3.0']);
-        assert.deepEqual(splitVersion('My long preset name v12'), ['My long preset name', '12']);
+        assert.deepEqual(splitVersion('My long preset name v12.04'), ['My long preset name', '12.04']);
+        assert.deepEqual(splitVersion('Bear v12'), ['Bear v12', '']);
         assert.deepEqual(splitVersion('NanoBear'), ['NanoBear', '']);
         assert.deepEqual(splitVersion('Grimdark 2.0'), ['Grimdark 2.0', '']);
         assert.deepEqual(splitVersion('Bear v2.1.3'), ['Bear v2.1.3', '']);
         assert.deepEqual(splitVersion('v3'), ['v3', '']);
+    """)
+
+
+def test_a_version_is_major_dot_minor_in_digits():
+    run_node_module(r"""
+        import assert from 'node:assert/strict';
+        import { VERSION_RE } from './static/js/preset-match.js';
+
+        for (const good of ['1.0', '4.0', '2.10', '12.04']) assert.ok(VERSION_RE.test(good), good);
+        for (const bad of ['1', 'v1.0', '1.0.1', '1.', '.1', '1.0a', '1,0', ' 1.0']) {
+            assert.ok(!VERSION_RE.test(bad), bad);
+        }
     """)
 
 

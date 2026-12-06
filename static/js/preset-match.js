@@ -4,10 +4,12 @@
 // Pure logic, free of DOM and app state so it stays importable under bare
 // `node` (see Testing gotchas in CLAUDE.md).
 
-// "NanoBear v3.0" is NanoBear at version 3.0: a name may end in " v" and a
-// number with at most one decimal part. Mirrors VERSIONED_NAME_RE in
-// cozy/defaults.py.
-const VERSIONED_NAME_RE = /^(.+?) v(\d+(?:\.\d+)?)$/;
+// A version is <major>.<minor>, digits only: "4.0", "2.10".
+export const VERSION_RE = /^\d+\.\d+$/;
+
+// "NanoBear v4.0" is NanoBear at version 4.0: a name may end in " v" and a
+// version. Mirrors VERSIONED_NAME_RE in cozy/defaults.py.
+const VERSIONED_NAME_RE = /^(.+?) v(\d+\.\d+)$/;
 
 /** A name as [the name before its version, the version], '' when it has none. */
 export function splitVersion(name) {
@@ -22,7 +24,7 @@ export function splitVersion(name) {
 function versionKey(preset) {
     const [, version] = splitVersion(String(preset?.name ?? ''));
     if (!version) return [-1, 0];
-    const [major, minor = '0'] = version.split('.');
+    const [major, minor] = version.split('.');
     return [Number(major), Number(minor)];
 }
 

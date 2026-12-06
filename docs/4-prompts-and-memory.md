@@ -81,12 +81,14 @@ Cozy comes with two presets:
 
 Both have an empty Post-History text.
 
-A name that ends in a space, a `v` and a number, such as `NanoBear v4.0`, gives
-the preset a version. The picker shows the number as a pill, **v4.0**, after
-the rest of the name. The number is a whole number or has one decimal part:
-`v2`, `v2.1` and `v2.10` are versions, and `v2.1.3` is part of the name. Two
-presets cannot have the same name, so two versions of one preset sit side by
-side in the list. An update to Cozy can add a newer version of a bundled
+A preset can have a version, such as **v4.0**, which the picker shows as a
+pill after the name. **New** and **Rename** ask for it in the **Version** box
+beside the name. A version is two numbers with a dot between them, such as
+`1.0` or `2.10`, and nothing else; leave the box empty for no version.
+
+Cozy keeps the version on the end of the name, as in `NanoBear v4.0`, so
+typing ` v4.0` at the end of a name does the same. Two presets cannot have the
+same name, so two versions of one preset sit side by side in the list. An update to Cozy can add a newer version of a bundled
 preset, and the older version stays.
 
 Do not rename or delete **NanoBear** or **NanoBear Story**. Cozy puts the
