@@ -79,11 +79,8 @@ class TestBundledPresets:
 
     def test_the_bundled_default_is_a_standard_nanobear(self):
         # A fresh install activates the standard NanoBear carrying the greatest
-        # version, so the bundle has to ship one — and the Author variant must
-        # never be the only NanoBear in it.
-        matches = [t for t in _bundled_titles() if defaults.STANDARD_NANOBEAR_RE.match(t)]
-        assert matches
-        assert not any(t.startswith('NanoBear Author') for t in matches)
+        # version, so the bundle has to ship one.
+        assert any(defaults.STANDARD_NANOBEAR_RE.match(t) for t in _bundled_titles())
 
 
 class TestSeeding:
@@ -104,25 +101,25 @@ class TestSeeding:
         )
         assert _active_prompt_name() == expected
 
-    def test_an_author_variant_never_becomes_the_default(self, tmp_path):
-        # Zulu sorts last and the Author variant carries the highest version;
-        # neither may take the default from the standard NanoBear.
+    def test_a_variant_never_becomes_the_default(self, tmp_path):
+        # Zulu sorts last and the variants carry the highest version; none may
+        # take the default from the standard NanoBear.
         _seed_custom_bundle(tmp_path, {
             'NanoBear v2.1.json': _preset_file(),
             'NanoBear Author v9.0.json': _preset_file(),
+            'NanoBear Classic v9.0.json': _preset_file(),
             'Zulu v9.0.json': _preset_file(),
         })
         assert _active_prompt_name() == 'NanoBear v2.1'
 
-    def test_among_several_standard_nanobears_the_greatest_version_wins(self, tmp_path):
-        # Name order is deliberately the reverse of version order here: the
-        # pick follows the version, not where the file sorts.
+    def test_a_variant_at_the_same_version_does_not_win_the_tie(self, tmp_path):
+        # "NanoBear Story v4.0" sorts before "NanoBear v4.0" and carries the
+        # same version, so only the name can keep it from being picked.
         _seed_custom_bundle(tmp_path, {
-            'NanoBear Classic v3.0.json': _preset_file(),
-            'NanoBear Zed v2.1.json': _preset_file(),
-            'NanoBear Author v9.0.json': _preset_file(),
+            'NanoBear Story v4.0.json': _preset_file(),
+            'NanoBear v4.0.json': _preset_file(),
         })
-        assert _active_prompt_name() == 'NanoBear Classic v3.0'
+        assert _active_prompt_name() == 'NanoBear v4.0'
 
     def test_versions_compare_as_numbers_not_text(self, tmp_path):
         # "v2.10" sorts below "v2.2" as a filename, so it is read last-but-one;

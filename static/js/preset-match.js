@@ -44,7 +44,7 @@ const title = preset => splitVersion(preset.name)[0].toLowerCase();
  * A whole name wins. Otherwise the name without its version, then the start
  * of a name, picks the newest edition among the presets it reaches, as long as
  * they all share one name: "nanobear" is the newest NanoBear, never NanoBear
- * Author. Anything else resolves to an error carrying the names the caller
+ * Story. Anything else resolves to an error carrying the names the caller
  * should offer.
  */
 export function matchPresetByName(presets, query) {

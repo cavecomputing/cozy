@@ -65,10 +65,10 @@ def test_preset_match_picks_the_newest_edition_by_default():
             { id: 1, name: 'NanoBear v2.1' },
             { id: 2, name: 'NanoBear v2.10' },
             { id: 3, name: 'NanoBear v2.2' },
-            { id: 4, name: 'NanoBear Author v9.0' },
+            { id: 4, name: 'NanoBear Story v9.0' },
         ];
         // The name without its version: the newest wins, "v2.10" over "v2.2",
-        // and never the Author variant.
+        // and never the Story variant.
         assert.equal(matchPresetByName(presets, 'NanoBear').preset.id, 2);
         // Several editions of one name are not an ambiguous prefix.
         assert.equal(matchPresetByName(presets, 'nanobear v').preset.id, 2);

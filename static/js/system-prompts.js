@@ -13,10 +13,10 @@ import { newestPreset, splitVersion } from './preset-match.js';
 // A preset is two boxes of plain text, System and Post-History. The layout
 // they are sent in belongs to context-analysis.js.
 
-// Standard house prompt ("NanoBear"); an "Author" second word ("NanoBear
-// Author") is a variant, never the default. Mirrors STANDARD_NANOBEAR_RE in
-// cozy/defaults.py.
-const STANDARD_NANOBEAR_RE = /^NanoBear(?!\s+Author\b)/;
+// The standard house prompt, "NanoBear" and "NanoBear v4.0". Any other word
+// after NanoBear ("NanoBear Story v4.0") makes a variant, never the default.
+// Mirrors STANDARD_NANOBEAR_RE in cozy/defaults.py.
+const STANDARD_NANOBEAR_RE = /^NanoBear(?: v\d+(?:\.\d+)?)?$/;
 
 function defaultPromptId() {
     // The standard NanoBear whose name carries the greatest version, mirroring

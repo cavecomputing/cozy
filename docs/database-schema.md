@@ -514,9 +514,9 @@ On a fresh install the bundle also picks the starting selection: seeding sets
 `active_system_prompt` to the **standard NanoBear carrying the greatest
 version** in its name, which is how a newer house version takes over:
 shipping `NanoBear v3.1.json` is the whole change. "Standard" is
-`STANDARD_NANOBEAR_RE` in `cozy/defaults.py`: a name starting `NanoBear` whose
-next word is not `Author`, so the Author variant never claims the default
-whatever version it carries. With no standard name in the bundle at all the
+`STANDARD_NANOBEAR_RE` in `cozy/defaults.py`: `NanoBear` with nothing after it
+but a version, so a variant with another word, such as `NanoBear Story`, never
+claims the default whatever version it carries. With no standard name in the bundle at all the
 pick falls back to the last preset seeded. An install that already has prompts
 keeps its own selection, so this only ever applies once.
 

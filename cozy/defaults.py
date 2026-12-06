@@ -118,10 +118,10 @@ def seed_default_characters():
         )
 
 
-# Names like "NanoBear v3.0": the standard house prompt. Anything with an
-# "Author" second word ("NanoBear Author v3.0") is a variant and never the
-# default, however it sorts or whatever version it carries.
-STANDARD_NANOBEAR_RE = re.compile(r'^NanoBear(?!\s+Author\b)')
+# "NanoBear" and "NanoBear v4.0": the standard house prompt. Any other word
+# after NanoBear ("NanoBear Story v4.0") makes a variant, never the default,
+# however it sorts or whatever version it carries.
+STANDARD_NANOBEAR_RE = re.compile(r'^NanoBear(?: v\d+(?:\.\d+)?)?$')
 
 
 # "NanoBear v3.0" is NanoBear at version 3.0: a name may end in " v" and a
@@ -165,7 +165,7 @@ def seed_default_prompts():
 
     On a fresh install the *standard NanoBear* carrying the greatest version
     also becomes the active prompt, which is how a new house version takes over
-    without a constant to maintain. An "Author" variant never wins, whatever
+    without a constant to maintain. A variant such as "NanoBear Story" never wins, whatever
     version it carries, and with no standard name in the bundle the default
     falls back to the last preset seeded.
     """

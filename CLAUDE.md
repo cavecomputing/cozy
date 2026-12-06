@@ -184,8 +184,8 @@ prompts are not.
   — and editing a file without renaming it reaches nobody who already has it. A fresh install
   activates the **standard NanoBear carrying the greatest version** (`STANDARD_NANOBEAR_RE` in
   [cozy/defaults.py](cozy/defaults.py), mirrored in [system-prompts.js](static/js/system-prompts.js)).
-  An `Author` variant never wins, and with no standard name the default falls back to the last
-  preset seeded. See the prompt section of [docs/database-schema.md](docs/database-schema.md).
+  A variant with another word after `NanoBear`, such as `NanoBear Story`, never wins, and with no
+  standard name the default falls back to the last preset seeded. See the prompt section of [docs/database-schema.md](docs/database-schema.md).
 
 A seeded character is ordinary user data afterwards — deleting it keeps it deleted.
 A seeded prompt is a copy of a file that outranks it.
