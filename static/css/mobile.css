@@ -1252,6 +1252,9 @@ body:not(.mobile-drawer-open) #main-content > header {
 
 .settings-pane .settings-row--field > .form-input[type="number"] { width: 5rem; }
 
+/* A number in a cell is a technical value, in mono. */
+.settings-pane .form-input[type="number"] { font-family: var(--font-mono); }
+
 .settings-row > .cozy-select { flex-basis: 150px; }
 
 .settings-pane .settings-row .cozy-select-value { text-align: right; }
@@ -1490,6 +1493,7 @@ body:not(.mobile-drawer-open) #main-content > header {
    has the colour and the padding already. */
 .prompt-section-right > .form-textarea {
     margin-bottom: var(--space-5);
+    font-family: var(--font-mono);
     padding: var(--space-4);
     background-color: var(--surface-card);
     border-radius: var(--radius-md);
@@ -1559,6 +1563,8 @@ body:not(.mobile-drawer-open) #main-content > header {
    "Frequency penalty", and gives way only on the narrowest phones, where
    the slider needs the room more. */
 .sampler-card .settings-row { grid-template-columns: minmax(0, 9rem) minmax(7.5rem, 1fr); }
+
+.sampler-card .settings-row > .form-input:not(.settings-select) { width: 7rem; }
 
 /* A value in a cell has no box or padding, so its width is five figures at
    the phone's 16px ("-1.25", "4096") and the slider has the rest. */
