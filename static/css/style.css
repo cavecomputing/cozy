@@ -1967,7 +1967,9 @@ input[type="checkbox"]:checked::after {
 
 /* The tick that brings a persona into the open chat: an empty ring, filled in
    the primary button's colours while they are in it. The speaker's is filled
-   and dimmed, since the one speaking can't leave. */
+   and dimmed, since the one speaking can't leave. The ring is drawn in the
+   quiet text colour, not a hairline: several themes fill a hovered or
+   selected row with the hairline colour itself. */
 .persona-scene-tick {
     flex: none;
     display: grid;
@@ -1976,7 +1978,7 @@ input[type="checkbox"]:checked::after {
     height: 22px;
     margin-inline: 0.35rem 0.2rem;
     padding: 0;
-    border: 1.5px solid var(--line);
+    border: 1.5px solid var(--fg-quiet);
     border-radius: 50%;
     background: none;
     color: transparent;
