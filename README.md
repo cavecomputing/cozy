@@ -37,7 +37,7 @@ Cozy is an AI roleplay app that tries to stay out of your way. Talking to charac
 - **Personas and prompt presets.** Keep several of each, and switch between
   them with a [slash command](docs/2-using-cozy.md#slash-commands). Bring more
   than one persona into a chat when you play several characters at once.
-- **Themes.** Nine are built in, and [one CSS file](docs/3-user-themes.md) adds
+- **Themes.** Eight are built in, and [one CSS file](docs/3-user-themes.md) adds
   your own.
 - **Phone friendly.** The same app works on a phone and can be added to the
   Home Screen.
