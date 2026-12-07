@@ -902,8 +902,10 @@ input[type="checkbox"]:checked::after {
     white-space: nowrap;
 }
 
+/* Recent's rows are buttons in this menu but hover as the list's rows do,
+   so the open character keeps its bubble under the pointer. */
 @media (hover: hover) {
-    .export-menu button:hover {
+    .export-menu button:not(.char-select-btn):hover {
         background-color: var(--surface-quiet);
     }
 }
