@@ -161,7 +161,7 @@ export function openSetup() {
     }
     renderThemePicker();
     el.sidebar.hidden = true;
-    $('main-content').hidden = true;
+    el.mainContent.hidden = true;
     setup.hidden = false;
     // Opened again by a reload part-way: show what was already saved. That a
     // connection passed its test is not saved, so Connect is asked for again.
@@ -175,9 +175,10 @@ export function openSetup() {
 /** End the setup for good, in the chat of `charId` when one was picked. */
 async function closeSetup(charId = null) {
     setup.hidden = true;
+    el.modelPickerMenu.removeEventListener('click', clearConnectError);
     giveBack();
     el.sidebar.hidden = false;
-    document.getElementById('main-content').hidden = false;
+    el.mainContent.hidden = false;
     API.saveSettings({ setup_pending: '0' })
         .catch(err => showToast('Could not save that setup is done: ' + err.message, 'error'));
     if (charId && charId !== state.activeCharacter?.id) await selectCharacter(charId);

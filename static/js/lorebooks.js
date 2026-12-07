@@ -363,6 +363,12 @@ async function saveStandalone(target, book) {
     return updated;
 }
 
+function setCharBookInState(charId, book) {
+    const char = state.characters.find(c => c.id === charId);
+    if (char) char.character_book = book;
+    if (state.activeCharacter?.id === charId) state.activeCharacter.character_book = book;
+}
+
 async function saveEmbedded(target, book) {
     // Persist via the character update path, then refresh the in-memory char.
     const updated = await API.updateCharacter(target.id, { character_book: book });
@@ -421,26 +427,22 @@ export async function saveLorebook() {
             await API.embedLorebookInCharacter(target.id, wantsEmbeddedCharId, true);
             // Re-write entries from the editor (embed-in-character used the *saved* JSON).
             await API.updateCharacter(wantsEmbeddedCharId, { character_book: book });
-            const charRefreshed = state.characters.find(c => c.id === wantsEmbeddedCharId);
-            if (charRefreshed) charRefreshed.character_book = book;
+            setCharBookInState(wantsEmbeddedCharId, book);
             await loadLorebooks();
             saved = { kind: 'embedded', id: wantsEmbeddedCharId, original: book };
         } else if (!isStandalone && wantsStandalone) {
             // Move embedded → new standalone DB row, then clear the embedded one.
-            const char = state.characters.find(c => c.id === target.id);
             const created = await API.createLorebook({ name: book.name, book });
             await API.updateCharacter(target.id, { character_book: null });
-            if (char) char.character_book = null;
+            setCharBookInState(target.id, null);
             await loadLorebooks();
             saved = { kind: 'standalone', id: created.id, original: book };
         } else if (!isStandalone && wantsEmbeddedCharId !== target.id && wantsEmbeddedCharId != null) {
             // Move from one character's card to another's.
             await API.updateCharacter(wantsEmbeddedCharId, { character_book: book });
             await API.updateCharacter(target.id, { character_book: null });
-            const fromChar = state.characters.find(c => c.id === target.id);
-            const toChar = state.characters.find(c => c.id === wantsEmbeddedCharId);
-            if (fromChar) fromChar.character_book = null;
-            if (toChar) toChar.character_book = book;
+            setCharBookInState(target.id, null);
+            setCharBookInState(wantsEmbeddedCharId, book);
             saved = { kind: 'embedded', id: wantsEmbeddedCharId, original: book };
         }
         showToast('Saved', 'success');
@@ -472,6 +474,13 @@ export async function deleteLorebook(kind, id) {
         id = editing.id;
     }
     const isEditing = editing && editing.kind === kind && editing.id === id;
+    const refreshAfterDelete = () => {
+        if (isEditing) clearEditor();
+        else renderLorebookList();
+        renderLorebookFlyout();
+        updateComposerState();
+        updateContextViews();
+    };
     if (kind === 'standalone') {
         const lb = state.lorebooks.find(b => b.id === id);
         const ok = await confirmDialog({
@@ -482,11 +491,7 @@ export async function deleteLorebook(kind, id) {
         try {
             await API.deleteLorebook(id);
             await loadLorebooks();
-            if (isEditing) clearEditor();
-            else renderLorebookList();
-            renderLorebookFlyout();
-            updateComposerState();
-            updateContextViews();
+            refreshAfterDelete();
             showToast('Lorebook deleted', 'success');
         } catch (e) {
             showToast('Could not delete: ' + e.message);
@@ -500,13 +505,8 @@ export async function deleteLorebook(kind, id) {
         if (!ok) return;
         try {
             await API.updateCharacter(id, { character_book: null });
-            if (char) char.character_book = null;
-            if (state.activeCharacter?.id === id) state.activeCharacter.character_book = null;
-            if (isEditing) clearEditor();
-            else renderLorebookList();
-            renderLorebookFlyout();
-            updateComposerState();
-            updateContextViews();
+            setCharBookInState(id, null);
+            refreshAfterDelete();
             showToast('Embedded lorebook removed', 'success');
         } catch (e) {
             showToast('Could not remove: ' + e.message);
@@ -628,12 +628,13 @@ export function renderLorebookFlyout() {
 
     const embedded = char?.character_book || char?.data?.character_book;
     if (embedded && Array.isArray(embedded.entries) && embedded.entries.length > 0) {
-        const label = `${char.name}'s lorebook (${embedded.entries.length} entries)`;
+        const count = embedded.entries.length;
+        const label = `${char.name}'s lorebook (${count} ${count === 1 ? 'entry' : 'entries'})`;
         option('embedded', label, chat?.active_lorebook_embedded === true);
     }
 
     for (const lb of state.lorebooks) {
-        const label = `${lb.name} · ${lb.entry_count} entries`;
+        const label = `${lb.name} · ${lb.entry_count} ${lb.entry_count === 1 ? 'entry' : 'entries'}`;
         option(`standalone:${lb.id}`, label, chat?.active_lorebook_id === lb.id);
     }
 

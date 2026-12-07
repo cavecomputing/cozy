@@ -2,7 +2,7 @@ import { state, el } from './state.js';
 import { API } from './api.js';
 import { saveLLMSettings } from './llm-settings.js';
 import { cardPrompt } from './context-budget.js';
-import { downloadUrl, sanitize, showToast, flashSettingsSavedTick } from './utils.js';
+import { downloadText, sanitize, showToast, flashSettingsSavedTick } from './utils.js';
 import { confirmDialog, promptDialog } from './confirm.js';
 import { previewChatPayload, previewRenderedPrompts } from './request-builder.js';
 import { newestPreset, splitVersion } from './preset-match.js';
@@ -60,7 +60,7 @@ function setEditorValues(prompt) {
     }
 }
 
-async function savePromptFields() {
+export async function savePromptFields() {
     if (!state.activeSystemPromptId) return;
     const p = syncActivePromptFromEditors();
     if (!p) return;
@@ -110,7 +110,7 @@ export async function loadSystemPrompts(existingSettings = null) {
     } catch (e) { console.warn('Failed to load system prompts:', e); }
 }
 
-export async function selectSystemPrompt(id) {
+export function selectSystemPrompt(id) {
     state.activeSystemPromptId = Number(id);
     saveLLMSettings({ active_system_prompt: String(id) });
     setEditorValues(activePrompt());
@@ -173,10 +173,6 @@ export async function deleteSystemPrompt() {
     }
 }
 
-export async function updateSystemPromptContent() {
-    await savePromptFields();
-}
-
 // ── Import / export ───────────────────────────────────────────────────────
 
 export function importSystemPrompt() {
@@ -190,7 +186,7 @@ export async function handleSystemPromptImportFile(e) {
     try {
         const created = await API.importSystemPrompt(file);
         await loadSystemPrompts();
-        await selectSystemPrompt(created.id);
+        selectSystemPrompt(created.id);
         if (el.syspromptSelect) el.syspromptSelect.value = created.id;
         showToast('Prompt imported', 'success');
     } catch (err) {
@@ -222,9 +218,7 @@ export function previewSystemPrompt() {
 export function exportPreviewPayload() {
     const shown = (el.promptPreviewContent?.textContent || '').trim();
     const text = shown || JSON.stringify(previewChatPayload(), null, 2);
-    const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
-    downloadUrl(url, 'request-preview.json');
-    URL.revokeObjectURL(url);
+    downloadText(text, 'request-preview.json', 'application/json');
 }
 
 // ── Prompt preview ─────────────────────────────────────────────────────────
@@ -267,9 +261,7 @@ export function exportFilledPrompt() {
     const { system, postHistory } = previewRenderedPrompts();
     const text = `System, sent before the chat:\n\n${system || '(empty)'}\n\n`
         + `Post-History, sent after the chat:\n\n${postHistory || '(empty)'}\n`;
-    const url = URL.createObjectURL(new Blob([text], { type: 'text/plain' }));
-    downloadUrl(url, 'prompt-preview.txt');
-    URL.revokeObjectURL(url);
+    downloadText(text, 'prompt-preview.txt', 'text/plain');
 }
 
 export function switchPromptBuilderMode(mode) {

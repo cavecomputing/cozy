@@ -1,7 +1,6 @@
 import { state, el } from './state.js';
-import { autoResize, showToast, Flyouts, toggleSidebar } from './utils.js';
-import { createNewChat, startChatRename } from './chats.js';
-import { exportChat } from './export.js';
+import { autoResize, showToast, Flyouts, toggleSidebar, openSettingsSection } from './utils.js';
+import { createNewChat, exportChat, startChatRename } from './chats.js';
 import { clearDraft } from './drafts.js';
 import { regenerateLastAssistantMessage } from './messages.js';
 import { jumpToContextBoundary, setContextMeterVisible } from './context-meter.js';
@@ -303,31 +302,46 @@ function candidateNames(candidates) {
     return candidates.length > 6 ? `${candidates.slice(0, 6).join(', ')}, …` : candidates.join(', ');
 }
 
-async function switchPromptPreset(args) {
-    const { preset, error, candidates } = matchPresetByName(state.systemPrompts, args);
-    if (!preset) {
-        if (candidates.length === 0) return showToast('No prompt presets yet. Create one in Settings → Prompt');
-        const active = state.systemPrompts.find(p => p.id === state.activeSystemPromptId);
-        if (error === 'missing') {
-            return showToast(`Current prompt: ${active?.name || 'none'}. Available: ${candidateNames(candidates)}`);
-        }
-        return showToast(`No prompt preset matches "${String(args).trim()}". Available: ${candidateNames(candidates)}`);
+/** Match `raw` against `list` and toast a helpful message when none is chosen. */
+function resolveTarget(list, raw, { empty, currentLabel, currentName, kind, plural }) {
+    const { preset, error, candidates } = matchPresetByName(list, raw);
+    if (preset) return preset;
+    if (candidates.length === 0) { showToast(empty); return null; }
+    if (error === 'missing') {
+        showToast(`Current ${currentLabel}: ${currentName || 'none'}. Available: ${candidateNames(candidates)}`);
+    } else if (error === 'ambiguous') {
+        showToast(`Multiple ${plural} match "${String(raw).trim()}": ${candidateNames(candidates)}`);
+    } else {
+        showToast(`No ${kind} matches "${String(raw).trim()}". Available: ${candidateNames(candidates)}`);
     }
-    await selectSystemPrompt(preset.id);
+    return null;
+}
+
+function switchPromptPreset(args) {
+    const active = state.systemPrompts.find(p => p.id === state.activeSystemPromptId);
+    const preset = resolveTarget(state.systemPrompts, args, {
+        empty: 'No prompt presets yet. Create one in Settings → Prompt',
+        currentLabel: 'prompt',
+        currentName: active?.name,
+        kind: 'prompt preset',
+        plural: 'prompt presets',
+    });
+    if (!preset) return;
+    selectSystemPrompt(preset.id);
     if (el.syspromptSelect) el.syspromptSelect.value = String(preset.id);
     showToast(`Prompt preset: ${preset.name}`, 'success');
 }
 
 async function switchApiPreset(args) {
-    const { preset, error, candidates } = matchPresetByName(state.apiPresets, args);
-    if (!preset) {
-        if (candidates.length === 0) return showToast('No API presets yet. Create one in Settings → API');
-        const active = state.apiPresets.find(p => String(p.id) === String(state.activePresetId));
-        if (error === 'missing') {
-            return showToast(`Current API preset: ${active?.name || 'none'}. Available: ${candidateNames(candidates)}`);
-        }
-        return showToast(`No API preset matches "${String(args).trim()}". Available: ${candidateNames(candidates)}`);
-    }
+    const active = state.apiPresets.find(p => String(p.id) === String(state.activePresetId));
+    const preset = resolveTarget(state.apiPresets, args, {
+        empty: 'No API presets yet. Create one in Settings → API',
+        currentLabel: 'API preset',
+        currentName: active?.name,
+        kind: 'API preset',
+        plural: 'API presets',
+    });
+    if (!preset) return;
     await activatePreset(String(preset.id));
     // activatePreset toasts on failure, so confirm only a real switch.
     if (String(state.activePresetId) === String(preset.id)) {
@@ -335,17 +349,18 @@ async function switchApiPreset(args) {
     }
 }
 
-async function switchPersona(args) {
+function switchPersona(args) {
     // "+Nell" brings a persona into the chat beside you, "-Nell" takes them out.
     const sign = /^\s*([+-])/.exec(args || '')?.[1];
-    const { preset, error, candidates } = matchPresetByName(state.personas, sign ? args.trim().slice(1) : args);
-    if (!preset) {
-        if (candidates.length === 0) return showToast('No personas yet. Create one from the persona menu');
-        if (error === 'missing') {
-            return showToast(`Current persona: ${state.activePersona?.name || 'none'}. Available: ${candidateNames(candidates)}`);
-        }
-        return showToast(`No persona matches "${String(args).trim()}". Available: ${candidateNames(candidates)}`);
-    }
+    const query = sign ? args.trim().slice(1) : args;
+    const preset = resolveTarget(state.personas, query, {
+        empty: 'No personas yet. Create one from the persona menu',
+        currentLabel: 'persona',
+        currentName: state.activePersona?.name,
+        kind: 'persona',
+        plural: 'personas',
+    });
+    if (!preset) return;
     if (sign) {
         if (!state.activeChat) return showToast('Open a chat first');
         if (preset.id === state.activePersona?.id) return showToast(`${preset.name} is speaking, so is in this chat already`);
@@ -363,14 +378,14 @@ function availableCharacters() {
 }
 
 async function switchCharacter(args) {
-    const { preset, error, candidates } = matchPresetByName(availableCharacters(), args);
-    if (!preset) {
-        if (candidates.length === 0) return showToast('No characters yet. Create or import one first');
-        if (error === 'missing') {
-            return showToast(`Current character: ${state.activeCharacter?.name || 'none'}. Available: ${candidateNames(candidates)}`);
-        }
-        return showToast(`No character matches "${String(args).trim()}". Available: ${candidateNames(candidates)}`);
-    }
+    const preset = resolveTarget(availableCharacters(), args, {
+        empty: 'No characters yet. Create or import one first',
+        currentLabel: 'character',
+        currentName: state.activeCharacter?.name,
+        kind: 'character',
+        plural: 'characters',
+    });
+    if (!preset) return;
     // Re-selecting reloads the chat and would cut off a reply mid-stream.
     if (preset.id === state.activeCharacter?.id) return showToast(`Already chatting with ${preset.name}`);
     await selectCharacter(preset.id);
@@ -388,11 +403,13 @@ function settingsPages() {
  */
 function openSettingsPage(args) {
     const typed = String(args).trim();
-    const { preset: page, candidates } = matchPresetByName(settingsPages(), typed);
-    if (typed && !page) return showToast(`No settings page matches "${typed}". Pages: ${candidates.join(', ')}`);
-    // Opening shows the saved page first, so make this the saved page rather
-    // than let the other one flash past.
-    if (page) state.settingsSection = page.button.dataset.section;
-    if (el.settingsFlyout?.hidden !== false) el.settingsBtn?.click();
-    page?.button.click();
+    const { preset: page, error, candidates } = matchPresetByName(settingsPages(), typed);
+    if (typed && !page) {
+        return showToast(
+            error === 'ambiguous'
+                ? `Multiple settings pages match "${typed}": ${candidates.join(', ')}`
+                : `No settings page matches "${typed}". Pages: ${candidates.join(', ')}`
+        );
+    }
+    openSettingsSection(page?.button.dataset.section ?? null);
 }

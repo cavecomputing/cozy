@@ -1,6 +1,6 @@
 import { state, el, icons } from './state.js';
 import { API } from './api.js';
-import { showToast, savePrefs, applyAvatar, AVATAR, MOBILE_SHELL_QUERY } from './utils.js';
+import { showToast, savePrefs, applyAvatar, AVATAR, closeRowMenu, toggleRowMenu } from './utils.js';
 import { confirmDialog } from './confirm.js';
 import { updateContextViews } from './context-meter.js';
 import { rerenderMessageText } from './messages.js';
@@ -116,54 +116,35 @@ export async function deletePersona(p) {
 
 /** Close the persona rows' menu. Returns true when it was open. */
 export function closePersonaMenu() {
-    const menu = el.personaRowMenu;
-    if (menu.hidden) return false;
-    menu.hidden = true;
-    const trigger = el.personaList.querySelector('.persona-menu-btn[aria-expanded="true"]');
-    trigger?.setAttribute('aria-expanded', 'false');
-    // As closeCharMenu(): a pointer's ⋯ lets go of focus, or it keeps showing.
-    if (!menu.dataset.keyboard && document.activeElement === trigger) trigger.blur();
-    return true;
+    return closeRowMenu(el.personaRowMenu, el.personaList, '.persona-menu-btn');
 }
 
 /** Open the menu for persona `p` from its ⋯, or close it when it is that
- *  row's menu already showing. Works as toggleCharMenu() does, in the
- *  sidebar's coordinates, since the menu is its child. */
+ *  row's menu already showing. Placed in the sidebar's coordinates. */
 function togglePersonaMenu(trigger, p, fromKeyboard) {
-    const menu = el.personaRowMenu;
-    const sameRow = !menu.hidden && menu.dataset.personaId === String(p.id);
-    closePersonaMenu();
-    if (sameRow) return;
-
-    // The default persona can't be deleted.
-    menu.querySelectorAll('[data-row-delete]').forEach(li => { li.hidden = !!p.is_default; });
-    menu.dataset.personaId = p.id;
-    menu.dataset.keyboard = fromKeyboard ? '1' : '';
-    menu.hidden = false;
-    trigger.setAttribute('aria-expanded', 'true');
-    (fromKeyboard ? menu.querySelector('button') : trigger).focus({ preventScroll: true, focusVisible: fromKeyboard });
-
-    const box = el.sidebar.getBoundingClientRect();
-    const at = trigger.getBoundingClientRect();
-    const height = menu.offsetHeight;
-    if (window.matchMedia(MOBILE_SHELL_QUERY).matches) {
-        // The drawer clips anything past its edge, so the menu drops under the
-        // ⋯ with right edges aligned, or sits above it when there's no room.
-        const fitsBelow = at.bottom + 4 + height <= box.bottom;
-        menu.style.top = `${(fitsBelow ? at.bottom + 4 : at.top - 4 - height) - box.top}px`;
-        menu.style.left = 'auto';
-        menu.style.right = `${box.right - at.right}px`;
-        menu.style.transformOrigin = fitsBelow ? 'top right' : 'bottom right';
-    } else {
-        // Out past the Switch Persona menu's right edge, level with the row,
-        // and no lower than that menu's foot.
-        const dropup = el.personaDropup.getBoundingClientRect();
-        const row = trigger.closest('.persona-option').getBoundingClientRect();
-        menu.style.top = `${Math.min(row.top, dropup.bottom - height) - box.top}px`;
-        menu.style.left = `${dropup.right + 6 - box.left}px`;
-        menu.style.right = 'auto';
-        menu.style.transformOrigin = 'top left';
-    }
+    toggleRowMenu({
+        menu: el.personaRowMenu,
+        scope: el.personaList,
+        triggerSelector: '.persona-menu-btn',
+        trigger,
+        idKey: 'personaId',
+        id: p.id,
+        fromKeyboard,
+        container: el.sidebar,
+        prepare: menu => {
+            // The default persona can't be deleted.
+            menu.querySelectorAll('[data-row-delete]').forEach(li => { li.hidden = !!p.is_default; });
+        },
+        // Out past the Switch Persona menu's right edge, level with the row.
+        desktopAnchor: (box, _at, height) => {
+            const dropup = el.personaDropup.getBoundingClientRect();
+            const row = trigger.closest('.persona-option').getBoundingClientRect();
+            return {
+                top: Math.min(row.top, dropup.bottom - height) - box.top,
+                left: dropup.right + 6 - box.left,
+            };
+        },
+    });
 }
 
 export function selectPersona(p) {
@@ -286,10 +267,11 @@ export function showPersonaForm(editPersona = null) {
     descInput.value = editPersona?.description || '';
     applyAvatar(avatarPreview, editPersona, '?', AVATAR.SM);
 
-    // The message sits under the whole avatar-beside-name row rather than
-    // inside it, or the flex row would seat it as a third column next to the
-    // field. cleanup() rebinds by cloning the buttons, which leaves this note
-    // behind, so clear it on the way in as well as on the way out.
+    // One controller owns every listener for this open; aborting it tears them
+    // all down cleanly without replacing the buttons in the DOM.
+    const ac = new AbortController();
+    const { signal } = ac;
+
     const clearNameError = () => {
         nameInput.removeAttribute('aria-invalid');
         nameInput.removeAttribute('aria-describedby');
@@ -298,41 +280,34 @@ export function showPersonaForm(editPersona = null) {
     clearNameError();
     // Enter saves and Escape cancels, as in the inline chat rename. Escape has
     // to stop here: the document handler would otherwise take the dropup down
-    // with the form. Both listeners are named so cleanup() can drop them —
-    // the name field is not cloned the way the buttons are, so a listener left
-    // behind would fire again on the next open, against a stale Save button.
-    const onNameKeydown = e => {
+    // with the form.
+    nameInput.addEventListener('input', clearNameError, { signal });
+    nameInput.addEventListener('keydown', e => {
         if (e.key === 'Enter')  { e.preventDefault(); saveBtnEl.click(); }
         if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); cancelBtnEl.click(); }
-    };
-    nameInput.addEventListener('input', clearNameError);
-    nameInput.addEventListener('keydown', onNameKeydown);
+    }, { signal });
 
     let selectedFile = null;
     let objectUrl = null;
     // Clear the previous pick: re-choosing the same file wouldn't fire `change`
     // (the value is unchanged), so the avatar would silently not upload.
     fileInput.value = '';
-    const onFileChange = () => {
+    fileInput.addEventListener('change', () => {
         if (fileInput.files[0]) {
             if (objectUrl) URL.revokeObjectURL(objectUrl);
             selectedFile = fileInput.files[0];
             objectUrl = URL.createObjectURL(selectedFile);
-            avatarPreview.style.backgroundImage = `url(${objectUrl})`;
-            avatarPreview.dataset.hasImage = 'true';
-            avatarPreview.textContent = '';
+            applyAvatar(avatarPreview, { avatar_url: objectUrl }, '?', AVATAR.SM);
         }
-    };
-    fileInput.addEventListener('change', onFileChange);
+    }, { signal });
 
     let cleanedUp = false;
     const cleanup = () => {
         if (cleanedUp) return;
         cleanedUp = true;
+        ac.abort();
         // A late cleanup (Save finishing after the form was reopened for someone
-        // else) must not hide or unbind the form that replaced this one — only
-        // drop its own listeners. replaceWith() on the already-detached buttons
-        // is a no-op.
+        // else) must not hide the form that replaced this one.
         if (activePersonaFormCleanup === cleanup) {
             activePersonaFormCleanup = null;
             el.personaForm.hidden = true;
@@ -342,26 +317,12 @@ export function showPersonaForm(editPersona = null) {
             parkPersonaForm();
         }
         if (objectUrl) { URL.revokeObjectURL(objectUrl); objectUrl = null; }
-        el.personaForm.querySelector('#pf-name-error')?.remove();
-        nameInput.removeEventListener('input', clearNameError);
-        nameInput.removeEventListener('keydown', onNameKeydown);
-        fileInput.removeEventListener('change', onFileChange);
-        saveBtnEl.replaceWith(saveBtnEl.cloneNode(true));
-        cancelBtnEl.replaceWith(cancelBtnEl.cloneNode(true));
+        clearNameError();
     };
     activePersonaFormCleanup = cleanup;
 
-    // Stop propagation: cleanup() detaches this button via replaceWith, so by
-    // the time the click bubbles to the document outside-click handler, e.target
-    // is no longer inside #persona-dropup and the popup would close.
-    cancelBtnEl.addEventListener('click', e => {
-        e.stopPropagation();
-        cleanup();
-    }, { once: true });
+    cancelBtnEl.addEventListener('click', () => cleanup(), { signal });
 
-    // Not `{ once: true }` — a validation early-return must leave the listener
-    // alive so Save still works after the user fills in the name. cleanup()
-    // strips listeners by cloning the button on every exit path.
     saveBtnEl.addEventListener('click', async () => {
         const name = nameInput.value.trim();
         clearNameError();
@@ -388,7 +349,7 @@ export function showPersonaForm(editPersona = null) {
         } catch (err) {
             // Nothing was saved, so the form stays open with what was typed.
             console.error(err);
-            showToast(err.message || 'Connection failed', 'error');
+            showToast(err.message || 'Could not save persona', 'error');
             saveBtnEl.disabled = false;
             return;
         }
@@ -403,10 +364,10 @@ export function showPersonaForm(editPersona = null) {
         }
         try {
             await showSavedPersona(persona.id);
-        } catch (err) { console.error(err); showToast(err.message || 'Connection failed', 'error'); }
+        } catch (err) { console.error(err); showToast(err.message || 'Could not reload personas', 'error'); }
         saveBtnEl.disabled = false;
         cleanup();
-    });
+    }, { signal });
 
     // preventScroll: the form sits inside the menu's own scroller, and letting
     // the browser scroll the focused field into view drags the page instead —

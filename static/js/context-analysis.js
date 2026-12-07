@@ -11,7 +11,7 @@ import { contextInputs } from './context-budget.js';
 
 // Semantic sources are deliberately stable: CSS, tooltips, and tests all key
 // off these ids while the active theme supplies their actual colors.
-export const CONTEXT_SOURCES = [
+const CONTEXT_SOURCES = [
     { id: 'system_prompt', label: 'System' },
     { id: 'character_card', label: 'Character card' },
     { id: 'persona', label: 'Persona' },

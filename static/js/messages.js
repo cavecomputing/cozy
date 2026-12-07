@@ -37,14 +37,13 @@ function resolveMessageText(rawText) {
 /**
  * Render sanitised markdown into an element (resolves ST-style variables first).
  */
-export function renderMarkdown(targetEl, rawText) {
+function renderMarkdown(targetEl, rawText) {
     targetEl.innerHTML = DOMPurify.sanitize(marked.parse(resolveMessageText(rawText)));
 }
 
 /** A stored message as its bubble words it: variables filled in, reasoning left out. */
 export function shownText(rawText) {
-    const parsed = parseThinkingContent(rawText);
-    return resolveMessageText(parsed.hasThinking ? parsed.response : rawText);
+    return resolveMessageText(parseThinkingContent(rawText).response);
 }
 
 /** How long a stretch of streamed text takes to fade in. */
@@ -183,21 +182,24 @@ function setActiveSwipe(msg, idx) {
     msg.text = msg.swipes[idx].content;
 }
 
-function updateSwipeNav(msgEl, msg) {
-    const nav = msgEl.querySelector('.swipe-nav');
-    if (!nav) return;
-    const idx = msg.activeSwipeIndex;
-    const isGreeting = msgEl.dataset.isGreeting === 'true';
-    nav.querySelector('.swipe-counter').textContent = `${idx + 1}/${msg.swipes.length}`;
+function syncSwipeNav(nav, swipeCount, idx, isGreeting) {
+    const atEnd = idx >= swipeCount - 1;
+    nav.querySelector('.swipe-counter').textContent = `${idx + 1}/${swipeCount}`;
     nav.querySelector('.swipe-prev').disabled = idx <= 0;
-    const atEnd = idx >= msg.swipes.length - 1;
     const next = nav.querySelector('.swipe-next');
     next.disabled = isGreeting && atEnd;
     next.title = atEnd ? (isGreeting ? 'No more greetings' : 'Generate new') : 'Next';
     next.classList.toggle('swipe-generate', atEnd && !isGreeting);
-    const oneSwipe = msg.swipes.length === 1;
+    // One swipe has nothing to page through: a reply shows only the arrow
+    // that makes a second, and a greeting without alternates nothing.
+    const oneSwipe = swipeCount === 1;
     nav.querySelector('.swipe-prev').hidden = nav.querySelector('.swipe-counter').hidden = oneSwipe;
     nav.hidden = oneSwipe && isGreeting;
+}
+
+function updateSwipeNav(msgEl, msg) {
+    const nav = msgEl.querySelector('.swipe-nav');
+    if (nav) syncSwipeNav(nav, msg.swipes.length, msg.activeSwipeIndex, msgEl.dataset.isGreeting === 'true');
 }
 
 /**
@@ -209,7 +211,7 @@ function renderSwipeBody(msgBody, contentEl, text) {
     const parsed = parseThinkingContent(text);
     msgBody.querySelector('.thinking-block')?.remove();
     renderThinkingBlock(msgBody, parsed);
-    renderMarkdown(contentEl, parsed.hasThinking ? parsed.response : text);
+    renderMarkdown(contentEl, parsed.response);
 }
 
 /** Ask for another take on a reply and put it on show. False when none came of it. */
@@ -234,6 +236,15 @@ export async function generateSwipe(msgEl) {
  * False when none came of it.
  */
 export async function receiveSwipe(msgEl, followed = null) {
+    if (!followed) {
+        try {
+            await flushLLMSettingsSave({ strict: true });
+        } catch (err) {
+            // drainLLMSettingsQueue() already toasted why the save failed.
+            console.error('Settings flush failed before regen:', err);
+            return false;
+        }
+    }
     const msg = drawnMessages.get(msgEl);
     const chatId = state.activeChat.id;
     const contentEl = msgEl.querySelector('.message-content');
@@ -255,13 +266,9 @@ export async function receiveSwipe(msgEl, followed = null) {
     const read = followed || (onToken => generateResponse(1, onToken, regenSignal, chatId, { swipeOf: msg.id }));
     // The memory update and the reply can be pointed at different endpoints, so
     // an upstream error is only actionable if the toast says which one failed.
-    let source = 'Settings could not be saved';
+    let source = 'Auto Summaries API';
     try {
-        if (!followed) {
-            await flushLLMSettingsSave({ strict: true });
-            source = 'Auto Summaries API';
-            await ensureSummaryReadyForSend(regenSignal, { excludeLastN: 1 });
-        }
+        if (!followed) await ensureSummaryReadyForSend(regenSignal, { excludeLastN: 1 });
         source = 'Chat API';
         saved = await read(stream.onToken);
         await stream.settle(regenSignal);
@@ -294,9 +301,7 @@ export async function receiveSwipe(msgEl, followed = null) {
     }
     msg.swipes.push(saved);
     setActiveSwipe(msg, msg.swipes.length - 1);
-    const parsed = parseThinkingContent(msg.text);
-    renderThinkingBlock(msgBody, parsed);
-    renderMarkdown(contentEl, parsed.response);
+    renderSwipeBody(msgBody, contentEl, msg.text);
     updateSwipeNav(msgEl, msg);
     setSwipeLabels(msgEl, saved);
     updateContextViews();
@@ -391,31 +396,20 @@ function appendMessageActionButtons(bar) {
 }
 
 /** Build the Discord-style floating action toolbar for a message. */
-export function buildMsgActions(role, swipeCount = 1, activeSwipeIndex = 0, isGreeting = false) {
+function buildMsgActions(role, swipeCount = 1, activeSwipeIndex = 0, isGreeting = false) {
     const bar = document.createElement('div');
     bar.className = 'msg-actions';
     if (role === 'character') {
-        const idx = activeSwipeIndex + 1;
-        const atEnd = idx >= swipeCount;
-        const nextDisabled = isGreeting && atEnd;
-        const nextTitle = atEnd ? (isGreeting ? 'No more greetings' : 'Generate new') : 'Next';
-
         const nav = document.createElement('div');
         nav.className = 'swipe-nav';
-
         const counter = document.createElement('span');
         counter.className = 'swipe-counter';
-        counter.textContent = `${idx}/${swipeCount}`;
-
-        const next = buildSwipeButton('next', nextTitle, nextDisabled);
-        next.classList.toggle('swipe-generate', atEnd && !isGreeting);
-        const prev = buildSwipeButton('prev', 'Previous', idx <= 1);
-        // One swipe has nothing to page through: a reply shows only the arrow
-        // that makes a second, and a greeting without alternates nothing.
-        const oneSwipe = swipeCount === 1;
-        prev.hidden = counter.hidden = oneSwipe;
-        nav.hidden = oneSwipe && isGreeting;
-        nav.append(prev, counter, next);
+        nav.append(
+            buildSwipeButton('prev', 'Previous', false),
+            counter,
+            buildSwipeButton('next', 'Next', false),
+        );
+        syncSwipeNav(nav, swipeCount, activeSwipeIndex, isGreeting);
         bar.append(nav);
     }
     // Back to start keeps to the far end of the row from the others: a
@@ -554,7 +548,7 @@ function buildMessageEl(msg, isGreeting = false) {
     content.className = 'message-content';
 
     const parsed = parseThinkingContent(text);
-    renderMarkdown(content, parsed.hasThinking ? parsed.response : text);
+    renderMarkdown(content, parsed.response);
 
     // The buttons close the message off under its text, where a long one is
     // finished reading.
@@ -662,10 +656,9 @@ export function rerenderMessageText() {
         // An open edit is showing raw text in a contenteditable, not a render.
         if (messageEl.classList.contains('editing')) return;
         const { text } = drawnMessages.get(messageEl);
-        const parsed = parseThinkingContent(text);
         renderMarkdown(
             messageEl.querySelector('.message-content'),
-            parsed.hasThinking ? parsed.response : text,
+            parseThinkingContent(text).response,
         );
     });
 }
@@ -724,7 +717,7 @@ export function markSaved(chat, msg, bubble, saved) {
  * as it does a reply. A message being sent has none yet: the request for its
  * reply saves it. Resolves with its container.
  */
-export async function appendMessage(role, text, listed = true, saved = null) {
+export function appendMessage(role, text, listed = true, saved = null) {
     hideEmptyState();
     const persona = role === 'user' ? state.activePersona : null;
     const msg = {
@@ -859,7 +852,7 @@ export function finishEditing(save) {
     // stale block if an edit/cancel follows an interrupted reasoning stream.
     const finalParsed = parseThinkingContent(msg.text);
     renderThinkingBlock(messageEl.querySelector('.msg-body'), finalParsed, { collapse: true });
-    renderMarkdown(contentDiv, finalParsed.hasThinking ? finalParsed.response : msg.text);
+    renderMarkdown(contentDiv, finalParsed.response);
 
     // Only now leave the editor. Its raw text held in pre-wrap is what keeps
     // the message its full height; dropping that first collapsed the raw text

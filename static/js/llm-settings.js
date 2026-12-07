@@ -261,10 +261,6 @@ async function fetchPickerModels(profile, { force = false, filter = '' } = {}) {
     }
 }
 
-function browsePickerModels(profile) {
-    return fetchPickerModels(profile, { force: true });
-}
-
 function searchPickerModels(profile) {
     const { picker, input, menu } = pickerElements(profile);
     if (!input || !menu) return;
@@ -301,7 +297,7 @@ function clearPickerCache(profile) {
 
 export const fetchModels = options => fetchPickerModels('main', options);
 export const browseModels = () => fetchModels({ force: true });
-export const browseSummaryModels = () => browsePickerModels('summary');
+export const browseSummaryModels = () => fetchPickerModels('summary', { force: true });
 export const searchModelsFromInput = () => searchPickerModels('main');
 export const searchSummaryModelsFromInput = () => searchPickerModels('summary');
 export const closeModelMenu = () => closePicker('main');
@@ -364,7 +360,7 @@ function renderPresetDropdown() {
     updatePresetButtonStates();
 }
 
-export async function loadPresets() {
+async function loadPresets() {
     try {
         state.apiPresets = await API.getPresets();
         renderPresetDropdown();
@@ -383,8 +379,6 @@ function applySettingsToUI(s) {
         el.apiKey.placeholder = apiKeySet ? 'Key saved (edit to change)' : 'sk-...';
     }
     if (el.apiModel) el.apiModel.value = state.apiModel;
-    if (el.settingsContextTokens) el.settingsContextTokens.value = s.context_max_tokens || '32768';
-    state.contextMaxTokens = s.context_max_tokens || '32768';
     state.showContextTokenMeter = s.show_context_token_meter === '1';
     if (el.settingsContextMeterToggle) el.settingsContextMeterToggle.checked = state.showContextTokenMeter;
     state.useCharacterPrompts = s.use_character_prompts === '1';
@@ -451,7 +445,7 @@ export async function activatePreset(id) {
         if (el.apiPreset) el.apiPreset.value = String(id);
         updatePresetButtonStates();
     } catch (e) {
-        showToast('Could not activate preset');
+        showToast('Could not activate preset: ' + e.message);
         console.warn(e);
     }
 }
@@ -485,7 +479,6 @@ export async function createNewPreset() {
         await loadPresets();
         if (created?.id && el.apiPreset) {
             await activatePreset(String(created.id));
-            updatePresetButtonStates();
         }
         showToast('Preset saved', 'success');
     } catch (e) {
@@ -525,7 +518,7 @@ export async function deletePreset() {
         await loadPresets();
         showToast('Preset deleted', 'success');
     } catch (e) {
-        showToast('Could not delete preset');
+        showToast('Could not delete preset: ' + e.message);
         console.warn(e);
     }
 }

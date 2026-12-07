@@ -6,11 +6,12 @@ import { API, prefetchSelection, dropPrefetched, serverBuild, replyHeardAt } fro
 import {
     autoResize, scrollToBottom, showToast, Flyouts, savePrefs, closeMobileSidebar,
     debounce, updateComposerState, atGlidePosition, copyText, stopGeneration, MOBILE_SHELL_QUERY,
-    withBusy, flashSettingsSavedTick, toggleSidebar, dismissApiNotice, updateTabTitle, keepChatBottom, updateScrollButton,
+    withBusy, flashSettingsSavedTick, toggleSidebar, dismissApiNotice, updateTabTitle, keepChatBottom,
+    updateScrollButton, closeExportMenu, bindExportMenu, openSettingsSection,
 } from './utils.js';
 import { applyTheme, loadThemeList, renderThemePicker } from './themes.js';
 import { loadCharacters, selectCharacter, deleteCharacter, renderCharList, toggleCharMenu, closeCharMenu, toggleArchived, toggleArchivedSection, refreshRecentTimes, toggleRecentMenu } from './characters.js';
-import { selectChat, createNewChat, deleteChat, startChatRename, importChat, handleChatImportFile, renderChats, refreshOpenChat, refreshChats, switchBranch, toggleChatMenu, closeChatMenu } from './chats.js';
+import { selectChat, createNewChat, deleteChat, exportChat, startChatRename, importChat, handleChatImportFile, renderChats, refreshOpenChat, refreshChats, switchBranch, toggleChatMenu, closeChatMenu } from './chats.js';
 import { startEditing, finishEditing, handleSwipeAction, drawnMessages, drawOlderMessages, drawOlderNearTop, shownText, updateTopButtons } from './messages.js';
 import { Modal } from './modal.js';
 import { loadPersonas, showPersonaForm, closePersonaForm, closePersonaMenu, deletePersona } from './personas.js';
@@ -27,14 +28,13 @@ import {
 import {
     loadSystemPrompts, selectSystemPrompt, createSystemPrompt, renameSystemPrompt,
     deleteSystemPrompt,
-    updateSystemPromptContent, syncActivePromptFromEditors,
+    savePromptFields, syncActivePromptFromEditors,
     previewSystemPrompt, importSystemPrompt, handleSystemPromptImportFile,
     exportSystemPrompt, exportPreviewPayload, switchPromptBuilderMode, showPromptBoxes,
     previewFilledPrompt, exportFilledPrompt,
 } from './system-prompts.js';
 import { loadLorebooks, renderLorebookList, selectLorebook, canLeaveLorebook, newLorebook, saveLorebook, deleteLorebook, addEntry, handleEntriesClick, filterEntries, renderLorebookFlyout, onLorebookSelectChange, importLorebook, handleImportFile, exportLorebook, loadAuthorNote, scheduleAuthorNoteSave, flushAuthorNote, updateAuthorNoteCounter } from './lorebooks.js';
 import { SAMPLER_FIELDS, SAMPLER_DEFAULTS, resetActiveSamplers, updateContextSizeWarning } from './sampler.js';
-import { exportChat } from './export.js';
 import { initTooltips } from './tooltips.js';
 import { clearAllDrafts, saveDraft } from './drafts.js';
 import { initSlashCommands, updateSlashCommands, handleSlashKeydown, closeSlashCommands } from './slash-commands.js';
@@ -122,41 +122,6 @@ function applySettingsSection(key, { drillIntoOnMobile = false } = {}) {
 }
 
 /**
- * Close one `.export-dropdown` menu — the Import/export pair on the Prompt
- * tab and the Backup menu on About are the same three lines of teardown, and
- * Escape needs a third caller for whichever one is open.
- */
-function closeExportMenu(menu) {
-    if (!menu || menu.hidden) return false;
-    menu.hidden = true;
-    const dropdown = menu.closest('.export-dropdown');
-    dropdown?.classList.remove('open');
-    dropdown?.querySelector('[aria-haspopup]')?.setAttribute('aria-expanded', 'false');
-    return true;
-}
-
-/**
- * Wire one `.export-dropdown`: its button opens and closes the menu, and a
- * click anywhere outside the pair closes it. Returns the closer, for the
- * menu's own items to call.
- */
-function bindExportMenu(button, menu) {
-    const dropdown = menu.closest('.export-dropdown');
-    button.addEventListener('click', e => {
-        e.stopPropagation();
-        if (closeExportMenu(menu)) return;
-        menu.hidden = false;
-        dropdown.classList.add('open');
-        button.setAttribute('aria-expanded', 'true');
-    });
-    document.addEventListener('click', e => {
-        // On the phone the menu is a sheet whose own box is the dimmed page.
-        if (!dropdown.contains(e.target) || e.target === menu) closeExportMenu(menu);
-    });
-    return () => closeExportMenu(menu);
-}
-
-/**
  * Peel whichever dropdown is open inside Settings, innermost first. Returns
  * true when one was closed, which is how Escape knows to stop.
  */
@@ -168,7 +133,7 @@ function closeOpenSettingsMenu() {
     }
     if (el.modelPickerMenu?.hidden === false) { closeModelMenu(); return true; }
     if (el.summaryModelPickerMenu?.hidden === false) { closeSummaryModelMenu(); return true; }
-    const menu = document.querySelector('.export-menu:not([hidden])');
+    const menu = el.settingsFlyout.hidden ? null : el.settingsFlyout.querySelector('.export-menu:not([hidden])');
     // Focus is on the trigger already when the menu was opened by click, but
     // not when the user tabbed into an item — and hiding the menu under a
     // focused item would drop focus to the body.
@@ -377,10 +342,9 @@ function openMobileSidebar() {
     el.mobileBackdrop.classList.add('show');
     el.mobileMenuBtn?.setAttribute('aria-expanded', 'true');
     document.body.classList.add('mobile-drawer-open');
-    const main = document.getElementById('main-content');
-    if (main) {
-        main.inert = true;
-        main.setAttribute('aria-hidden', 'true');
+    if (el.mainContent) {
+        el.mainContent.inert = true;
+        el.mainContent.setAttribute('aria-hidden', 'true');
     }
     // Into the drawer, so the keyboard is there too. It has no button of its
     // own to land on; a tap outside or a drag to the left closes it.
@@ -404,9 +368,8 @@ function bindResponsiveShellHandlers() {
             sheets.forEach(s => document.body.appendChild(s));
         } else {
             // Move them back for desktop flyout positioning
-            const sidebar = document.getElementById('sidebar');
             document.querySelectorAll('body > .modal-overlay').forEach(m => {
-                sidebar.appendChild(m);
+                el.sidebar.appendChild(m);
             });
             // Desktop popovers anchor absolutely to #input-wrapper
             sheets.forEach(s => el.inputWrapper?.appendChild(s));
@@ -524,8 +487,7 @@ function bindSwipeToOpen() {
     const offset = dist => `translateX(calc(-100% - var(--frame-left) + ${dist}px))`;
     let drag = null;
 
-    const main = document.getElementById('main-content');
-    main.addEventListener('pointerdown', e => {
+    el.mainContent.addEventListener('pointerdown', e => {
         // A second finger makes it a pinch.
         if (!e.isPrimary) {
             if (!drag?.live) drag = null;
@@ -958,15 +920,11 @@ function bindSettingsHandlers() {
         updateContextViews();
     });
     el.syspromptSelect?.addEventListener('change', () => {
-        selectSystemPrompt(el.syspromptSelect.value).then(() => {
-            updateContextViews();
-        });
+        selectSystemPrompt(el.syspromptSelect.value);
+        updateContextViews();
     });
     // Prompt editors — debounced autosave while typing, flush on blur.
-    const persistSystemPrompt = async () => {
-        await updateSystemPromptContent();
-    };
-    const saveSystemPromptDebounced = debounce(persistSystemPrompt, 500);
+    const saveSystemPromptDebounced = debounce(savePromptFields, 500);
     const handleSystemPromptInput = () => {
         // Context analysis reads the active prompt from state. Keep that draft
         // in sync immediately; persistence can remain debounced.
@@ -975,9 +933,9 @@ function bindSettingsHandlers() {
         saveSystemPromptDebounced();
     };
     el.syspromptContent?.addEventListener('input', handleSystemPromptInput);
-    el.syspromptContent?.addEventListener('blur', persistSystemPrompt);
+    el.syspromptContent?.addEventListener('blur', savePromptFields);
     el.postHistoryContent?.addEventListener('input', handleSystemPromptInput);
-    el.postHistoryContent?.addEventListener('blur', persistSystemPrompt);
+    el.postHistoryContent?.addEventListener('blur', savePromptFields);
     el.syspromptNew?.addEventListener('click', createSystemPrompt);
     el.syspromptRename?.addEventListener('click', renameSystemPrompt);
     el.syspromptDelete?.addEventListener('click', deleteSystemPrompt);
@@ -1429,17 +1387,12 @@ function bindMemoryHandlers() {
     el.lorebookFlyoutSelect?.addEventListener('change', onLorebookSelectChange);
     el.lorebookManageBtn?.addEventListener('click', e => {
         e.stopPropagation();
-        el.memoryFlyout.hidden = true;
-        // Open settings on the lorebooks tab
-        if (el.settingsFlyout?.hidden !== false) el.settingsBtn?.click();
-        applySettingsSection('lorebooks', { drillIntoOnMobile: true });
+        openSettingsSection('lorebooks');
     });
     // Summary config hint — deep-link to the Summaries settings page
     el.summaryConfigHint?.querySelector('#summary-open-settings')?.addEventListener('click', e => {
         e.stopPropagation();
-        el.memoryFlyout.hidden = true;
-        if (el.settingsFlyout?.hidden !== false) el.settingsBtn?.click();
-        applySettingsSection('summaries', { drillIntoOnMobile: true });
+        openSettingsSection('summaries');
     });
 
     // The picker shares the preset dropdown's keyboard and touch behavior.

@@ -3,7 +3,7 @@
 // ═══════════════════════════════════════════════════════════════════════════
 import { downloadUrl, sanitizeFilename, showToast } from './utils.js';
 
-export async function apiError(r, fallback) {
+async function apiError(r, fallback) {
     // Signed out behind COZY_PASSWORD (the password changed, or the session
     // ended): every API route answers 401, so go and sign in again.
     if (r.status === 401) location.assign('/login');
@@ -135,6 +135,7 @@ async function formRequest(url, fields, fallback) {
         if (value != null) fd.append(key, value);
     }
     const r = await fetch(url, { method: 'POST', body: fd });
+    serverBuild = r.headers.get('X-Cozy-Build') || serverBuild;
     if (!r.ok) throw new Error(await apiError(r, fallback));
     return r.json();
 }

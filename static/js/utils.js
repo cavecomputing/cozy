@@ -52,6 +52,13 @@ export function downloadUrl(url, filename) {
     document.body.removeChild(a);
 }
 
+/** Trigger a browser download for an in-memory text or JSON string. */
+export function downloadText(text, filename, type = 'text/plain') {
+    const url = URL.createObjectURL(new Blob([text], { type }));
+    downloadUrl(url, filename);
+    URL.revokeObjectURL(url);
+}
+
 export function sanitizeFilename(name) {
     return (name || '').replace(/[\\/:*?"<>|]/g, '_');
 }
@@ -271,7 +278,7 @@ export function showApiNotice() {
         'No API configured. Connect an endpoint and choose a model to start chatting.',
         'error',
         5000,
-        { label: 'Open API Settings', onClick: openApiSettings },
+        { label: 'Open API Settings', onClick: () => openSettingsSection('api') },
     );
 }
 
@@ -281,9 +288,12 @@ export function dismissApiNotice() {
     apiNotice = null;
 }
 
-function openApiSettings() {
+/** Open Settings (closing other flyouts cleanly) and navigate to `section`. */
+export function openSettingsSection(section = null) {
+    Flyouts.closeAllExcept('settings');
+    if (section) state.settingsSection = section;
     if (el.settingsFlyout?.hidden !== false) el.settingsBtn?.click();
-    document.querySelector('.settings-nav-item[data-section="api"]')?.click();
+    if (section) document.querySelector(`.settings-nav-item[data-section="${section}"]`)?.click();
 }
 
 export function scrollToBottom() {
@@ -622,6 +632,88 @@ export function toggleSidebar() {
     savePrefs();
 }
 
+/** Close one `.export-dropdown` menu. Returns true when it was open. */
+export function closeExportMenu(menu) {
+    if (!menu || menu.hidden) return false;
+    menu.hidden = true;
+    const dropdown = menu.closest('.export-dropdown');
+    dropdown?.classList.remove('open');
+    dropdown?.querySelector('[aria-haspopup]')?.setAttribute('aria-expanded', 'false');
+    return true;
+}
+
+/**
+ * Wire one `.export-dropdown`: its button toggles the menu, and a click
+ * anywhere outside the pair closes it. Returns the closer for menu items.
+ */
+export function bindExportMenu(button, menu) {
+    const dropdown = menu.closest('.export-dropdown');
+    button.addEventListener('click', e => {
+        e.stopPropagation();
+        if (closeExportMenu(menu)) return;
+        menu.hidden = false;
+        dropdown.classList.add('open');
+        button.setAttribute('aria-expanded', 'true');
+    });
+    document.addEventListener('click', e => {
+        // On the phone the menu is a sheet whose own box is the dimmed page.
+        if (!dropdown.contains(e.target) || e.target === menu) closeExportMenu(menu);
+    });
+    return () => closeExportMenu(menu);
+}
+
+/** Close a ⋯ row menu. Returns true when it was open, so Escape knows to stop. */
+export function closeRowMenu(menu, scope, triggerSelector) {
+    if (menu.hidden) return false;
+    menu.hidden = true;
+    const trigger = scope.querySelector(`${triggerSelector}[aria-expanded="true"]`);
+    trigger?.setAttribute('aria-expanded', 'false');
+    // A menu opened by pointer lets go of the ⋯ it focused, or the focused row
+    // would keep showing it after the pointer leaves.
+    if (!menu.dataset.keyboard && document.activeElement === trigger) trigger.blur();
+    return true;
+}
+
+/**
+ * Open and place a ⋯ row menu, or close it when that row's menu is already
+ * open. `prepare(menu)` updates item visibility/labels; `desktopAnchor`
+ * returns `{ top, left }` relative to `container`.
+ */
+export function toggleRowMenu({
+    menu, scope, triggerSelector, trigger, idKey, id, fromKeyboard = false, container, prepare, desktopAnchor,
+}) {
+    const sameRow = !menu.hidden && menu.dataset[idKey] === String(id);
+    closeRowMenu(menu, scope, triggerSelector);
+    if (sameRow) return;
+
+    prepare?.(menu);
+    menu.dataset[idKey] = id;
+    menu.dataset.keyboard = fromKeyboard ? '1' : '';
+    menu.hidden = false;
+    trigger.setAttribute('aria-expanded', 'true');
+    const focusTarget = fromKeyboard
+        ? (menu.querySelector('li:not([hidden]) > button') || menu.querySelector('button'))
+        : trigger;
+    focusTarget?.focus({ preventScroll: true, focusVisible: fromKeyboard });
+
+    const box = container.getBoundingClientRect();
+    const at = trigger.getBoundingClientRect();
+    const height = menu.offsetHeight;
+    if (window.matchMedia(MOBILE_SHELL_QUERY).matches) {
+        const fitsBelow = at.bottom + 4 + height <= box.bottom;
+        menu.style.top = `${(fitsBelow ? at.bottom + 4 : at.top - 4 - height) - box.top}px`;
+        menu.style.left = 'auto';
+        menu.style.right = `${box.right - at.right}px`;
+        menu.style.transformOrigin = fitsBelow ? 'top right' : 'bottom right';
+    } else {
+        const { top, left } = desktopAnchor(box, at, height);
+        menu.style.top = `${top}px`;
+        menu.style.left = `${left}px`;
+        menu.style.right = 'auto';
+        menu.style.transformOrigin = 'top left';
+    }
+}
+
 export function closeMobileSidebar({ restoreFocus = true, immediate = false } = {}) {
     const wasOpen = el.sidebar.classList.contains('mobile-open');
     if (immediate) {
@@ -631,10 +723,9 @@ export function closeMobileSidebar({ restoreFocus = true, immediate = false } = 
     el.mobileBackdrop.classList.remove('show');
     el.mobileMenuBtn?.setAttribute('aria-expanded', 'false');
     document.body.classList.remove('mobile-drawer-open');
-    const main = document.getElementById('main-content');
-    if (main) {
-        main.inert = false;
-        main.removeAttribute('aria-hidden');
+    if (el.mainContent) {
+        el.mainContent.inert = false;
+        el.mainContent.removeAttribute('aria-hidden');
     }
     if (wasOpen && restoreFocus) el.mobileMenuBtn?.focus();
     if (immediate) {

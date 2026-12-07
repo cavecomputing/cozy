@@ -28,7 +28,7 @@ export function enhanceSettingsSelects() {
     document.querySelectorAll('select.settings-select').forEach(enhanceSelect);
 }
 
-export function enhanceSelect(select) {
+function enhanceSelect(select) {
     if (!select || select.dataset.cozyEnhanced) return;
     select.dataset.cozyEnhanced = 'true';
 

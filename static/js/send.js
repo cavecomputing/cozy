@@ -78,7 +78,7 @@ async function sendOnce(text) {
     let msg = null;
     let container = null;
     if (text) {
-        container = await appendMessage('user', text);
+        container = appendMessage('user', text);
         const bubble = container.querySelector('.message');
         msg = drawnMessages.get(bubble);
         clearDraft(chatId);
@@ -145,7 +145,7 @@ export function showReplyFailure(chatId, message, kept, cutShort = kept) {
 export async function receiveReply(chatId, read, memoryFirst = false) {
     const { signal } = llm.abortController;
     // Create loading bubble (not persisted)
-    const loadingContainer = await appendMessage('character', '', false);
+    const loadingContainer = appendMessage('character', '', false);
     loadingContainer.classList.add('streaming');
     const loadingMsg = loadingContainer.querySelector('.message');
     const contentEl = loadingMsg.querySelector('.message-content');
@@ -205,10 +205,9 @@ export async function receiveReply(chatId, read, memoryFirst = false) {
     // stream out first shrinks the transcript by a whole reply for a moment,
     // and a browser that paints or settles its scroll in that moment leaves
     // the view stranded up where it clamped.
-    const landing = appendMessage('character', saved.content, true, saved);
+    appendMessage('character', saved.content, true, saved);
     loadingContainer.remove();
     maybeScrollToBottom();
-    await landing;
     // Fold any history displaced by the new reply in the background. The
     // next send's preflight waits for this job if it is still running.
     maybeTriggerSummary();

@@ -75,7 +75,7 @@ export function previewRenderedPrompts() {
  */
 export async function generateResponse(excludeLastN = 0, onToken, signal, chatId, { swipeOf = null, sending = null, onSent } = {}) {
     const payload = buildChatPayload(excludeLastN);
-    if (!payload.model) throw new Error('No model configured \u2014 check Settings');
+    if (!payload.model) throw new Error('No model configured. Check Settings.');
     if (payload.messages.length === 0) throw new Error('No messages to send');
     if (typeof onToken !== 'function') throw new TypeError('Streaming token callback is required');
     if (sending) payload.user_message = sending;

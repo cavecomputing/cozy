@@ -53,7 +53,7 @@ export const SAMPLER_FIELDS = {
     sampler_seed:               'samplerSeed',
 };
 
-export const SAMPLER_GROUPS = {
+const SAMPLER_GROUPS = {
     temperature:        { label: 'Temperature',        fields: ['sampler_temperature'] },
     dynatemp:           { label: 'Dynamic Temp',       fields: ['sampler_dynatemp_range', 'sampler_dynatemp_exponent'] },
     top_p:              { label: 'Top-P',              fields: ['sampler_top_p'] },
@@ -74,11 +74,11 @@ for (const [group, info] of Object.entries(SAMPLER_GROUPS)) {
     for (const field of info.fields) FIELD_TO_GROUP[field] = group;
 }
 
-export const DEFAULT_ACTIVE_GROUPS = new Set([
+const DEFAULT_ACTIVE_GROUPS = new Set([
     'temperature', 'min_p',
 ]);
 
-export const CORE_GROUPS = new Set([
+const CORE_GROUPS = new Set([
     'temperature', 'dynatemp', 'top_p', 'top_k', 'min_p', 'repetition_penalty',
 ]);
 
@@ -99,7 +99,7 @@ function getActiveSamplers(settings) {
     return keys.length ? new Set(keys) : new Set(DEFAULT_ACTIVE_GROUPS);
 }
 
-export function renderSamplerPopover() {
+function renderSamplerPopover() {
     const pop = el.samplerPopover;
     if (!pop) return;
     pop.innerHTML = '';
@@ -146,7 +146,7 @@ function saveActiveSamplers() {
         .catch(err => console.error('Failed to save sampler settings:', err));
 }
 
-export function toggleSampler(group, active) {
+function toggleSampler(group, active) {
     if (active) {
         state.activeSamplers.add(group);
     } else {
@@ -163,7 +163,7 @@ export function resetActiveSamplers() {
     saveActiveSamplers();
 }
 
-export function applySamplerVisibility() {
+function applySamplerVisibility() {
     for (const group of Object.keys(SAMPLER_GROUPS)) {
         const active = state.activeSamplers.has(group);
         // Multi-param groups use a .sampler-group wrapper; single-param use .settings-row directly
@@ -203,7 +203,7 @@ export function loadSamplerSettings(settings) {
  * loadSamplerSettings() rewrites the number values (e.g. preset switch).
  * The seed stays number-only — its range makes a slider noise.
  */
-export function initSamplerSliders() {
+function initSamplerSliders() {
     for (const input of document.querySelectorAll('.sampler-card input[type="number"]')) {
         if (input.id === 'settings-sampler-seed') continue;
         let slider = input.parentElement?.querySelector(':scope > .sampler-slider') ?? null;

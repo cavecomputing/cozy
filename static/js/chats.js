@@ -1,8 +1,9 @@
 import { state, el, icons, llm } from './state.js';
 import { API } from './api.js';
 import {
-    chatStamp, displayChatName, DEFAULT_CHAT_NAME_RE, showToast, updateComposerState, savePrefs, branchesAt,
-    parseDbStamp, timeAgo, MOBILE_SHELL_QUERY, Flyouts, setSendButtonMode, beginGeneration, endGeneration,
+    chatStamp, displayChatName, DEFAULT_CHAT_NAME_RE, downloadUrl, showToast, updateComposerState, savePrefs,
+    branchesAt, parseDbStamp, timeAgo, closeRowMenu, toggleRowMenu, Flyouts, setSendButtonMode, beginGeneration,
+    endGeneration,
 } from './utils.js';
 import { confirmDialog } from './confirm.js';
 import { renderMessages, flushEdit, revealMessage, refreshBranchPills, receiveSwipe } from './messages.js';
@@ -75,50 +76,26 @@ function buildChatItem(chat) {
 
 /** Close the chat rows' menu. Returns true when it was open. */
 export function closeChatMenu() {
-    if (el.chatRowMenu.hidden) return false;
-    el.chatRowMenu.hidden = true;
-    const trigger = el.flyoutChatList.querySelector('.chat-menu-btn[aria-expanded="true"]');
-    trigger?.setAttribute('aria-expanded', 'false');
-    // As closeCharMenu(): a pointer's ⋯ lets go of focus, or it keeps showing.
-    if (!el.chatRowMenu.dataset.keyboard && document.activeElement === trigger) trigger.blur();
-    return true;
+    return closeRowMenu(el.chatRowMenu, el.flyoutChatList, '.chat-menu-btn');
 }
 
 /** Open the menu for chat `chatId` from its ⋯, or close it when it is that
- *  row's menu already showing. Works as toggleCharMenu() does, placed in the
- *  chat flyout's coordinates instead of the sidebar's. */
+ *  row's menu already showing. Placed in the chat flyout's coordinates. */
 export function toggleChatMenu(trigger, chatId, fromKeyboard = false) {
-    const menu = el.chatRowMenu;
-    const sameRow = !menu.hidden && menu.dataset.chatId === String(chatId);
-    closeChatMenu();
-    if (sameRow) return;
-
-    menu.dataset.chatId = chatId;
-    menu.dataset.keyboard = fromKeyboard ? '1' : '';
-    menu.hidden = false;
-    trigger.setAttribute('aria-expanded', 'true');
-    (fromKeyboard ? menu.querySelector('button') : trigger).focus({ preventScroll: true, focusVisible: fromKeyboard });
-
-    const box = el.chatFlyout.getBoundingClientRect();
-    const at = trigger.getBoundingClientRect();
-    const height = menu.offsetHeight;
-    if (window.matchMedia(MOBILE_SHELL_QUERY).matches) {
-        // The sheet spans the screen, so the menu drops under the ⋯ with right
-        // edges aligned, or sits above it when the sheet's bottom is too near.
-        const fitsBelow = at.bottom + 4 + height <= box.bottom;
-        menu.style.top = `${(fitsBelow ? at.bottom + 4 : at.top - 4 - height) - box.top}px`;
-        menu.style.left = 'auto';
-        menu.style.right = `${box.right - at.right}px`;
-        menu.style.transformOrigin = fitsBelow ? 'top right' : 'bottom right';
-    } else {
-        // Out past the flyout's right edge, level with the row, and no lower
-        // than the flyout's foot, which sits on the composer.
-        const row = trigger.closest('.chat-item').getBoundingClientRect();
-        menu.style.top = `${Math.min(row.top, box.bottom - height) - box.top}px`;
-        menu.style.left = `${at.right + 6 - box.left}px`;
-        menu.style.right = 'auto';
-        menu.style.transformOrigin = 'top left';
-    }
+    toggleRowMenu({
+        menu: el.chatRowMenu,
+        scope: el.flyoutChatList,
+        triggerSelector: '.chat-menu-btn',
+        trigger,
+        idKey: 'chatId',
+        id: chatId,
+        fromKeyboard,
+        container: el.chatFlyout,
+        desktopAnchor: (box, at, height) => ({
+            top: Math.min(trigger.closest('.chat-item').getBoundingClientRect().top, box.bottom - height) - box.top,
+            left: at.right + 6 - box.left,
+        }),
+    });
 }
 
 function buildChatSelectButton(chat) {
@@ -541,4 +518,10 @@ export async function deleteChat(chatId) {
     } catch (err) {
         showToast('Could not delete chat: ' + err.message, 'error');
     }
+}
+
+export function exportChat(chatId) {
+    if (!state.chats.some(c => c.id === chatId)) return;
+    // The server names the file, and its name is the one a browser uses.
+    downloadUrl(`/api/chats/${chatId}/export`, '');
 }

@@ -2,7 +2,7 @@
 // THINKING TAG PARSER
 // ═══════════════════════════════════════════════════════════════════════════
 // Known thinking tag pairs — checked in order, first match wins
-export const THINKING_TAG_PAIRS = [
+const THINKING_TAG_PAIRS = [
     { open: '<think>',       close: '</think>' },
     { open: '<thinking>',    close: '</thinking>' },
     { open: '<|thinking|>',  close: '<|/thinking|>' },
