@@ -321,6 +321,15 @@ input[type="checkbox"]:checked::after { transform: translateX(18px); }
 /* The drawer puts itself away; hiding the rail is for a wide screen. */
 #sidebar-hide-btn { display: none; }
 
+/* Settings keeps its 30px look, and takes a touch over the gap above it and
+   the card's foot below, which makes the 44px tap target. */
+#settings-btn { position: relative; }
+#settings-btn::after {
+    content: '';
+    position: absolute;
+    inset: -4px 0 -10px;
+}
+
 #persona-dropup.dropup-content {
     position: absolute;
     left: 0;
