@@ -1272,13 +1272,21 @@ body:not(.mobile-drawer-open) #main-content > header {
 
 .settings-pane .settings-row .cozy-select-value { text-align: right; }
 
-/* The arrow ends where the fields above and below it end. */
-.settings-model-row .icon-btn {
+/* In a settings cell the arrow ends where the fields above and below it end. */
+.settings-pane .settings-model-row .icon-btn {
     min-height: var(--mobile-tap-target);
     justify-content: flex-end;
     padding-right: 0;
     background: none;
     border: 0;
+    color: var(--fg);
+}
+
+/* On the first-run page it is a tile drawn as the field beside it is, with
+   the arrow in its middle. */
+.setup .settings-model-row .icon-btn {
+    background-color: var(--input-bg);
+    border: 1px solid var(--line);
     color: var(--fg);
 }
 
