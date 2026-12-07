@@ -75,13 +75,13 @@
             <button type="button" class="setup-skip" id="setup-skip">Skip</button>
         </div>
         <div class="setup-inner">
-            <img class="setup-logo" src="{{ url_for('static', filename='favicon.svg') }}" alt="" width="72" height="72">
+            <img src="{{ url_for('static', filename='favicon.svg') }}" alt="" width="72" height="72">
             <h1 class="setup-title">Welcome to Cozy</h1>
             <p class="setup-lead">Three steps before your first chat.</p>
             <ol class="setup-steps">
                 <li class="setup-step" id="setup-step-connect">
                     <span class="setup-step-num" aria-hidden="true">1</span>
-                    <div class="setup-step-body">
+                    <div>
                         <h2 class="setup-step-title">Connect an AI server</h2>
                         <p class="setup-step-text">Cozy has no AI of its own. Pick the service you use, or Other for any server that speaks the OpenAI format.</p>
                         <div class="setup-step-act" id="setup-connect-fields">
@@ -108,7 +108,7 @@
                 </li>
                 <li class="setup-step" id="setup-step-name">
                     <span class="setup-step-num" aria-hidden="true">2</span>
-                    <div class="setup-step-body">
+                    <div>
                         <h2 class="setup-step-title">Tell it your name</h2>
                         <p class="setup-step-text">Characters use it for you. Until you change it, they call you "User".</p>
                         <form class="setup-step-act" id="setup-name-form">
@@ -121,7 +121,7 @@
                 </li>
                 <li class="setup-step" id="setup-step-character">
                     <span class="setup-step-num" aria-hidden="true">3</span>
-                    <div class="setup-step-body">
+                    <div>
                         <h2 class="setup-step-title">Pick a character</h2>
                         <p class="setup-step-text">Start with a character that came with Cozy, or import a card of your own.</p>
                         <div class="setup-step-act">
@@ -356,7 +356,7 @@
                                 <button id="settings-sysprompt-preview" class="icon-btn" title="Preview assembled request" aria-label="Preview request">
                                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
                                 </button>
-                                <button id="settings-api-help" class="icon-btn" data-help="api-help-modal" title="API and sampler help" aria-label="API and sampler help">
+                                <button class="icon-btn" data-help="api-help-modal" title="API and sampler help" aria-label="API and sampler help">
                                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
                                     <span class="settings-action-label">Help</span>
                                 </button>
@@ -569,7 +569,7 @@
                                 <button id="prompt-rendered-btn" class="icon-btn" title="Preview both boxes as they are sent" aria-label="Preview prompt">
                                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
                                 </button>
-                                <button id="settings-sysprompt-help" class="icon-btn" data-help="prompt-help-modal" title="How the prompt is built" aria-label="How the prompt is built">
+                                <button class="icon-btn" data-help="prompt-help-modal" title="How the prompt is built" aria-label="How the prompt is built">
                                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
                                     <span class="settings-action-label">Help</span>
                                 </button>
@@ -581,7 +581,7 @@
                                     <header class="settings-card-header">
                                         <svg class="settings-card-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><path d="M14 2v6h6M16 13H8M16 17H8M10 9H8"></path></svg>
                                         <h4>Preset</h4>
-                                        <div class="prompt-select-row preset-select-row prompt-picker">
+                                        <div class="prompt-select-row prompt-picker">
                                             <select id="settings-sysprompt-select" class="form-input settings-select" aria-label="Prompt preset"></select>
                                             <button id="settings-sysprompt-new" class="icon-btn" title="New prompt" aria-label="New prompt">
                                                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
@@ -595,7 +595,7 @@
                                                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
                                                 <span class="settings-action-label">Delete</span>
                                             </button>
-                                            <div class="export-dropdown" id="sysprompt-io-dropdown">
+                                            <div class="export-dropdown">
                                                 <button id="settings-sysprompt-io-btn" class="icon-btn" aria-haspopup="true" aria-expanded="false" title="Import or export a prompt" aria-label="Import or export a prompt">
                                                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><polyline points="17 11 21 7 17 3"></polyline><line x1="21" y1="7" x2="9" y2="7"></line><polyline points="7 21 3 17 7 13"></polyline><line x1="15" y1="17" x2="3" y2="17"></line></svg>
                                                     <span class="settings-action-label">Import/export</span>
@@ -642,7 +642,7 @@
                                 <h3>Lorebooks</h3>
                             </div>
                             <div class="prompt-header-actions">
-                                <button id="settings-lorebook-help" class="icon-btn" data-help="lorebook-help-modal" title="Lorebook help" aria-label="Lorebook help">
+                                <button class="icon-btn" data-help="lorebook-help-modal" title="Lorebook help" aria-label="Lorebook help">
                                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
                                     <span class="settings-action-label">Help</span>
                                 </button>
@@ -725,7 +725,7 @@
                                 <h3>Summaries</h3>
                             </div>
                             <div class="prompt-header-actions">
-                                <button id="settings-summary-help" class="icon-btn" data-help="summary-help-modal" title="Auto Summary help" aria-label="Auto Summary help">
+                                <button class="icon-btn" data-help="summary-help-modal" title="Auto Summary help" aria-label="Auto Summary help">
                                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
                                     <span class="settings-action-label">Help</span>
                                 </button>
@@ -1119,14 +1119,14 @@
                             <span class="section-label">Active Lorebook</span>
                         </header>
                         <div class="memory-card-body">
-                            <select id="lorebook-flyout-select" class="settings-select lorebook-flyout-select" aria-label="Active lorebook"></select>
+                            <select id="lorebook-flyout-select" class="settings-select" aria-label="Active lorebook"></select>
                             <button id="lorebook-flyout-manage" class="btn btn-secondary lorebook-flyout-manage">
                                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
                                 <span>Manage lorebooks…</span>
                             </button>
                         </div>
                     </section>
-                    <section class="memory-card" id="summary-card">
+                    <section class="memory-card">
                         <header class="memory-card-header">
                             <span class="memory-card-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5a3 3 0 1 0-5.997.125 4 4 0 0 0-2.526 5.77 4 4 0 0 0 .556 6.588A4 4 0 1 0 12 18Z"></path><path d="M12 5a3 3 0 1 1 5.997.125 4 4 0 0 1 2.526 5.77 4 4 0 0 1-.556 6.588A4 4 0 1 1 12 18Z"></path></svg></span>
                             <span class="section-label">Auto Summary</span>
@@ -1197,7 +1197,7 @@
                 </button>
                 <h2 id="prompt-help-title" class="section-label panel-title panel-title--left">How the prompt is built</h2>
                 <div class="modal-header-actions">
-                    <button id="prompt-help-close" class="icon-btn" data-submodal-close aria-label="Close">
+                    <button class="icon-btn" data-submodal-close aria-label="Close">
                         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
                     </button>
                 </div>
@@ -1257,7 +1257,7 @@
                 </button>
                 <h2 id="api-help-title" class="section-label panel-title panel-title--left">How the API page works</h2>
                 <div class="modal-header-actions">
-                    <button id="api-help-close" class="icon-btn" data-submodal-close aria-label="Close">
+                    <button class="icon-btn" data-submodal-close aria-label="Close">
                         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
                     </button>
                 </div>
@@ -1391,7 +1391,7 @@
                 </button>
                 <h2 id="lorebook-help-title" class="section-label panel-title panel-title--left">How lorebooks work</h2>
                 <div class="modal-header-actions">
-                    <button id="lorebook-help-close" class="icon-btn" data-submodal-close aria-label="Close">
+                    <button class="icon-btn" data-submodal-close aria-label="Close">
                         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
                     </button>
                 </div>
@@ -1457,7 +1457,7 @@
                 </button>
                 <h2 id="summary-help-title" class="section-label panel-title panel-title--left">How Auto Summaries work</h2>
                 <div class="modal-header-actions">
-                    <button id="summary-help-close" class="icon-btn" data-submodal-close aria-label="Close">
+                    <button class="icon-btn" data-submodal-close aria-label="Close">
                         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
                     </button>
                 </div>
@@ -1506,7 +1506,7 @@
                     <button id="prompt-preview-export" class="icon-btn" title="Export preview as JSON" aria-label="Export preview as JSON">
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
                     </button>
-                    <button id="prompt-preview-close" class="icon-btn" data-submodal-close aria-label="Close">
+                    <button class="icon-btn" data-submodal-close aria-label="Close">
                         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
                     </button>
                 </div>

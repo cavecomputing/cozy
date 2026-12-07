@@ -6,6 +6,11 @@ import re
 
 from cozy import shared
 from cozy import defaults
+from .helpers import (
+    bundled_prompt_filenames as _bundled_filenames,
+    bundled_prompt_titles as _bundled_titles,
+    read_bundled_prompt as _read_preset,
+)
 
 
 def _active_prompt_name():
@@ -29,17 +34,10 @@ def _prompt_names():
         )
 
 
-from .helpers import (                                        # noqa: E402
-    bundled_prompt_filenames as _bundled_filenames,
-    bundled_prompt_titles as _bundled_titles,
-    read_bundled_prompt as _read_preset,
-)
-
-
 def _seed_custom_bundle(tmp_path, files):
     """Seed from a scratch bundle dir; *files* maps filename to JSON text."""
-    bundle = tmp_path / 'default_prompts'
-    bundle.mkdir()
+    bundle = tmp_path / 'bundled_prompts'
+    bundle.mkdir(exist_ok=True)
     for filename, content in files.items():
         (bundle / filename).write_text(content, encoding='utf-8')
 
@@ -173,21 +171,10 @@ class TestSeeding:
         assert len(contents) == len(_bundled_titles())
 
     def test_a_broken_last_title_falls_back_to_the_one_below_it(self, tmp_path):
-        bundle = tmp_path / 'default_prompts'
-        bundle.mkdir()
-        (bundle / 'Alpha v1.0.json').write_text(
-            json.dumps({'content': 'a', 'post_history_content': ''}),
-            encoding='utf-8',
-        )
-        (bundle / 'Zulu v1.0.json').write_text('{not json', encoding='utf-8')
-
-        original_dir = shared.BUNDLED_PROMPTS_DIR
-        shared.BUNDLED_PROMPTS_DIR = str(bundle)
-        try:
-            defaults.seed_default_prompts()
-        finally:
-            shared.BUNDLED_PROMPTS_DIR = original_dir
-
+        _seed_custom_bundle(tmp_path, {
+            'Alpha v1.0.json': _preset_file('a'),
+            'Zulu v1.0.json': '{not json',
+        })
         assert _active_prompt_name() == 'Alpha v1.0'
 
     def test_seeding_does_not_duplicate_on_restart(self):
@@ -215,22 +202,11 @@ class TestSeeding:
         with shared.get_db() as conn:
             conn.execute('DELETE FROM system_prompts WHERE name=?', (gone,))
 
-        kept = tmp_path / 'default_prompts'
-        kept.mkdir()
-        for filename in _bundled_filenames():
-            if filename == gone + '.json':
-                continue
-            (kept / filename).write_text(
-                json.dumps(_read_preset(filename)), encoding='utf-8'
-            )
-
-        original_dir = shared.BUNDLED_PROMPTS_DIR
-        shared.BUNDLED_PROMPTS_DIR = str(kept)
-        try:
-            defaults.seed_default_prompts()
-        finally:
-            shared.BUNDLED_PROMPTS_DIR = original_dir
-
+        _seed_custom_bundle(tmp_path, {
+            filename: json.dumps(_read_preset(filename))
+            for filename in _bundled_filenames()
+            if filename != gone + '.json'
+        })
         assert gone not in _prompt_names()
 
     def test_an_edited_preset_is_never_overwritten(self):
@@ -253,16 +229,18 @@ class TestSeeding:
     def test_an_existing_title_is_not_duplicated(self):
         # Someone who imported a preset by hand before upgrading keeps their
         # copy rather than ending up with two rows of the same title.
+        title = _bundled_titles()[0]
         with shared.get_db() as conn:
             conn.execute(
                 'INSERT INTO system_prompts (name, content, post_history_content) '
-                "VALUES ('BigBear - General', 'mine', 'mine')",
+                "VALUES (?, 'mine', 'mine')",
+                (title,),
             )
 
         defaults.seed_default_prompts()
         with shared.get_db() as conn:
             rows = conn.execute(
-                "SELECT content FROM system_prompts WHERE name='BigBear - General'"
+                'SELECT content FROM system_prompts WHERE name=?', (title,)
             ).fetchall()
         assert [r['content'] for r in rows] == ['mine']
 
@@ -285,47 +263,18 @@ class TestSeeding:
         defaults.seed_default_prompts()
         assert 'Later Release v1.0' not in _prompt_names()
 
-        later = tmp_path / 'default_prompts'
-        later.mkdir()
-        for filename in _bundled_filenames():
-            (later / filename).write_text(
-                json.dumps(_read_preset(filename)), encoding='utf-8'
-            )
-        (later / 'Later Release v1.0.json').write_text(
-            json.dumps({'content': 'new', 'post_history_content': ''}),
-            encoding='utf-8',
-        )
-
-        original_dir = shared.BUNDLED_PROMPTS_DIR
-        shared.BUNDLED_PROMPTS_DIR = str(later)
-        try:
-            defaults.seed_default_prompts()
-        finally:
-            shared.BUNDLED_PROMPTS_DIR = original_dir
-
+        _seed_custom_bundle(tmp_path, {
+            **{filename: json.dumps(_read_preset(filename)) for filename in _bundled_filenames()},
+            'Later Release v1.0.json': _preset_file('new'),
+        })
         assert _prompt_names() == sorted([*_bundled_titles(), 'Later Release v1.0'])
 
     def test_a_broken_preset_is_skipped_and_retried(self, tmp_path):
-        broken = tmp_path / 'default_prompts'
-        broken.mkdir()
-        (broken / 'Good v1.0.json').write_text(
-            json.dumps({'content': 'fine', 'post_history_content': ''}),
-            encoding='utf-8',
-        )
-        (broken / 'Broken v1.0.json').write_text('{not json', encoding='utf-8')
+        _seed_custom_bundle(tmp_path, {
+            'Good v1.0.json': _preset_file('fine'),
+            'Broken v1.0.json': '{not json',
+        })
+        assert _prompt_names() == ['Good v1.0']
 
-        original_dir = shared.BUNDLED_PROMPTS_DIR
-        shared.BUNDLED_PROMPTS_DIR = str(broken)
-        try:
-            defaults.seed_default_prompts()
-            assert _prompt_names() == ['Good v1.0']
-
-            (broken / 'Broken v1.0.json').write_text(
-                json.dumps({'content': 'fixed', 'post_history_content': ''}),
-                encoding='utf-8',
-            )
-            defaults.seed_default_prompts()
-        finally:
-            shared.BUNDLED_PROMPTS_DIR = original_dir
-
+        _seed_custom_bundle(tmp_path, {'Broken v1.0.json': _preset_file('fixed')})
         assert _prompt_names() == ['Broken v1.0', 'Good v1.0']
