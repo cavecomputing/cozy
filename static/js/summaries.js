@@ -475,7 +475,7 @@ function memoryGapWarning(reason, excludeLastN) {
     const behind = agedOutUnsummarized(excludeLastN).length;
     const said = reason.replace(/\.$/, '');
     if (!behind) return said;
-    return `${said} — this reply can't see ${behind} older message${behind === 1 ? '' : 's'} `
+    return `${said}, so this reply can't see ${behind} older message${behind === 1 ? '' : 's'} `
         + 'until memory catches up.';
 }
 
@@ -724,7 +724,7 @@ function renderStatus() {
         box.appendChild(spin);
         const failed = failedRuns.get(chat.id);
         box.appendChild(document.createTextNode(' ' + (failed
-            ? `Retrying — the last update failed: ${failed}`
+            ? `Retrying. The last update failed: ${failed}`
             : (chat.summary_status_detail || 'Summarizing…'))));
         return;
     }
@@ -740,9 +740,9 @@ function renderStatus() {
         // "nothing aged out yet" then hid a backlog the next send would stop to fold in.
         const waiting = agedOutUnsummarized().length;
         box.textContent = waiting === 0
-            ? 'No aged-out history yet — the summary fills in as the chat grows.'
+            ? 'No aged-out history yet. The summary fills in as the chat grows.'
             : `${waiting} older message${waiting === 1 ? '' : 's'} not summarized yet`
-                + (summarizerConfigured() ? ' — folded in before your next message.' : '.');
+                + (summarizerConfigured() ? ', folded in before your next message.' : '.');
     } else {
         const count = summarizedCount();
         const toks = estimateTextTokens(summaryToText(chat.summary));

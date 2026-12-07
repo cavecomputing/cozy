@@ -268,7 +268,7 @@ let apiNotice = null;
 export function showApiNotice() {
     apiNotice?.remove();
     apiNotice = showToast(
-        'No API configured — connect an endpoint and choose a model to start chatting.',
+        'No API configured. Connect an endpoint and choose a model to start chatting.',
         'error',
         5000,
         { label: 'Open API Settings', onClick: openApiSettings },
@@ -446,7 +446,7 @@ function updateComposerContextControls(hasChat, hasCharacter) {
         const label = hasChat ? activeLorebookLabel() : 'Memory';
         el.memoryFlyoutBtn.disabled = !hasChat;
         el.memoryFlyoutBtn.title = hasChat
-            ? `Memory — Author's Note, Auto Summary & lorebook (${label})`
+            ? `Memory: Author's Note, Auto Summary & lorebook (${label})`
             : (hasCharacter ? 'Create or select a chat to use memory' : 'Select a character to use memory');
         el.memoryFlyoutBtn.setAttribute('aria-label', el.memoryFlyoutBtn.title);
         if (!hasChat && el.memoryFlyout) {

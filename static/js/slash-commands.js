@@ -306,7 +306,7 @@ function candidateNames(candidates) {
 async function switchPromptPreset(args) {
     const { preset, error, candidates } = matchPresetByName(state.systemPrompts, args);
     if (!preset) {
-        if (candidates.length === 0) return showToast('No prompt presets yet — create one in Settings → Prompt');
+        if (candidates.length === 0) return showToast('No prompt presets yet. Create one in Settings → Prompt');
         const active = state.systemPrompts.find(p => p.id === state.activeSystemPromptId);
         if (error === 'missing') {
             return showToast(`Current prompt: ${active?.name || 'none'}. Available: ${candidateNames(candidates)}`);
@@ -321,7 +321,7 @@ async function switchPromptPreset(args) {
 async function switchApiPreset(args) {
     const { preset, error, candidates } = matchPresetByName(state.apiPresets, args);
     if (!preset) {
-        if (candidates.length === 0) return showToast('No API presets yet — create one in Settings → API');
+        if (candidates.length === 0) return showToast('No API presets yet. Create one in Settings → API');
         const active = state.apiPresets.find(p => String(p.id) === String(state.activePresetId));
         if (error === 'missing') {
             return showToast(`Current API preset: ${active?.name || 'none'}. Available: ${candidateNames(candidates)}`);
@@ -340,7 +340,7 @@ async function switchPersona(args) {
     const sign = /^\s*([+-])/.exec(args || '')?.[1];
     const { preset, error, candidates } = matchPresetByName(state.personas, sign ? args.trim().slice(1) : args);
     if (!preset) {
-        if (candidates.length === 0) return showToast('No personas yet — create one from the persona menu');
+        if (candidates.length === 0) return showToast('No personas yet. Create one from the persona menu');
         if (error === 'missing') {
             return showToast(`Current persona: ${state.activePersona?.name || 'none'}. Available: ${candidateNames(candidates)}`);
         }
@@ -365,7 +365,7 @@ function availableCharacters() {
 async function switchCharacter(args) {
     const { preset, error, candidates } = matchPresetByName(availableCharacters(), args);
     if (!preset) {
-        if (candidates.length === 0) return showToast('No characters yet — create or import one first');
+        if (candidates.length === 0) return showToast('No characters yet. Create or import one first');
         if (error === 'missing') {
             return showToast(`Current character: ${state.activeCharacter?.name || 'none'}. Available: ${candidateNames(candidates)}`);
         }

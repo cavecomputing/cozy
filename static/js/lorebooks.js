@@ -205,7 +205,7 @@ function buildEntryRow(entry, idx, origIndex = -1) {
         </div>
         <label class="lorebook-entry-field">
             <span>Comment (optional)</span>
-            <input type="text" class="form-input" data-field="comment" placeholder="Notes about this entry — not sent to the model">
+            <input type="text" class="form-input" data-field="comment" placeholder="Notes about this entry (not sent to the model)">
         </label>
     `;
 
@@ -350,7 +350,7 @@ export async function newLorebook() {
             el.lorebookName.select();
             el.lorebookName.focus();
         }
-        showToast('Lorebook created — rename it above', 'success');
+        showToast('Lorebook created. Rename it above', 'success');
     } catch (e) {
         showToast('Failed to create: ' + e.message);
     }

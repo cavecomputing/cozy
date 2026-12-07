@@ -119,7 +119,7 @@ export function renderSamplerPopover() {
             const badge = document.createElement('span');
             badge.className = 'sampler-advanced-badge';
             badge.textContent = 'ADV';
-            badge.title = 'Advanced sampler — niche or experimental, off by default';
+            badge.title = 'Advanced sampler: niche or experimental, off by default';
             row.appendChild(badge);
         }
         rows.appendChild(row);

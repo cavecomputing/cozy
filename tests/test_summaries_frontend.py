@@ -955,7 +955,7 @@ def test_send_goes_ahead_when_the_memory_update_fails():
 
         assert.equal(toasts.length, 1);
         assert.match(toasts[0], new RegExp(
-            "^Memory update failed: Connection refused — this reply can't see \\d+ "
+            "^Memory update failed: Connection refused, so this reply can't see \\d+ "
             + 'older messages? until memory catches up\\.$',
         ));
         // Enabling the feature still reports why its backfill stopped.
@@ -1218,7 +1218,7 @@ def test_empty_summary_with_a_backlog_says_so():
         el.summaryStatus = { className: '', textContent: '', appendChild() {} };
 
         renderMemorySummaryCard();
-        assert.match(el.summaryStatus.textContent, /^\d+ older messages? not summarized yet — folded in before your next message\.$/);
+        assert.match(el.summaryStatus.textContent, /^\d+ older messages? not summarized yet, folded in before your next message\.$/);
 
         el.settingsContextTokens.value = '100000';
         renderMemorySummaryCard();
@@ -1901,7 +1901,7 @@ def test_stopping_memory_mid_send_lets_the_reply_go_ahead():
 
         await ensureSummaryReadyForSend();
 
-        assert.match(toasts[0], /^Memory update stopped — this reply can't see/);
+        assert.match(toasts[0], /^Memory update stopped, so this reply can't see/);
         // It did not answer the cancel by starting the next batch.
         assert.equal(runs, 1);
     """

@@ -197,7 +197,7 @@ function bindBackupHandlers() {
         if (!file) return;
         const ok = await confirmDialog({
             title: 'Restore from this backup?',
-            message: `Everything Cozy has now — chats, characters, personas, settings — `
+            message: `Everything Cozy has now (chats, characters, personas, settings) `
                 + `is deleted and replaced with the contents of ${file.name}. This cannot be undone.`,
             confirmLabel: 'Replace everything',
         });
@@ -205,7 +205,7 @@ function bindBackupHandlers() {
         try {
             await API.restoreBackup(file);
             clearAllDrafts();
-            showToast('Backup restored — reloading…', 'success');
+            showToast('Backup restored. Reloading…', 'success');
             setTimeout(() => window.location.reload(), 900);
         } catch (err) {
             showToast(err.message || 'Restore failed', 'error', 6000);
