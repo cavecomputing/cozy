@@ -3,7 +3,7 @@
     /* Layout */
     --app-bg:         #f7fae5;
     --bg-color:       #fffbef;
-    --sidebar-bg:     #f4f0d9;
+    --sidebar-bg:     var(--bg-color);
     --char-msg-bg:    #f3efe4;
     --hover-bg:       #eae7d0;
     --active-bg:      #e9e8ca;

@@ -3,7 +3,7 @@
     /* Layout  (Solarized base03/base02 — deeper app-bg, lighter panels) */
     --app-bg:         #16353f;
     --bg-color:       #0c3d4e;
-    --sidebar-bg:     #0c3d4e;
+    --sidebar-bg:     var(--bg-color);
     --char-msg-bg:    #0f4356;
     --hover-bg:       #165060;
     --active-bg:      #054f5e;
