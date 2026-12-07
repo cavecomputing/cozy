@@ -61,7 +61,7 @@ Create a file named `my-theme.css` in the themes folder, with this content:
 :root {
     --app-bg: #10131a;
     --bg-color: #181d27;
-    --sidebar-bg: #141923;
+    --sidebar-bg: #181d27;
     --char-msg-bg: #202736;
 
     --text-color: #edf1f7;
@@ -219,11 +219,11 @@ example with comments.
 |---|---|
 | `--bg-color` | The main surface: the page, the chat and the Settings pages. |
 | `--app-bg` | The darkest ground: the loading screen, and quote blocks in your own messages. |
-| `--sidebar-bg` | The sidebar. |
+| `--sidebar-bg` | The sidebar. The built-in themes set it to `var(--bg-color)`, since no line divides the sidebar from the chat. |
 | `--char-msg-bg` | Raised surfaces, such as your own message bubble. |
 | `--input-bg` | Text fields and other sunken areas. |
 | `--hover-bg` | The fill under the pointer on buttons and rows. |
-| `--active-bg` | The selected row, such as the open character. |
+| `--active-bg` | The selected row, such as the open chat in Chats or the persona in use. |
 | `--border-color` | Borders, divider lines and scrollbars. |
 | `--shadow-md` | The shadow under things that float: menus, panels, dialogs and notices. A `box-shadow` value, not a color. |
 
