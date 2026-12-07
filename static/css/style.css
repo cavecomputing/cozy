@@ -1122,7 +1122,6 @@ input[type="checkbox"]:checked::after {
     position: relative;
     width: 240px;
     background-color: var(--sidebar-bg);
-    border-right: 1px solid var(--border-color);
     z-index: 20;
     overflow: visible;   /* allow the profile dropup to escape the card */
     display: flex;
@@ -4452,8 +4451,6 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     }
     .settings-submodal .modal {
         width: calc(100vw - var(--settings-nav-width));
-        /* The page's own edge, so the column centres where the page's does. */
-        border-left: 1px solid var(--line);
         border-right: 0;
         box-shadow: none;
         clip-path: none;
@@ -4729,11 +4726,9 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     .settings-nav-item[data-section] svg { color: var(--page-hue); }
     .settings-nav-item.active { background-color: color-mix(in srgb, var(--page-hue) 13%, transparent); }
     .settings-nav-foot { grid-area: 3 / 1; }
-    /* The page draws the column's edge, the full height beside header, menu
-       and foot. */
+    /* No edge between the menu and the page, as between the rail and the chat. */
     .settings-pane {
         grid-area: 1 / 2 / 4;
-        border-left: 1px solid var(--line);
     }
     /* Over the page's pinned header, level with its title and as tall as the
        buttons on it. It is pinned inside the page's scroller, not laid over it,
