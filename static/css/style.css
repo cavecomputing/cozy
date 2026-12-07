@@ -4504,12 +4504,13 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     .settings-card-header :is(.icon-btn, .btn) > :is(span, .export-trigger-chevron) { display: none; }
 
     /* Every button on a page's or a section's title line (a picker's actions,
-       the samplers' reset and gear, Add entry, Backup, Help) is a ghost: no
-       fill and no edge until the pointer tints it, as tall as a picker and at
-       least as wide, set 8px from the next. A model field's Browse is filled
-       like the field beside it, and Test connection keeps the primary fill.
-       The phone shows them as cells instead. */
-    :is(.settings-page-header, .settings-card-header, .settings-model-row) :is(.icon-btn, .btn) {
+       the samplers' reset and gear, Add entry, Backup, Help, a preview page's
+       download) is a ghost: no fill and no edge until the pointer tints it,
+       as tall as a picker and at least as wide, set 8px from the next. A
+       model field's Browse is filled like the field beside it, and Test
+       connection keeps the primary fill. The phone shows them as cells
+       instead. */
+    :is(.settings-page-header, .settings-card-header, .settings-model-row, :where(.settings-submodal) .modal-header-actions) :is(.icon-btn, .btn) {
         width: auto;
         min-width: 34px;
         min-height: 34px;
@@ -4520,7 +4521,7 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
         box-shadow: none;
     }
 
-    :is(.settings-page-header, .settings-card-header) :is(.icon-btn, .btn):not(.btn-primary, [data-help]) {
+    :is(.settings-page-header, .settings-card-header, :where(.settings-submodal) .modal-header-actions) :is(.icon-btn, .btn):not(.btn-primary, [data-help]) {
         background: transparent;
         color: var(--fg);
     }
@@ -4549,7 +4550,7 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     .sampler-toolbar { gap: var(--space-3); }
 
     @media (hover: hover) {
-        :is(.settings-page-header, .settings-card-header, .settings-model-row) :is(.icon-btn, .btn):not(.btn-primary, [data-help]):hover:not(:disabled) {
+        :is(.settings-page-header, .settings-card-header, .settings-model-row, :where(.settings-submodal) .modal-header-actions) :is(.icon-btn, .btn):not(.btn-primary, [data-help]):hover:not(:disabled) {
             background: var(--surface-tint);
         }
         .settings-page-header [data-help]:hover {
