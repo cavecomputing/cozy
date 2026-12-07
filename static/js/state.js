@@ -141,6 +141,7 @@ export function initElements() {
         promptRenderedBtn:    document.getElementById('prompt-rendered-btn'),
         promptRenderedModal:  document.getElementById('prompt-rendered-modal'),
         promptRenderedBody:   document.getElementById('prompt-rendered-body'),
+        promptRenderedExport: document.getElementById('prompt-rendered-export'),
         promptPreviewModal:   document.getElementById('prompt-preview-modal'),
         promptPreviewContent: document.getElementById('prompt-preview-content'),
         promptPreviewExport:  document.getElementById('prompt-preview-export'),

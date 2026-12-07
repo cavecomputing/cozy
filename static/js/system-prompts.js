@@ -262,6 +262,16 @@ export function previewFilledPrompt() {
             'Nothing. The Post-History box is empty.');
 }
 
+/** Download both boxes as the preview shows them, as plain text. */
+export function exportFilledPrompt() {
+    const { system, postHistory } = previewRenderedPrompts();
+    const text = `System, sent before the chat:\n\n${system || '(empty)'}\n\n`
+        + `Post-History, sent after the chat:\n\n${postHistory || '(empty)'}\n`;
+    const url = URL.createObjectURL(new Blob([text], { type: 'text/plain' }));
+    downloadUrl(url, 'prompt-preview.txt');
+    URL.revokeObjectURL(url);
+}
+
 export function switchPromptBuilderMode(mode) {
     const selected = mode === 'post-history' ? 'post-history' : 'system';
     document.querySelectorAll('[data-prompt-builder-tab]').forEach(btn => {

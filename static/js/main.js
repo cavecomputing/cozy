@@ -30,7 +30,7 @@ import {
     updateSystemPromptContent, syncActivePromptFromEditors,
     previewSystemPrompt, importSystemPrompt, handleSystemPromptImportFile,
     exportSystemPrompt, exportPreviewPayload, switchPromptBuilderMode, showPromptBoxes,
-    previewFilledPrompt,
+    previewFilledPrompt, exportFilledPrompt,
 } from './system-prompts.js';
 import { loadLorebooks, renderLorebookList, selectLorebook, canLeaveLorebook, newLorebook, saveLorebook, deleteLorebook, addEntry, handleEntriesClick, filterEntries, renderLorebookFlyout, onLorebookSelectChange, importLorebook, handleImportFile, exportLorebook, loadAuthorNote, scheduleAuthorNoteSave, flushAuthorNote, updateAuthorNoteCounter } from './lorebooks.js';
 import { SAMPLER_FIELDS, SAMPLER_DEFAULTS, resetActiveSamplers, updateContextSizeWarning } from './sampler.js';
@@ -995,6 +995,7 @@ function bindSettingsHandlers() {
     el.syspromptImportFile?.addEventListener('change', handleSystemPromptImportFile);
     el.syspromptExport?.addEventListener('click', () => { closeSyspromptIoMenu(); exportSystemPrompt(); });
     el.promptPreviewExport?.addEventListener('click', exportPreviewPayload);
+    el.promptRenderedExport?.addEventListener('click', exportFilledPrompt);
     // Every help panel opens and closes the same way, so the markup carries the
     // wiring: data-help names the panel to open, data-submodal-close is the
     // header X. The request preview shares the close half.
