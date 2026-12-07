@@ -219,7 +219,7 @@ if it has one.
 - **Embedded:** saved inside one character's card file. It travels with the
   card when you export or share it.
 
-The **?** button at the top of the Lorebooks page shows this help inside Cozy.
+The **Help** button at the top of the Lorebooks page (**?** on a phone) shows this help inside Cozy.
 
 ## The context meter
 
