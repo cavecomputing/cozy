@@ -3732,34 +3732,14 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     font-size: var(--text-lg);
 }
 
-/* A full-width ghost button, as .btn-secondary draws one. */
+/* A secondary button the width of the picker above it. */
 .lorebook-flyout-manage {
-    display: flex;
-    align-items: center;
     justify-content: center;
-    gap: 0.45rem;
     width: 100%;
     margin-top: 0.5rem;
-    padding: 0.4rem 0.75rem;
-    background-color: var(--surface-quiet);
-    border: 1px solid var(--line);
-    border-radius: var(--radius-control);
-    color: var(--fg);
-    font-size: var(--text-md);
-    font-family: var(--font-mono);
-    font-weight: 600;
-    cursor: pointer;
-    transition: border-color var(--motion-base) ease, transform var(--motion-base) ease;
 }
 
 .lorebook-flyout-manage svg { width: 15px; height: 15px; }
-
-@media (hover: hover) {
-    .lorebook-flyout-manage:hover {
-        border-color: var(--fg-quiet);
-        transform: translateY(-1px);
-    }
-}
 
 #memory-flyout-btn { flex-shrink: 0; }
 
