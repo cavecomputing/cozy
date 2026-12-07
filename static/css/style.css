@@ -4500,14 +4500,15 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
        as labelled cells instead. */
     .settings-card-header :is(.icon-btn, .btn) > :is(span, .export-trigger-chevron) { display: none; }
 
-    /* Every button on a page's or a section's title line (a picker's actions,
-       the samplers' reset and gear, Add entry, Backup, Help, a preview page's
-       download) is a ghost: no fill and no edge until the pointer tints it,
+    /* Every button on a page's, a section's or a panel's title line (a picker's
+       actions, the samplers' reset and gear, Add entry, Backup, Help, a preview
+       page's download, the character editor's Import/Export and close) is a
+       ghost: no fill and no edge until the pointer tints it,
        as tall as a picker and at least as wide, set 8px from the next. A
        model field's Browse is filled like the field beside it, and Test
        connection keeps the primary fill. The phone shows them as cells
        instead. */
-    :is(.settings-page-header, .settings-card-header, .settings-model-row, :where(.settings-submodal) .modal-header-actions) :is(.icon-btn, .btn) {
+    :is(.settings-page-header, .settings-card-header, .settings-model-row, .modal-header-actions) :is(.icon-btn, .btn) {
         width: auto;
         min-width: 34px;
         min-height: 34px;
@@ -4518,7 +4519,7 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
         box-shadow: none;
     }
 
-    :is(.settings-page-header, .settings-card-header, :where(.settings-submodal) .modal-header-actions) :is(.icon-btn, .btn):not(.btn-primary, [data-help]) {
+    :is(.settings-page-header, .settings-card-header, .modal-header-actions) :is(.icon-btn, .btn):not(.btn-primary, [data-help]) {
         background: transparent;
         color: var(--fg);
     }
@@ -4536,18 +4537,17 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
         border-color: var(--page-hue);
     }
 
-    /* As tall as the field it stands beside, which on a settings page is
-       taller than on the first-run page. */
+    /* As tall as the field it stands beside. */
     .settings-model-row .icon-btn {
+        min-height: 40px;
         background: var(--surface-field);
         color: var(--fg);
     }
-    .settings-pane .settings-model-row .icon-btn { min-height: 40px; }
 
     .sampler-toolbar { gap: var(--space-3); }
 
     @media (hover: hover) {
-        :is(.settings-page-header, .settings-card-header, .settings-model-row, :where(.settings-submodal) .modal-header-actions) :is(.icon-btn, .btn):not(.btn-primary, [data-help]):hover:not(:disabled) {
+        :is(.settings-page-header, .settings-card-header, .settings-model-row, .modal-header-actions) :is(.icon-btn, .btn):not(.btn-primary, [data-help]):hover:not(:disabled) {
             background: var(--surface-tint);
             transform: none;
         }
@@ -5088,7 +5088,8 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
         color: var(--page-hue);
     }
 
-    .settings-pane :is(.btn, .tab-btn) { font-family: var(--font-sans); }
+    /* On the desktop every button and tab is sans, wherever it stands. */
+    :is(.btn, .tab-btn) { font-family: var(--font-sans); }
 
     /* The endpoint's detected format is a status, not help, so it sits at the
        end of the field as a pill, as a prompt's version does in its picker.
@@ -5123,24 +5124,35 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     }
     .settings-row-label { font-weight: 500; }
 
-    .settings-pane :is(.form-input, .form-textarea, .settings-select, .btn-secondary) {
+    /* On the desktop a field is a filled, round-cornered box with no edge,
+       on a settings page, in the character editor, a sheet, a form or a
+       dialog alike. The phone keeps its own (mobile.css). */
+    :is(.form-input, .form-textarea, .settings-select, .tags-input-wrap, .btn-secondary) {
         background-color: var(--surface-field);
         border-color: transparent;
         box-shadow: none;
     }
-    /* A button in a page's body (a lorebook's Save, Sign out) is as round as
-       a field. One on a title line keeps the corner the icons beside it have. */
-    .settings-pane :is(.form-input, .form-textarea, .settings-select),
-    .settings-section-body .btn:not(.settings-card-header *) { border-radius: 14px; }
-    .settings-pane :is(.form-input, .settings-select) {
+    /* A button among the fields (a lorebook's Save, Connect, Manage
+       lorebooks) is as tall and as round as a field. The row of buttons that
+       closes a form (the editor's, the persona form's, a dialog's) is a title
+       line's in height and corner. */
+    :is(.form-input, .form-textarea, .settings-select, .tags-input-wrap, .btn) { border-radius: 14px; }
+    .btn { min-height: 40px; }
+    :is(.modal-footer, .confirm-actions, .pf-buttons) .btn {
+        min-height: 34px;
+        border-radius: 10px;
+    }
+    :is(.form-input, .settings-select) {
         min-height: 40px;
         padding-left: 12px;
     }
     /* A long text starts on the same edge as a one-line field above or below it. */
-    .settings-pane :is(.form-input, .form-textarea) { padding-right: 12px; }
-    .settings-pane .form-textarea { padding-left: 12px; }
+    :is(.form-input, .form-textarea) { padding-right: 12px; }
+    .form-textarea { padding-left: 12px; }
     /* Focus lifts the field to the raised surface inside a thin accent ring. */
-    .settings-pane :is(.form-input, .form-textarea, .settings-select):focus {
+    :is(.form-input, .form-textarea, .settings-select):focus,
+    .tags-input-wrap:focus-within {
+        border-color: transparent;
         background-color: var(--surface-raised);
         box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent-color) 55%, transparent);
     }
@@ -5656,7 +5668,7 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     flex: 1 1 8rem;
     min-width: 0;
     margin-left: auto;
-    padding: 0 0.5rem;
+    padding-block: 0;
     /* Narrower than the shared 100% cap on fields. */
     max-width: 18rem;
 }
