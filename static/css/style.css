@@ -4547,6 +4547,7 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     @media (hover: hover) {
         :is(.settings-page-header, .settings-card-header, .settings-model-row, :where(.settings-submodal) .modal-header-actions) :is(.icon-btn, .btn):not(.btn-primary, [data-help]):hover:not(:disabled) {
             background: var(--surface-tint);
+            transform: none;
         }
         .settings-page-header [data-help]:hover {
             background: color-mix(in srgb, var(--page-hue) 24%, transparent);
