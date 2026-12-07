@@ -183,6 +183,10 @@ Redistributions and derivative works must preserve the attribution in
   She is an ordinary character card in Cozy like any other: edit or delete her and
   she stays gone.
 
+- **Pyrxpia** ([Pyrxpia](https://github.com/Pyrxpia) on GitHub) made the
+  [Sola](https://pyrxpia.github.io/sola-hub/) preset, which was the starting point for
+  the NanoBear Story preset that comes with Cozy.
+
 - **Marinara** ([SpicyMarinara](https://github.com/SpicyMarinara) on GitHub) helped me
   with the original LittleBear preset I wrote for SillyTavern a long time ago. None of
   that preset ships here (the Bear naming is all that carried over), but it's where I
