@@ -329,7 +329,8 @@ function openSettingsSubmodal(modal) {
     settingsSubmodalReturnFocus = trigger;
     settingsSubmodal = modal;
     modal.hidden = false;
-    modal.querySelector('button')?.focus();
+    // The first button showing: the back button on a desktop, the X on a phone.
+    [...modal.querySelectorAll('button')].find(button => button.checkVisibility())?.focus();
 }
 
 function closeSettingsSubmodal(modal) {
