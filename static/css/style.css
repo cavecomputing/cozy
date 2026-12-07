@@ -4466,13 +4466,8 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     }
     .settings-submodal .modal-header h2 {
         padding-left: var(--settings-title-inset);
-        font-family: var(--font-sans);
         font-size: 1.625rem;
-        font-weight: 600;
         line-height: 34px;
-        letter-spacing: -0.01em;
-        text-transform: none;
-        color: var(--fg-heading);
     }
     .settings-submodal .modal-body {
         padding: 1.75rem var(--help-side) 3rem calc(var(--help-side) + var(--settings-title-inset));
@@ -5155,6 +5150,18 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
         border-color: transparent;
         background-color: var(--surface-raised);
         box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent-color) 55%, transparent);
+    }
+
+    /* A title is set as a settings page's is: sans, in its own case. */
+    :is(.modal-header h2, .confirm-title, .setup-title) {
+        font-family: var(--font-sans);
+        font-weight: 600;
+        letter-spacing: -0.01em;
+    }
+    .modal-header h2 {
+        font-size: 1.0625rem;
+        text-transform: none;
+        color: var(--fg-heading);
     }
 }
 

@@ -180,7 +180,7 @@ function open(char = null) {
     overlay.querySelectorAll('.field-unused-marker').forEach(marker => {
         marker.hidden = state.useCharacterPrompts;
     });
-    titleEl.textContent = char ? 'Edit Character' : 'New Character';
+    titleEl.textContent = char ? 'Edit character' : 'New character';
     // Export only makes sense when editing an existing card; import is always available
     exportLabel.hidden = !char;
     exportSep.hidden = !char;
