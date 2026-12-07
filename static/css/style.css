@@ -4429,9 +4429,14 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
    the menu, in the same centred column, its title on the page title's edge.
    A back button naming that page stands over the title in place of the X. */
 @media (min-width: 769px) and (min-height: 501px), (min-width: 769px) and (hover: hover) {
-    .settings-submodal { left: var(--settings-nav-width); }
+    .settings-submodal {
+        left: var(--settings-nav-width);
+        margin-left: 0;
+    }
     .settings-submodal .modal {
         width: calc(100vw - var(--settings-nav-width));
+        /* The page's own edge, so the column centres where the page's does. */
+        border-left: 1px solid var(--line);
         border-right: 0;
         box-shadow: none;
         clip-path: none;
@@ -4454,7 +4459,8 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
         justify-self: start;
         gap: var(--space-1);
         min-height: 34px;
-        margin-left: calc(var(--settings-title-inset) - 6px);
+        /* The chevron's stroke, 7.5px inside its box, on the title's edge. */
+        margin-left: calc(var(--settings-title-inset) - 6px - 7.5px);
         padding: 0 var(--space-4) 0 6px;
         border-radius: 10px;
         color: var(--fg-quiet);
@@ -4521,7 +4527,7 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     /* A page's Help says its word, on a tint of the page's pastel, and its
        main action (Test connection) is filled with the pastel. */
     .settings-page-header [data-help] {
-        padding-inline: 10px 14px;
+        padding-inline: var(--space-4);
         background: color-mix(in srgb, var(--page-hue) 14%, transparent);
         color: var(--fg);
     }
@@ -4665,6 +4671,10 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
 :is([data-section="lorebooks"], #lorebook-help-modal) { --page-hue: var(--meter-lorebook, var(--fg-accent)); }
 :is([data-section="summaries"], #summary-help-modal) { --page-hue: var(--meter-auto-summary, var(--fg-accent)); }
 [data-section="about"] { --page-hue: var(--rp-intense-color, var(--fg-accent)); }
+/* Text in the pastel leans toward the heading colour, which keeps it 4.5:1 or
+   more on every bundled theme (Gruvbox's meter colours are fills, too pale
+   alone). */
+:is([data-section], .settings-submodal) { --page-ink: color-mix(in srgb, var(--page-hue) 70%, var(--fg-heading)); }
 
 /* On a desktop the nav is one full-height column, headed by the logo and name
    and footed by GitHub and the credit, with the page scrolling beside it and
@@ -5087,7 +5097,7 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     .settings-card-header h4 {
         min-height: 2.75rem;
         font-size: var(--text-lg);
-        color: var(--page-hue);
+        color: var(--page-ink);
     }
 
     .settings-pane :is(.btn, .tab-btn) { font-family: var(--font-sans); }
@@ -6438,7 +6448,7 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
         padding: 0;
         border: 0;
         font-size: var(--text-lg);
-        color: var(--page-hue);
+        color: var(--page-ink);
     }
     .sampler-help-section h3 { margin-top: 0; }
     .sampler-help-intro { font-size: var(--text-lg); color: var(--fg-quiet); }
