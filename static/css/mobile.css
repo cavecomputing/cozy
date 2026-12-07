@@ -936,11 +936,15 @@ body:not(.mobile-drawer-open) #main-content > header {
     flex: 1;
 }
 
-.form-row,
-.alt-greeting-item {
+.form-row {
     flex-direction: column;
     align-items: stretch;
 }
+
+/* The bin's icon sits level with the greeting's first line, as on the
+   desktop: its 44px tap target is 4px taller above the icon than the line is
+   below the box's top. */
+.alt-greeting-item .remove-greeting-btn { margin-top: -4px; }
 
 /* Toasts come up just under the top bar, which is in the same place on every
    screen: the chat's title, a panel's, a settings page's. Over the bar they
