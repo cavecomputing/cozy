@@ -269,7 +269,7 @@ export function showPersonaForm(editPersona = null) {
     closePersonaForm();
     editingPersonaId = editPersona?.id ?? null;
     el.personaForm.hidden = false;
-    // "New Persona" does nothing useful while a form is open — creating discards
+    // "New persona" does nothing useful while a form is open — creating discards
     // the fields being typed, editing swaps them for a blank set with no warning.
     if (el.personaCreateBtn) el.personaCreateBtn.hidden = true;
     seatPersonaForm();

@@ -259,7 +259,7 @@ thinks your name is "User".
 You are done with this step when the bottom of the sidebar shows your name
 instead of **User**.
 
-To keep more than one persona, click **New Persona** in the same list. To
+To keep more than one persona, click **New persona** in the same list. To
 switch, click your name at the bottom of the sidebar and pick another one.
 
 To play more than one persona in a chat, click the circle at the end of each
