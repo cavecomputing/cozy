@@ -4539,12 +4539,13 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
         border-color: var(--page-hue);
     }
 
-    /* As tall as the field it stands beside. */
+    /* As tall as the field it stands beside, which on a settings page is
+       taller than on the first-run page. */
     .settings-model-row .icon-btn {
-        min-height: 40px;
         background: var(--surface-field);
         color: var(--fg);
     }
+    .settings-pane .settings-model-row .icon-btn { min-height: 40px; }
 
     .sampler-toolbar { gap: var(--space-3); }
 
@@ -5105,11 +5106,13 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     .settings-pane :is(.btn, .tab-btn) { font-family: var(--font-sans); }
 
     /* The endpoint's detected format is a status, not help, so it sits at the
-       end of the field as a pill, as a prompt's version does in its picker. */
-    .settings-row-text { display: contents; }
-    :is(#api-endpoint-hint, #settings-api-endpoint) { grid-area: 1 / 2; }
-    #settings-api-endpoint { padding-right: 10.25rem; }
-    #api-endpoint-hint {
+       end of the field as a pill, as a prompt's version does in its picker.
+       The first-run page borrows this row and keeps the format under the
+       label, where its one narrow column has room for it. */
+    .settings-pane .settings-row-text { display: contents; }
+    .settings-pane :is(#api-endpoint-hint, #settings-api-endpoint) { grid-area: 1 / 2; }
+    .settings-pane #settings-api-endpoint { padding-right: 10.25rem; }
+    .settings-pane #api-endpoint-hint {
         z-index: 1;
         justify-self: end;
         margin: 0 8px 0 0;
