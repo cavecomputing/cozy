@@ -63,14 +63,14 @@
     --overlay-color:  var(--bg-color);
     --backdrop-bg:    rgba(60, 56, 54, 0.35);
 
-    /* Context token meter — the same sources as gruvbox.css, in the palette's
-       darker steps. */
-    --meter-system-prompt:    #b57614;
+    /* Context token meter: the same sources as gruvbox.css, in the palette's
+       darker steps, deep enough to read as Settings titles. */
+    --meter-system-prompt:    #8c5b0f;
     --meter-character-card:   #8f3f71;
     --meter-persona:          #427b58;
-    --meter-lorebook:         #79740e;
+    --meter-lorebook:         #6b670c;
     --meter-author-note:      #d79921;
-    --meter-auto-summary:     #b16286;
+    --meter-auto-summary:     #6c5a96;
     --meter-message-history:  #076678;
     --meter-current-draft:    #689d6a;
     --meter-response-reserve: #af3a03;

@@ -297,9 +297,15 @@ color, and the segments have to stay easy to tell apart.
 | `--meter-response-reserve` | The room kept for the reply | `#f97316` |
 | `--meter-unused` | The empty part | A mix of `--border-color` and `--bg-color` |
 
-Only the Cozy and Gruvbox themes set these. The other four built-in themes
-use the fallbacks, which were chosen for dark themes. Set your own if they are
-hard to see on your colors.
+Every built-in theme sets these. The fallbacks were chosen for dark themes, so
+set your own if they are hard to see on your colors.
+
+The Settings pages wear the same colors on their menu icons and section titles:
+General uses `--meter-character-card`, API uses `--meter-message-history`,
+Prompt uses `--meter-system-prompt`, Lorebooks uses `--meter-lorebook` and
+Summaries uses `--meter-auto-summary`. About uses `--rp-intense-color`. Since the
+titles are text, these colors need to read clearly on `--bg-color`. A page whose
+variable your theme leaves out uses `--accent-text` (or `--accent-color`) instead.
 
 ### Optional: your own messages
 

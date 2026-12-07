@@ -58,6 +58,19 @@
     --overlay-color:  white;
     --backdrop-bg:    rgba(0, 0, 0, 0.35);
 
+    /* Context token meter: the palette deepened to read as text, since
+       Settings titles wear the same colours. */
+    --meter-system-prompt:    #836205;
+    --meter-character-card:   #106397;
+    --meter-persona:          #a63d73;
+    --meter-lorebook:         #23740f;
+    --meter-author-note:      #c9171d;
+    --meter-auto-summary:     #5659a9;
+    --meter-message-history:  #076c66;
+    --meter-current-draft:    #4e636a;
+    --meter-response-reserve: #b4501a;
+    --meter-unused:           var(--border-color);
+
     /* User-message bubble */
     --user-msg-bg:              #e1e8df;   /* a tint of the blue, so the text keeps its own colours */
     --user-code-bg:             var(--bg-color);

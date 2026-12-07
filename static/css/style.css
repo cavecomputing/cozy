@@ -4680,20 +4680,19 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     margin: 0;
 }
 
-/* Each page wears one of the theme's pastels, the colour the context meter
-   gives the same part of the request where it has one, on its menu icon,
-   its section titles, its main button and its help. A theme without the
-   meter's colours falls back to its accent. */
-[data-section="general"] { --page-hue: var(--char-name-color, var(--fg-accent)); }
-:is([data-section="api"], #api-help-modal, #prompt-preview-modal) { --page-hue: var(--cool-color, var(--fg-accent)); }
+/* Each page wears one of the context meter's colours, the same part of the
+   request's where it has one, on its menu icon, its section titles, its main
+   button and its help, so the two places with pastels share one set. About,
+   with no part of its own, takes the bold italic colour, which every bundled
+   theme's meter also uses. Titles are in the colour itself, so each theme's
+   meter colours read as text, 4.5:1 or more. A theme without them falls back
+   to its accent. */
+[data-section="general"] { --page-hue: var(--meter-character-card, var(--fg-accent)); }
+:is([data-section="api"], #api-help-modal, #prompt-preview-modal) { --page-hue: var(--meter-message-history, var(--fg-accent)); }
 :is([data-section="prompt"], #prompt-help-modal, #prompt-rendered-modal) { --page-hue: var(--meter-system-prompt, var(--fg-accent)); }
 :is([data-section="lorebooks"], #lorebook-help-modal) { --page-hue: var(--meter-lorebook, var(--fg-accent)); }
 :is([data-section="summaries"], #summary-help-modal) { --page-hue: var(--meter-auto-summary, var(--fg-accent)); }
 [data-section="about"] { --page-hue: var(--rp-intense-color, var(--fg-accent)); }
-/* Text in the pastel leans toward the heading colour, which keeps it 4.5:1 or
-   more on every bundled theme (Gruvbox's meter colours are fills, too pale
-   alone). */
-:is([data-section], .settings-submodal) { --page-ink: color-mix(in srgb, var(--page-hue) 70%, var(--fg-heading)); }
 
 /* On a desktop the nav is one full-height column, headed by the logo and name
    and footed by GitHub and the credit, with the page scrolling beside it and
@@ -5114,7 +5113,7 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     .settings-card-header h4 {
         min-height: 2.75rem;
         font-size: var(--text-lg);
-        color: var(--page-ink);
+        color: var(--page-hue);
     }
 
     .settings-pane :is(.btn, .tab-btn) { font-family: var(--font-sans); }
@@ -6387,7 +6386,7 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
         padding: 0;
         border: 0;
         font-size: var(--text-lg);
-        color: var(--page-ink);
+        color: var(--page-hue);
     }
     .sampler-help-section h3 { margin-top: 0; }
     .sampler-help-intro { font-size: var(--text-lg); color: var(--fg-quiet); }

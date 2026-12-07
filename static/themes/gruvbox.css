@@ -61,13 +61,15 @@
     --overlay-color:  var(--text-color);
     --backdrop-bg:    rgba(17, 18, 19, 0.6);
 
-    /* Context token meter — one Gruvbox hue per source. */
+    /* Context token meter: one Gruvbox hue per source. The summary is a
+       lavender rather than the faded purple, which was too dark to read as a
+       Settings title and too near the character's pink. */
     --meter-system-prompt:    #fabd2f;
     --meter-character-card:   #d3869b;
     --meter-persona:          #8ec07c;
     --meter-lorebook:         #b8bb26;
     --meter-author-note:      #d79921;
-    --meter-auto-summary:     #b16286;
+    --meter-auto-summary:     #ab9ad0;
     --meter-message-history:  #83a598;
     --meter-current-draft:    #689d6a;
     --meter-response-reserve: #fe8019;

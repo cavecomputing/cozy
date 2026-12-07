@@ -55,6 +55,19 @@
     --overlay-color:  #d3c6aa;
     --backdrop-bg:    rgba(0, 0, 0, 0.45);
 
+    /* Context token meter: one Everforest pastel per source; Settings pages
+       wear the same ones. */
+    --meter-system-prompt:    #dbbc7f;
+    --meter-character-card:   #d699b6;
+    --meter-persona:          #9cb6dc;
+    --meter-lorebook:         #a7c080;
+    --meter-author-note:      #e69875;
+    --meter-auto-summary:     #b3a5d8;
+    --meter-message-history:  #7fbbb3;
+    --meter-current-draft:    #9da9a0;
+    --meter-response-reserve: #e67e80;
+    --meter-unused:           var(--border-color);
+
     /* User-message bubble */
     --user-msg-bg:              #2e411e;
     --user-action-color:        rgba(211, 198, 170, 0.8);
