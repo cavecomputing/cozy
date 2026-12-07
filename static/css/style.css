@@ -2460,6 +2460,25 @@ input[type="checkbox"]:checked::after {
 
 .message-content li { margin: 0.15em 0; }
 
+/* Table: columns stand apart and a hairline closes each row, with no outer
+   box. One wider than the message scrolls sideways inside it. */
+.message-content table {
+    display: block;
+    max-width: 100%;
+    overflow-x: auto;
+    margin: 0.5em 0;
+    border-collapse: collapse;
+}
+
+.message-content :is(th, td) {
+    padding: 0.3em 1.25em 0.3em 0;
+    border-bottom: 1px solid var(--line);
+}
+
+.message-content :is(th, td):last-child { padding-right: 0; }
+
+.message-content th:not([align]) { text-align: start; }
+
 /* Blockquote — a quoted document or inner monologue, boxed like a card */
 .message-content blockquote {
     border: 1px solid var(--line);
