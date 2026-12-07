@@ -4021,11 +4021,6 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     flex-shrink: 0;
 }
 
-.modal-footer .btn {
-    padding: 0.3rem 0.7rem;
-    font-size: var(--text-md);
-}
-
 .modal-footer-left {
     display: flex;
     gap: 0.5rem;
