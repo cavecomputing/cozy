@@ -192,7 +192,7 @@ start of a name is enough when only one name fits. For example, `/pe` **Tab**
 | `/sidebar` | Hides or shows the sidebar on a computer, as the sidebar button does. |
 | `/context <tokens>` | Sets **Max context tokens**. `/context 16k` means 16384. With no number, it shows the current value. |
 | `/auto-summary on` or `off` | Turns Auto Summary on or off for the open chat. With neither word, it switches it. |
-| `/prompt <name>` | Switches the prompt preset. Typed without its version, the name picks the newest version: `/prompt NanoBear` picks the newest **NanoBear**, and `/prompt NanoBear v3.0` picks that one. |
+| `/prompt <name>` | Switches the prompt preset. Typed without its version, the name picks the newest version: `/prompt NanoBear` picks the newest **NanoBear**, and `/prompt NanoBear v4.0` picks that one. |
 | `/api <name>` | Switches the API preset. |
 | `/persona <name>` | Switches your persona. `/persona +<name>` brings another persona into the chat beside you, and `/persona -<name>` takes them out. See [Set up your persona](1-getting-started.md#4-set-up-your-persona). |
 | `/char <name>` | Opens your latest chat with that character. |
@@ -234,11 +234,10 @@ Cozy works the same on a phone, with these differences:
   now: the theme, the model, the prompt and how many lorebooks you have. Tap a
   page to open it, and tap the back arrow at the top left to return to the
   list. On the list, the same arrow goes back to the chat.
-- **Settings leaves out the explanations** that the computer shows under
-  each setting and section. A setting whose value can't be saved still shows
-  what it needs. The API, Prompt, Lorebooks and Summaries pages have a **?** at
-  the top right that opens a guide to the page. Every explanation is on the
-  computer's Settings.
+- **Help sits behind a ? at the top right** on the API, Prompt, Lorebooks and
+  Summaries pages (the same guide as the **Help** button on a computer). Settings
+  leaves out the short notes under About's sections; a setting whose value can't
+  be saved still shows what it needs.
 - **A picker in Settings opens from the bottom of the screen**, and so do the
   **Import/export** and **Backup** menus. Tap a choice to pick it, or tap the
   dimmed part above the choices to close it without changing anything.

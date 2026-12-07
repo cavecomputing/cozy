@@ -14,7 +14,7 @@ and the database holds only an index of those files.
 | Indexes | 3 |
 | Database version | 23 |
 | Journal mode | WAL |
-| `synchronous` | NORMAL |
+| `synchronous` | NORMAL on startup (`init_db`), SQLite default (FULL) on request connections |
 | `foreign_keys` | ON, set on every connection |
 
 This page is the only copy of the schema, and it is maintained by hand. A
@@ -381,7 +381,7 @@ The next migration is number 24.
 | 22 | `drop_summary_bonds` | Deletes the **Bonds** entries from every saved Auto Summary and the `section` key from its story entries, since Auto Summary keeps only the story. |
 | 23 | `version_into_prompt_name` | Adds each prompt's `version` to the end of its name, so `NanoBear` at `3.0` becomes `NanoBear v3.0`, then drops the `version` and `description` columns from `system_prompts`. Does nothing on a database created without them. |
 
-Each migration runs once, in order, in its own transaction. An entry that has
+Pending migrations run once, in order, inside `init_db()`'s startup transaction. An entry that has
 shipped is never renumbered, renamed or reordered. Cozy refuses to start when
 a version recorded in `schema_migrations` has a name that no longer matches
 the registry, or when the registry holds a version that is not above the

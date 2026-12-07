@@ -50,7 +50,7 @@ A fresh install uses **NanoBear**.
 
 ### See what will be sent
 
-- The **?** button at the top of the Prompt page shows the whole layout.
+- The **Help** button at the top of the Prompt page (**?** on a phone) shows the whole layout.
 - The eye button at the top of the Prompt page shows both of your texts in
   their tags, filled in for the open chat.
 - The eye button at the top of **Settings → API** shows exactly what will be
