@@ -1,3 +1,8 @@
+> [!CAUTION]
+> **Do not use the `main` branch right now.** It is out of date. New work goes to
+> the `dev` branch, which has changed a lot since `main` was last updated.
+> Please wait for the v2 release before you install or update Cozy.
+
 <p align="center">
   <img src="static/favicon.svg" alt="Cozy" width="128">
 </p>
