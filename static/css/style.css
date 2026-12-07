@@ -914,7 +914,7 @@ input[type="checkbox"]:checked::after {
     font-size: var(--text-2xs);
     font-weight: 700;
     text-transform: uppercase;
-    letter-spacing: 0.14em;
+    letter-spacing: 0.18em;
     color: var(--fg-quiet);
 }
 
@@ -3895,7 +3895,7 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     font-family: var(--font-mono);
     font-size: var(--text-2xs);
     text-transform: uppercase;
-    letter-spacing: 0.16em;
+    letter-spacing: 0.18em;
     color: var(--text-secondary);
     font-weight: 700;
     margin: 0 0 0.15rem;
@@ -5918,7 +5918,7 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     font-weight: 700;
     line-height: 1.2;
     text-transform: uppercase;
-    letter-spacing: 0.14em;
+    letter-spacing: 0.18em;
 }
 
 .about-storage-total {
