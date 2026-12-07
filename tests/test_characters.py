@@ -587,6 +587,52 @@ class TestMalformedUploads:
         # The download is named from the card too, as the card holds it.
         assert client.get(f"/api/characters/{r.get_json()['id']}/export").status_code == 200
 
+    def test_import_rejects_a_truncated_itxt_chunk_cleanly(self, client):
+        """A corrupt PNG with an iTXt chunk cut right after the keyword NUL
+        used to raise IndexError (500) instead of returning 400."""
+        import struct
+        import zlib
+        png = make_minimal_png()
+        chunk_data = b'chara\x00'
+        itxt = (struct.pack('>I', len(chunk_data)) + b'iTXt' + chunk_data
+                + struct.pack('>I', zlib.crc32(b'iTXt' + chunk_data) & 0xFFFFFFFF))
+        # Splice right before IEND (the last 12 bytes).
+        bad_png = png[:-12] + itxt + png[-12:]
+        r = client.post('/api/characters/import', data={
+            'file': (BytesIO(bad_png), 'bad.png', 'image/png'),
+        }, content_type='multipart/form-data')
+        assert r.status_code == 400
+
+    def test_numeric_character_name_is_text_in_chat_export_and_summaries(self, client):
+        """Numeric card names are accepted on import; chat export and Auto
+        Summaries must see them as strings too (re.sub failed with TypeError)."""
+        from cozy.routes.summaries import _speaker_names
+        card = v2_card(name='Placeholder')
+        card['data']['name'] = 42
+        char = client.post('/api/characters/import', data={
+            'file': (BytesIO(_png_with_card(card)), 'num.png'),
+        }, content_type='multipart/form-data').get_json()
+        chat = client.post(f'/api/characters/{char["id"]}/chats', json={}).get_json()
+        exported = json.loads(client.get(f'/api/chats/{chat["id"]}/export').data.decode().splitlines()[0])
+        assert exported['character_name'] == '42'
+        with shared.get_db() as conn:
+            row = conn.execute('SELECT character_id, persona_id FROM chats WHERE id=?', (chat['id'],)).fetchone()
+            assert _speaker_names(conn, row)[0] == '42'
+
+    def test_dict_keyed_embedded_lorebook_activates_on_new_chat(self, client):
+        """SillyTavern cards store character_book.entries as a dict keyed by
+        numeric strings; creating a chat must still detect and enable it."""
+        card = v2_card(name='LoreHolder')
+        card['data']['character_book'] = {
+            'name': 'World',
+            'entries': {'0': {'key': ['castle'], 'content': 'A stone keep.'}},
+        }
+        char = client.post('/api/characters/import', data={
+            'file': (BytesIO(_png_with_card(card)), 'lore.png'),
+        }, content_type='multipart/form-data').get_json()
+        chat = client.post(f'/api/characters/{char["id"]}/chats', json={}).get_json()
+        assert chat['active_lorebook_embedded'] is True
+
     def test_import_takes_a_card_whose_name_is_longer_than_a_file_name(self, client):
         r = client.post('/api/characters/import', data={
             'file': (BytesIO(_png_with_card(v2_card(name='N' * 400))), 'long.png'),

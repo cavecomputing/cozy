@@ -622,6 +622,16 @@ class TestMessages:
         edited = next(m for m in listed if m['id'] == msg['id'])
         assert (edited['content'], edited['swipe_index']) == ('Other take!', 1)
 
+    @pytest.mark.parametrize('field', ['active_lorebook_id', 'persona_id'])
+    @pytest.mark.parametrize('bad', ['true', 'false', 'Infinity'])
+    def test_update_chat_rejects_bool_or_inf_fk(self, client, sample_chat, field, bad):
+        r = client.put(
+            f'/api/chats/{sample_chat["id"]}',
+            data='{"%s": %s}' % (field, bad),
+            content_type='application/json',
+        )
+        assert r.status_code == 400
+
 
 class TestChatJsonlImportExport:
     def test_export_chat_as_sillytavern_jsonl(self, client, sample_chat):

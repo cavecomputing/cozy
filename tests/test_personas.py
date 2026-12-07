@@ -62,6 +62,15 @@ class TestPersonaCRUD:
         assert body['tagline'] == ''
         assert body['name'] == 'Clearable 2'
 
+    def test_update_ignores_non_string_tagline_and_description(self, client, sample_persona):
+        r = client.put(f'/api/personas/{sample_persona["id"]}', json={
+            'tagline': ['not', 'text'], 'description': {'bad': 1},
+        })
+        assert r.status_code == 200
+        body = r.get_json()
+        assert body['tagline'] == ''
+        assert body['description'] == ''
+
     def test_update_404(self, client):
         r = client.put('/api/personas/99999', json={'name': 'Ghost'})
         assert r.status_code == 404

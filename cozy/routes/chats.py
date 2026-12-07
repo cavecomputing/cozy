@@ -7,7 +7,7 @@ from datetime import datetime, timezone
 
 from flask import Blueprint, request, jsonify, Response
 
-from cozy.card_store import get_character_card_data
+from cozy.card_store import character_name, get_character_card_data, normalize_character_book
 from cozy.shared import attachment, get_db, json_body, not_found, safe_download_name, text_field
 from cozy.summarizer import parse_summary_json
 
@@ -30,12 +30,8 @@ def chat_to_dict(row):
 
 def _character_has_lorebook(conn, char_id):
     """True if the character's PNG card embeds a non-empty character_book."""
-    data = get_character_card_data(conn, char_id)
-    book = data.get('character_book')
-    if not isinstance(book, dict):
-        return False
-    entries = book.get('entries')
-    return isinstance(entries, list) and len(entries) > 0
+    book = normalize_character_book(get_character_card_data(conn, char_id).get('character_book'))
+    return bool(book and book.get('entries'))
 
 
 def _ensure_utc_iso(value):
@@ -62,9 +58,19 @@ def default_chat_name():
     return datetime.now().strftime('%Y-%m-%d:%H-%M-%S')
 
 
-def _read_character_name(conn, char_id):
-    data = get_character_card_data(conn, char_id)
-    return data.get('name') or 'Character'
+def _parse_optional_fk(conn, raw, field, table, label):
+    """Parse an optional foreign-key id (`None`/`''`/`0` clears). Returns (id, error)."""
+    if raw is None or raw == '' or (raw == 0 and not isinstance(raw, bool)):
+        return None, None
+    if isinstance(raw, bool):
+        return None, (jsonify({'error': f'{field} must be an integer or null'}), 400)
+    try:
+        row_id = int(raw)
+    except (TypeError, ValueError, OverflowError):
+        return None, (jsonify({'error': f'{field} must be an integer or null'}), 400)
+    if not conn.execute(f'SELECT 1 FROM {table} WHERE id=?', (row_id,)).fetchone():
+        return None, not_found(label)
+    return row_id, None
 
 
 def _default_user_name(conn, chat_id):
@@ -89,7 +95,7 @@ def _chat_jsonl(conn, chat_id):
     if not chat:
         return None, None
 
-    char_name = _read_character_name(conn, chat['character_id'])
+    char_name = character_name(conn, chat['character_id'])
     user_name = _default_user_name(conn, chat_id)
     lines = [{
         'user_name': user_name,
@@ -225,7 +231,7 @@ def export_chat(chat_id):
         # says nothing among other characters' exports. That name's colon
         # becomes a space, since a safe name has none and would run the date
         # into the time.
-        parts = (_read_character_name(conn, chat['character_id']), chat['name'].replace(':', ' '))
+        parts = (character_name(conn, chat['character_id']), chat['name'].replace(':', ' '))
         stem = ' - '.join(filter(None, (safe_download_name(part, '') for part in parts)))
         filename = f"{stem or 'chat'}.jsonl"
         return Response(
@@ -349,20 +355,11 @@ def update_chat(chat_id):
 
         # `active_lorebook_id`: explicit None clears, integer sets, omitted leaves alone.
         if 'active_lorebook_id' in data:
-            new_id = data['active_lorebook_id']
-            if new_id in (None, '', 0):
-                cur_lb_id = None
-            else:
-                try:
-                    new_id = int(new_id)
-                except (TypeError, ValueError):
-                    return jsonify({'error': 'active_lorebook_id must be an integer or null'}), 400
-                exists = conn.execute(
-                    'SELECT 1 FROM lorebooks WHERE id=?', (new_id,)
-                ).fetchone()
-                if not exists:
-                    return not_found('Lorebook')
-                cur_lb_id = new_id
+            cur_lb_id, err = _parse_optional_fk(
+                conn, data['active_lorebook_id'], 'active_lorebook_id', 'lorebooks', 'Lorebook'
+            )
+            if err:
+                return err
 
         if 'active_lorebook_embedded' in data:
             cur_lb_embedded = 1 if data['active_lorebook_embedded'] else 0
@@ -383,18 +380,11 @@ def update_chat(chat_id):
         # another browser opens the chat as the right person. Sending a message
         # records it too; this covers switching persona without sending.
         if 'persona_id' in data:
-            new_persona = data['persona_id']
-            if new_persona in (None, '', 0):
-                new_persona = None
-            else:
-                try:
-                    new_persona = int(new_persona)
-                except (TypeError, ValueError):
-                    return jsonify({'error': 'persona_id must be an integer or null'}), 400
-                if not conn.execute(
-                    'SELECT 1 FROM personas WHERE id=?', (new_persona,)
-                ).fetchone():
-                    return not_found('Persona')
+            new_persona, err = _parse_optional_fk(
+                conn, data['persona_id'], 'persona_id', 'personas', 'Persona'
+            )
+            if err:
+                return err
             updates.append('persona_id=?')
             params.append(new_persona)
 

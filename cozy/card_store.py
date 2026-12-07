@@ -131,6 +131,12 @@ def get_character_card_data(conn, char_id):
     return card.get('data', card) if card else {}
 
 
+def character_name(conn, char_id, fallback='Character'):
+    """Return a character's display name as text, coercing numeric names."""
+    data = get_character_card_data(conn, char_id)
+    return _typed_like(data.get('name'), '') or fallback
+
+
 def normalize_to_v2(card_data):
     """Normalize V1/V2/flat card data into a proper V2 card dict."""
     if isinstance(card_data, dict) and card_data.get('spec') == 'chara_card_v2':

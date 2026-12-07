@@ -387,3 +387,10 @@ class TestBackupRestore:
             ).fetchone()['version']
         assert version == newer_version
         assert client.get('/api/system-prompts').get_json()
+
+    def test_restore_rejects_boolean_schema_version(self, client):
+        archive = make_backup_bytes(
+            {'cozy_chat.db': b'not-read'},
+            manifest={'app': 'cozy', 'schema_version': True},
+        )
+        assert restore(client, archive).status_code == 400

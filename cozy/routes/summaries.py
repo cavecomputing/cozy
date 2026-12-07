@@ -17,7 +17,7 @@ import uuid
 import requests as http_requests
 from flask import Blueprint, request, jsonify
 
-from cozy.card_store import get_character_card_data
+from cozy.card_store import character_name
 from cozy.routes.chats import chat_to_dict
 from cozy.routes.llm import (
     _error_detail, _summary_llm_settings, _upstream, from_anthropic_message, is_anthropic,
@@ -349,7 +349,7 @@ def _speaker_names(conn, chat):
     The user is the chat's own persona, falling back to the default persona — the
     browser's own last choice, which the page falls back to first, never reaches here.
     """
-    char = get_character_card_data(conn, chat['character_id']).get('name') or 'Character'
+    char = character_name(conn, chat['character_id'])
     persona = None
     if chat['persona_id'] is not None:
         persona = conn.execute(

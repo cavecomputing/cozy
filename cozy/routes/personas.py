@@ -48,8 +48,8 @@ def update_persona(persona_id):
         data = json_body()
         name = text_field(data, 'name') or row['name']
         # Fall back only when the key is absent — an explicit '' clears the field
-        tagline = str(data.get('tagline', row['tagline']) or '').strip()
-        description = str(data.get('description', row['description']) or '').strip()
+        tagline = text_field(data, 'tagline') if 'tagline' in data else row['tagline']
+        description = text_field(data, 'description') if 'description' in data else row['description']
         conn.execute(
             'UPDATE personas SET name=?, tagline=?, description=?, updated_at=CURRENT_TIMESTAMP WHERE id=?',
             (name, tagline, description, persona_id)

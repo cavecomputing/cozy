@@ -793,7 +793,7 @@ def restore_backup():
                 if not isinstance(manifest, dict) or manifest.get('app') != 'cozy':
                     raise ValueError('no Cozy manifest')
                 version = manifest.get('schema_version')
-                if not isinstance(version, int):
+                if isinstance(version, bool) or not isinstance(version, int):
                     raise ValueError('manifest names no schema version')
                 if os.path.basename(shared.DATABASE) not in archive.namelist():
                     raise ValueError('no database in the archive')
