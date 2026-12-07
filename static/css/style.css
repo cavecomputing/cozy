@@ -5143,8 +5143,10 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
         border-color: transparent;
         box-shadow: none;
     }
-    /* A button beside a field (a lorebook's Save) is as round as the field. */
-    .settings-pane :is(.form-input, .form-textarea, .settings-select, .btn) { border-radius: 14px; }
+    /* A button in a page's body (a lorebook's Save, Sign out) is as round as
+       a field. One on a title line keeps the corner the icons beside it have. */
+    .settings-pane :is(.form-input, .form-textarea, .settings-select),
+    .settings-section-body .btn:not(.settings-card-header *) { border-radius: 14px; }
     .settings-pane :is(.form-input, .settings-select) {
         min-height: 40px;
         padding-left: 12px;
