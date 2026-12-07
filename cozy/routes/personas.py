@@ -2,17 +2,19 @@
 
 import os
 
-from flask import Blueprint, request, jsonify
+from flask import Blueprint, jsonify
 
 from cozy import shared
-from cozy.shared import get_db, json_body, not_found, persona_avatar_url, text_field
+from cozy.shared import avatar_upload, get_db, json_body, not_found, text_field
 
 personas_bp = Blueprint('personas', __name__)
 
 
 def persona_to_dict(row):
     d = dict(row)
-    d['avatar_url'] = persona_avatar_url(d.get('avatar_path'), d.get('updated_at'))
+    avatar_path = d.get('avatar_path')
+    stamp = (d.get('updated_at') or '').replace(' ', 'T').replace(':', '')
+    d['avatar_url'] = f'/personas/{avatar_path}?v={stamp}' if avatar_path else None
     return d
 
 
@@ -87,12 +89,9 @@ def upload_persona_avatar(persona_id):
         row = conn.execute('SELECT * FROM personas WHERE id=?', (persona_id,)).fetchone()
         if not row:
             return not_found('Persona')
-        if 'avatar' not in request.files:
-            return jsonify({'error': 'No file provided'}), 400
-        file = request.files['avatar']
-        ext = shared.validate_image_extension(file)
-        if not ext:
-            return jsonify({'error': f'File type not allowed (use {", ".join(sorted(shared.ALLOWED_IMG))})'}), 400
+        file, ext, error = avatar_upload()
+        if error:
+            return error
         # The new picture lands whole before the old one goes. The old one used
         # to be deleted first, so a save that failed (a full disk) left the
         # persona with no picture at all.

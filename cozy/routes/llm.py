@@ -478,6 +478,7 @@ def _write_reply(reply, url, headers, body, anthropic, logged_url):
                 if not line.startswith('data:'):
                     continue
                 payload = line[5:].removeprefix(' ')
+                chunk = None
                 if anthropic:
                     try:
                         chunk = from_anthropic_event(json.loads(payload))
@@ -496,7 +497,8 @@ def _write_reply(reply, url, headers, body, anthropic, logged_url):
                 # from the same chunks, since this is the copy that is saved.
                 reasoning = content = ''
                 try:
-                    chunk = json.loads(payload)
+                    if chunk is None:
+                        chunk = json.loads(payload)
                     if chunk.get('error'):
                         # The provider gave up mid-reply. Not passed on as it
                         # is: what was kept has to reach the page first.

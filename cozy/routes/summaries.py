@@ -53,7 +53,7 @@ summaries_bp = Blueprint('summaries', __name__)
 # One production process serves requests with gthread workers. A generation token keeps
 # an old HTTP call from mistaking a newly-started run's ``running`` row for its own job.
 _job_tokens = {}
-_job_tokens_lock = threading.RLock()
+_job_tokens_lock = threading.Lock()
 
 # Each batch gets one retry. The pause gives a restarting or overloaded endpoint a
 # moment before the same request goes out again.
@@ -240,18 +240,6 @@ def _release_job_generation(chat_id, job_token):
             _job_tokens.pop(chat_id, None)
 
 
-def _cancel_job_generation(chat_id):
-    """Retire the live generation for a chat so its worker stops publishing.
-
-    Dropping the token is what makes a cancel bite immediately: the worker's next
-    ``_require_job_generation`` raises before it can reach a model call, and
-    ``_persist_summary`` refuses the checkpoint it may already be holding. The status
-    flip alone would leave a worker mid-batch able to publish once more.
-    """
-    with _job_tokens_lock:
-        _job_tokens.pop(chat_id, None)
-
-
 def _check_job_active(row, require_running):
     if not require_running:
         return
@@ -376,7 +364,7 @@ def _summarize_batch(chat_id, summary_obj, chunk, cap_tokens, batch_label,
     """
     entry_tokens = entry_token_limit(cap_tokens)
     system, user = build_append_messages(summary_to_text(summary_obj), chunk, entry_tokens)
-    request = [system, user]
+    messages = [system, user]
     previous_story = [line['text'] for line in summary_lines(summary_obj)]
     cut_off = False
     for attempt in range(1, BATCH_ATTEMPTS + 1):
@@ -390,7 +378,7 @@ def _summarize_batch(chat_id, summary_obj, chunk, cap_tokens, batch_label,
             chat_id, require_running=require_running, job_token=job_token
         )
         try:
-            reply = call_summarizer(request, entry_tokens, after_cutoff=cut_off)
+            reply = call_summarizer(messages, entry_tokens, after_cutoff=cut_off)
         except RuntimeError as e:
             if final:
                 raise
@@ -430,7 +418,7 @@ def _summarize_batch(chat_id, summary_obj, chunk, cap_tokens, batch_label,
                 return fit_append_entries(delta, entry_tokens), warning[:300]
         log.warning('Summarizer reply for chat %s rejected, retrying: %s',
                     chat_id, '; '.join(problems))
-        request = [system, {**user, 'content': user['content'] + retry_note(problems)}]
+        messages = [system, {**user, 'content': user['content'] + retry_note(problems)}]
 
 
 def _run_summary_job(chat_id, up_to_msg_id, require_running=False, job_token=None):
@@ -461,22 +449,23 @@ def _run_summary_job(chat_id, up_to_msg_id, require_running=False, job_token=Non
             summary_obj = parse_summary_json(row['summary_json'])
             watermark = row['summary_up_to_msg_id'] or 0
             char_name, user_name = _speaker_names(conn, row)
+            msgs = (
+                conn.execute(
+                    'SELECT m.id, m.role, m.content, '
+                    'COALESCE(p.name, m.persona_name) AS persona_name FROM messages m '
+                    'LEFT JOIN personas p ON p.id = m.persona_id '
+                    'WHERE m.chat_id=? AND m.id>? AND m.id<=? ORDER BY m.id ASC',
+                    (chat_id, watermark, up_to_msg_id)
+                ).fetchall()
+                if up_to_msg_id is not None else None
+            )
 
-        if up_to_msg_id is None:
+        if msgs is None:
             _set_status(
                 chat_id, status='idle', detail='', require_running=require_running,
                 job_token=job_token,
             )
             return
-
-        with get_db() as conn:
-            msgs = conn.execute(
-                'SELECT m.id, m.role, m.content, '
-                'COALESCE(p.name, m.persona_name) AS persona_name FROM messages m '
-                'LEFT JOIN personas p ON p.id = m.persona_id '
-                'WHERE m.chat_id=? AND m.id>? AND m.id<=? ORDER BY m.id ASC',
-                (chat_id, watermark, up_to_msg_id)
-            ).fetchall()
 
         batch = []
         sizes = []
@@ -656,11 +645,10 @@ def run_summary(chat_id):
             ).rowcount
             if claimed:
                 _job_tokens[chat_id] = job_token
+                row = conn.execute('SELECT * FROM chats WHERE id=?', (chat_id,)).fetchone()
 
     if not claimed:
-        with get_db() as conn:
-            fresh = conn.execute('SELECT * FROM chats WHERE id=?', (chat_id,)).fetchone()
-        return jsonify({'already_running': True, **_summary_state(fresh)}), 409
+        return jsonify({'already_running': True, **_summary_state(row)}), 409
 
     try:
         _spawn_job(chat_id, up_to_msg_id, job_token)
@@ -672,9 +660,7 @@ def run_summary(chat_id):
         )
         return jsonify({'error': 'Could not start summary job'}), 500
 
-    with get_db() as conn:
-        fresh = conn.execute('SELECT * FROM chats WHERE id=?', (chat_id,)).fetchone()
-    return jsonify(_summary_state(fresh)), 202
+    return jsonify(_summary_state(row)), 202
 
 
 @summaries_bp.route('/api/chats/<int:chat_id>/summary/cancel', methods=['POST'])
@@ -704,7 +690,9 @@ def cancel_summary(chat_id):
                     (chat_id,),
                 )
             fresh = conn.execute('SELECT * FROM chats WHERE id=?', (chat_id,)).fetchone()
-        _cancel_job_generation(chat_id)
+        # Drop the live generation token so any worker mid-batch stops before
+        # its next model call or checkpoint write.
+        _job_tokens.pop(chat_id, None)
     return jsonify(_summary_state(fresh))
 
 

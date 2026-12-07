@@ -68,7 +68,7 @@ class TestBundledPresets:
             assert preset['content'].strip(), filename
             # Plain text: Cozy adds the tags and places the card itself.
             text = (preset['content'], preset['post_history_content'])
-            assert defaults.plain_prompt(*text) == (*text, True), filename
+            assert defaults.plain_prompt(*text) == text, filename
 
     def test_every_bundled_name_carries_a_version(self):
         # A revision ships as a new file beside the old one's name, which only

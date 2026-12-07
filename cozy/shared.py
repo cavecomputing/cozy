@@ -55,21 +55,19 @@ MAX_IMAGE_PIXELS = 32_000_000
 BUILD_INFO = get_build_info(BASE_DIR)
 
 
-def validate_image_extension(file_storage):
-    """Return the lower-case extension if allowed, or None."""
-    ext = (file_storage.filename or '').rsplit('.', 1)[-1].lower()
-    return ext if ext in ALLOWED_IMG else None
-
-
-def avatar_cache_key(updated_at):
-    """Build a cache-busting key from a SQLite timestamp."""
-    return (updated_at or '').replace(' ', 'T').replace(':', '')
-
-
-def persona_avatar_url(avatar_path, updated_at):
-    if not avatar_path:
-        return None
-    return f'/personas/{avatar_path}?v={avatar_cache_key(updated_at)}'
+def avatar_upload():
+    """Validate a multipart ``avatar`` image upload. Returns ``(file, ext, error)``."""
+    file = request.files.get('avatar')
+    if file is None:
+        return None, None, (jsonify({'error': 'No file provided'}), 400)
+    name = file.filename or ''
+    ext = name.rsplit('.', 1)[-1].lower() if '.' in name else ''
+    if ext not in ALLOWED_IMG:
+        return None, None, (
+            jsonify({'error': f'File type not allowed (use {", ".join(sorted(ALLOWED_IMG))})'}),
+            400,
+        )
+    return file, ext, None
 
 
 def write_file_atomic(path, data):

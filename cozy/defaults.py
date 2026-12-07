@@ -41,36 +41,27 @@ def _section_words(match):
 
 
 def _plain_text(template, wrapper):
-    """One template as the text of its box, and whether that is all it said.
-
-    It is when the template's own words all sat inside ``wrapper``, the tag
-    Cozy now adds itself, or when the template placed nothing to begin with.
-    Anything else had a layout of its own that the text alone does not carry.
-    """
-    text, removed = _SECTION.subn(_section_words, template)
-    text, placeholders = _PLACEHOLDER.subn('', text)
-    removed += placeholders
-    emptied = 1
-    while emptied:
+    """Strip legacy template placeholders, headings and wrapper tags from one box."""
+    text = _SECTION.sub(_section_words, template)
+    text = _PLACEHOLDER.sub('', text)
+    while True:
         text, emptied = _EMPTY_TAG.subn('', text)
-        removed += emptied
-    whole = re.fullmatch(rf'\s*<{wrapper}(?:\s[^<>]*)?>(.*)</{wrapper}\s*>\s*', text, re.S)
+        if not emptied:
+            break
     text = re.sub(rf'</?{wrapper}(?:\s[^<>]*)?>', '', text).strip()
     text = _STOCK_HEADING.sub('', text)
-    text = re.sub(r'\n(?:[ \t]*\n){2,}', '\n\n', text).strip()
-    return text, bool(whole) or not removed
+    return re.sub(r'\n(?:[ \t]*\n){2,}', '\n\n', text).strip()
 
 
 def plain_prompt(content, post_history):
-    """A prompt's two templates as its System and Post-History text.
+    """Turn a legacy prompt's two templates into plain System and Post-History text.
 
-    Returns ``(content, post_history, complete)``. ``complete`` is False when
-    either template had a layout of its own, which is the caller's cue that the
-    original is worth keeping. Text that is already plain comes back as it is.
+    Text that is already plain comes back as it is.
     """
-    content, system_complete = _plain_text(content, 'system_instructions')
-    post_history, post_complete = _plain_text(post_history, 'post_history_instructions')
-    return content, post_history, system_complete and post_complete
+    return (
+        _plain_text(content, 'system_instructions'),
+        _plain_text(post_history, 'post_history_instructions'),
+    )
 
 
 def seed_default_characters():

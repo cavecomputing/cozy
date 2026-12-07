@@ -181,7 +181,8 @@ def serve_theme(filename):
     # the file as it is now may be kept for good. An edited theme has a new
     # version, which the next page load names. Any other request, a stale
     # version included, gets the current file and revalidates as before.
-    if request.args.get('v') == _file_version(os.path.join(directory, filename)):
+    version = request.args.get('v')
+    if version and version == _file_version(os.path.join(directory, filename)):
         resp.headers['Cache-Control'] = 'private, max-age=31536000, immutable'
     return resp
 

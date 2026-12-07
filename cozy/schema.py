@@ -302,50 +302,24 @@ def init_db():
             log.info('Migrated the database to version %d: %s',
                      database_version(), ', '.join(applied))
 
-        conn.execute(
-            "INSERT INTO settings (key, value) VALUES ('context_max_tokens', '32768') "
-            "ON CONFLICT(key) DO NOTHING"
-        )
-        conn.execute(
-            "INSERT INTO settings (key, value) VALUES ('show_context_token_meter', '0') "
-            "ON CONFLICT(key) DO NOTHING"
-        )
-        conn.execute(
-            "INSERT INTO settings (key, value) VALUES ('use_character_prompts', '0') "
-            "ON CONFLICT(key) DO NOTHING"
-        )
-        conn.execute(
-            "INSERT INTO settings (key, value) VALUES ('extra_request_params', '') "
-            "ON CONFLICT(key) DO NOTHING"
-        )
-        # Auto Summaries — summarizer config defaults (per-chat enablement lives
-        # on the chat row).
-        for _sk, _sv in (
-            ('summary_api_endpoint', ''),
-            ('summary_api_key', ''),
-            ('summary_api_model', ''),
-            ('summary_cap_pct', '10'),
-        ):
-            conn.execute(
-                'INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO NOTHING',
-                (_sk, _sv)
-            )
-
-        # Bundled-character bookkeeping. '0' means seed_default_characters()
-        # still has work to do; '1' means the copy already happened (or was
-        # never owed, on an upgraded install). Written once and never reset, so
-        # deleting a bundled character keeps it deleted.
-        conn.execute(
-            "INSERT INTO settings (key, value) VALUES ('default_characters_seeded', ?) "
-            "ON CONFLICT(key) DO NOTHING",
-            ('0' if fresh_install else '1',)
-        )
-        # The first-run setup (static/js/setup.js) opens while this is '1'. Only a
-        # fresh install owes it; finishing or skipping the setup writes '0'.
-        conn.execute(
-            "INSERT INTO settings (key, value) VALUES ('setup_pending', ?) "
-            "ON CONFLICT(key) DO NOTHING",
-            ('1' if fresh_install else '0',)
+        # Default settings seeded once when absent. `default_characters_seeded`
+        # ('0' on fresh installs, '1' on upgrades) is never reset so deleted
+        # bundled characters stay deleted; `setup_pending` ('1' on fresh
+        # installs) opens the first-run setup until finished or skipped.
+        conn.executemany(
+            'INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO NOTHING',
+            (
+                ('context_max_tokens', '32768'),
+                ('show_context_token_meter', '0'),
+                ('use_character_prompts', '0'),
+                ('extra_request_params', ''),
+                ('summary_api_endpoint', ''),
+                ('summary_api_key', ''),
+                ('summary_api_model', ''),
+                ('summary_cap_pct', '10'),
+                ('default_characters_seeded', '0' if fresh_install else '1'),
+                ('setup_pending', '1' if fresh_install else '0'),
+            ),
         )
 
         # Seed a default persona if the table is empty

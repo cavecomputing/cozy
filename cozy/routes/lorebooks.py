@@ -23,40 +23,12 @@ log = logging.getLogger('cozy')
 lorebooks_bp = Blueprint('lorebooks', __name__)
 
 
-def _empty_book(name=''):
-    return {
-        'name': name,
-        'description': '',
-        'scan_depth': 20,
-        'max_entries': 20,
-        'recursive_scanning': False,
-        'extensions': {},
-        'entries': [],
-    }
-
-
 def _parse_book(raw):
     try:
         b = json.loads(raw or '{}')
-        return normalize_character_book(b) or _empty_book()
+        return normalize_character_book(b) or normalize_character_book({})
     except (TypeError, ValueError):
-        return _empty_book()
-
-
-def _summarise(row):
-    """Dict for list view. Includes the full book — the request builder reads
-    entries straight off `state.lorebooks` to inject into prompts, and a
-    single-user app's lorebook collection is small enough to ship in full."""
-    book = _parse_book(row['book'])
-    entries = book.get('entries') or []
-    return {
-        'id': row['id'],
-        'name': row['name'],
-        'entry_count': len(entries) if isinstance(entries, list) else 0,
-        'book': book,
-        'created_at': row['created_at'],
-        'updated_at': row['updated_at'],
-    }
+        return normalize_character_book({})
 
 
 def _full_dict(row):
@@ -67,6 +39,15 @@ def _full_dict(row):
         'created_at': row['created_at'],
         'updated_at': row['updated_at'],
     }
+
+
+def _summarise(row):
+    """Dict for list view. Includes the full book — the request builder reads
+    entries straight off `state.lorebooks` to inject into prompts, and a
+    single-user app's lorebook collection is small enough to ship in full."""
+    d = _full_dict(row)
+    d['entry_count'] = len(d['book']['entries'])
+    return d
 
 
 def _detach_and_delete_lorebook(conn, book_id):
@@ -103,26 +84,26 @@ def _normalize_imported_book(raw):
 
     if 'entries' not in raw:
         raise ValueError('Lorebook is missing required "entries" field')
-
-    book = {
-        'name': str(raw.get('name', '')).strip(),
-        'description': str(raw.get('description', '') or ''),
-        'scan_depth': safe_int(raw.get('scan_depth'), 20),
-        'recursive_scanning': bool(raw.get('recursive_scanning', False)),
-        'extensions': raw['extensions'] if isinstance(raw.get('extensions'), dict) else {},
-        'entries': [],
-    }
-    if 'token_budget' in raw:
-        book['token_budget'] = safe_int(raw.get('token_budget'), 0)
-    book['max_entries'] = safe_int(raw.get('max_entries'), 20)
-
     if not isinstance(raw['entries'], (list, dict)):
         raise ValueError('Lorebook "entries" must be an array or object')
 
     # normalize_character_book() settles the SillyTavern spellings: entries
-    # keyed by index, key/keysecondary, order, disable. What is left to do
-    # here is keep only the fields the V2 spec names.
-    for raw_entry in normalize_character_book(raw)['entries']:
+    # keyed by index, key/keysecondary, order, disable, and book defaults.
+    # What is left here is keeping only the fields the V2 spec names.
+    norm = normalize_character_book(raw)
+    book = {
+        'name': str(norm.get('name', '')).strip(),
+        'description': str(norm.get('description', '') or ''),
+        'scan_depth': norm['scan_depth'],
+        'recursive_scanning': norm['recursive_scanning'],
+        'extensions': norm['extensions'],
+        'entries': [],
+        'max_entries': norm['max_entries'],
+    }
+    if 'token_budget' in raw:
+        book['token_budget'] = safe_int(raw.get('token_budget'), 0)
+
+    for raw_entry in norm['entries']:
         entry = {
             'keys': raw_entry['keys'],
             'secondary_keys': raw_entry['secondary_keys'],
@@ -159,7 +140,7 @@ def create_lorebook():
     name = text_field(data, 'name')
     if not name:
         return jsonify({'error': 'name is required'}), 400
-    book = data.get('book') if isinstance(data.get('book'), dict) else _empty_book(name)
+    book = data.get('book') if isinstance(data.get('book'), dict) else normalize_character_book({'name': name})
     book['name'] = name
     with get_db() as conn:
         cur = conn.execute(
@@ -187,9 +168,7 @@ def update_lorebook(book_id):
         if not row:
             return not_found('Lorebook')
 
-        existing = _parse_book(row['book'])
-        if isinstance(data.get('book'), dict):
-            existing = data['book']
+        existing = data['book'] if isinstance(data.get('book'), dict) else _parse_book(row['book'])
 
         # Determine the canonical name. Explicit `name` field wins; otherwise
         # fall back to whatever is on the (possibly new) book; otherwise keep
@@ -209,8 +188,7 @@ def update_lorebook(book_id):
 @lorebooks_bp.route('/api/lorebooks/<int:book_id>', methods=['DELETE'])
 def delete_lorebook(book_id):
     with get_db() as conn:
-        row = conn.execute('SELECT * FROM lorebooks WHERE id=?', (book_id,)).fetchone()
-        if not row:
+        if not conn.execute('SELECT 1 FROM lorebooks WHERE id=?', (book_id,)).fetchone():
             return not_found('Lorebook')
         _detach_and_delete_lorebook(conn, book_id)
         return jsonify({'success': True})
@@ -225,7 +203,7 @@ def embed_in_character(book_id, char_id):
             return not_found('Lorebook')
         book = _parse_book(row['book'])
 
-        err = set_character_book(char_id, book)
+        err = set_character_book(char_id, book, conn=conn)
         if err:
             return jsonify({'error': err}), 404
 

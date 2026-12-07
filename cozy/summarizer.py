@@ -71,7 +71,7 @@ def estimate_tokens(text):
     if not text:
         return 0
     s = str(text)
-    words = len([w for w in s.split() if w])
+    words = len(s.split())
     return max(1, math.ceil(max(words * 1.3, len(s) / 4)))
 
 

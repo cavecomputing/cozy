@@ -65,14 +65,18 @@ def _directory_stats(path, *, excluded_paths=()):
     return totals
 
 
-def collect_storage_stats():
-    """Measure durable Cozy data separately from its thumbnail cache."""
-    database_paths = [
+def _database_paths():
+    return (
         shared.DATABASE,
         f'{shared.DATABASE}-wal',
         f'{shared.DATABASE}-shm',
         f'{shared.DATABASE}-journal',
-    ]
+    )
+
+
+def collect_storage_stats():
+    """Measure durable Cozy data separately from its thumbnail cache."""
+    database_paths = _database_paths()
     database = {'bytes': 0, 'files': 0}
     for path in database_paths:
         measured = _file_stats(path)
@@ -295,10 +299,8 @@ def update_system_prompt(prompt_id):
 @settings_bp.route('/api/system-prompts/<int:prompt_id>', methods=['DELETE'])
 def delete_system_prompt(prompt_id):
     with get_db() as conn:
-        row = conn.execute('SELECT * FROM system_prompts WHERE id = ?', (prompt_id,)).fetchone()
-        if not row:
+        if conn.execute('DELETE FROM system_prompts WHERE id = ?', (prompt_id,)).rowcount == 0:
             return not_found('System prompt')
-        conn.execute('DELETE FROM system_prompts WHERE id = ?', (prompt_id,))
         return jsonify({'success': True})
 
 
@@ -332,7 +334,7 @@ def import_system_prompt():
         return invalid
     name = text_field(payload, 'name') or 'Imported Prompt'
     fields['content'], fields['post_history_content'] = plain_prompt(
-        fields['content'], fields['post_history_content'])[:2]
+        fields['content'], fields['post_history_content'])
 
     with get_db() as conn:
         if conn.execute('SELECT 1 FROM system_prompts WHERE name = ?', (name,)).fetchone():
@@ -494,16 +496,12 @@ def update_preset(preset_id):
 @settings_bp.route('/api/presets/<int:preset_id>', methods=['DELETE'])
 def delete_preset(preset_id):
     with get_db() as conn:
-        row = conn.execute('SELECT * FROM api_presets WHERE id = ?', (preset_id,)).fetchone()
-        if not row:
+        if conn.execute('DELETE FROM api_presets WHERE id = ?', (preset_id,)).rowcount == 0:
             return not_found('Preset')
-        active = conn.execute(
-            'SELECT value FROM settings WHERE key = ?',
-            ('active_api_preset',)
-        ).fetchone()
-        conn.execute('DELETE FROM api_presets WHERE id = ?', (preset_id,))
-        if active and active['value'] == str(preset_id):
-            upsert_setting(conn, 'active_api_preset', '')
+        conn.execute(
+            "UPDATE settings SET value = '' WHERE key = 'active_api_preset' AND value = ?",
+            (str(preset_id),)
+        )
         return jsonify({'success': True})
 
 
@@ -553,16 +551,9 @@ RESTORE_MAX_BYTES = 64 * 1024 ** 3
 _RESTORE_LOCK = threading.Lock()
 
 
-def _quiet_remove(path):
-    try:
-        os.remove(path)
-    except OSError:
-        pass
-
-
 def _database_snapshot(path):
     """Copy the live database to *path* through SQLite's backup API, less the
-    sign-in secret.
+    sign-in secret, and return the snapshot's schema version.
 
     That secret stays with this install (cozy/auth.py): a backup holding it,
     plus one sign-in cookie, would let the password be guessed offline.
@@ -577,6 +568,8 @@ def _database_snapshot(path):
             destination.execute("DELETE FROM settings WHERE key = 'secret_key'")
             destination.commit()
             destination.execute('VACUUM')
+            row = destination.execute('SELECT MAX(version) FROM schema_migrations').fetchone()
+            return row[0] or 0
         finally:
             destination.close()
 
@@ -590,9 +583,7 @@ def _backup_payload_files():
     """
     skipped = {
         os.path.normcase(os.path.abspath(p))
-        for p in (shared.THUMBS_DIR, shared.DATABASE,
-                  f'{shared.DATABASE}-wal', f'{shared.DATABASE}-shm',
-                  f'{shared.DATABASE}-journal', before_update_path())
+        for p in (shared.THUMBS_DIR, *_database_paths(), before_update_path())
     }
     for directory, dirnames, filenames in os.walk(shared.DATA_DIR):
         dirnames[:] = [
@@ -609,12 +600,10 @@ def _backup_payload_files():
 def _write_backup(zip_path):
     with tempfile.TemporaryDirectory() as workspace:
         snapshot = os.path.join(workspace, 'cozy_chat.db')
-        _database_snapshot(snapshot)
-        with get_db() as conn:
-            row = conn.execute('SELECT MAX(version) AS version FROM schema_migrations').fetchone()
+        schema_version = _database_snapshot(snapshot)
         manifest = {
             'app': 'cozy',
-            'schema_version': row['version'] or 0,
+            'schema_version': schema_version,
             'build': shared.BUILD_INFO.display,
             'created_at': datetime.now(timezone.utc).isoformat(timespec='seconds'),
         }
@@ -766,7 +755,10 @@ def _replace_data_dir(staged, finish):
             if os.path.isdir(path):
                 shutil.rmtree(path, ignore_errors=True)
             else:
-                _quiet_remove(path)
+                try:
+                    os.remove(path)
+                except OSError:
+                    pass
         for name in os.listdir(aside):
             os.rename(os.path.join(aside, name), os.path.join(shared.DATA_DIR, name))
         os.rmdir(aside)

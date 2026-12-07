@@ -10,11 +10,11 @@ from werkzeug.utils import secure_filename
 
 from cozy import shared
 from cozy.card_store import (
-    CARD_DATA_DEFAULTS, card_data_fields, ensure_png, file_crc, file_crc_cached, get_character_card,
+    CARD_DATA_DEFAULTS, bytes_crc, card_data_fields, ensure_png, file_crc_cached, get_character_card,
     has_placeholder_image, normalize_to_v2, normalize_character_book, read_character_card, read_character_card_cached,
-    write_character_card, write_file_atomic,
+    write_character_card,
 )
-from cozy.shared import get_db, json_body, json_download, not_found
+from cozy.shared import avatar_upload, get_db, json_body, json_download, not_found, write_file_atomic
 from cozy.png_utils import make_minimal_png, write_png_chara, extract_png_chara
 
 log = logging.getLogger('cozy')
@@ -42,47 +42,67 @@ def _unique_filename(name):
 
 def _char_to_dict(row, card_data=None):
     """Merge a DB character row with parsed card data into an API response dict."""
-    pinned = row['pinned_at'] is not None
-    if row['missing']:
-        return {
-            'id': row['id'],
-            'filename': row['filename'],
-            'missing': True,
-            'name': row['filename'].rsplit('.', 1)[0],
-            'avatar_url': None,
-            'pinned': pinned,
-            'pinned_at': row['pinned_at'],
-            'archived': bool(row['archived']),
-            'created_at': row['created_at'],
-        }
+    missing = bool(row['missing'])
+    d = {
+        'id': row['id'],
+        'filename': row['filename'],
+        'missing': missing,
+        'pinned': row['pinned_at'] is not None,
+        'pinned_at': row['pinned_at'],
+        'archived': bool(row['archived']),
+        'created_at': row['created_at'],
+    }
+    if missing:
+        d['name'] = row['filename'].rsplit('.', 1)[0]
+        d['avatar_url'] = None
+        return d
 
     # A card with no picture of its own reports none, so the UI draws initials
     # rather than scaling up the placeholder's single pixel.
     path = os.path.join(shared.CHARACTERS_DIR, row['filename'])
-    d = {
-        'id': row['id'],
-        'filename': row['filename'],
-        'missing': bool(row['missing']),
-        'created_at': row['created_at'],
-        'avatar_url': None if has_placeholder_image(path)
-                      else f"/characters/{quote(row['filename'])}?v={row['crc']}",
-        'pinned': pinned,
-        'pinned_at': row['pinned_at'],
-        'archived': bool(row['archived']),
-    }
+    d['avatar_url'] = (
+        None if has_placeholder_image(path)
+        else f"/characters/{quote(row['filename'])}?v={row['crc']}"
+    )
     d.update(card_data_fields(card_data or {}))
     if not d.get('name'):
         d['name'] = row['filename'].rsplit('.', 1)[0]
     return d
 
 
-def _char_json(row):
-    """Return a character row merged with its card data as JSON."""
+def _char_dict(row):
+    """Return a character row merged with its cached card data as a dict."""
     if row['missing']:
-        return jsonify(_char_to_dict(row))
+        return _char_to_dict(row)
     # Cached reader: this path only serializes the card, never mutates it.
     card = read_character_card_cached(os.path.join(shared.CHARACTERS_DIR, row['filename']))
-    return jsonify(_char_to_dict(row, card))
+    return _char_to_dict(row, card)
+
+
+def _char_json(row):
+    return jsonify(_char_dict(row))
+
+
+def _save_new_character(name, png_bytes, card_data):
+    """Write a new character PNG, index it in the DB, and return a 201 response."""
+    filename = _unique_filename(name)
+    write_file_atomic(os.path.join(shared.CHARACTERS_DIR, filename), png_bytes)
+    crc = bytes_crc(png_bytes)
+    with get_db() as conn:
+        cur = conn.execute(
+            'INSERT INTO characters (filename, crc) VALUES (?, ?)', (filename, crc)
+        )
+        row = conn.execute('SELECT * FROM characters WHERE id=?', (cur.lastrowid,)).fetchone()
+        return jsonify(_char_to_dict(row, card_data)), 201
+
+
+def _replace_character_file(conn, row, png_bytes, card_data):
+    """Overwrite a character's PNG in place, update its CRC, and return JSON."""
+    filepath = os.path.join(shared.CHARACTERS_DIR, row['filename'])
+    write_file_atomic(filepath, png_bytes)
+    conn.execute('UPDATE characters SET crc=? WHERE id=?', (bytes_crc(png_bytes), row['id']))
+    updated = conn.execute('SELECT * FROM characters WHERE id=?', (row['id'],)).fetchone()
+    return jsonify(_char_to_dict(updated, card_data))
 
 
 def _sync_characters(conn):
@@ -175,15 +195,10 @@ def list_characters():
         ).fetchall())
         result = []
         for row in rows:
-            if row['missing']:
-                result.append(_char_to_dict(row))
-            else:
-                card = read_character_card_cached(
-                    os.path.join(shared.CHARACTERS_DIR, row['filename'])
-                )
-                result.append(_char_to_dict(row, card))
-            result[-1]['last_chat_at'] = last_chat_at.get(row['id'])
-            result[-1]['last_used_at'] = last_used_at.get(row['id'])
+            item = _char_dict(row)
+            item['last_chat_at'] = last_chat_at.get(row['id'])
+            item['last_used_at'] = last_used_at.get(row['id'])
+            result.append(item)
         return jsonify(result)
 
 
@@ -207,18 +222,7 @@ def create_character():
     except ValueError:
         return jsonify({'error': UNREADABLE_IMAGE}), 400
     png_bytes = write_png_chara(png_bytes, card)
-
-    filename = _unique_filename(data['name'])
-    filepath = os.path.join(shared.CHARACTERS_DIR, filename)
-    write_file_atomic(filepath, png_bytes)
-
-    crc = file_crc(filepath)
-    with get_db() as conn:
-        cur = conn.execute(
-            'INSERT INTO characters (filename, crc) VALUES (?, ?)', (filename, crc)
-        )
-        row = conn.execute('SELECT * FROM characters WHERE id=?', (cur.lastrowid,)).fetchone()
-        return jsonify(_char_to_dict(row, extract_png_chara(png_bytes))), 201
+    return _save_new_character(data['name'], png_bytes, card)
 
 
 # -- Import (must be registered before /<int:char_id> routes) ----------------
@@ -269,18 +273,8 @@ def import_character():
         png_bytes = write_png_chara(make_minimal_png(), card_data)
 
     name = card_data_fields(card_data)['name']
-    filename = _unique_filename(name)
-    filepath = os.path.join(shared.CHARACTERS_DIR, filename)
-    write_file_atomic(filepath, png_bytes)
     log.info('Imported the character %s', name)
-
-    crc = file_crc(filepath)
-    with get_db() as conn:
-        cur = conn.execute(
-            'INSERT INTO characters (filename, crc) VALUES (?, ?)', (filename, crc)
-        )
-        row = conn.execute('SELECT * FROM characters WHERE id=?', (cur.lastrowid,)).fetchone()
-        return jsonify(_char_to_dict(row, extract_png_chara(png_bytes))), 201
+    return _save_new_character(name, png_bytes, card_data)
 
 
 @characters_bp.route('/api/characters/<int:char_id>/import', methods=['POST'])
@@ -311,13 +305,8 @@ def import_over_character(char_id):
             with open(filepath, 'rb') as f:
                 png_bytes = write_png_chara(f.read(), card_data)
 
-        write_file_atomic(filepath, png_bytes)
         log.info('Imported a new card over the character %s', card_data_fields(card_data)['name'])
-
-        crc = file_crc(filepath)
-        conn.execute('UPDATE characters SET crc=? WHERE id=?', (crc, char_id))
-        row = conn.execute('SELECT * FROM characters WHERE id=?', (char_id,)).fetchone()
-        return jsonify(_char_to_dict(row, extract_png_chara(png_bytes)))
+        return _replace_character_file(conn, row, png_bytes, card_data)
 
 
 # -- Single character CRUD ---------------------------------------------------
@@ -453,13 +442,9 @@ def upload_avatar(char_id):
         if not row or row['missing']:
             return not_found('Character')
 
-        if 'avatar' not in request.files:
-            return jsonify({'error': 'No file provided'}), 400
-
-        file = request.files['avatar']
-        ext = shared.validate_image_extension(file)
-        if not ext:
-            return jsonify({'error': f'File type not allowed (use {", ".join(sorted(shared.ALLOWED_IMG))})'}), 400
+        file, _ext, error = avatar_upload()
+        if error:
+            return error
 
         # Read card data from current file
         filepath = os.path.join(shared.CHARACTERS_DIR, row['filename'])
@@ -473,10 +458,4 @@ def upload_avatar(char_id):
         except ValueError:
             return jsonify({'error': UNREADABLE_IMAGE}), 400
         png_bytes = write_png_chara(png_bytes, card_data)
-
-        write_file_atomic(filepath, png_bytes)
-
-        crc = file_crc(filepath)
-        conn.execute('UPDATE characters SET crc=? WHERE id=?', (crc, char_id))
-        row = conn.execute('SELECT * FROM characters WHERE id=?', (char_id,)).fetchone()
-        return jsonify(_char_to_dict(row, extract_png_chara(png_bytes)))
+        return _replace_character_file(conn, row, png_bytes, card_data)

@@ -32,10 +32,15 @@ CARD_DATA_DEFAULTS = {
 }
 
 
+def bytes_crc(data):
+    """Compute CRC32 of raw bytes, returned as an 8-character hex string."""
+    return format(zlib.crc32(data) & 0xFFFFFFFF, '08x')
+
+
 def file_crc(path):
     """Compute CRC32 of a file, returned as an 8-character hex string."""
     with open(path, 'rb') as f:
-        return format(zlib.crc32(f.read()) & 0xFFFFFFFF, '08x')
+        return bytes_crc(f.read())
 
 
 def read_character_card(path):
@@ -117,12 +122,16 @@ def read_character_card_cached(path):
 
 
 def get_character_card(conn, char_id):
-    """Return (row, full_card_dict) for *char_id*, or (None, None) if absent/missing."""
+    """Return (row, full_card_dict) for *char_id*, or (None, None) if absent/missing.
+
+    Uses the read-only cached reader; callers that mutate the card before
+    writing it back must call read_character_card() directly.
+    """
     row = conn.execute('SELECT * FROM characters WHERE id=?', (char_id,)).fetchone()
     if not row or row['missing']:
         return None, None
     path = os.path.join(shared.CHARACTERS_DIR, row['filename'])
-    return row, read_character_card(path)
+    return row, read_character_card_cached(path)
 
 
 def get_character_card_data(conn, char_id):
@@ -275,33 +284,31 @@ def ensure_png(image_bytes):
 def write_character_card(path, card):
     """Embed card data in an existing PNG file and return its CRC."""
     with open(path, 'rb') as f:
-        png_bytes = f.read()
-    write_file_atomic(path, write_png_chara(png_bytes, card))
-    return file_crc(path)
+        png_bytes = write_png_chara(f.read(), card)
+    write_file_atomic(path, png_bytes)
+    return bytes_crc(png_bytes)
 
 
-def set_character_book(char_id, new_book):
+def set_character_book(char_id, new_book, conn=None):
     """Set an embedded character_book, returning an error message on failure."""
-    with get_db() as conn:
-        row = conn.execute(
-            'SELECT * FROM characters WHERE id=?', (char_id,)
-        ).fetchone()
+    def _apply(db):
+        row = db.execute('SELECT * FROM characters WHERE id=?', (char_id,)).fetchone()
         if not row or row['missing']:
             return 'Character not found'
-
         path = os.path.join(shared.CHARACTERS_DIR, row['filename'])
-        with open(path, 'rb') as f:
-            png_bytes = f.read()
-
-        existing_card = extract_png_chara(png_bytes) or {'data': {}}
+        existing_card = read_character_card(path) or {'data': {}}
         existing_data = existing_card.get('data', existing_card)
         existing_data['character_book'] = normalize_character_book(new_book)
-
         card = {
             'spec': 'chara_card_v2',
             'spec_version': '2.0',
             'data': existing_data,
         }
-        write_file_atomic(path, write_png_chara(png_bytes, card))
+        crc = write_character_card(path, card)
+        db.execute('UPDATE characters SET crc=? WHERE id=?', (crc, char_id))
+        return None
 
-        conn.execute('UPDATE characters SET crc=? WHERE id=?', (file_crc(path), char_id))
+    if conn is not None:
+        return _apply(conn)
+    with get_db() as db:
+        return _apply(db)
