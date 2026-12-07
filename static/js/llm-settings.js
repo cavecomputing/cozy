@@ -57,7 +57,7 @@ export async function saveLLMSettings(fields) {
         flashSettingsSavedTick();
     } catch (e) {
         console.warn('Failed to save LLM settings:', e);
-        showToast('Failed to save settings: ' + e.message);
+        showToast('Could not save settings: ' + e.message);
     }
 }
 
@@ -102,7 +102,7 @@ async function drainLLMSettingsQueue() {
             // field-by-field when the failed snapshot is put back for retry.
             pendingSettings = { ...fields, ...pendingSettings };
             console.warn('Failed to autosave LLM settings:', error);
-            showToast('Failed to save settings: ' + error.message);
+            showToast('Could not save settings: ' + error.message);
             return { ok: false, error, saved };
         }
     }
@@ -254,7 +254,7 @@ async function fetchPickerModels(profile, { force = false, filter = '' } = {}) {
         // Browse asked for the list, so it is told why there is none. A name
         // being typed did not: it only goes without suggestions.
         if (filter) return closePicker(profile);
-        renderModelMenu(profile, [], 'Failed to fetch: ' + e.message);
+        renderModelMenu(profile, [], 'Could not list models: ' + e.message);
         setModelMenuOpen(profile, true);
     } finally {
         button.classList.remove('spinning');
@@ -451,7 +451,7 @@ export async function activatePreset(id) {
         if (el.apiPreset) el.apiPreset.value = String(id);
         updatePresetButtonStates();
     } catch (e) {
-        showToast('Failed to activate preset');
+        showToast('Could not activate preset');
         console.warn(e);
     }
 }
@@ -489,7 +489,7 @@ export async function createNewPreset() {
         }
         showToast('Preset saved', 'success');
     } catch (e) {
-        showToast(e?.message || 'Failed to create preset');
+        showToast(e?.message || 'Could not create preset');
         console.warn(e);
     }
 }
@@ -508,7 +508,7 @@ export async function renamePreset() {
         await loadPresets();
         showToast('Preset renamed', 'success');
     } catch (e) {
-        showToast(e?.message || 'Failed to rename preset');
+        showToast(e?.message || 'Could not rename preset');
         console.warn(e);
     }
 }
@@ -525,7 +525,7 @@ export async function deletePreset() {
         await loadPresets();
         showToast('Preset deleted', 'success');
     } catch (e) {
-        showToast('Failed to delete preset');
+        showToast('Could not delete preset');
         console.warn(e);
     }
 }

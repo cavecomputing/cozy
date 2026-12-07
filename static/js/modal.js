@@ -351,7 +351,7 @@ async function importCardFile(file) {
         close();
         showToast(replacingId ? 'Character replaced' : 'Character imported', 'success');
     } catch (err) {
-        showToast('Import failed: ' + err.message, 'error');
+        showToast('Could not import: ' + err.message, 'error');
     }
 }
 

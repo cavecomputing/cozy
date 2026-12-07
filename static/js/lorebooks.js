@@ -25,7 +25,7 @@ export async function loadLorebooks() {
         state.lorebooks = await API.getLorebooks();
     } catch (e) {
         console.warn('Failed to load lorebooks:', e);
-        showToast('Failed to load lorebooks: ' + e.message);
+        showToast('Could not load lorebooks: ' + e.message);
         state.lorebooks = [];
     }
     updateComposerState();
@@ -300,7 +300,7 @@ function loadIntoEditor(book) {
 export async function selectLorebook(kind, id) {
     if (kind === 'standalone') {
         const full = await API.getLorebook(id).catch(err => {
-            showToast('Failed to load lorebook: ' + err.message);
+            showToast('Could not load lorebook: ' + err.message);
             return null;
         });
         if (!full) { renderLorebookList(); return; }
@@ -352,7 +352,7 @@ export async function newLorebook() {
         }
         showToast('Lorebook created. Rename it above', 'success');
     } catch (e) {
-        showToast('Failed to create: ' + e.message);
+        showToast('Could not create the lorebook: ' + e.message);
     }
 }
 
@@ -460,7 +460,7 @@ export async function saveLorebook() {
         updateComposerState();
         updateContextViews();
     } catch (e) {
-        showToast('Save failed: ' + e.message);
+        showToast('Could not save: ' + e.message);
     }
 }
 
@@ -489,7 +489,7 @@ export async function deleteLorebook(kind, id) {
             updateContextViews();
             showToast('Lorebook deleted', 'success');
         } catch (e) {
-            showToast('Delete failed: ' + e.message);
+            showToast('Could not delete: ' + e.message);
         }
     } else {
         const char = state.characters.find(c => c.id === id);
@@ -509,7 +509,7 @@ export async function deleteLorebook(kind, id) {
             updateContextViews();
             showToast('Embedded lorebook removed', 'success');
         } catch (e) {
-            showToast('Remove failed: ' + e.message);
+            showToast('Could not remove: ' + e.message);
         }
     }
 }
@@ -585,7 +585,7 @@ export async function handleImportFile(e) {
         await selectLorebook('standalone', created.id);
         showToast('Lorebook imported', 'success');
     } catch (err) {
-        showToast('Import failed: ' + err.message);
+        showToast('Could not import: ' + err.message);
     }
 }
 
@@ -667,7 +667,7 @@ async function setActiveLorebook(sel) {
         updateComposerState();
         updateContextViews();
     } catch (e) {
-        showToast('Failed to set lorebook: ' + e.message);
+        showToast('Could not set lorebook: ' + e.message);
     }
 }
 
@@ -709,7 +709,7 @@ async function saveAuthorNote() {
         if (idx >= 0) state.chats[idx] = updated;
         updateContextViews();
     } catch (e) {
-        showToast('Failed to save note: ' + e.message);
+        showToast('Could not save note: ' + e.message);
     }
 }
 

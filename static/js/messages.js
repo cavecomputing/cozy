@@ -313,7 +313,7 @@ function showSwipe(msgEl, msg, idx) {
     if (msg.id) {
         API.selectSwipe(msg.id, idx).catch(err => {
             console.error('Failed to persist swipe selection:', err);
-            showToast('Swipe selection failed to save: ' + err.message);
+            showToast('Could not save the swipe selection: ' + err.message);
         });
     }
     updateContextViews();
@@ -836,7 +836,7 @@ export function finishEditing(save) {
         if (msg.id) {
             API.updateMessage(msg.id, rawText, idx).catch(err => {
                 console.error('Edit save failed:', err);
-                showToast('Edit failed to save: ' + err.message);
+                showToast('Could not save the edit: ' + err.message);
                 // The server still has the old text, and the next catch-up
                 // would put it back over the edit without a word. So the
                 // message goes back to it now, and the editor opens again on

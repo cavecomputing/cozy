@@ -110,7 +110,7 @@ export async function deletePersona(p) {
         updateContextViews();
     } catch (err) {
         console.error(err);
-        showToast('Failed to delete persona: ' + err.message);
+        showToast('Could not delete persona: ' + err.message);
     }
 }
 
@@ -441,6 +441,6 @@ export async function loadPersonas() {
         updateUserProfile();
     } catch (err) {
         console.error('Failed to load personas:', err);
-        showToast('Failed to load personas: ' + err.message);
+        showToast('Could not load personas: ' + err.message);
     }
 }

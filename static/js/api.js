@@ -142,7 +142,7 @@ async function formRequest(url, fields, fallback) {
 export const API = {
     // Characters
     async getCharacters() {
-        return jsonRequest('/api/characters', { fallback: 'Failed to load characters' });
+        return jsonRequest('/api/characters', { fallback: 'Could not load characters' });
     },
     async createCharacter(data, imageFile) {
         return formRequest('/api/characters', {
@@ -184,7 +184,7 @@ export const API = {
     },
     // Chats
     async getChats(charId) {
-        return jsonRequest(`/api/characters/${charId}/chats`, { fallback: 'Failed to load chats' });
+        return jsonRequest(`/api/characters/${charId}/chats`, { fallback: 'Could not load chats' });
     },
     async createChat(charId, name) {
         return jsonRequest(`/api/characters/${charId}/chats`, {
@@ -242,7 +242,7 @@ export const API = {
         return r.json();
     },
     async getSummaryStatus(chatId) {
-        return jsonRequest(`/api/chats/${chatId}/summary/status`, { fallback: 'Failed to load summary status' });
+        return jsonRequest(`/api/chats/${chatId}/summary/status`, { fallback: 'Could not load summary status' });
     },
     async cancelSummary(chatId) {
         return jsonRequest(`/api/chats/${chatId}/summary/cancel`, { method: 'POST', fallback: 'Summary cancel failed' });
@@ -252,7 +252,7 @@ export const API = {
     },
     // Messages
     async getMessages(chatId) {
-        return jsonRequest(`/api/chats/${chatId}/messages`, { fallback: 'Failed to load messages' });
+        return jsonRequest(`/api/chats/${chatId}/messages`, { fallback: 'Could not load messages' });
     },
     async addMessage(chatId, role, content, personaId = null) {
         const payload = { role, content };
@@ -273,7 +273,7 @@ export const API = {
 
     // Personas
     async getPersonas() {
-        return jsonRequest('/api/personas', { fallback: 'Failed to load personas' });
+        return jsonRequest('/api/personas', { fallback: 'Could not load personas' });
     },
     async createPersona(data) {
         return jsonRequest('/api/personas', {
@@ -358,17 +358,17 @@ export const API = {
 
     // Settings
     async getSettings() {
-        return jsonRequest('/api/settings', { fallback: 'Failed to load settings' });
+        return jsonRequest('/api/settings', { fallback: 'Could not load settings' });
     },
     async saveSettings(fields) {
         return jsonRequest('/api/settings', {
             method: 'PUT',
             body: fields,
-            fallback: 'Failed to save settings',
+            fallback: 'Could not save settings',
         });
     },
     async getStorageStats() {
-        return jsonRequest('/api/storage-stats', { fallback: 'Failed to load storage statistics' });
+        return jsonRequest('/api/storage-stats', { fallback: 'Could not load storage statistics' });
     },
     async restoreBackup(file) {
         return formRequest('/api/backup/restore', { file }, 'Restore failed');
@@ -376,7 +376,7 @@ export const API = {
 
     // System prompts
     async getSystemPrompts() {
-        return jsonRequest('/api/system-prompts', { fallback: 'Failed to load prompts' });
+        return jsonRequest('/api/system-prompts', { fallback: 'Could not load prompts' });
     },
     async createSystemPrompt(data) {
         return jsonRequest('/api/system-prompts', {
@@ -405,7 +405,7 @@ export const API = {
     // LLM utility endpoints
     async getModels(profile = 'main') {
         const query = profile === 'main' ? '' : `?profile=${encodeURIComponent(profile)}`;
-        return jsonRequest(`/api/llm/models${query}`, { fallback: 'Failed to fetch models' });
+        return jsonRequest(`/api/llm/models${query}`, { fallback: 'Could not fetch models' });
     },
     async testLLM() {
         return jsonRequest('/api/llm/test', { method: 'POST', fallback: 'Connection test failed' });
@@ -413,7 +413,7 @@ export const API = {
 
     // Presets
     async getPresets() {
-        return jsonRequest('/api/presets', { fallback: 'Failed to load presets' });
+        return jsonRequest('/api/presets', { fallback: 'Could not load presets' });
     },
     async createPreset(data) {
         return jsonRequest('/api/presets', {
@@ -445,10 +445,10 @@ export const API = {
 
     // Lorebooks (standalone DB-backed)
     async getLorebooks() {
-        return jsonRequest('/api/lorebooks', { fallback: 'Failed to load lorebooks' });
+        return jsonRequest('/api/lorebooks', { fallback: 'Could not load lorebooks' });
     },
     async getLorebook(id) {
-        return jsonRequest(`/api/lorebooks/${id}`, { fallback: 'Failed to load lorebook' });
+        return jsonRequest(`/api/lorebooks/${id}`, { fallback: 'Could not load lorebook' });
     },
     async createLorebook(data) {
         return jsonRequest('/api/lorebooks', {

@@ -1565,7 +1565,7 @@ function bindMessageHandlers() {
                         await withBusy(e.target.closest('.delete-msg-btn'), null, () => API.deleteMessage(msg.id));
                     } catch (err) {
                         console.error('Message delete failed:', err);
-                        showToast('Failed to delete message: ' + err.message);
+                        showToast('Could not delete message: ' + err.message);
                         return;
                     }
                     if (!document.contains(msgEl)) return;

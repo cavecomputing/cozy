@@ -247,7 +247,7 @@ export async function loadCharacters() {
         el.charList.querySelector('.char-item.active')?.scrollIntoView({ block: 'center' });
     } catch (err) {
         console.error('Could not load characters:', err);
-        showToast('Failed to load characters: ' + err.message);
+        showToast('Could not load characters: ' + err.message);
     }
 }
 

@@ -214,7 +214,7 @@ export function startChatRename(li, chat) {
                 }
                 newButton.replaceWith(restoredButton);
                 console.error('Rename failed:', err);
-                showToast('Failed to rename chat: ' + err.message);
+                showToast('Could not rename chat: ' + err.message);
             }
         }
     };
@@ -247,7 +247,7 @@ export async function loadChats(charId) {
         }
     } catch (err) {
         console.error('Could not load chats:', err);
-        showToast('Failed to load chats: ' + err.message);
+        showToast('Could not load chats: ' + err.message);
     }
 }
 
@@ -302,7 +302,7 @@ export async function selectChat(chat) {
         if (state.activeChat?.id !== chat.id) return;
         state.messages = [];
         console.error('Could not load messages:', err);
-        showToast('Failed to load messages: ' + err.message);
+        showToast('Could not load messages: ' + err.message);
     }
 
     // Seed the character's greeting into the DB if the chat is brand-new

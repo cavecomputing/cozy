@@ -135,7 +135,7 @@ export async function createSystemPrompt() {
         if (el.syspromptSelect) el.syspromptSelect.value = created.id;
         showToast('Prompt created', 'success');
     } catch (e) {
-        showToast('Failed to create prompt: ' + e.message);
+        showToast('Could not create prompt: ' + e.message);
         console.warn('Failed to create system prompt:', e);
     }
 }
@@ -153,7 +153,7 @@ export async function renameSystemPrompt() {
         await loadSystemPrompts();
         showToast('Prompt renamed', 'success');
     } catch (e) {
-        showToast('Failed to rename prompt: ' + e.message);
+        showToast('Could not rename prompt: ' + e.message);
         console.warn('Failed to rename system prompt:', e);
     }
 }
@@ -168,7 +168,7 @@ export async function deleteSystemPrompt() {
         await loadSystemPrompts();
         showToast('Prompt deleted', 'success');
     } catch (e) {
-        showToast('Failed to delete prompt: ' + e.message);
+        showToast('Could not delete prompt: ' + e.message);
         console.warn('Failed to delete system prompt:', e);
     }
 }
@@ -194,7 +194,7 @@ export async function handleSystemPromptImportFile(e) {
         if (el.syspromptSelect) el.syspromptSelect.value = created.id;
         showToast('Prompt imported', 'success');
     } catch (err) {
-        showToast('Import failed: ' + err.message);
+        showToast('Could not import: ' + err.message);
     }
 }
 
