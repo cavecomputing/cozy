@@ -174,7 +174,7 @@ function buildEntryRow(entry, idx, origIndex = -1) {
     row.innerHTML = `
         <div class="lorebook-entry-header">
             <div class="lorebook-entry-keys-wrap">
-                <input type="text" class="form-input lorebook-entry-keys" data-field="keys"
+                <input type="text" class="form-input mono-input lorebook-entry-keys" data-field="keys"
                     placeholder="key1, key2 (comma-separated triggers)">
             </div>
             <button type="button" class="icon-btn lorebook-entry-up" title="Move up" aria-label="Move up">
@@ -196,7 +196,7 @@ function buildEntryRow(entry, idx, origIndex = -1) {
         <div class="lorebook-entry-row">
             <label class="lorebook-entry-field">
                 <span>Secondary keys</span>
-                <input type="text" class="form-input" data-field="secondary_keys" placeholder="optional, comma-separated">
+                <input type="text" class="form-input mono-input" data-field="secondary_keys" placeholder="optional, comma-separated">
             </label>
             <label class="lorebook-entry-field lorebook-entry-field-narrow">
                 <span>Insertion order</span>
