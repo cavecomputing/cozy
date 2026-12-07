@@ -1569,7 +1569,7 @@ input[type="checkbox"]:checked::after {
     align-items: center;
     gap: 0.6rem;
     padding: 0.35rem 0.6rem;
-    border-radius: var(--radius-control);
+    border-radius: 12px;   /* the card's 18px less its 6px padding, as Settings has */
     cursor: pointer;
     transition: background var(--motion-base);
 }
