@@ -1502,7 +1502,6 @@ body:not(.mobile-drawer-open) #main-content > header {
    has the colour and the padding already. */
 .prompt-section-right > .form-textarea {
     margin-bottom: var(--space-5);
-    font-family: var(--font-mono);
     padding: var(--space-4);
     background-color: var(--surface-card);
     border-radius: var(--radius-md);
