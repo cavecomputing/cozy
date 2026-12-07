@@ -143,8 +143,13 @@ export function enhanceSelect(select) {
     }
 
     // ── Open / close / select ──────────────────────────────────────────────
+    // Whether the trigger showed its focus ring when the list opened, as it
+    // does after a key and not a click. Safari rings a button given focus in
+    // code even after a click, so focus goes back with a ring only then.
+    let ringOnReturn = false;
     function open() {
         if (isOpen()) return;
+        ringOnReturn = trigger.matches(':focus-visible');
         if (closeOpenSelect && closeOpenSelect !== close) closeOpenSelect();  // close any other open select
         render();
         menu.hidden = false;
@@ -159,7 +164,7 @@ export function enhanceSelect(select) {
 
     function close({ focusTrigger = false } = {}) {
         if (!isOpen()) {
-            if (focusTrigger) trigger.focus();
+            if (focusTrigger) trigger.focus({ focusVisible: ringOnReturn });
             return;
         }
         menu.hidden = true;
@@ -167,7 +172,7 @@ export function enhanceSelect(select) {
         trigger.removeAttribute('aria-activedescendant');
         items.forEach(it => it.li.classList.remove('active'));
         if (closeOpenSelect === close) closeOpenSelect = null;
-        if (focusTrigger) trigger.focus();
+        if (focusTrigger) trigger.focus({ focusVisible: ringOnReturn });
     }
 
     function commit(value, { keepFocus = true } = {}) {

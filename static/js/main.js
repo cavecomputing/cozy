@@ -263,7 +263,7 @@ function exitSettingsDetail() {
  * if it had been tapped.
  */
 function focusSettingsList() {
-    if (!isMobileSettings()) el.settingsNav.querySelector('.settings-nav-item.active')?.focus();
+    if (!isMobileSettings()) el.settingsNav.querySelector('.settings-nav-item.active')?.focus({ focusVisible: settingsByKeyboard });
 }
 
 function setSamplerPopoverOpen(open) {
@@ -320,25 +320,39 @@ function blurSettingsFlyoutFocus() {
 let settingsSubmodal = null;
 let settingsSubmodalReturnFocus = null;
 
+// Settings and its help pages move focus in when they open and back to their
+// button when they close, and Safari rings a button focused that way even
+// after a click. So each notes whether focus showed its ring when it opened,
+// as it does only after a key. Opened by a key, focus goes in and back with
+// its ring. Opened by a click, it goes in without one and is let go on
+// closing rather than handed back: Safari rings any focus moved while a key is
+// down, whatever it is told, so Escape would ring the button again.
+let settingsByKeyboard = false;
+let submodalByKeyboard = false;
+
 function openSettingsSubmodal(modal) {
     if (!modal) return;
     // Read the trigger before closing the previous panel: that close restores
     // focus to *its* trigger, which is what we would otherwise record here.
     const trigger = document.activeElement;
+    const byKeyboard = trigger?.matches(':focus-visible') ?? false;
     closeSettingsSubmodal(settingsSubmodal);
     settingsSubmodalReturnFocus = trigger;
     settingsSubmodal = modal;
+    submodalByKeyboard = byKeyboard;
     modal.hidden = false;
     // The first button showing: the back button on a desktop, the X on a phone.
-    [...modal.querySelectorAll('button')].find(button => button.checkVisibility())?.focus();
+    [...modal.querySelectorAll('button')].find(button => button.checkVisibility())?.focus({ focusVisible: submodalByKeyboard });
 }
 
 function closeSettingsSubmodal(modal) {
     if (!modal) return;
     modal.hidden = true;
     if (modal === settingsSubmodal) settingsSubmodal = null;
-    if (settingsSubmodalReturnFocus && document.contains(settingsSubmodalReturnFocus)) {
+    if (submodalByKeyboard && document.contains(settingsSubmodalReturnFocus)) {
         settingsSubmodalReturnFocus.focus();
+    } else if (modal.contains(document.activeElement)) {
+        document.activeElement.blur();
     }
     settingsSubmodalReturnFocus = null;
 }
@@ -354,7 +368,7 @@ function closeSettingsFlyout() {
     closeRenderedPrompts();
     setSamplerPopoverOpen(false);
     exitSettingsDetail();
-    if (restoreFocus) (isMobileSettings() ? el.mobileMenuBtn : el.settingsBtn)?.focus();
+    if (restoreFocus && settingsByKeyboard) (isMobileSettings() ? el.mobileMenuBtn : el.settingsBtn)?.focus();
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -751,6 +765,7 @@ function bindSettingsHandlers() {
             closeMobileSidebar({ restoreFocus: false, immediate: true });
         }
         el.settingsFlyout.hidden = false;
+        settingsByKeyboard = document.activeElement?.matches(':focus-visible') ?? false;
         dismissApiNotice();
         // Nothing can chat until an endpoint is set, so that is the page to open on.
         if (!el.apiEndpoint?.value) state.settingsSection = 'api';

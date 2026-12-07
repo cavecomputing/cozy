@@ -111,7 +111,7 @@ export function toggleRecentMenu(open = el.recentChars.hidden, fromKeyboard = fa
     el.recentBtn.setAttribute('aria-expanded', String(open));
     // By pointer, focus goes to the clock, so Escape is caught in the sidebar
     // on Safari too, which doesn't focus a clicked button.
-    if (open) (fromKeyboard ? el.recentList.querySelector('.char-select-btn') : el.recentBtn)?.focus({ preventScroll: true });
+    if (open) (fromKeyboard ? el.recentList.querySelector('.char-select-btn') : el.recentBtn)?.focus({ preventScroll: true, focusVisible: fromKeyboard });
 }
 
 /** Move Recent's "5 minutes ago" on, in place, so a focused row keeps focus. */
@@ -163,7 +163,7 @@ export function toggleCharMenu(trigger, char, fromKeyboard = false) {
     // and Escape is only caught while focus is inside the sidebar. No scroll
     // either way: a scroll closes the menu.
     const focusTarget = fromKeyboard ? menu.querySelector('li:not([hidden]) > button') : trigger;
-    focusTarget.focus({ preventScroll: true });
+    focusTarget.focus({ preventScroll: true, focusVisible: fromKeyboard });
 
     // Coordinates are the sidebar's: the menu is its child.
     const box = el.sidebar.getBoundingClientRect();

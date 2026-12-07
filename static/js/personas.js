@@ -141,7 +141,7 @@ function togglePersonaMenu(trigger, p, fromKeyboard) {
     menu.dataset.keyboard = fromKeyboard ? '1' : '';
     menu.hidden = false;
     trigger.setAttribute('aria-expanded', 'true');
-    (fromKeyboard ? menu.querySelector('button') : trigger).focus({ preventScroll: true });
+    (fromKeyboard ? menu.querySelector('button') : trigger).focus({ preventScroll: true, focusVisible: fromKeyboard });
 
     const box = el.sidebar.getBoundingClientRect();
     const at = trigger.getBoundingClientRect();

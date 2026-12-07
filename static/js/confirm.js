@@ -10,6 +10,12 @@ import { VERSION_RE } from './preset-match.js';
 let overlay = null;
 let resolveFn = null;
 let returnFocus = null;
+// Whether that element showed its focus ring when the dialog opened, as it
+// does after a key and not a click. Opened by a key, focus goes back to it;
+// opened by a click, focus is let go instead, because Safari rings an element
+// given focus in code, even after a click and whatever it is told while a key
+// is down.
+let returnRing = false;
 let isPrompt = false;
 
 function build() {
@@ -96,7 +102,8 @@ function close(result) {
     isPrompt = false;
     overlay.hidden = true;
     document.removeEventListener('keydown', onKeydown, true);
-    if (returnFocus && document.contains(returnFocus)) returnFocus.focus();
+    if (returnRing && document.contains(returnFocus)) returnFocus.focus();
+    else document.activeElement?.blur?.();
     returnFocus = null;
     const resolve = resolveFn;
     resolveFn = null;
@@ -139,9 +146,10 @@ export function confirmDialog({
     accept.classList.toggle('btn-primary', !danger);
 
     returnFocus = document.activeElement;
+    returnRing = returnFocus?.matches(':focus-visible') ?? false;
     overlay.hidden = false;
     document.addEventListener('keydown', onKeydown, true);
-    overlay.querySelector('.confirm-cancel').focus();
+    overlay.querySelector('.confirm-cancel').focus({ focusVisible: returnRing });
 
     return new Promise(resolve => { resolveFn = resolve; });
 }
@@ -184,6 +192,7 @@ export function promptDialog({ title, value = '', version, confirmLabel = 'Save'
     versionInput.setAttribute('aria-invalid', 'false');
 
     returnFocus = document.activeElement;
+    returnRing = returnFocus?.matches(':focus-visible') ?? false;
     overlay.hidden = false;
     document.addEventListener('keydown', onKeydown, true);
     // Focus the field, not Cancel: renaming starts by replacing what is there.
