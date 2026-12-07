@@ -4771,20 +4771,10 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     color: var(--fg);
 }
 
-.settings-nav-foot {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-2);
-    padding: 0 0.875rem 1.25rem;
-}
+/* GitHub sits where the chat rail's Settings button does, its row centred on
+   that button's line, 31px above the window's foot. */
+.settings-nav-foot { padding: 0 0.875rem 13px; }
 .settings-nav-foot .settings-nav-item { text-decoration: none; }
-.settings-credit {
-    margin: 0;
-    padding: 6px var(--space-4) 0;
-    font-size: var(--text-sm);
-    color: var(--fg-quiet);
-}
-.settings-credit b { color: var(--fg); font-weight: 600; }
 
 .settings-page-header {
     /* The right side clears the close X, which keeps to the pane's edge, once
