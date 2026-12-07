@@ -51,8 +51,8 @@ A fresh install uses **NanoBear**.
 ### See what will be sent
 
 - The **?** button at the top of the Prompt page shows the whole layout.
-- **Preview**, the page icon beside the editor's title, shows both of your
-  texts in their tags.
+- The eye button at the top of the Prompt page shows both of your texts in
+  their tags, filled in for the open chat.
 - The eye button at the top of **Settings → API** shows exactly what will be
   sent for the open chat.
 

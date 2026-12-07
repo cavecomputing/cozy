@@ -227,12 +227,12 @@ export function exportPreviewPayload() {
     URL.revokeObjectURL(url);
 }
 
-// ── Filled-in preview flyout ───────────────────────────────────────────────
+// ── Prompt preview ─────────────────────────────────────────────────────────
 // The two boxes in the layout Cozy sends them in, as the request builder's own
-// analysis pass rendered them — nothing is resolved a second time here. Scoped
+// analysis pass rendered them; nothing is resolved a second time here. Scoped
 // to the layout on purpose: the [Start] alternation shim assembly may add has
 // no counterpart in the editor, and belongs to the whole-request preview behind
-// the eye icon. Compiled on open, discarded on close.
+// the API page's eye.
 
 // Run over already-escaped text, so a literal tag in the prompt reads as one.
 const RENDERED_TAG = /&lt;\/?[A-Za-z][\w.:-]*(?:\s[^&]*?)?&gt;/g;
@@ -244,7 +244,7 @@ function prettifyPrompt(text) {
 
 function renderedBlock(title, caption, text, emptyNote) {
     const body = text
-        ? `<pre class="prompt-rendered-text">${prettifyPrompt(text)}</pre>`
+        ? `<pre class="prompt-preview-content">${prettifyPrompt(text)}</pre>`
         : `<p class="prompt-rendered-empty">${emptyNote}</p>`;
     return `<section class="prompt-rendered-block">
         <h5 class="prompt-rendered-block-title">${title}<span>${caption}</span></h5>
@@ -252,32 +252,14 @@ function renderedBlock(title, caption, text, emptyNote) {
     </section>`;
 }
 
-export function openRenderedPrompts() {
-    if (!el.promptRenderedFlyout || !el.promptRenderedBody) return;
+export function previewFilledPrompt() {
     syncActivePromptFromEditors();
-
     const { system, postHistory } = previewRenderedPrompts();
-
     el.promptRenderedBody.innerHTML =
         renderedBlock('System', 'sent before the chat', system,
-            'Nothing — the System box and every part after it are empty.')
+            'Nothing. The System box and every part after it are empty.')
         + renderedBlock('Post-History', 'sent after the chat', postHistory,
-            'Nothing — the Post-History box is empty.');
-    el.promptRenderedBody.scrollTop = 0;
-    el.promptRenderedFlyout.hidden = false;
-    el.promptRenderedBtn?.setAttribute('aria-expanded', 'true');
-}
-
-export function closeRenderedPrompts() {
-    if (!el.promptRenderedFlyout || el.promptRenderedFlyout.hidden) return;
-    el.promptRenderedFlyout.hidden = true;
-    if (el.promptRenderedBody) el.promptRenderedBody.innerHTML = '';
-    el.promptRenderedBtn?.setAttribute('aria-expanded', 'false');
-}
-
-export function toggleRenderedPrompts() {
-    if (el.promptRenderedFlyout?.hidden) openRenderedPrompts();
-    else closeRenderedPrompts();
+            'Nothing. The Post-History box is empty.');
 }
 
 export function switchPromptBuilderMode(mode) {

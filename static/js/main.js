@@ -30,7 +30,7 @@ import {
     updateSystemPromptContent, syncActivePromptFromEditors,
     previewSystemPrompt, importSystemPrompt, handleSystemPromptImportFile,
     exportSystemPrompt, exportPreviewPayload, switchPromptBuilderMode, showPromptBoxes,
-    toggleRenderedPrompts, closeRenderedPrompts,
+    previewFilledPrompt,
 } from './system-prompts.js';
 import { loadLorebooks, renderLorebookList, selectLorebook, canLeaveLorebook, newLorebook, saveLorebook, deleteLorebook, addEntry, handleEntriesClick, filterEntries, renderLorebookFlyout, onLorebookSelectChange, importLorebook, handleImportFile, exportLorebook, loadAuthorNote, scheduleAuthorNoteSave, flushAuthorNote, updateAuthorNoteCounter } from './lorebooks.js';
 import { SAMPLER_FIELDS, SAMPLER_DEFAULTS, resetActiveSamplers, updateContextSizeWarning } from './sampler.js';
@@ -287,10 +287,6 @@ function closeInnerLayer() {
         el.samplerConfigureBtn.focus();
         return true;
     }
-    if (el.promptRenderedFlyout?.hidden === false) {
-        closeRenderedPrompts();
-        return true;
-    }
     // Last layer before the whole panel: a model picker or an import/export
     // menu open inside Settings used to drop straight through to
     // closeAllExcept(), which shut the whole flyout and lost the user's place
@@ -341,6 +337,9 @@ function openSettingsSubmodal(modal) {
     settingsSubmodal = modal;
     submodalByKeyboard = byKeyboard;
     modal.hidden = false;
+    // Each opens at its top: a preview is drawn afresh, and a page left
+    // scrolled would reopen partway down.
+    modal.querySelector('.modal-body').scrollTop = 0;
     // The first button showing: the back button on a desktop, the X on a phone.
     [...modal.querySelectorAll('button')].find(button => button.checkVisibility())?.focus({ focusVisible: submodalByKeyboard });
 }
@@ -365,7 +364,6 @@ function closeSettingsFlyout() {
     closeSettingsSubmodal(settingsSubmodal);
     blurSettingsFlyoutFocus();
     el.settingsFlyout.hidden = true;
-    closeRenderedPrompts();
     setSamplerPopoverOpen(false);
     exitSettingsDetail();
     if (restoreFocus && settingsByKeyboard) (isMobileSettings() ? el.mobileMenuBtn : el.settingsBtn)?.focus();
@@ -987,15 +985,9 @@ function bindSettingsHandlers() {
         previewSystemPrompt();
         openSettingsSubmodal(el.promptPreviewModal);
     });
-    el.promptRenderedBtn?.addEventListener('click', e => {
-        // The outside-click handler below would otherwise close it right away.
-        e.stopPropagation();
-        toggleRenderedPrompts();
-    });
-    el.promptRenderedClose?.addEventListener('click', closeRenderedPrompts);
-    document.addEventListener('click', e => {
-        if (el.promptRenderedFlyout?.hidden !== false) return;
-        if (!e.target.closest('#prompt-rendered-flyout')) closeRenderedPrompts();
+    el.promptRenderedBtn?.addEventListener('click', () => {
+        previewFilledPrompt();
+        openSettingsSubmodal(el.promptRenderedModal);
     });
     // Import / export dropdown
     const closeSyspromptIoMenu = bindExportMenu(el.syspromptIoBtn, el.syspromptIoMenu);
