@@ -1162,7 +1162,7 @@ input[type="checkbox"]:checked::after {
     align-items: center;
     gap: 0.25rem;
     padding: 0;
-    border-radius: var(--radius);
+    border-radius: 16px;
     margin-bottom: 2px;
     transition: background-color var(--motion-base) ease, color var(--motion-base) ease, opacity var(--motion-base) ease;
     color: var(--fg-quiet);
@@ -1174,17 +1174,18 @@ input[type="checkbox"]:checked::after {
 
 @media (hover: hover) {
     .char-item:hover {
-        background-color: var(--surface-quiet);
+        background-color: color-mix(in srgb, var(--accent-color) 6%, transparent);
         color: var(--fg);
     }
 }
 
-/* The character on screen takes the selected fill and an accent name, flat on
-   the shell like every row in it. */
+/* The character on screen sits in a speech bubble the colour of the logo and
+   the Send button, its tail corner toward the picture. */
 .char-item.active {
-    background-color: var(--surface-selected);
-    color: var(--fg-accent);
+    background-color: var(--accent-color);
+    color: var(--btn-primary-color, white);
     font-weight: 700;
+    border-radius: 14px 14px 14px 4px;
 }
 
 .char-item.missing {
@@ -1266,7 +1267,7 @@ input[type="checkbox"]:checked::after {
 .char-item-actions .char-menu-btn[aria-expanded="true"],
 .chat-item-actions .chat-menu-btn[aria-expanded="true"],
 .persona-actions .persona-menu-btn[aria-expanded="true"] {
-    background-color: color-mix(in srgb, var(--text-color) 12%, transparent);
+    background-color: color-mix(in srgb, currentColor 12%, transparent);
     color: var(--text-color);
 }
 
@@ -1274,9 +1275,14 @@ input[type="checkbox"]:checked::after {
     .char-item-actions .char-menu-btn:hover,
     .chat-item-actions .chat-menu-btn:hover,
     .persona-actions .persona-menu-btn:hover {
-        background-color: color-mix(in srgb, var(--text-color) 12%, transparent);
+        background-color: color-mix(in srgb, currentColor 12%, transparent);
         color: var(--text-color);
     }
+}
+
+/* In the bubble the name, star, ⋯ and Recent's time all take its ink. */
+.char-item.active :is(.char-select-btn, .char-pin-mark, .char-menu-btn, .recent-time) {
+    color: inherit;
 }
 
 /* Small enough that its hover fill sits inside the row; .icon-btn's 32px
@@ -1553,9 +1559,7 @@ input[type="checkbox"]:checked::after {
 #user-profile-container {
     background-color: var(--surface-raised);
     padding: var(--space-2);
-    border-radius: var(--radius);
-    border: 1px solid var(--line);
-    box-shadow: var(--shadow-card);
+    border-radius: 18px;
     flex-shrink: 0;
     position: relative;
     margin: calc(-1 * var(--card-overlap)) 0.5rem 0.625rem;   /* sides match .sidebar-scrollable's padding */
@@ -1609,7 +1613,7 @@ input[type="checkbox"]:checked::after {
     padding: var(--space-2) 0.7rem;   /* whole pixels, or the label rounds a pixel high */
     border: 1px solid var(--line);
     background-color: var(--surface-quiet);
-    border-radius: var(--radius-control);
+    border-radius: 12px;
     cursor: pointer;
     color: var(--fg);
     transition: border-color var(--motion-base), transform var(--motion-base);
