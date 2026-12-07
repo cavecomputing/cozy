@@ -79,12 +79,12 @@ body {
 }
 
 /* The rest of the fields a phone would zoom into (see .message's phone rule);
-   the composer and the settings fields are 16px there already. */
-:is(#author-note-input, .chat-rename-input, .tags-text-input, .alt-greeting-item .form-textarea) {
+   the composer and the .form-input/.form-textarea fields are 16px already. */
+:is(.chat-rename-input, .tags-text-input) {
     font-size: 16px;
 }
 
-:is(.icon-btn, .btn, .tab-btn, .cozy-select-trigger, .export-menu button) {
+:is(.btn, .tab-btn, .cozy-select-trigger, .export-menu button) {
     min-height: 44px;
     min-width: 44px;
 }
@@ -97,17 +97,7 @@ body {
     outline: none;
 }
 
-/* A field keeps its resting edge while it is typed in, as a value in a
-   settings cell does: the caret and the keyboard say where the typing goes,
-   and an accent edge and glow are a focus ring by another name. That takes
-   in a picker's button, which is drawn as a field and is handed focus back
-   by its closing sheet. The composer alone lights up (style.css). */
-:is(.form-input, .form-textarea, .settings-select):focus,
-.tags-input-wrap:focus-within {
-    border-color: var(--line);
-    box-shadow: var(--input-shadow, none);
-}
-
+/* Sign-in and inline rename keep their resting edge while focused on touch. */
 .signin-field:focus-within,
 .chat-rename-input { border-color: var(--line); }
 
@@ -121,7 +111,6 @@ input[type="checkbox"] {
     width: 44px;
     height: 26px;
     margin-block: 9px;
-    flex-shrink: 0;
 }
 
 /* -9px is half the knob's own height, which is what centres it. */
@@ -216,12 +205,6 @@ input[type="checkbox"]:checked::after { transform: translateX(18px); }
     border-radius: var(--radius-control);
 }
 
-.recent-btn::after {
-    content: '';
-    position: absolute;
-    inset: 0 0 0 -16px;
-}
-
 .recent-btn svg {
     width: 20px;
     height: 20px;
@@ -291,6 +274,7 @@ input[type="checkbox"]:checked::after { transform: translateX(18px); }
     padding: 0;
 }
 
+.recent-btn::after,
 .char-item-actions .icon-btn::after,
 .chat-item-actions .icon-btn::after,
 .persona-actions .icon-btn::after {
@@ -394,7 +378,6 @@ input[type="checkbox"]:checked::after { transform: translateX(18px); }
 }
 
 .pf-row {
-    gap: var(--space-3);
     margin-bottom: var(--space-1);
 }
 
@@ -452,7 +435,6 @@ input[type="checkbox"]:checked::after { transform: translateX(18px); }
 
 #main-content > header {
     display: flex;
-    align-items: center;
     height: var(--mobile-header-height);
     padding: 0 var(--mobile-inline-padding) 0 calc(var(--space-5) - (var(--mobile-tap-target) - 20px) / 2);
     gap: 0.5rem;
@@ -918,12 +900,6 @@ body:not(.mobile-drawer-open) #main-content > header {
     padding: 0.55rem var(--mobile-inline-padding);
 }
 
-.modal-footer-left,
-.modal-footer-right {
-    display: flex;
-    gap: 0.5rem;
-}
-
 .modal-footer-left {
     flex: 0 0 auto;
 }
@@ -992,12 +968,12 @@ body:not(.mobile-drawer-open) #main-content > header {
 
 .settings-nav-item:nth-child(1 of :not([hidden])) {
     border-top: 0;
-    border-radius: var(--radius-md) var(--radius-md) 0 0;
+    border-radius: var(--radius) var(--radius) 0 0;
 }
 
 .settings-nav-item:nth-last-child(1 of :not([hidden])) {
-    border-bottom-left-radius: var(--radius-md);
-    border-bottom-right-radius: var(--radius-md);
+    border-bottom-left-radius: var(--radius);
+    border-bottom-right-radius: var(--radius);
 }
 
 .settings-nav-item svg {
@@ -1139,7 +1115,6 @@ body:not(.mobile-drawer-open) #main-content > header {
 
 .settings-card-header h4 {
     grid-column: 2;
-    min-height: 2.75rem;
     font-size: var(--text-3xl);
 }
 
@@ -1153,7 +1128,7 @@ body:not(.mobile-drawer-open) #main-content > header {
     padding-inline: var(--space-4);
     background-color: var(--surface-card);
     border: 0;
-    border-radius: var(--radius-md);
+    border-radius: var(--radius);
     box-shadow: none;
 }
 
@@ -1181,7 +1156,7 @@ body:not(.mobile-drawer-open) #main-content > header {
 .settings-pane .settings-row:not(.sampler-group > *):nth-child(1 of :is(.settings-row, .sampler-group):not([hidden])),
 .sampler-group:nth-child(1 of :is(.settings-row, .sampler-group):not([hidden])) > .sampler-group-header {
     border-top: 0;
-    border-radius: var(--radius-md) var(--radius-md) 0 0;
+    border-radius: var(--radius) var(--radius) 0 0;
 }
 
 .settings-pane .settings-row:not(.sampler-group > *):nth-last-child(1 of :is(.settings-row, .sampler-group):not([hidden])),
@@ -1191,8 +1166,8 @@ body:not(.mobile-drawer-open) #main-content > header {
 
 .settings-pane .settings-row:not(.sampler-group > *):nth-last-child(1 of :is(.settings-row, .sampler-group):not([hidden])),
 .sampler-group:nth-last-child(1 of :is(.settings-row, .sampler-group):not([hidden])) > .settings-row:last-child {
-    border-bottom-left-radius: var(--radius-md);
-    border-bottom-right-radius: var(--radius-md);
+    border-bottom-left-radius: var(--radius);
+    border-bottom-right-radius: var(--radius);
 }
 
 .sampler-group-header {
@@ -1312,7 +1287,7 @@ body:not(.mobile-drawer-open) #main-content > header {
     max-width: none;
     margin-bottom: var(--space-5);
     background-color: var(--surface-card);
-    border-radius: var(--radius-md);
+    border-radius: var(--radius);
 }
 
 /* The picker is the whole cell, so it brings the cell's side padding and
@@ -1401,18 +1376,17 @@ body:not(.mobile-drawer-open) #main-content > header {
 :is(.preset-select-row, .prompt-select-row) > :nth-child(1 of :is(.icon-btn, .export-dropdown):not([hidden], [id$="-delete"])),
 .prompt-header-actions > :nth-child(1 of :not([data-help])) {
     border-top: 0;
-    border-radius: var(--radius-md) var(--radius-md) 0 0;
+    border-radius: var(--radius) var(--radius) 0 0;
 }
 
 :is(.preset-select-row, .prompt-select-row) > :nth-last-child(1 of :is(.icon-btn, .export-dropdown):not([hidden], [id$="-delete"])),
 .prompt-header-actions > :nth-last-child(1 of :not([data-help])) {
     margin-bottom: var(--space-5);
-    border-bottom-left-radius: var(--radius-md);
-    border-bottom-right-radius: var(--radius-md);
+    border-bottom-left-radius: var(--radius);
+    border-bottom-right-radius: var(--radius);
 }
 
 .prompt-header-actions {
-    display: flex;
     flex-direction: column;
     gap: 0;
     width: 100%;
@@ -1427,7 +1401,7 @@ body:not(.mobile-drawer-open) #main-content > header {
     order: 2;
     margin-bottom: var(--space-5);
     border-top: 0;
-    border-radius: var(--radius-md);
+    border-radius: var(--radius);
 }
 
 :is(.preset-select-row, .prompt-select-row) > [id$="-delete"],
@@ -1435,23 +1409,27 @@ body:not(.mobile-drawer-open) #main-content > header {
     color: var(--danger-color);
 }
 
-/* A picker opens as a sheet: its choices rise from the bottom of the screen
-   as a group of cells over the dimmed page, which closes it when tapped. A
-   long list scrolls inside the sheet and starts below a third of dimmed page,
-   so there is always somewhere to tap. */
-.settings-pane .cozy-select-menu {
+/* Pickers, the Samplers menu, and Import/export / Backup all open as sheets:
+   their own box is the dimmed page, which closes them when tapped, and their
+   choices rise from the foot of the screen. */
+.settings-pane .cozy-select-menu,
+.sampler-popover,
+.settings-pane .export-menu {
     position: fixed;
     inset: 0;
     z-index: 700;
     display: flex;
     flex-direction: column;
-    max-height: none;
-    padding: 33dvh var(--space-5) calc(var(--space-5) + env(safe-area-inset-bottom, 0px));
-    overscroll-behavior: contain;
     background-color: rgb(0 0 0 / 0.45);
     border: 0;
     border-radius: 0;
     box-shadow: none;
+}
+
+.settings-pane .cozy-select-menu {
+    max-height: none;
+    padding: 33dvh var(--space-5) calc(var(--space-5) + var(--frame-bottom));
+    overscroll-behavior: contain;
 }
 
 .settings-pane .cozy-select-menu:not([hidden]) > .cozy-select-option {
@@ -1474,12 +1452,12 @@ body:not(.mobile-drawer-open) #main-content > header {
 .settings-pane .cozy-select-option:first-child {
     margin-top: auto;
     border-top: 0;
-    border-radius: var(--radius-md) var(--radius-md) 0 0;
+    border-radius: var(--radius) var(--radius) 0 0;
 }
 
 .settings-pane .cozy-select-option:last-child {
-    border-bottom-left-radius: var(--radius-md);
-    border-bottom-right-radius: var(--radius-md);
+    border-bottom-left-radius: var(--radius);
+    border-bottom-right-radius: var(--radius);
 }
 
 .settings-pane .cozy-select-option > .cozy-select-label { flex: 1; }
@@ -1501,13 +1479,18 @@ body:not(.mobile-drawer-open) #main-content > header {
    does not scroll, and the top bar trades its arrow and help for Done.
    FULL_SCREEN_TEXT in main.js names the same fields, for Back and Esc. */
 .prompt-section-right > .form-textarea,
-#settings-extra-params {
+#settings-extra-params,
+.lorebook-entry-content {
     height: 7.5rem;
-    min-height: 0;
-    border: 0;
     resize: none;
     overflow: hidden;
     mask-image: linear-gradient(to bottom, #000 55%, transparent);
+}
+
+.prompt-section-right > .form-textarea,
+#settings-extra-params {
+    min-height: 0;
+    border: 0;
 }
 
 /* A prompt box is its own cell. The extra parameters sit inside one, which
@@ -1516,14 +1499,7 @@ body:not(.mobile-drawer-open) #main-content > header {
     margin-bottom: var(--space-5);
     padding: var(--space-4);
     background-color: var(--surface-card);
-    border-radius: var(--radius-md);
-}
-
-.lorebook-entry-content {
-    height: 7.5rem;
-    resize: none;
-    overflow: hidden;
-    mask-image: linear-gradient(to bottom, #000 55%, transparent);
+    border-radius: var(--radius);
 }
 
 :is(.prompt-section-right > .form-textarea, #settings-extra-params, .lorebook-entry-content):focus {
@@ -1597,8 +1573,6 @@ body:has(> #settings-flyout:not([hidden])) > #main-content { visibility: hidden;
     );
 }
 
-.settings-submodal > .modal { height: 100%; }
-
 /* A dialog is centred in what the keyboard leaves of the screen, by the
    same measure: one that asks for a name would otherwise sit at the middle
    of the whole screen, its buttons at or under the keyboard's edge. The
@@ -1610,28 +1584,16 @@ body:has(> #settings-flyout:not([hidden])) > #main-content { visibility: hidden;
 
 .settings-submodal .modal-body { padding-bottom: var(--space-5); }
 
-/* The Samplers menu opens as a sheet, as the pickers do: its own box is
-   the dimmed page, which closes it when tapped, and its switches are a group
-   of cells at the foot of the screen, the last one holding Reset and Done.
-   Twelve switches need more of the screen than a picker's third leaves, so
+/* Twelve switches need more of the screen than a picker's third leaves, so
    only a strip of the page, tall enough to tap, is kept above them, and on a
    phone too short for that the sheet scrolls. */
 .sampler-popover {
-    position: fixed;
-    inset: 0;
-    z-index: 700;
-    display: flex;
-    flex-direction: column;
     width: auto;
     min-width: 0;
     max-width: none;
     max-height: none;
-    padding: calc(var(--frame-top) + 44px) var(--space-5) calc(var(--space-5) + env(safe-area-inset-bottom, 0px));
+    padding: calc(var(--frame-top) + 44px) var(--space-5) calc(var(--space-5) + var(--frame-bottom));
     overscroll-behavior: contain;
-    background-color: rgb(0 0 0 / 0.45);
-    border: 0;
-    border-radius: 0;
-    box-shadow: none;
 }
 
 .sampler-popover > :first-child { margin-top: auto; }
@@ -1642,21 +1604,20 @@ body:has(> #settings-flyout:not([hidden])) > #main-content { visibility: hidden;
 .sampler-popover-row,
 .sampler-popover-footer {
     min-height: 44px;
-    padding: 0 var(--space-4);
     background-color: var(--surface-card);
     border-top: 1px solid var(--line-soft);
-    border-radius: 0;
 }
 
 .sampler-popover-row {
-    gap: var(--space-3);
+    padding: 0 var(--space-4);
+    border-radius: 0;
     font-family: var(--font-sans);
     font-size: var(--text-3xl);
 }
 
 .sampler-popover-row:first-child {
     border-top: 0;
-    border-radius: var(--radius-md) var(--radius-md) 0 0;
+    border-radius: var(--radius) var(--radius) 0 0;
 }
 
 .sampler-popover-row > span:first-of-type { flex: 1; }
@@ -1668,9 +1629,8 @@ body:has(> #settings-flyout:not([hidden])) > #main-content { visibility: hidden;
     align-items: center;
     gap: var(--space-2);
     margin-top: 0;
-    padding-block: var(--space-2);
-    padding-left: 0;
-    border-radius: 0 0 var(--radius-md) var(--radius-md);
+    padding: var(--space-2) var(--space-4) var(--space-2) 0;
+    border-radius: 0 0 var(--radius) var(--radius);
 }
 
 .sampler-reset-btn {
@@ -1685,25 +1645,12 @@ body:has(> #settings-flyout:not([hidden])) > #main-content { visibility: hidden;
 
 .settings-submodal.modal-overlay { z-index: 600; }
 
-.settings-submodal .icon-btn { min-width: 44px; min-height: 44px; }
-
 .model-picker-item { min-height: 44px; }
 
 /* ── Prompt page ─────────────────────────────────────────────────────── */
-.prompt-section-body {
-    display: flex;
-    flex-direction: column;
-    align-items: stretch;
-    gap: var(--space-2);
-}
+.prompt-section-body { gap: var(--space-2); }
 
-.prompt-section-controls,
-.prompt-section-right {
-    grid-column: auto;
-    grid-row: auto;
-    flex: none;
-    min-height: 0;
-}
+.prompt-section-right { min-height: 0; }
 
 /* The System and Post-History switch runs the width under the title, the
    editor under it, then Preview and the character prompts switch. */
@@ -1738,7 +1685,7 @@ body:has(> #settings-flyout:not([hidden])) > #main-content { visibility: hidden;
     padding: 0;
     background-color: var(--surface-card);
     border: 0;
-    border-radius: var(--radius-md);
+    border-radius: var(--radius);
     overflow: hidden;
 }
 
@@ -1807,7 +1754,7 @@ body:has(> #settings-flyout:not([hidden])) > #main-content { visibility: hidden;
     align-items: flex-start;
     padding: var(--space-4);
     background-color: var(--surface-card);
-    border-radius: var(--radius-md);
+    border-radius: var(--radius);
 }
 
 .about-logo { width: 48px; height: 48px; }
@@ -1823,7 +1770,7 @@ body:has(> #settings-flyout:not([hidden])) > #main-content { visibility: hidden;
 #about-storage-content {
     overflow: hidden;
     background-color: var(--surface-card);
-    border-radius: var(--radius-md);
+    border-radius: var(--radius);
 }
 
 .about-storage-summary { padding: var(--space-4) var(--space-4) 0; }
@@ -1859,7 +1806,7 @@ body:has(> #settings-flyout:not([hidden])) > #main-content { visibility: hidden;
 .about-link-grid {
     grid-template-columns: minmax(0, 1fr);
     overflow: hidden;
-    border-radius: var(--radius-md);
+    border-radius: var(--radius);
 }
 
 .settings-section[data-section="about"] a.about-link {
@@ -1873,7 +1820,7 @@ body:has(> #settings-flyout:not([hidden])) > #main-content { visibility: hidden;
 
 .about-link--primary {
     margin-bottom: var(--space-5);
-    border-radius: var(--radius-md);
+    border-radius: var(--radius);
 }
 
 .about-link::after {
@@ -1883,19 +1830,16 @@ body:has(> #settings-flyout:not([hidden])) > #main-content { visibility: hidden;
     font-size: var(--text-3xl);
 }
 
-.about-link-icon {
+.about-link-icon,
+.about-link--primary .about-link-icon {
     width: 20px;
     height: 20px;
     background: none;
     color: var(--accent-alt, var(--status-success));
 }
 
-.about-link--primary .about-link-icon {
-    width: 20px;
-    height: 20px;
-}
-
-.about-link-title {
+.about-link-title,
+.about-link--primary .about-link-title {
     font-family: inherit;
     font-size: var(--text-3xl);
     font-weight: 400;
@@ -1903,22 +1847,10 @@ body:has(> #settings-flyout:not([hidden])) > #main-content { visibility: hidden;
     text-decoration: none;
 }
 
-.about-link--primary .about-link-title { font-size: var(--text-3xl); }
-
-/* Import/export and Backup open as sheets, as the pickers do: the dimmed
-   page is the list itself, its choices a group at the foot of the screen. */
+/* Import/export and Backup open as sheets, anchored to the foot of the screen. */
 .settings-pane .export-menu {
-    position: fixed;
-    inset: 0;
-    z-index: 700;
-    display: flex;
-    flex-direction: column;
     justify-content: flex-end;
-    padding: var(--space-5) var(--space-5) calc(var(--space-5) + env(safe-area-inset-bottom, 0px));
-    background-color: rgb(0 0 0 / 0.45);
-    border: 0;
-    border-radius: 0;
-    box-shadow: none;
+    padding: var(--space-5) var(--space-5) calc(var(--space-5) + var(--frame-bottom));
 }
 
 #about-backup-dropdown .export-menu { left: 0; }
@@ -1931,12 +1863,12 @@ body:has(> #settings-flyout:not([hidden])) > #main-content { visibility: hidden;
 
 .settings-pane .export-menu li:first-child {
     border-top: 0;
-    border-radius: var(--radius-md) var(--radius-md) 0 0;
+    border-radius: var(--radius) var(--radius) 0 0;
 }
 
 .settings-pane .export-menu li:last-child {
-    border-bottom-left-radius: var(--radius-md);
-    border-bottom-right-radius: var(--radius-md);
+    border-bottom-left-radius: var(--radius);
+    border-bottom-right-radius: var(--radius);
 }
 
 .settings-pane .export-menu button {
@@ -1946,8 +1878,7 @@ body:has(> #settings-flyout:not([hidden])) > #main-content { visibility: hidden;
 }
 
 /* ── Help panels ─────────────────────────────────────────────────────── */
-.sampler-help-row { grid-template-columns: 1fr; }
-
+.sampler-help-row,
 .sampler-help-list--urls .sampler-help-row { grid-template-columns: 1fr; }
 
 .sampler-help-row dt { margin-bottom: 0.1rem; }

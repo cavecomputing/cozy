@@ -463,7 +463,7 @@ body.signin {
 }
 
 .btn-secondary {
-    background-color: var(--control-fill, var(--surface-quiet));
+    background-color: var(--surface-quiet);
     color: var(--text-color);
     border-color: var(--border-color);
 }
@@ -687,6 +687,8 @@ input[type="checkbox"]:checked::after {
 .form-textarea,
 .settings-select {
     width: 100%;
+    min-width: 0;
+    max-width: 100%;
     background-color: var(--input-bg);
     border: 1px solid var(--line);
     border-radius: var(--radius-control);
@@ -702,15 +704,6 @@ input[type="checkbox"]:checked::after {
        at the top of this section. */
     box-shadow: var(--input-shadow, none);
     transition: border-color var(--motion-base), box-shadow var(--motion-base);
-}
-
-/* Focus is an accent edge and a soft ring flat on the page: a field does not
-   lift, only buttons do. */
-.form-input:focus,
-.form-textarea:focus,
-.settings-select:focus {
-    border-color: color-mix(in srgb, var(--accent-color) 46%, var(--border-color));
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-color) 18%, transparent);
 }
 
 /* A number field's native stepper shows on hover as a light box the themes
@@ -750,14 +743,6 @@ input[type="checkbox"]:checked::after {
 .form-row .form-group {
     flex: 1;
 }
-
-:is(.form-input, .form-textarea, .cozy-select-trigger) {
-    min-width: 0;
-    max-width: 100%;
-    border-radius: var(--radius-control);
-}
-
-:is(.form-input, .cozy-select-trigger) { min-height: 34px; }
 
 /* ── Custom select (a listbox in place of the native popup) ──────────────── */
 .cozy-select {
@@ -1894,7 +1879,6 @@ input[type="checkbox"]:checked::after {
 
 .pf-textarea {
     margin-bottom: 0.4rem;
-    resize: vertical;
 }
 
 .pf-buttons {
@@ -2313,7 +2297,6 @@ input[type="checkbox"]:checked::after {
 .message.user {
     background-color: var(--user-msg-bg, var(--char-msg-bg));
     color: var(--user-msg-color, var(--text-color));
-    box-shadow: none;
     border-color: var(--user-msg-border, transparent);
 }
 
@@ -3316,12 +3299,6 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
 .char-item-actions .icon-btn,
 .persona-actions .icon-btn {
     padding: 3px;
-    border-radius: var(--radius-control);
-}
-
-.chat-item-actions .icon-btn,
-.persona-actions .icon-btn {
-    color: var(--text-secondary);
 }
 
 /* ── Chat flyout ─────────────────────────────────────────────────────────── */
@@ -3379,7 +3356,6 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
 
 .chat-flyout .chat-item {
     margin-bottom: 1px;
-    border-radius: var(--radius-control);
     font-size: var(--text-md);
     white-space: nowrap;
 }
@@ -3391,10 +3367,6 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
 /* The row's own left padding plus the gap, so a rename starts where the name was. */
 .chat-flyout .chat-rename-input {
     padding-left: 0.85rem;
-}
-
-.chat-flyout .chat-item:hover {
-    box-shadow: none;
 }
 
 /* ── Input row ───────────────────────────────────────────────────────────── */
@@ -3414,8 +3386,6 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     gap: 0;
     padding: 0.5rem;
     border: 1px solid transparent;
-    border-radius: var(--radius-control);
-    color: var(--text-secondary);
 }
 
 /* Only while the rail is hidden on a wide screen (see #sidebar-hide-btn). */
@@ -3439,9 +3409,6 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
         background-color: var(--hover-bg);
         color: var(--text-color);
     }
-}
-
-@media (hover: hover) {
     .composer-context-btn:disabled:hover {
         border-color: transparent;
         background-color: color-mix(in srgb, var(--hover-bg) 62%, transparent);
@@ -3727,11 +3694,6 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
 }
 
 /* ── Memory flyout ───────────────────────────────────────────────────────── */
-/* The lorebook picker inside the Memory flyout */
-.lorebook-flyout-select {
-    font-size: var(--text-lg);
-}
-
 /* A secondary button the width of the picker above it. */
 .lorebook-flyout-manage {
     justify-content: center;
@@ -3741,12 +3703,9 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
 
 .lorebook-flyout-manage svg { width: 15px; height: 15px; }
 
-#memory-flyout-btn { flex-shrink: 0; }
-
 /* Memory flyout — one panel with icon-headed sections (Author's Note, active
    lorebook, Auto Summary), separated by full-width dividers. No nested cards. */
 .memory-flyout {
-    left: -1px;
     min-width: 300px;
     max-width: 400px;
     max-height: 80vh;
@@ -3819,9 +3778,7 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
 }
 
 #author-note-input {
-    resize: vertical;
     min-height: 4.5rem;
-    font-size: var(--text-lg);
 }
 
 .memory-authornote-counter {
@@ -4025,11 +3982,7 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     flex-shrink: 0;
 }
 
-.modal-footer-left {
-    display: flex;
-    gap: 0.5rem;
-}
-
+.modal-footer-left,
 .modal-footer-right {
     display: flex;
     gap: 0.5rem;
@@ -4040,7 +3993,6 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
 .modal-header {
     min-height: 48px;
     padding-inline: var(--space-5);
-    flex-shrink: 0;
 }
 
 /* ── Character editor ────────────────────────────────────────────────────── */
@@ -4086,11 +4038,8 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
 .modal-avatar {
     width: 54px;
     height: 54px;
-    font-family: var(--font-mono);
     font-size: var(--text-3xl);
-    font-weight: 700;
     border: 1px solid var(--line);
-    border-radius: var(--radius-control);
     cursor: pointer;
 }
 
@@ -4200,11 +4149,6 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     box-shadow: var(--input-shadow, none);
     transition: border-color var(--motion-base), box-shadow var(--motion-base);
     min-height: 40px;
-}
-
-.tags-input-wrap:focus-within {
-    border-color: color-mix(in srgb, var(--accent-color) 46%, var(--border-color));
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-color) 18%, transparent);
 }
 
 .tags-chip-list {
@@ -4414,9 +4358,7 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
 .settings-submodal { z-index: 600; }
 
 .settings-submodal .modal-body {
-    flex: 1;
     min-height: 0;
-    overflow-y: auto;
     padding: 0.75rem 1rem 1rem;
 }
 
@@ -4576,7 +4518,6 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
 .settings-body {
     display: flex;
     flex-direction: column;
-    flex: 1;
     min-height: 0;
     overflow: hidden;
     padding: 0;
@@ -4906,8 +4847,8 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
    falling back to its success colour. */
 .settings-card-icon {
     flex-shrink: 0;
-    width: 20px;
-    height: 20px;
+    width: 26px;
+    height: 26px;
     color: var(--accent-alt, var(--status-success));
 }
 
@@ -4918,7 +4859,7 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
 
 /* One rank for every box title: a settings card, a sub-group inside one, a
    sampler group, the prompt reference panel. Sentence case in mono and the
-   heading hue; a card's own title is set larger in the next rule.
+   heading hue; a card's own title is sized in the next rule.
    Uppercase small-caps is a different job entirely — it belongs to
    .section-label, which names app chrome, not content. */
 .settings-card-header h4,
@@ -4940,8 +4881,8 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
 .settings-card-header h4 {
     flex: 1 1 0;
     min-width: min-content;
-    min-height: 2.5rem;
-    font-size: 1.125rem;
+    min-height: 2.75rem;
+    font-size: var(--text-lg);
     line-height: 1.25;
 }
 
@@ -4985,11 +4926,6 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
 
 /* Every number box is one width, at the row's end where the switches sit. */
 .settings-row--field > .form-input[type="number"] { width: 6.5rem; justify-self: end; }
-
-.settings-section-body {
-    background-color: transparent;
-    max-width: none;
-}
 
 .settings-row {
     display: flex;
@@ -5072,16 +5008,10 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
         position: absolute;
         top: 9px;
         left: 5px;
-        width: 26px;
-        height: 26px;
         color: var(--page-hue);
         stroke-width: 1.5;
     }
-    .settings-card-header h4 {
-        min-height: 2.75rem;
-        font-size: var(--text-lg);
-        color: var(--page-hue);
-    }
+    .settings-card-header h4 { color: var(--page-hue); }
 
     /* On the desktop every button and tab is sans, wherever it stands. */
     :is(.btn, .tab-btn) { font-family: var(--font-sans); }
@@ -5301,10 +5231,6 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     font-style: italic;
 }
 
-.settings-model-row .icon-btn {
-    flex-shrink: 0;
-}
-
 /* Sub-section headers inside the combined sampler card. The core header
    carries the Active-samplers gear on its right. Flush with the rows below, so
    the heading sits on the label column and the gear on the input column. */
@@ -5456,20 +5382,12 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
 }
 
 .prompt-section-body {
-    display: grid;
-    min-height: 0;
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto auto;
     flex: none;
-    align-items: stretch;
+    min-height: 0;
 }
 
 .prompt-section-left {
     display: contents;
-}
-
-.prompt-section-controls {
-    grid-column: 1 / -1;
 }
 
 /* Name plain, version as a pill, in both the trigger and the open menu. */
@@ -5546,12 +5464,8 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
 }
 
 .prompt-section-right {
-    grid-row: 2;
-    flex: 1;
-    min-width: 0;
     display: flex;
     flex-direction: column;
-    grid-column: 1;
     min-height: 480px;
 }
 
@@ -5587,10 +5501,8 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
 
 .prompt-section-right .form-textarea {
     flex: 1;
-    width: 100%;
     min-height: 420px;
     max-height: none;
-    resize: vertical;
     line-height: 1.65;
 }
 
@@ -5683,13 +5595,11 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
 /* Reordering a filtered list would swap rows with invisible neighbours. */
 .lorebook-entries.is-filtering :is(.lorebook-entry-up, .lorebook-entry-down) { display: none; }
 
-/* An entry is an inset card inside its region: sunk, not raised. */
 /* Outlined with no fill, so its fields read as they do on the rest of the page. */
 .lorebook-entry {
     border: 1px solid var(--line-firm);
     border-radius: 10px;
     padding: var(--space-4);
-    background-color: transparent;
     display: flex;
     flex-direction: column;
     gap: 0.65rem;
@@ -5714,7 +5624,7 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
 
 .lorebook-entry-keys { flex: 1; }
 
-.lorebook-entry-content { font-size: var(--text-lg); line-height: 1.5; }
+.lorebook-entry-content { line-height: 1.5; }
 
 /* The 4 checkboxes fit on one row at normal widths and wrap only when
    the entry card is too narrow. Toggle labels never break mid-phrase. */
@@ -5767,6 +5677,7 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
 .lorebook-picker .cozy-select-option {
     flex-wrap: wrap;
     white-space: normal;
+    padding: var(--space-2) var(--space-3);
 }
 
 .lorebook-picker .cozy-select-label {
@@ -5797,8 +5708,6 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
 }
 
 .lorebook-picker .cozy-select-menu { max-height: min(320px, 45dvh); overscroll-behavior: contain; }
-
-.lorebook-picker .cozy-select-option { padding: var(--space-2) var(--space-3); }
 
 /* The book picker starts wider than the other pickers: each option also
    carries its source and entry count. */
@@ -6308,7 +6217,7 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
 
 .sampler-help-row {
     display: grid;
-    grid-template-columns: minmax(140px, 180px) 1fr;
+    grid-template-columns: 9.5rem minmax(0, 1fr);
     gap: 0.3rem 1rem;
     padding: 0.55rem 0;
     border-bottom: 1px solid var(--line-soft);
@@ -6338,9 +6247,9 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
 }
 
 /* Common-endpoints rows are labeled with full URLs, which need more than the
-   default 180px dt column — size to the longest URL, wrapping on narrow screens. */
+   default dt column — size to the longest URL, wrapping on narrow screens. */
 .sampler-help-list--urls .sampler-help-row {
-    grid-template-columns: minmax(140px, max-content) 1fr;
+    grid-template-columns: minmax(9.5rem, max-content) minmax(0, 1fr);
 }
 
 .sampler-help-list--urls .sampler-help-row dt { min-width: 0; }
@@ -6380,14 +6289,12 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
         color: var(--page-hue);
     }
     .sampler-help-section h3 { margin-top: 0; }
-    .sampler-help-intro { font-size: var(--text-lg); color: var(--fg-quiet); }
+    .sampler-help-intro { color: var(--fg-quiet); }
     .sampler-help-row {
-        grid-template-columns: 9.5rem minmax(0, 1fr);
         gap: 0.25rem 1.5rem;
         padding: 0.75rem 0;
         border-bottom-color: var(--line-faint);
     }
-    .sampler-help-list--urls .sampler-help-row { grid-template-columns: minmax(9.5rem, max-content) minmax(0, 1fr); }
     .sampler-help-list dt { font-family: var(--font-sans); font-weight: 600; }
     .sampler-help-footnote {
         margin-top: 0.9rem;
@@ -6434,36 +6341,24 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
 .mobile-only { display: none; }
 
 /* ── Backdrops ───────────────────────────────────────────────────────────── */
-/* Backdrop shown when sidebar is open on mobile */
-#mobile-backdrop {
-    display: none;
-    position: fixed;
-    inset: 0;
-    background: var(--backdrop-bg, rgba(0, 0, 0, 0.35));
-    z-index: 99;
-    backdrop-filter: blur(2px);
-}
-
-/* Backdrop behind mobile bottom sheets. Toggled by JS whenever a composer
-   flyout is open, but only ever rendered at mobile widths (see mobile.css). */
-#sheet-backdrop {
-    display: none;
-    position: fixed;
-    inset: 0;
-    background: var(--backdrop-bg, rgba(0, 0, 0, 0.35));
-    z-index: 310;
-    backdrop-filter: blur(2px);
-}
-
-/* Both fade with the panel in front of them, out as well as in. */
+/* Shared by the mobile sidebar drawer (#mobile-backdrop) and bottom sheets
+   (#sheet-backdrop); both fade with the panel in front of them, out as well as in. */
 #mobile-backdrop,
 #sheet-backdrop {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: var(--backdrop-bg, rgba(0, 0, 0, 0.35));
+    backdrop-filter: blur(2px);
     opacity: 0;
     pointer-events: none;
     transition-property: opacity, display;
     transition-duration: var(--motion-base);
     transition-behavior: allow-discrete;
 }
+
+#mobile-backdrop { z-index: 99; }
+#sheet-backdrop { z-index: 310; }
 
 #mobile-backdrop.show,
 #sheet-backdrop.show {

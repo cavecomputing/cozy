@@ -23,7 +23,6 @@
     /* Accent — the ink again, so the primary button is the logo: cream on
        ink. */
     --accent-color:   #17121b;
-    --accent-text:    #17121b;
     --danger-color:   #b63132;   /* coral, as in cozy.css */
     --danger-bg-hover: color-mix(in srgb, var(--danger-color) 12%, transparent);
     --success-color:  #2c6d3e;
