@@ -9,8 +9,8 @@ matches the most recent release**. All work happens on `dev`. The user reviews c
 after they land rather than before, so the verification below is what keeps `dev` ready to release.
 
 **Work on `dev`.** A fresh checkout starts on `main`, so begin with
-`git fetch origin dev && git checkout -B dev origin/dev`. `dev` is the one working branch: no
-feature branches or PRs.
+`git fetch origin dev && git checkout -B dev origin/dev`. `dev` is the one working branch for the
+app: no feature branches or PRs. The only other branch is the website's `gh-pages` (below).
 
 **Commit and push finished work to `dev` without waiting to be asked.** When a task is done and
 verified, commit it to `dev` and push (`git push origin HEAD:dev`). Then report what changed, how it
@@ -49,6 +49,13 @@ release. Commit it on `dev` first as usual, then copy it onto `main` with
 hashes. Such a commit has to touch nothing but those files, so split a change that also touches code.
 A code fix that can't wait for a release still lands on `dev` first; ask the user before it reaches
 `main`, because it means a release.
+
+**The website is a branch of its own.** <https://cavecomputing.github.io/cozy/> is served by GitHub
+Pages from the root of `gh-pages`, an orphan branch: it shares no history with `dev` and is never
+merged with it. Change it from a worktree of its own
+(`git fetch origin gh-pages:gh-pages && git worktree add ../cozy-site gh-pages`), add files by name,
+commit, and `git push origin gh-pages`. A push is live at once, so the website follows the docs
+rule: it says and shows only what the release on `main` has.
 
 **One commit, one concern.** A commit has to be reviewable on its own and safe to revert on its own,
 so split unrelated work rather than bundling it: a bug fix and a docs correction that happened to
@@ -392,7 +399,13 @@ script and `applyTheme()` both use it, because two spellings of it would fetch t
   section of [README.md](README.md) *and* on the About page (`data-section="about"` in
   [templates/index.html](templates/index.html)); the wording is meant to match, so changing an
   attribution means changing both. [NOTICE](NOTICE) is not a third copy: it is Cozy's own
-  attribution under the Apache license and names none of them.
+  attribution under the Apache license and names none of them. The website repeats the Sasha
+  credit under its pictures, so a change to that one reaches `gh-pages` too.
+- **Pictures of the app** are taken by hand, so they go stale silently: `assets/5.png` (the chat)
+  and `assets/6.png` (API settings) in the README, and the four `desk-*` and `phone-*` pictures in
+  `assets/` on `gh-pages`. A change to what one of them shows means taking it again: the README's
+  on `dev` with the change, the website's once the release that carries the change is out. The
+  website also repeats the README's Quick start commands.
 - **[docs/](docs/)** is a hand-maintained user manual, so it goes stale silently. Its seven
   guides are numbered in the order a user needs them and each ends by linking the next, so a new
   subject goes into the guide it belongs to rather than onto a page of its own.
