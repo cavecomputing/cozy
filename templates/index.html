@@ -781,7 +781,7 @@
                                 <div class="about-identity-text">
                                     <h4>Cozy</h4>
                                     <p class="about-tagline">A self-hosted, single-user app for chatting with LLM character cards. With a little Discord inspiration ✨</p>
-                                    <p class="about-build">{% if build_info.release %}Version <a href="https://github.com/cavecomputing/cozy/releases/tag/{{ build_info.display }}"{% else %}Build <a href="https://github.com/cavecomputing/cozy/commit/{{ build_info.commit }}"{% endif %} target="_blank" rel="noopener noreferrer"><code>{{ build_info.display }}</code></a> · <a href="https://github.com/cavecomputing/cozy#license" target="_blank" rel="noopener noreferrer">Apache 2.0 and CC0 1.0</a></p>
+                                    <p class="about-build">{% if build_info.release %}Version <a href="https://github.com/cavecomputing/cozy/releases/tag/{{ build_info.display }}"{% else %}Build <a href="https://github.com/cavecomputing/cozy/commit/{{ build_info.commit }}"{% endif %} target="_blank" rel="noopener noreferrer"><code>{{ build_info.display }}</code></a> · <a href="https://www.apache.org/licenses/LICENSE-2.0" target="_blank" rel="noopener noreferrer">Apache License 2.0</a></p>
                                     {% if has_password %}<form class="about-signout" method="post" action="/logout"><button class="btn btn-secondary btn-sm" type="submit"><span>Sign out</span></button></form>{% endif %}
                                 </div>
                             </section>
