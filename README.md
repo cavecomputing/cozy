@@ -7,17 +7,12 @@
 </p>
 
 
-Cozy is an AI roleplay app that tries to stay out of your way. Talking to characters is easy, importing and making characters is easy, configuring things is easy. Easy, cozy, and simple. Any OpenAI-compatible API is supported as well as the Anthropic API. 
+Cozy is an AI roleplay app meant to be easy to use. Talking to characters is easy, importing and making characters is easy, configuring things is easy. Easy, cozy, and simple. Any OpenAI-compatible API is supported as well as the Anthropic API. 
 
 <p align="center">
   <img src="assets/5.png" alt="Chat view on desktop" width="49%">
   <img src="assets/6.png" alt="API settings" width="49%">
 </p>
-
-> [!IMPORTANT]
-> Cozy is fairly unstable, feature wise.
-> Back up your data before running updates.
-> Downgrading to older versions is not supported.
 
 ## What Cozy does
 
@@ -194,7 +189,7 @@ Redistributions and derivative works must preserve the attribution in
 
 ---
 
-Howdy! This app is "vibe coded slop" with my occasional personal touches. If that bothers you...🤷   
-Cozy is somewhat feature complete, which isn't the same as stable. What it can do is pretty much set in stone (for now), but the code will keep changing: bug fixes, polish, and changes to how existing things work. If you try to check out an old version to use, do not expect it will then migrate to a newer version. It'll probably just die. This really only started as a project to see how far I could actually take a coding harness but then it completely replaced SillyTavern for my use. Maybe other people will like it?
+Howdy! This app is "vibe coded slop" with my occasional personal touches. If that bothers you...don't use it I guess 🤷   
+Cozy is mostly feature complete, which isn't the same as stable. What it can do is pretty much set in stone (for now), but the code will keep changing: bug fixes, polish, and changes to how existing things work. If you try to check out an old version to use, do not expect it will then migrate to a newer version. It'll probably just die. This really only started as a project to see how far I could actually take a coding harness but then it completely replaced SillyTavern for my use. Maybe other people will like it?
 
 As an aside, I would super appreciate if you linked to this repo if you decide to use ideas from it. Other than that, go nuts and make cool things ❤️
