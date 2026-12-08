@@ -32,11 +32,11 @@ try {
 /* The Cozy and Cozy Light theme colours. */
 :root, [data-theme=dark] {
   --page: #141c28; --heading: #fdf5ec; --muted: #a0aabb; --pill: #232e3c; --pill-text: #e9e2d9;
-  --primary: #fdf5ec; --primary-text: #0a141f; --edge: transparent;
+  --primary: #fdf5ec; --primary-text: #0a141f;
 }
 [data-theme=light] {
   --page: #fdf5ec; --heading: #17121b; --muted: #5f5766; --pill: #f3e8dc; --pill-text: #17121b;
-  --primary: #17121b; --primary-text: #fdf5ec; --edge: #e3d7ca;
+  --primary: #17121b; --primary-text: #fdf5ec;
 }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--page); color: var(--heading); font: 19px/1.6 "Nunito", ui-rounded, system-ui, sans-serif; text-align: center; }
@@ -59,8 +59,8 @@ p { color: var(--muted); margin: 0 auto; max-width: 28em; }
    The hidden ones are lazy, so the browser never fetches them. The width and
    height on each img reserve its space, so nothing below moves when it arrives. */
 .shot { display: none; height: auto; margin: 84px auto 0; }
-.shot.desk { width: min(1060px, 94%); border-radius: 22px; box-shadow: 0 0 0 1px var(--edge); }
-.shot.phone { width: 84%; max-width: 360px; border-radius: 32px; box-shadow: 0 0 0 1px var(--edge); margin-top: 56px; }
+.shot.desk { width: min(1060px, 94%); border-radius: 22px; }
+.shot.phone { width: 84%; max-width: 360px; border-radius: 32px; margin-top: 56px; }
 @media (min-width: 721px) {
   [data-theme=dark] .shot.desk.dark, [data-theme=light] .shot.desk.light { display: block; }
 }
