@@ -18,6 +18,11 @@ was verified, and the commit hashes, so the user can review or revert it. Only i
 belonging to the task — leave unrelated pre-existing changes and stray untracked files alone. Don't
 commit work that is half done or has failing tests.
 
+**A change of design direction is shown before it is built.** Where a request leaves the look or
+the behaviour open (a restyle, a new layout, a choice between ways a thing could work), mock the
+options, show them as pictures and let the user pick, then build the pick. A bug fix, or a design
+the user has already described, goes straight to `dev` as above.
+
 **Nothing that changes code reaches `main` except a release, and a release is the user's call.**
 The release number is `version` in [pyproject.toml](pyproject.toml), and the user picks it.
 Versions follow Semantic Versioning (`MAJOR.MINOR.PATCH`), starting at `1.0.0`. A release is:
@@ -110,6 +115,18 @@ or does — long enough to be unambiguous where it is *used*, short enough to re
 Renaming existing code is its own task. Don't fold a rename into an unrelated change, where it
 buries the real diff under noise.
 
+## Writing for readers
+
+The README, [docs/](docs/) and the help pages in the app are read by strangers, so they are written
+literally and answer first.
+
+- Open each page and each section with its answer or the one thing to do. Then the detail, then the
+  edge cases.
+- Say things literally: no idiom and no implied step. Name the exact button, file and value, say
+  what happens next and how to tell that it worked.
+- No em-dashes. Use two sentences, a comma, a colon or brackets.
+- Few pages. A new subject goes into the guide it belongs to (see Things that must change together).
+
 ## Run / test
 
 ```bash
@@ -145,6 +162,13 @@ confirmed in a browser — layout, theming, flyout and mobile behaviour, streami
 tests can't tell you whether it looks or feels right — or when asked. For backend logic, pure
 frontend helpers with test coverage, docs and comments, skip it and say so; a server that proves
 nothing is just noise. Never claim a change was verified in the app when it wasn't.
+
+**A phone change is verified by using it.** For anything in mobile.css, and for a drawer, sheet or
+field that the on-screen keyboard can cover: open it at a phone-sized viewport, drive it by touch,
+shrink the viewport the way the keyboard does where a field is involved, and look at it before and
+after. The owner uses Cozy in Safari, on a Mac and as an app installed on an iPhone, so check in
+WebKit as well as Chromium where one is available. Neither is an iPhone: say that iPhone behaviour
+is untested instead of implying it was checked.
 
 ## Architecture
 
