@@ -955,7 +955,7 @@ def test_send_goes_ahead_when_the_memory_update_fails():
 
         assert.equal(toasts.length, 1);
         assert.match(toasts[0], new RegExp(
-            "^Memory update failed: Connection refused — this reply can't see \\d+ "
+            "^Memory update failed: Connection refused, so this reply can't see \\d+ "
             + 'older messages? until memory catches up\\.$',
         ));
         // Enabling the feature still reports why its backfill stopped.
@@ -996,8 +996,8 @@ def test_after_a_failed_run_sends_stop_waiting_on_memory():
         assert.equal(runs, 1, 'no new run for a send while memory is failing');
         assert.equal(polls, 0, 'and no waiting on the retry either');
         assert.match(toasts.at(-1), new RegExp(
-            "^Memory is behind: its last update failed — this reply can't see \\d+ "
-            + 'older messages? until memory catches up\\.$',
+            "^Memory's last update failed, so this reply can't see \\d+ older "
+            + 'messages?\\. Cozy tries again after the reply\\.$',
         ));
 
         // A run that ends cleanly brings the wait back.
@@ -1159,7 +1159,7 @@ def test_summary_state_completion_and_reset_refresh_context_budget_hook():
             id: 7,
             summary_enabled: true,
             summary: {
-                lines: [{ section: 'story', text: 'A newly completed memory.', pinned: false }],
+                lines: [{ text: 'A newly completed memory.', pinned: false }],
             },
             summary_up_to_msg_id: 1,
             summary_status: 'idle',
@@ -1196,7 +1196,7 @@ def test_unlimited_context_summary_status_does_not_show_zero_cap():
         const { renderMemorySummaryCard } = await import('./static/js/summaries.js');
         el.settingsContextTokens.value = '0';
         state.activeChat.summary = {
-            lines: [{ section: 'story', text: 'A remembered event.', pinned: false }],
+            lines: [{ text: 'A remembered event.', pinned: false }],
         };
         state.activeChat.summary_up_to_msg_id = 1;
         el.summaryToggle = {};
@@ -1218,7 +1218,7 @@ def test_empty_summary_with_a_backlog_says_so():
         el.summaryStatus = { className: '', textContent: '', appendChild() {} };
 
         renderMemorySummaryCard();
-        assert.match(el.summaryStatus.textContent, /^\d+ older messages? not summarized yet — folded in before your next message\.$/);
+        assert.match(el.summaryStatus.textContent, /^\d+ older messages? not summarized yet, folded in before your next message\.$/);
 
         el.settingsContextTokens.value = '100000';
         renderMemorySummaryCard();
@@ -1471,7 +1471,7 @@ def test_swipe_generation_waits_for_summary_at_regen_context_boundary():
             id: 7,
             summary_enabled: true,
             summary: {
-                lines: [{ section: 'story', text: 'The first turn is remembered.' }],
+                lines: [{ text: 'The first turn is remembered.' }],
             },
             summary_up_to_msg_id: 1,
             summary_status: 'idle',
@@ -1556,7 +1556,7 @@ def test_context_boundary_starts_before_first_post_watermark_message_when_all_fi
             id: 7,
             summary_enabled: true,
             summary_up_to_msg_id: 2,
-            summary: { lines: [{ section: 'story', text: 'Old turns retained.' }] },
+            summary: { lines: [{ text: 'Old turns retained.' }] },
         };
         state.messages = [
             { id: 1, role: 'user', text: 'old one' },
@@ -1604,7 +1604,7 @@ def test_context_boundary_follows_last_message_when_summary_covers_everything():
             id: 7,
             summary_enabled: true,
             summary_up_to_msg_id: 2,
-            summary: { lines: [{ section: 'story', text: 'Everything retained.' }] },
+            summary: { lines: [{ text: 'Everything retained.' }] },
         };
         state.messages = [
             { id: 1, role: 'user', text: 'old one' },
@@ -1645,14 +1645,11 @@ def test_summary_text_marks_the_story_as_chronological():
         import { summaryToText } from './static/js/summaries.js';
 
         const text = summaryToText({ lines: [
-            { section: 'story', text: 'first beat' },
-            { section: 'story', text: 'second beat' },
-            { section: 'bonds', text: 'A & B: allies' },
+            { text: 'first beat' },
+            { text: 'second beat' },
         ]});
         assert.match(text, /^STORY SO FAR \(in order, oldest first\)$/m);
         assert.ok(text.indexOf('first beat') < text.indexOf('second beat'));
-        // BONDS is current-state, so it gets no ordering claim.
-        assert.match(text, /^BONDS$/m);
         assert.equal(summaryToText({ lines: [] }), '');
     """
     run_node_module(code)
@@ -1755,7 +1752,7 @@ def test_reset_clears_then_summarizes_the_history_again():
             id: 7,
             summary_enabled: true,
             summary_up_to_msg_id: 10,
-            summary: { lines: [{ section: 'story', text: 'a stale beat' }] },
+            summary: { lines: [{ text: 'a stale beat' }] },
             summary_status: 'idle',
             summary_status_detail: '',
         };
@@ -1836,7 +1833,7 @@ def test_cancel_button_shows_only_while_a_run_is_in_flight():
             state.activeChat = {
                 id: 1,
                 summary_enabled: enabled,
-                summary: { lines: [{ section: 'story', text: 'a beat' }] },
+                summary: { lines: [{ text: 'a beat' }] },
                 summary_status: status,
                 summary_status_detail: '',
             };
@@ -1904,7 +1901,7 @@ def test_stopping_memory_mid_send_lets_the_reply_go_ahead():
 
         await ensureSummaryReadyForSend();
 
-        assert.match(toasts[0], /^Memory update stopped — this reply can't see/);
+        assert.match(toasts[0], /^Memory update stopped, so this reply can't see/);
         // It did not answer the cancel by starting the next batch.
         assert.equal(runs, 1);
     """

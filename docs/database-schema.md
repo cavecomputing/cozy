@@ -12,9 +12,9 @@ and the database holds only an index of those files.
 |---|---|
 | Tables | 10 |
 | Indexes | 3 |
-| Database version | 21, the highest migration |
+| Database version | 23 |
 | Journal mode | WAL |
-| `synchronous` | NORMAL |
+| `synchronous` | NORMAL on startup (`init_db`), SQLite default (FULL) on request connections |
 | `foreign_keys` | ON, set on every connection |
 
 This page is the only copy of the schema, and it is maintained by hand. A
@@ -52,7 +52,7 @@ SQLite does not know about these, so it does not clean them up.
 | Column | Points at | When the target is deleted |
 |---|---|---|
 | `chats.active_lorebook_id` | `lorebooks.id` | Application code sets the column back to `NULL`. |
-| `chats.persona_id`, `messages.persona_id` | `personas.id` | The id is left as it is. The persona's name is copied to `messages.persona_name` first, so old messages keep the name they were written under. |
+| `chats.persona_id`, `chats.scene_persona_ids`, `messages.persona_id` | `personas.id` | The id is left as it is. The persona's name is copied to `messages.persona_name` first, so old messages keep the name they were written under. |
 | `chats.parent_chat_id` | `chats.id` | Never cleared. With the parent chat gone, the fork is an ordinary chat with no branch pill. |
 | `chats.parent_msg_id`, `chats.fork_msg_id` | `messages.id` | Never cleared. With the message gone, the branch pill has no place to land, so switching branches opens that chat at its newest message. |
 
@@ -83,7 +83,7 @@ time.
 | `crc` | TEXT | none | CRC32 hex of the file, so a rename on disk is recognized as the same card. |
 | `missing` | INTEGER | `0` | `1` once the file is gone from disk. |
 | `pinned_at` | DATETIME | `NULL` | Pin time, `NULL` when unpinned. Pinned characters list first; the sidebar sorts both groups by name. |
-| `archived` | INTEGER | `0` | `1` while archived: the character is listed in the sidebar's folded Archived section. Archiving clears `pinned_at`. Not the retired gallery's `archived_at`, which migration 08 dropped. |
+| `archived` | INTEGER | `0` | `1` while archived: the character is listed in the sidebar's folded Archived section. Archiving clears `pinned_at`. |
 | `created_at` | DATETIME | `CURRENT_TIMESTAMP` | First registration. |
 
 ```sql
@@ -115,11 +115,12 @@ resume.
 | `active_lorebook_embedded` | INTEGER | `0` | `1` when the card's own embedded lorebook is the one in use. |
 | `author_note` | TEXT | `''` | Injected by the prompt builder for this chat only. |
 | `summary_enabled` | INTEGER | `0` | Auto Summaries on for this chat. |
-| `summary_json` | TEXT | `''` | `{"lines": [{"section": "story"\|"bonds", "text": …, "start_msg_id": …, "end_msg_id": …}]}`. One story entry per summarized batch. |
+| `summary_json` | TEXT | `''` | `{"lines": [{"text": …, "start_msg_id": …, "end_msg_id": …}]}`, oldest first. One entry per summarized batch. |
 | `summary_up_to_msg_id` | INTEGER | `NULL` | Highest message id already folded in. |
 | `summary_status` | TEXT | `'idle'` | `idle`, `running`, or `error`. |
 | `summary_status_detail` | TEXT | `''` | Progress or error text shown in the memory panel. |
 | `persona_id` | INTEGER | `NULL` | Persona speaking this chat. No declared FK. |
+| `scene_persona_ids` | TEXT | `'[]'` | JSON list of the other personas in this chat beside the one speaking, ticked in the persona list. Ids of personas since deleted are ignored. A fork copies it. |
 | `parent_chat_id` | INTEGER | `NULL` | For a fork, the chat it was cut from; `NULL` for any other chat. No declared FK. A fork made at the message this chat was itself cut at names that chat's parent instead, so branches that meet at one message share a parent and a `parent_msg_id`. |
 | `parent_msg_id` | INTEGER | `NULL` | The message in the parent the fork was cut at. No declared FK. |
 | `fork_msg_id` | INTEGER | `NULL` | This chat's own copy of that message: where its branch pill sits, and where the other branches land when switching to it. No declared FK. |
@@ -141,6 +142,7 @@ CREATE TABLE chats (
     summary_status TEXT NOT NULL DEFAULT 'idle',
     summary_status_detail TEXT NOT NULL DEFAULT '',
     persona_id INTEGER DEFAULT NULL,
+    scene_persona_ids TEXT NOT NULL DEFAULT '[]',
     parent_chat_id INTEGER DEFAULT NULL,
     parent_msg_id INTEGER DEFAULT NULL,
     fork_msg_id INTEGER DEFAULT NULL,
@@ -192,6 +194,7 @@ its swipes with it.
 | `content` | TEXT | none | The variant's text. |
 | `created_at` | DATETIME | `CURRENT_TIMESTAMP` | Creation; also the swipe order. |
 | `edited_at` | DATETIME | `NULL` | When an edit last changed this variant's text, `NULL` if none has. Saving the same text or picking a swipe leaves it alone. Shown as the message's (edited) label, and a fork copies it. |
+| `output_tokens` | INTEGER | `NULL` | How many tokens the model wrote for this variant, its thinking included, as its API reported them. `NULL` for your own messages, greetings, imports, a reply stopped before the end, a provider that reports no count, and a variant an edit has rewritten. A fork copies it. |
 
 ```sql
 CREATE TABLE message_swipes (
@@ -200,6 +203,7 @@ CREATE TABLE message_swipes (
     content    TEXT    NOT NULL,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     edited_at  DATETIME DEFAULT NULL,
+    output_tokens INTEGER DEFAULT NULL,
     FOREIGN KEY (message_id) REFERENCES messages(id) ON DELETE CASCADE
 )
 ```
@@ -311,18 +315,14 @@ Each prompt is a pair of plain text: `content` is the System prompt, sent in
 front of the chat, and `post_history_content` the Post-History prompt, sent
 after it. Cozy owns the layout around them, so neither holds tags or
 placeholders for the card, the persona or the memory. Bundled prompts are
-restored from `default_prompts/` on every start, so a deleted one comes back
-and the filename is the title, with the edition in `version`. A revision is a
-version bump inside the existing file. **Name and version identify a prompt
-together**: two editions of one prompt sit side by side, while the same name at
-the same version is refused.
+restored from `cozy/bundled/prompts/` on every start, so a deleted one comes back,
+and the filename is the name. A name that ends in ` v` and a number, such as
+`NanoBear v4.0`, carries its version; there is no other version field.
 
 | Column | Type | Default | Notes |
 |---|---|---|---|
 | `id` | INTEGER | none | Primary key, autoincrement. |
-| `name` | TEXT | none | NOT NULL. No UNIQUE constraint. The routes reject a clash with 409 instead, on **name and version together**. |
-| `version` | TEXT | `''` | A number, optionally with one decimal part, such as `2` or `2.1`, or blank. Never stores the `v`; the picker's pill adds it. |
-| `description` | TEXT | `''` | One line under the selector. |
+| `name` | TEXT | none | NOT NULL. No UNIQUE constraint. The routes reject a clash with 409 instead. A trailing ` v<major>.<minor>`, digits only, is the version, which the picker shows as a pill and the list sorts by, numerically. |
 | `content` | TEXT | `''` | The System prompt, as typed. Sent inside `<system_instructions>`, ahead of the character, persona, lore and memory Cozy places after it. |
 | `post_history_content` | TEXT | `''` | The Post-History prompt, as typed. Sent after the history inside `<post_history_instructions>`; travels with its partner through import/export. |
 | `created_at` | DATETIME | `CURRENT_TIMESTAMP` | Creation. |
@@ -332,8 +332,6 @@ the same version is refused.
 CREATE TABLE system_prompts (
     id         INTEGER PRIMARY KEY AUTOINCREMENT,
     name       TEXT NOT NULL,
-    version    TEXT NOT NULL DEFAULT '',
-    description TEXT NOT NULL DEFAULT '',
     content    TEXT NOT NULL DEFAULT '',
     post_history_content TEXT NOT NULL DEFAULT '',
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
@@ -373,51 +371,40 @@ character's chats and the transcript that opens from it.
 
 ## Migrations
 
-Each migration runs once, in order, in its own transaction. An entry that has
-shipped is never renumbered, renamed or reordered. Cozy refuses to start when
-a version recorded in `schema_migrations` has a name that no longer matches
-the registry in `cozy/schema.py`.
+A new database is created at version 21, which is the baseline, and
+`schema_migrations` records it as one row named `baseline`. The migrations in
+the registry in `cozy/schema.py` then run on it like on any other database.
+The next migration is number 24.
 
 | Version | Name | What it does |
-|---:|---|---|
-| 1 | `retire_duplicate_greeting_cleanup` | Baseline: the old destructive greeting repair is retired, not re-run. |
-| 2 | `delete_legacy_context_max_messages` | Drop the retired message-count context limit. |
-| 3 | `add_summary_to_legacy_default_prompt` | Add summary memory to untouched copies of the old stock prompt. |
-| 4 | `add_narrative_preamble_to_default_prompt` | V2 → V3 preamble, untouched copies only. |
-| 5 | `upgrade_default_prompt_to_v4` | V3 → V4: prose guidance moves to the post-history template. |
-| 6 | `enforce_house_style_post_history` | V1 post-history → the enforced house-style V2. |
-| 7 | `rename_default_prompt_to_nanobear` | Rename "Default" to "NanoBear". The one migration that matches on name, not content. |
-| 8 | `remove_character_gallery` | Retire gallery settings, collection tables, and the archive column. |
-| 9 | `backfill_chat_persona` | Seed `chats.persona_id` from each chat's own history. |
-| 10 | `delete_summary_compress_batch` | Drop the retired summary compression setting. |
-| 11 | `delete_default_prompts_seeded` | Drop the retired one-shot flag for prompt seeding. |
-| 12 | `backfill_stock_prompt_descriptions` | Fill blank descriptions on bundled NanoBear prompts; user-set text untouched. |
-| 13 | `backfill_stock_prompt_versions` | Set `version` on the two bundled NanoBear prompts that shipped before the column. |
-| 14 | `merge_versioned_stock_prompt_titles` | Rename "NanoBear v2.1" titles to the bundled names, or drop an untouched duplicate of the seeded copy. |
-| 15 | `delete_summary_trigger_interval` | Drop the retired message-count summary batch setting. |
-| 16 | `drop_lorebook_notice_dismissed` | Drop `chats.lorebook_notice_dismissed`, left over from the retired "has a lorebook" banner. |
-| 17 | `delete_lorebook_global_overrides` | Drop the retired install-wide lorebook Scan depth override and Always inject all entries settings. |
-| 18 | `retire_mirostat_and_typical_p` | Retire the Mirostat and Typical-P samplers, in the settings and every API preset; one that was on moves into `extra_request_params`. |
-| 19 | `remove_regex_filters` | Drop the retired regex output filters: the `regex_presets` table and the `active_regex_preset` and `default_regex_seeded` settings. Replies a filter already rewrote keep that text. |
-| 20 | `record_selected_swipes` | Fill `messages.selected_swipe_id` with the swipe holding the message's text, which is how the swipe on show used to be found. A message whose text none of its swipes holds gets it as a swipe first. |
-| 21 | `convert_prompts_to_plain_text` | Turn every prompt from a template into the plain text of its two boxes: the words inside `<system_instructions>` and `<post_history_instructions>`, with the placeholders and the layout around them gone. An untouched bundled 2.1 becomes 3.0. A prompt with words outside those tags keeps them, and its original goes to `old-prompt-templates.json` in the data directory. |
+|---|---|---|
+| 22 | `drop_summary_bonds` | Deletes the **Bonds** entries from every saved Auto Summary and the `section` key from its story entries, since Auto Summary keeps only the story. |
+| 23 | `version_into_prompt_name` | Adds each prompt's `version` to the end of its name, so `NanoBear` at `3.0` becomes `NanoBear v3.0`, then drops the `version` and `description` columns from `system_prompts`. Does nothing on a database created without them. |
 
-Migrations 3 to 7 rewrote the stock prompt while it lived in the code. The
-bundled prompt is now a file in `default_prompts/`, and a revision arrives as
-a version bump inside that file. Migration 14 only renames the rows left from
-the time when the edition was part of the title. Migration 21 moves prompts
-from templates to plain text, which Cozy lays out itself.
+Pending migrations run once, in order, inside `init_db()`'s startup transaction. An entry that has
+shipped is never renumbered, renamed or reordered. Cozy refuses to start when
+a version recorded in `schema_migrations` has a name that no longer matches
+the registry, or when the registry holds a version that is not above the
+baseline.
+
+Cozy does not open a database below version 21. The 21 migrations that led up
+to the baseline were removed, so nothing in this build can upgrade one. On
+such a database Cozy stops at start, changes nothing, and names the last
+commit that still has those migrations, `fc337a2`. A database that was
+upgraded through them holds their 21 rows in `schema_migrations` where a new
+database holds the one `baseline` row. Both are at version 21.
 
 ## The database version, and backups
 
 There is no separate version number. The highest entry in the migration
-registry is the schema this build understands, and the highest row in a
-database's `schema_migrations` table is the schema that database is at. It is
-currently 21.
+registry is the schema this build understands, or the baseline while the
+registry is empty. The highest row in a database's `schema_migrations` table
+is the schema that database is at. Both are currently 23.
 
 Two other numbers are not the database version: the `version` in
-`pyproject.toml` is the release number, and the build string on the About
-page names a Git commit.
+`pyproject.toml` is the release number, and the version on the About page
+is that release number, followed by the Git commit on a build that is not
+the release itself.
 
 A backup carries the database version. `GET /api/backup` zips the data
 directory with a `cozy-backup.json` file that names it.
@@ -425,7 +412,8 @@ directory with a `cozy-backup.json` file that names it.
 
 | The backup's version is | What restore does |
 |---|---|
-| Lower | Restores it, then `init_db()` migrates it up. |
+| Below 21 | Refuses with 409, because nothing in this build upgrades it. |
+| Lower, and 21 or above | Restores it, then `init_db()` migrates it up. |
 | Equal | Restores it as it is. |
 | Higher | Refuses with 409, because that backup has migrations this build does not know. |
 
@@ -452,7 +440,6 @@ fresh install, in the order they are written:
 |---|---|
 | `context_max_tokens` | `'32768'` |
 | `show_context_token_meter` | `'0'` |
-| `show_advanced_configuration` | `'0'` |
 | `use_character_prompts` | `'0'` |
 | `extra_request_params` | `''` |
 | `summary_api_endpoint` | `''` |
@@ -460,11 +447,16 @@ fresh install, in the order they are written:
 | `summary_api_model` | `''` |
 | `summary_cap_pct` | `'10'` |
 | `default_characters_seeded` | `'1'` |
+| `setup_pending` | `'1'` |
 | `active_system_prompt` | `'2'` |
 
 - `default_characters_seeded` is `'1'` here because the character seeder has
   already run. It is set whether or not anything was inserted, and it is never
   reset. That is why a bundled character you delete stays deleted.
+- `setup_pending` is `'1'` only on a fresh install, which makes the page open
+  on the first-run setup. Finishing or skipping the setup writes `'0'`, and
+  nothing sets it back. A database that had no row for it, from before the
+  setup existed, gets `'0'`.
 - `active_system_prompt` is the `id` of the selected row in `system_prompts`.
   On a fresh install that is the bundled **NanoBear**.
 - With `COZY_PASSWORD` set there is one more row, `secret_key`. See
@@ -483,8 +475,8 @@ data at startup, each by its own seeder:
 
 | Content | Source | Bookkeeping |
 |---------|--------|-------------|
-| Character cards | `default_characters/` | `default_characters_seeded` |
-| Prompt presets | `default_prompts/` | none: restored every start |
+| Character cards | `cozy/bundled/characters/` | `default_characters_seeded` |
+| Prompt presets | `cozy/bundled/prompts/` | none: restored every start |
 
 The flag flips to `1` whether or not anything was inserted, and is never
 reset, so deleting a bundled character keeps it deleted. A name already taken
@@ -497,45 +489,39 @@ install starts at `1`, so an existing library is never seeded.
 
 Prompts are the exception to all of the above. `seed_default_prompts()` keeps no
 bookkeeping and is deliberately not once-only: on every start it inserts any
-bundled preset whose title **and version** are missing from `system_prompts`.
+bundled preset whose name is missing from `system_prompts`.
 The directory, not the database, is the source of truth for which presets exist.
 
-- Dropping a JSON file into `default_prompts/` makes it appear on the next
+- Dropping a JSON file into `cozy/bundled/prompts/` makes it appear on the next
   start, on new and existing installs alike.
 - Deleting a preset in Settings removes it until the next start, then it is
   back. Removing one for good means deleting its file. Under Docker, that
   means rebuilding the image, since only `data/` is mounted.
-- A title at a version already present is skipped, never overwritten, so edits
-  to a bundled preset survive a restart. Renaming one does not: the original
-  pair is missing again, so the bundled copy returns beside the renamed row.
+- A name already present is skipped, never overwritten, so edits to a bundled
+  preset survive a restart. Renaming one does not: the original name is
+  missing again, so the bundled copy returns beside the renamed row.
 - A file that fails to parse is logged and skipped; the next start retries it.
 
-A preset's title is its **filename** minus `.json`, not the `name` inside it.
-The two are kept identical so a hand-import lands under the same title.
+A bundled file holds only `content` and `post_history_content`. The preset's
+name is the **filename** minus `.json`, version included: `NanoBear v4.0.json`
+seeds as `NanoBear v4.0`.
 
-A bundled file carries a `version` string, which seeds into the row's `version`
-column and shows as a pill beside the name in the prompt picker. It must read as
-a number with at most one decimal part, such as `2` or `2.1`, and must **not** include
-the `v`, which the pill adds for you. A file without one seeds blank.
-
-Name and version identify a prompt together, which is what makes a revision a
-**version bump inside the existing file** rather than a new file: an install
-holding `NanoBear` at `2.1` gains `NanoBear` at `2.2` beside it, and the older
-row is left untouched. Editing a file without bumping its version changes
-nothing on an install that already has that pair. A second `NanoBear` at `2.1`
-is refused, by the seeder and the import route alike.
+So a revision ships as a **new file named for the new version**, with the old
+file deleted: an install holding `NanoBear v4.0` gains `NanoBear v4.1` beside
+it, and the older row is left untouched. Editing a file without renaming it
+changes nothing on an install that already has that name.
 
 On a fresh install the bundle also picks the starting selection: seeding sets
 `active_system_prompt` to the **standard NanoBear carrying the greatest
-version**, which is how a newer house version takes over: bumping
-`NanoBear.json` to `2.2` is the whole change. "Standard" is
-`STANDARD_NANOBEAR_RE` in `cozy/defaults.py`: a title starting `NanoBear` whose
-next word is not `Author`, so the Author variant never claims the default
-whatever version it carries. With no standard title in the bundle at all the
+version** in its name, which is how a newer house version takes over:
+shipping `NanoBear v4.1.json` is the whole change. "Standard" is
+`STANDARD_NANOBEAR_RE` in `cozy/defaults.py`: `NanoBear` with nothing after it
+but a version, so a variant with another word, such as `NanoBear Story`, never
+claims the default whatever version it carries. With no standard name in the bundle at all the
 pick falls back to the last preset seeded. An install that already has prompts
 keeps its own selection, so this only ever applies once.
 
-Versions compare as numbers, not text, so `2.10` ranks above `2.2`.
+Versions compare as numbers, not text, so `v2.10` ranks above `v2.2`.
 
 Seeded characters become ordinary cards on disk. The `characters` index picks
 them up on the next listing request, and deleting one deletes it for good.

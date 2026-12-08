@@ -28,7 +28,7 @@
  * so "don't" would open a quotation that never closes and swallow the rest of
  * the line.
  */
-export const RP_DIALOGUE_PAIRS = [
+const RP_DIALOGUE_PAIRS = [
     ['"', '"'],
     ['“', '”'],
     ['„', '“”'],
@@ -38,7 +38,7 @@ export const RP_DIALOGUE_PAIRS = [
     ['『', '』'],
 ];
 
-export const RP_DIALOGUE_OPENERS = RP_DIALOGUE_PAIRS.map(([open]) => open);
+const RP_DIALOGUE_OPENERS = RP_DIALOGUE_PAIRS.map(([open]) => open);
 
 // None of the marks above are regex metacharacters, but the pattern is built
 // from data — escaping keeps that true if a pair is ever added.

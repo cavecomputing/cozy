@@ -14,6 +14,24 @@ steps:
 The guide assumes Cozy is installed and open in your browser. If it is not,
 follow **Quick start** in the [README](../README.md#quick-start) first.
 
+The first time Cozy opens, it shows a setup page instead of a chat. The setup
+covers steps 1, 3 and 4 in a shorter form. Its steps go in order: a step shows
+its fields and buttons only once the one before it is done.
+
+- **Connect an AI server.** Pick your service, or **Other**, and Cozy fills in
+  the **Endpoint**. Add your **API key** if the server needs one, set the
+  **Model**, and click **Connect**. Cozy tests the connection. What you type is
+  saved in **Settings → API**, the same as typing it there.
+- **Tell it your name.** Type a name and click **Save**. This renames the
+  persona **User**.
+- **Pick a character.** Click **Chat with** a character to finish the setup and
+  open that chat. **Import a card** adds a character from a file first.
+
+The **Theme** menu at the top left changes the theme while you set up.
+**Skip**, at the top right, closes the setup without doing the rest. The setup
+shows only once: after you finish or skip it, it does not come back. The steps
+below do the same things from Settings, and cover what the setup leaves out.
+
 Do the steps in order. Each one says when you are done with it.
 
 ## 1. Connect an AI server
@@ -74,16 +92,21 @@ You are done with this step when **Test connection** succeeds.
 A preset is a saved copy of everything on the API page. Use presets if you
 switch between servers.
 
-- **Save as preset** saves what is on the page now under a name you type.
+On a computer, the buttons beside a section's title show only an icon. Point
+at one to see its name.
+
+- **Save as preset**, the **+** beside the Connection title, saves what is on
+  the page now under a name you type.
 - Once you have a preset, a picker appears next to that button. Pick a preset
   to switch to it.
-- **Rename** and **Delete** act on the selected preset.
+- **Rename** (the pencil) and **Delete** (the bin) act on the selected
+  preset.
 
 ### If you use Anthropic's Claude API
 
 There is no setting to switch on. Cozy recognizes an address on
 `anthropic.com`, and any address that ends in `/messages`, and talks to it in
-Claude's own format. Three things are different there:
+Claude's own format. Four things are different there:
 
 - **Samplers are not sent.** Current Claude models choose their own sampling.
   The **Samplers** card is faded while a Claude address is set, and says so.
@@ -91,6 +114,12 @@ Claude's own format. Three things are different there:
   reply repeats cost less after the first message.
 - **Max response tokens still applies.** Current Claude models think before
   they answer, and that thinking uses part of this number.
+- **Claude's thinking is hidden unless you ask for it.** Current Claude
+  models send their thinking empty by default, so a reply has no **Thinking**
+  block above it. To see a summary of the thinking, put
+  `{"thinking": {"type": "adaptive", "display": "summarized"}}` in the
+  **Extra request parameters** card in **Settings → API**. See
+  [Send a setting that is not in the list](5-sampler-settings.md#send-a-setting-that-is-not-in-the-list).
 
 ### Where your API key is kept
 
@@ -221,7 +250,7 @@ A fresh install has one persona, named **User**. If you leave it, the AI
 thinks your name is "User".
 
 1. Click **User** at the bottom of the sidebar. A list of your personas opens.
-2. Point at **User** in the list and click the pencil next to it.
+2. Click the **⋯** next to **User** in the list, then **Edit**.
 3. Type your name in **Name**.
 4. In **Description**, describe yourself, or the character you play. This is
    the part the AI reads.
@@ -230,8 +259,17 @@ thinks your name is "User".
 You are done with this step when the bottom of the sidebar shows your name
 instead of **User**.
 
-To keep more than one persona, click **New Persona** in the same list. To
+To keep more than one persona, click **New persona** in the same list. To
 switch, click your name at the bottom of the sidebar and pick another one.
+
+To play more than one persona in a chat, click the circle at the end of each
+extra persona's row. A filled circle means that persona is in the chat, and
+the AI gets every one of their descriptions. The persona you picked is the
+one speaking, and its circle is always filled. Each of your messages tells
+the AI which persona sent it, so switch to whoever speaks next before you
+write. The others stay in the chat until you click their circle again. The
+bottom of the sidebar names them under your name, and a new chat starts with
+only you.
 
 ## Start chatting
 

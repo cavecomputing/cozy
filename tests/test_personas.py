@@ -62,6 +62,15 @@ class TestPersonaCRUD:
         assert body['tagline'] == ''
         assert body['name'] == 'Clearable 2'
 
+    def test_update_ignores_non_string_tagline_and_description(self, client, sample_persona):
+        r = client.put(f'/api/personas/{sample_persona["id"]}', json={
+            'tagline': ['not', 'text'], 'description': {'bad': 1},
+        })
+        assert r.status_code == 200
+        body = r.get_json()
+        assert body['tagline'] == ''
+        assert body['description'] == ''
+
     def test_update_404(self, client):
         r = client.put('/api/personas/99999', json={'name': 'Ghost'})
         assert r.status_code == 404
@@ -112,9 +121,35 @@ class TestPersonaAvatar:
             content_type='multipart/form-data',
         )
         files_after_second = os.listdir(shared.PERSONAS_DIR)
-        # Old .png should have been deleted before the new file landed
+        # The old .png goes once the new file has landed
         assert len(files_after_second) == 1
         assert files_after_second != files_after_first
+
+    def test_a_failed_upload_keeps_the_old_avatar(self, client, sample_persona, monkeypatch):
+        """The old picture used to be deleted before the new one was saved, so
+        a full disk left the persona pointing at a file that was gone."""
+        url = f'/api/personas/{sample_persona["id"]}/avatar'
+        old = make_minimal_png()
+        client.post(url, data={'avatar': (BytesIO(old), 'first.png', 'image/png')},
+                    content_type='multipart/form-data')
+        real_open = open
+
+        def full_disk(path, mode='r', *args, **kwargs):
+            if 'w' in mode:
+                raise OSError(28, 'No space left on device')
+            return real_open(path, mode, *args, **kwargs)
+
+        monkeypatch.setattr(shared, 'open', full_disk, raising=False)
+        for name in ('second.jpg', 'second.png'):      # a new name, then the same one
+            r = client.post(url, data={'avatar': (BytesIO(b'new picture'), name, 'image/png')},
+                            content_type='multipart/form-data')
+            assert r.status_code == 500
+        assert os.listdir(shared.PERSONAS_DIR) == [f'{sample_persona["id"]}.png']
+        with real_open(os.path.join(shared.PERSONAS_DIR, f'{sample_persona["id"]}.png'), 'rb') as f:
+            assert f.read() == old
+        persona = next(p for p in client.get('/api/personas').get_json()
+                       if p['id'] == sample_persona['id'])
+        assert '.png' in persona['avatar_url']
 
     def test_upload_rejects_disallowed_format(self, client, sample_persona):
         r = client.post(
@@ -265,6 +300,42 @@ class TestChatPersona:
         assert r.status_code == 201
         forked = self._chat(client, sample_character['id'], r.get_json()['id'])
         assert forked['persona_id'] == sample_persona['id']
+
+
+class TestChatScene:
+    """`chats.scene_persona_ids`: the personas in a chat beside the one speaking."""
+
+    def _put(self, client, chat_id, scene):
+        return client.put(f'/api/chats/{chat_id}', json={'scene_persona_ids': scene})
+
+    def _listed(self, client, character_id, chat_id):
+        rows = client.get(f'/api/characters/{character_id}/chats').get_json()
+        return next(c for c in rows if c['id'] == chat_id)['scene_persona_ids']
+
+    def test_a_new_chat_has_nobody_else_in_it(self, client, sample_character, sample_chat):
+        assert sample_chat['scene_persona_ids'] == []
+        assert self._listed(client, sample_character['id'], sample_chat['id']) == []
+
+    def test_update_stores_the_list_without_repeats_or_strangers(
+        self, client, sample_character, sample_chat, sample_persona
+    ):
+        other = client.post('/api/personas', json={'name': 'Sam'}).get_json()
+        r = self._put(client, sample_chat['id'], [other['id'], sample_persona['id'], other['id'], 99999])
+        assert r.status_code == 200
+        assert r.get_json()['scene_persona_ids'] == [other['id'], sample_persona['id']]
+        assert self._listed(client, sample_character['id'], sample_chat['id']) == [other['id'], sample_persona['id']]
+
+    def test_update_rejects_anything_but_a_list_of_ids(self, client, sample_chat):
+        for bad in ['1,2', [1, 'Sam'], [True], {'id': 1}]:
+            assert self._put(client, sample_chat['id'], bad).status_code == 400, bad
+
+    def test_fork_carries_the_scene_to_the_new_chat(self, client, sample_chat, sample_persona):
+        self._put(client, sample_chat['id'], [sample_persona['id']])
+        msg = client.post(f'/api/chats/{sample_chat["id"]}/messages', json={
+            'role': 'user', 'content': 'Hello',
+        }).get_json()
+        forked = client.post(f'/api/chats/{sample_chat["id"]}/fork?message_id={msg["id"]}').get_json()
+        assert forked['scene_persona_ids'] == [sample_persona['id']]
 
 
 class TestDeletedPersonaName:

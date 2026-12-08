@@ -2,45 +2,45 @@
 // ENTRY POINT — orchestrates all modules
 // ═══════════════════════════════════════════════════════════════════════════
 import { state, el, llm, icons, initElements } from './state.js';
-import { API, prefetchSelection, dropPrefetched, serverBuild } from './api.js';
+import { API, prefetchSelection, dropPrefetched, serverBuild, replyHeardAt } from './api.js';
 import {
     autoResize, scrollToBottom, showToast, Flyouts, savePrefs, closeMobileSidebar,
-    debounce, updateComposerState, copyText, stopGeneration, MOBILE_SHELL_QUERY,
-    withBusy, flashSettingsSavedTick, dismissApiNotice, updateTabTitle,
+    debounce, updateComposerState, atGlidePosition, copyText, stopGeneration, MOBILE_SHELL_QUERY,
+    withBusy, flashSettingsSavedTick, toggleSidebar, dismissApiNotice, updateTabTitle, keepChatBottom,
+    updateScrollButton, closeExportMenu, bindExportMenu, openSettingsSection,
 } from './utils.js';
 import { applyTheme, loadThemeList, renderThemePicker } from './themes.js';
 import { loadCharacters, selectCharacter, deleteCharacter, renderCharList, toggleCharMenu, closeCharMenu, toggleArchived, toggleArchivedSection, refreshRecentTimes, toggleRecentMenu } from './characters.js';
-import { selectChat, createNewChat, deleteChat, startChatRename, importChat, handleChatImportFile, renderChats, refreshOpenChat, refreshChats, switchBranch, toggleChatMenu, closeChatMenu } from './chats.js';
-import { startEditing, finishEditing, handleSwipeAction, drawnMessages, drawOlderMessages, drawOlderNearTop, shownText } from './messages.js';
+import { selectChat, createNewChat, deleteChat, exportChat, startChatRename, importChat, handleChatImportFile, renderChats, refreshOpenChat, refreshChats, switchBranch, toggleChatMenu, closeChatMenu } from './chats.js';
+import { startEditing, finishEditing, handleSwipeAction, drawnMessages, drawOlderMessages, drawOlderNearTop, shownText, updateTopButtons } from './messages.js';
 import { Modal } from './modal.js';
-import { loadPersonas, showPersonaForm, closePersonaForm } from './personas.js';
+import { loadPersonas, showPersonaForm, closePersonaForm, closePersonaMenu, deletePersona } from './personas.js';
 import { handleSend } from './send.js';
 import {
     loadLLMSettings, saveLLMSettings, queueLLMSettingsSave, queueMainApiKeySave,
-    flushLLMSettingsSave, applyAdvancedConfigurationVisibility,
-    setAdvancedConfigurationVisible,
+    flushLLMSettingsSave,
     browseModels, browseSummaryModels, closeModelMenu, closeSummaryModelMenu,
     selectModelFromMenu, selectSummaryModelFromMenu, testLLMConnection,
     activatePreset, createNewPreset, renamePreset, deletePreset, searchModelsFromInput,
     searchSummaryModelsFromInput, clearModelListCache, clearSummaryModelListCache, showSummaryFallbacks,
-    showEndpointFormat,
+    showEndpointFormat, markExtraParams,
 } from './llm-settings.js';
 import {
     loadSystemPrompts, selectSystemPrompt, createSystemPrompt, renameSystemPrompt,
     deleteSystemPrompt,
-    updateSystemPromptContent, syncActivePromptFromEditors, normalizeVersionEditor,
+    savePromptFields, syncActivePromptFromEditors,
     previewSystemPrompt, importSystemPrompt, handleSystemPromptImportFile,
     exportSystemPrompt, exportPreviewPayload, switchPromptBuilderMode, showPromptBoxes,
-    toggleRenderedPrompts, closeRenderedPrompts,
+    previewFilledPrompt, exportFilledPrompt,
 } from './system-prompts.js';
 import { loadLorebooks, renderLorebookList, selectLorebook, canLeaveLorebook, newLorebook, saveLorebook, deleteLorebook, addEntry, handleEntriesClick, filterEntries, renderLorebookFlyout, onLorebookSelectChange, importLorebook, handleImportFile, exportLorebook, loadAuthorNote, scheduleAuthorNoteSave, flushAuthorNote, updateAuthorNoteCounter } from './lorebooks.js';
-import { SAMPLER_FIELDS, updateContextSizeWarning } from './sampler.js';
-import { exportChat } from './export.js';
+import { SAMPLER_FIELDS, SAMPLER_DEFAULTS, resetActiveSamplers, updateContextSizeWarning } from './sampler.js';
 import { initTooltips } from './tooltips.js';
 import { clearAllDrafts, saveDraft } from './drafts.js';
 import { initSlashCommands, updateSlashCommands, handleSlashKeydown, closeSlashCommands } from './slash-commands.js';
 import { updateContextMeter, updateContextViews, initContextMeter, setContextMeterVisible } from './context-meter.js';
-import { enhanceSettingsSelects } from './custom-select.js';
+import { enhanceSettingsSelects, closeOpenSelectMenu } from './custom-select.js';
+import { openSetup } from './setup.js';
 import { dialogueStart, matchDialogue } from './rp-dialogue.js';
 import { confirmDialog } from './confirm.js';
 import { initStorageStats, loadStorageStats } from './storage-stats.js';
@@ -84,11 +84,7 @@ function loadPrefs() {
         state._savedActiveId   = p.activeCharId     || null;
         state._savedChatId     = p.activeChatId     || null;
         state._savedPersonaId  = p.activePersonaId  || null;
-        // Migrate section keys retained in preferences from earlier settings layouts.
-        const savedSection     = p.settingsSection  || 'general';
-        state.settingsSection  = savedSection === 'sampler' ? 'api'
-            : savedSection === 'appearance' || savedSection === 'regex' ? 'general'
-            : savedSection;
+        state.settingsSection  = p.settingsSection  || 'general';
     } catch { /* ignore */ }
 }
 
@@ -96,6 +92,10 @@ function loadPrefs() {
 // SETTINGS NAV (macOS-style two-pane)
 // ═══════════════════════════════════════════════════════════════════════════
 const isMobileSettings = () => window.matchMedia(MOBILE_SHELL_QUERY).matches;
+
+// The long texts the phone opens full screen while they have focus; the same
+// list as in mobile.css.
+const FULL_SCREEN_TEXT = '.prompt-section-right > .form-textarea, #settings-extra-params, .lorebook-entry-content';
 
 function applySettingsSection(key, { drillIntoOnMobile = false } = {}) {
     state.settingsSection = key;
@@ -109,13 +109,9 @@ function applySettingsSection(key, { drillIntoOnMobile = false } = {}) {
     }
     if (drillIntoOnMobile && isMobileSettings()) {
         el.settingsShell.classList.add('in-detail');
-        el.settingsBackBtn.hidden = false;
     }
     el.settingsPane.scrollTop = 0;
     updateSettingsHeader();
-    if (drillIntoOnMobile && isMobileSettings()) {
-        document.getElementById('settings-title').focus();
-    }
     if (key === 'about' && !el.settingsFlyout.hidden) {
         void loadStorageStats();
     }
@@ -126,47 +122,18 @@ function applySettingsSection(key, { drillIntoOnMobile = false } = {}) {
 }
 
 /**
- * Close one `.export-dropdown` menu — the Import/export pair on the Prompt
- * tab and the Backup menu on About are the same three lines of teardown, and
- * Escape needs a third caller for whichever one is open.
- */
-function closeExportMenu(menu) {
-    if (!menu || menu.hidden) return false;
-    menu.hidden = true;
-    const dropdown = menu.closest('.export-dropdown');
-    dropdown?.classList.remove('open');
-    dropdown?.querySelector('[aria-haspopup]')?.setAttribute('aria-expanded', 'false');
-    return true;
-}
-
-/**
- * Wire one `.export-dropdown`: its button opens and closes the menu, and a
- * click anywhere outside the pair closes it. Returns the closer, for the
- * menu's own items to call.
- */
-function bindExportMenu(button, menu) {
-    const dropdown = menu.closest('.export-dropdown');
-    button.addEventListener('click', e => {
-        e.stopPropagation();
-        if (closeExportMenu(menu)) return;
-        menu.hidden = false;
-        dropdown.classList.add('open');
-        button.setAttribute('aria-expanded', 'true');
-    });
-    document.addEventListener('click', e => {
-        if (!dropdown.contains(e.target)) closeExportMenu(menu);
-    });
-    return () => closeExportMenu(menu);
-}
-
-/**
  * Peel whichever dropdown is open inside Settings, innermost first. Returns
  * true when one was closed, which is how Escape knows to stop.
  */
 function closeOpenSettingsMenu() {
+    if (closeOpenSelectMenu()) return true;
+    if (isMobileSettings() && document.activeElement?.matches(FULL_SCREEN_TEXT)) {
+        document.activeElement.blur();
+        return true;
+    }
     if (el.modelPickerMenu?.hidden === false) { closeModelMenu(); return true; }
     if (el.summaryModelPickerMenu?.hidden === false) { closeSummaryModelMenu(); return true; }
-    const menu = document.querySelector('.export-menu:not([hidden])');
+    const menu = el.settingsFlyout.hidden ? null : el.settingsFlyout.querySelector('.export-menu:not([hidden])');
     // Focus is on the trigger already when the menu was opened by click, but
     // not when the user tabbed into an item — and hiding the menu under a
     // focused item would drop focus to the body.
@@ -195,7 +162,7 @@ function bindBackupHandlers() {
         if (!file) return;
         const ok = await confirmDialog({
             title: 'Restore from this backup?',
-            message: `Everything Cozy has now — chats, characters, personas, settings — `
+            message: `Everything Cozy has now (chats, characters, personas, settings) `
                 + `is deleted and replaced with the contents of ${file.name}. This cannot be undone.`,
             confirmLabel: 'Replace everything',
         });
@@ -203,7 +170,7 @@ function bindBackupHandlers() {
         try {
             await API.restoreBackup(file);
             clearAllDrafts();
-            showToast('Backup restored — reloading…', 'success');
+            showToast('Backup restored. Reloading…', 'success');
             setTimeout(() => window.location.reload(), 900);
         } catch (err) {
             showToast(err.message || 'Restore failed', 'error', 6000);
@@ -213,9 +180,36 @@ function bindBackupHandlers() {
 
 function updateSettingsHeader() {
     const detail = isMobileSettings() && el.settingsShell.classList.contains('in-detail');
+    const page = el.settingsPane.querySelector('.settings-section:not([hidden])');
     document.getElementById('settings-title').textContent = detail
-        ? el.settingsPane.querySelector('.settings-section:not([hidden]) h3').textContent
+        ? page.querySelector('h3').textContent
         : 'Settings';
+    // The phone's back arrow leaves a page for the list, and the list for the chat.
+    el.settingsBackBtn.setAttribute('aria-label', detail ? 'Back to settings list' : 'Back to chat');
+    // The page's own help button, in the top bar beside its title.
+    const pageHelp = detail && page.querySelector('.settings-page-header [data-help]');
+    const topHelp = document.getElementById('settings-page-help');
+    topHelp.hidden = !pageHelp;
+    if (pageHelp) {
+        topHelp.dataset.help = pageHelp.dataset.help;
+        topHelp.title = pageHelp.title;
+        topHelp.setAttribute('aria-label', pageHelp.getAttribute('aria-label'));
+    }
+}
+
+/** The phone's settings list names each page's current choice beside it. */
+function showSettingsListValues() {
+    const chosen = select => select?.selectedOptions[0];
+    const books = el.lorebookList ? [...el.lorebookList.options].filter(o => o.value).length : 0;
+    const values = {
+        general: chosen(el.settingsThemeSelect)?.textContent,
+        api: el.apiModel?.value || 'No model',
+        prompt: chosen(el.syspromptSelect)?.dataset.label,
+        lorebooks: books === 1 ? '1 book' : `${books || 'No'} books`,
+    };
+    for (const span of el.settingsNav.querySelectorAll('.settings-nav-value')) {
+        span.textContent = values[span.closest('.settings-nav-item').dataset.section] || '';
+    }
 }
 
 function exitSettingsDetail() {
@@ -223,11 +217,18 @@ function exitSettingsDetail() {
     el.settingsShell?.classList.remove('in-detail');
     // Back from a page slides the list in; opening Settings on it does not.
     el.settingsShell?.classList.toggle('popped', wasDetail && !el.settingsFlyout.hidden);
-    if (el.settingsBackBtn) el.settingsBackBtn.hidden = true;
     updateSettingsHeader();
-    if (wasDetail && !el.settingsFlyout.hidden) {
-        el.settingsNav.querySelector('.settings-nav-item.active')?.focus();
-    }
+    showSettingsListValues();
+    if (wasDetail && !el.settingsFlyout.hidden) focusSettingsList();
+}
+
+/**
+ * Put the keyboard on the chosen page in Settings' list. Only on the desktop:
+ * a phone has no keyboard to move, and its row would show the focus ring as
+ * if it had been tapped.
+ */
+function focusSettingsList() {
+    if (!isMobileSettings()) el.settingsNav.querySelector('.settings-nav-item.active')?.focus({ focusVisible: settingsByKeyboard });
 }
 
 function setSamplerPopoverOpen(open) {
@@ -251,10 +252,6 @@ function closeInnerLayer() {
         el.samplerConfigureBtn.focus();
         return true;
     }
-    if (el.promptRenderedFlyout?.hidden === false) {
-        closeRenderedPrompts();
-        return true;
-    }
     // Last layer before the whole panel: a model picker or an import/export
     // menu open inside Settings used to drop straight through to
     // closeAllExcept(), which shut the whole flyout and lost the user's place
@@ -270,6 +267,8 @@ const panelOpen = () => !el.settingsFlyout.hidden || !el.chatFlyout.hidden
     || el.memoryFlyout?.hidden === false || el.personaDropup.classList.contains('show')
     || !document.getElementById('char-modal').hidden || document.body.classList.contains('mobile-drawer-open');
 
+const setupOpen = () => !document.getElementById('setup').hidden;
+
 function blurSettingsFlyoutFocus() {
     if (el.settingsFlyout.contains(document.activeElement)) {
         document.activeElement.blur();
@@ -282,24 +281,42 @@ function blurSettingsFlyoutFocus() {
 let settingsSubmodal = null;
 let settingsSubmodalReturnFocus = null;
 
+// Settings and its help pages move focus in when they open and back to their
+// button when they close, and Safari rings a button focused that way even
+// after a click. So each notes whether focus showed its ring when it opened,
+// as it does only after a key. Opened by a key, focus goes in and back with
+// its ring. Opened by a click, it goes in without one and is let go on
+// closing rather than handed back: Safari rings any focus moved while a key is
+// down, whatever it is told, so Escape would ring the button again.
+let settingsByKeyboard = false;
+let submodalByKeyboard = false;
+
 function openSettingsSubmodal(modal) {
     if (!modal) return;
     // Read the trigger before closing the previous panel: that close restores
     // focus to *its* trigger, which is what we would otherwise record here.
     const trigger = document.activeElement;
+    const byKeyboard = trigger?.matches(':focus-visible') ?? false;
     closeSettingsSubmodal(settingsSubmodal);
     settingsSubmodalReturnFocus = trigger;
     settingsSubmodal = modal;
+    submodalByKeyboard = byKeyboard;
     modal.hidden = false;
-    modal.querySelector('button')?.focus();
+    // Each opens at its top: a preview is drawn afresh, and a page left
+    // scrolled would reopen partway down.
+    modal.querySelector('.modal-body').scrollTop = 0;
+    // The first button showing: the back button on a desktop, the X on a phone.
+    [...modal.querySelectorAll('button')].find(button => button.checkVisibility())?.focus({ focusVisible: submodalByKeyboard });
 }
 
 function closeSettingsSubmodal(modal) {
     if (!modal) return;
     modal.hidden = true;
     if (modal === settingsSubmodal) settingsSubmodal = null;
-    if (settingsSubmodalReturnFocus && document.contains(settingsSubmodalReturnFocus)) {
+    if (submodalByKeyboard && document.contains(settingsSubmodalReturnFocus)) {
         settingsSubmodalReturnFocus.focus();
+    } else if (modal.contains(document.activeElement)) {
+        document.activeElement.blur();
     }
     settingsSubmodalReturnFocus = null;
 }
@@ -312,10 +329,9 @@ function closeSettingsFlyout() {
     closeSettingsSubmodal(settingsSubmodal);
     blurSettingsFlyoutFocus();
     el.settingsFlyout.hidden = true;
-    closeRenderedPrompts();
     setSamplerPopoverOpen(false);
     exitSettingsDetail();
-    if (restoreFocus) (isMobileSettings() ? el.mobileMenuBtn : el.settingsBtn)?.focus();
+    if (restoreFocus && settingsByKeyboard) (isMobileSettings() ? el.mobileMenuBtn : el.settingsBtn)?.focus();
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -326,10 +342,9 @@ function openMobileSidebar() {
     el.mobileBackdrop.classList.add('show');
     el.mobileMenuBtn?.setAttribute('aria-expanded', 'true');
     document.body.classList.add('mobile-drawer-open');
-    const main = document.getElementById('main-content');
-    if (main) {
-        main.inert = true;
-        main.setAttribute('aria-hidden', 'true');
+    if (el.mainContent) {
+        el.mainContent.inert = true;
+        el.mainContent.setAttribute('aria-hidden', 'true');
     }
     // Into the drawer, so the keyboard is there too. It has no button of its
     // own to land on; a tap outside or a drag to the left closes it.
@@ -353,9 +368,8 @@ function bindResponsiveShellHandlers() {
             sheets.forEach(s => document.body.appendChild(s));
         } else {
             // Move them back for desktop flyout positioning
-            const sidebar = document.getElementById('sidebar');
             document.querySelectorAll('body > .modal-overlay').forEach(m => {
-                sidebar.appendChild(m);
+                el.sidebar.appendChild(m);
             });
             // Desktop popovers anchor absolutely to #input-wrapper
             sheets.forEach(s => el.inputWrapper?.appendChild(s));
@@ -473,8 +487,7 @@ function bindSwipeToOpen() {
     const offset = dist => `translateX(calc(-100% - var(--frame-left) + ${dist}px))`;
     let drag = null;
 
-    const main = document.getElementById('main-content');
-    main.addEventListener('pointerdown', e => {
+    el.mainContent.addEventListener('pointerdown', e => {
         // A second finger makes it a pinch.
         if (!e.isPrimary) {
             if (!drag?.live) drag = null;
@@ -487,7 +500,7 @@ function bindSwipeToOpen() {
         drag = { id: e.pointerId, x: e.clientX, y: e.clientY, at: e.timeStamp, dist: 0, live: false };
     });
 
-    main.addEventListener('pointermove', e => {
+    el.mainContent.addEventListener('pointermove', e => {
         if (e.pointerId !== drag?.id) return;
         const dist = e.clientX - drag.x;
         if (!drag.live) {
@@ -508,9 +521,9 @@ function bindSwipeToOpen() {
     // 10px up or down from where it began, however far sideways it has gone,
     // and a thumb swings in an arc: the drag was cancelled part-way and the
     // drawer sprang back shut. touch-action can't say this, since it is read
-    // when the touch starts, so it takes the one touchmove listener in Cozy
-    // that isn't passive.
-    main.addEventListener('touchmove', e => {
+    // when the touch starts, so it takes a touchmove listener that isn't
+    // passive.
+    el.mainContent.addEventListener('touchmove', e => {
         if (drag?.live && e.cancelable) e.preventDefault();
     }, { passive: false });
 
@@ -524,8 +537,8 @@ function bindSwipeToOpen() {
         settleDrag(panel, backdrop, open ? 'translateX(0)' : offset(0), open ? 1 : 0,
             () => open ? openMobileSidebar() : closeMobileSidebar({ restoreFocus: false }));
     };
-    main.addEventListener('pointerup', release);
-    main.addEventListener('pointercancel', release);
+    el.mainContent.addEventListener('pointerup', release);
+    el.mainContent.addEventListener('pointercancel', release);
 }
 
 function bindSwipeToClose() {
@@ -543,6 +556,46 @@ function bindSwipeToClose() {
             backdrop: sheetBackdrop,
         });
     }
+}
+
+/**
+ * A drag on the phone moves a list that has somewhere to go, or nothing:
+ * never the page itself, which is pinned to the screen. A drag that starts
+ * on a pop-up, or on the dimmed page around one, looks no further than the
+ * pop-up, so it never moves the chat or the settings page behind it either.
+ * On an iPhone a drag nothing took went to the page: under an open sheet it
+ * scrolled what was behind, and with the keyboard up it slid the whole
+ * screen around and held the gestures after it until it settled, so the
+ * chat would not scroll. Refusing the touch itself holds wherever the
+ * browser would have sent it, which a style can't promise.
+ */
+function bindPageScrollLock() {
+    const POPUPS = '#sheet-backdrop, #mobile-backdrop, .chat-flyout, .dropup-content, .confirm-overlay,'
+        + ' .cozy-select-menu, .export-menu, .sampler-popover, .slash-command-menu';
+    let startX = 0, startY = 0;
+    document.addEventListener('touchstart', e => {
+        startX = e.touches[0].clientX;
+        startY = e.touches[0].clientY;
+    }, { passive: true });
+    document.addEventListener('touchmove', e => {
+        // A text field keeps its own drags: the caret, and its own scrolling.
+        // Sideways drags are the drawer's or a wide code block's, and a page
+        // zoomed in is the browser's to pan.
+        const popup = e.target.closest(POPUPS);
+        if ((!popup && !isMobileSettings()) || !e.cancelable || e.touches.length > 1
+            || e.target.matches('textarea, input:not([type="checkbox"])')
+            || window.visualViewport?.scale > 1) return;
+        const dx = e.touches[0].clientX - startX, dy = e.touches[0].clientY - startY;
+        if (Math.abs(dx) > Math.abs(dy)) return;
+        const end = popup ? popup.parentElement : document.documentElement;
+        for (let box = e.target; box && box !== end; box = box.parentElement) {
+            const room = box.scrollHeight - box.clientHeight;
+            // Safari's positions come in fractions, hence the pixel of slack.
+            if (room > 1 && /auto|scroll/.test(getComputedStyle(box).overflowY)
+                && (dy > 0 ? box.scrollTop > 1 : box.scrollTop < room - 1)) return;
+        }
+        e.preventDefault();
+    }, { passive: false });
 }
 
 function bindFlyoutHandlers() {
@@ -569,6 +622,7 @@ function closePersonaDropup() {
     el.personaDropup.classList.remove('show');
     el.personaDropup.setAttribute('aria-hidden', 'true');
     closePersonaForm();
+    closePersonaMenu();
 }
 
 function bindSidebarHandlers() {
@@ -671,6 +725,7 @@ function bindSettingsHandlers() {
             closeMobileSidebar({ restoreFocus: false, immediate: true });
         }
         el.settingsFlyout.hidden = false;
+        settingsByKeyboard = document.activeElement?.matches(':focus-visible') ?? false;
         dismissApiNotice();
         // Nothing can chat until an endpoint is set, so that is the page to open on.
         if (!el.apiEndpoint?.value) state.settingsSection = 'api';
@@ -678,13 +733,16 @@ function bindSettingsHandlers() {
         // (saved section stays "active" in the nav so reopening from the list is one tap away).
         applySettingsSection(state.settingsSection);
         exitSettingsDetail();
-        el.settingsNav.querySelector('.settings-nav-item.active')?.focus();
+        focusSettingsList();
         renderThemePicker();
         const s = await loadLLMSettings();
         await loadSystemPrompts(s);
-        applyAdvancedConfigurationVisibility();
+        showSettingsListValues();
     };
     el.settingsBtn?.addEventListener('click', openSettings);
+    for (const id of ['sidebar-hide-btn', 'sidebar-show-btn']) {
+        document.getElementById(id).addEventListener('click', toggleSidebar);
+    }
     el.settingsCloseBtn?.addEventListener('click', () => {
         closeSettingsFlyout();
     });
@@ -695,15 +753,37 @@ function bindSettingsHandlers() {
         if (!btn) return;
         applySettingsSection(btn.dataset.section, { drillIntoOnMobile: true });
     });
-    el.settingsBackBtn?.addEventListener('click', exitSettingsDetail);
+    // Done closes the phone's full-screen editor, which is a long text field
+    // while it has focus.
+    document.getElementById('settings-editor-done')?.addEventListener('click', () => {
+        document.activeElement?.blur();
+    });
+    // Closed, it is a preview of its first lines again.
+    el.settingsPane?.addEventListener('focusout', e => {
+        if (isMobileSettings() && e.target.matches(FULL_SCREEN_TEXT)) e.target.scrollTop = 0;
+    });
+    el.settingsBackBtn?.addEventListener('click', () => {
+        if (el.settingsShell.classList.contains('in-detail')) exitSettingsDetail();
+        else closeSettingsFlyout();
+    });
 
     // Safari's keyboard shrinks the visual viewport without changing 100dvh.
     // Leave pinch zoom to the browser; only follow the keyboard-sized viewport.
+    // The phone's page is sized by it too, so the chat keeps its newest lines.
+    // A view as tall as the screen has no keyboard, so nothing to follow: an
+    // installed iPhone app woken from the lock screen can go on reporting the
+    // view as scrolled down after the keyboard has gone, and the page pinned
+    // there sat that far down, its foot off the screen and dead to taps. The
+    // scroll back to the top undoes whatever of that the browser still holds.
     const fitSettingsViewport = () => {
         const viewport = window.visualViewport;
-        const fit = isMobileSettings() && viewport?.scale === 1;
-        document.documentElement.style.setProperty('--settings-viewport-height', fit ? `${viewport.height}px` : '100dvh');
-        document.documentElement.style.setProperty('--settings-viewport-top', fit ? `${viewport.offsetTop}px` : '0px');
+        const unzoomed = isMobileSettings() && viewport?.scale === 1;
+        const fit = unzoomed && viewport.height < document.documentElement.clientHeight - 1;
+        if (unzoomed && !fit) window.scrollTo(0, 0);
+        keepChatBottom(() => {
+            document.documentElement.style.setProperty('--settings-viewport-height', fit ? `${viewport.height}px` : '100dvh');
+            document.documentElement.style.setProperty('--settings-viewport-top', fit ? `${viewport.offsetTop}px` : '0px');
+        });
     };
     window.visualViewport?.addEventListener('resize', () => {
         fitSettingsViewport();
@@ -714,6 +794,8 @@ function bindSettingsHandlers() {
         }
     });
     window.visualViewport?.addEventListener('scroll', fitSettingsViewport);
+    // A woken phone need not say the view changed while it slept.
+    document.addEventListener('visibilitychange', fitSettingsViewport);
     fitSettingsViewport();
 
     window.matchMedia(MOBILE_SHELL_QUERY).addEventListener('change', () => {
@@ -742,9 +824,6 @@ function bindSettingsHandlers() {
     el.settingsContextMeterToggle?.addEventListener('change', () => {
         setContextMeterVisible(el.settingsContextMeterToggle.checked);
     });
-    el.settingsAdvancedToggle?.addEventListener('change', () => {
-        setAdvancedConfigurationVisible(el.settingsAdvancedToggle.checked);
-    });
     // Auto Summaries config — autosave while typing, flush on blur.
     el.summaryEndpoint?.addEventListener('input', () => {
         state.summaryApiEndpoint = el.summaryEndpoint.value;
@@ -766,7 +845,11 @@ function bindSettingsHandlers() {
         renderMemorySummaryCard();
     });
     el.summaryModel?.addEventListener('blur', flushLLMSettingsSave);
-    el.summaryRefreshModels?.addEventListener('click', browseSummaryModels);
+    // Browse toggles its list: a second tap closes it rather than reloading it.
+    el.summaryRefreshModels?.addEventListener('click', () => {
+        if (el.summaryModelPickerMenu?.hidden === false) closeSummaryModelMenu();
+        else browseSummaryModels();
+    });
     el.summaryModelPickerMenu?.addEventListener('click', e => {
         const btn = e.target.closest('.model-picker-item');
         if (btn) selectSummaryModelFromMenu(btn.dataset.model);
@@ -791,7 +874,10 @@ function bindSettingsHandlers() {
         queueMainApiKeySave(el.apiKey.value);
     });
     el.apiKey?.addEventListener('blur', flushLLMSettingsSave);
-    el.refreshModels?.addEventListener('click', browseModels);
+    el.refreshModels?.addEventListener('click', () => {
+        if (el.modelPickerMenu?.hidden === false) closeModelMenu();
+        else browseModels();
+    });
     el.modelPickerMenu?.addEventListener('click', e => {
         const btn = e.target.closest('.model-picker-item');
         if (btn) selectModelFromMenu(btn.dataset.model);
@@ -834,15 +920,11 @@ function bindSettingsHandlers() {
         updateContextViews();
     });
     el.syspromptSelect?.addEventListener('change', () => {
-        selectSystemPrompt(el.syspromptSelect.value).then(() => {
-            updateContextViews();
-        });
+        selectSystemPrompt(el.syspromptSelect.value);
+        updateContextViews();
     });
     // Prompt editors — debounced autosave while typing, flush on blur.
-    const persistSystemPrompt = async () => {
-        await updateSystemPromptContent();
-    };
-    const saveSystemPromptDebounced = debounce(persistSystemPrompt, 500);
+    const saveSystemPromptDebounced = debounce(savePromptFields, 500);
     const handleSystemPromptInput = () => {
         // Context analysis reads the active prompt from state. Keep that draft
         // in sync immediately; persistence can remain debounced.
@@ -851,22 +933,9 @@ function bindSettingsHandlers() {
         saveSystemPromptDebounced();
     };
     el.syspromptContent?.addEventListener('input', handleSystemPromptInput);
-    el.syspromptContent?.addEventListener('blur', persistSystemPrompt);
-    // Description and version edits reuse the same debounced autosave, without
-    // re-running the context meter (neither affects the request).
-    const handlePromptMetaInput = () => {
-        syncActivePromptFromEditors();
-        saveSystemPromptDebounced();
-    };
-    el.syspromptDescription?.addEventListener('input', handlePromptMetaInput);
-    el.syspromptDescription?.addEventListener('blur', persistSystemPrompt);
-    el.syspromptVersion?.addEventListener('input', handlePromptMetaInput);
-    el.syspromptVersion?.addEventListener('blur', async () => {
-        await persistSystemPrompt();
-        normalizeVersionEditor();
-    });
+    el.syspromptContent?.addEventListener('blur', savePromptFields);
     el.postHistoryContent?.addEventListener('input', handleSystemPromptInput);
-    el.postHistoryContent?.addEventListener('blur', persistSystemPrompt);
+    el.postHistoryContent?.addEventListener('blur', savePromptFields);
     el.syspromptNew?.addEventListener('click', createSystemPrompt);
     el.syspromptRename?.addEventListener('click', renameSystemPrompt);
     el.syspromptDelete?.addEventListener('click', deleteSystemPrompt);
@@ -874,15 +943,9 @@ function bindSettingsHandlers() {
         previewSystemPrompt();
         openSettingsSubmodal(el.promptPreviewModal);
     });
-    el.promptRenderedBtn?.addEventListener('click', e => {
-        // The outside-click handler below would otherwise close it right away.
-        e.stopPropagation();
-        toggleRenderedPrompts();
-    });
-    el.promptRenderedClose?.addEventListener('click', closeRenderedPrompts);
-    document.addEventListener('click', e => {
-        if (el.promptRenderedFlyout?.hidden !== false) return;
-        if (!e.target.closest('#prompt-rendered-flyout')) closeRenderedPrompts();
+    el.promptRenderedBtn?.addEventListener('click', () => {
+        previewFilledPrompt();
+        openSettingsSubmodal(el.promptRenderedModal);
     });
     // Import / export dropdown
     const closeSyspromptIoMenu = bindExportMenu(el.syspromptIoBtn, el.syspromptIoMenu);
@@ -890,6 +953,7 @@ function bindSettingsHandlers() {
     el.syspromptImportFile?.addEventListener('change', handleSystemPromptImportFile);
     el.syspromptExport?.addEventListener('click', () => { closeSyspromptIoMenu(); exportSystemPrompt(); });
     el.promptPreviewExport?.addEventListener('click', exportPreviewPayload);
+    el.promptRenderedExport?.addEventListener('click', exportFilledPrompt);
     // Every help panel opens and closes the same way, so the markup carries the
     // wiring: data-help names the panel to open, data-submodal-close is the
     // header X. The request preview shares the close half.
@@ -909,19 +973,41 @@ function bindSettingsHandlers() {
         e.stopPropagation();
         setSamplerPopoverOpen(el.samplerPopover.hidden);
     });
-    // On a phone the list fills the screen, leaving little outside it to tap,
-    // so it has a Done button there (style.css hides it elsewhere).
+    // On a phone the menu is a sheet of switches, so it has a Done button
+    // there (style.css hides it elsewhere).
     el.samplerPopover?.addEventListener('click', e => {
         if (!e.target.closest('.sampler-done-btn')) return;
         setSamplerPopoverOpen(false);
         el.samplerConfigureBtn.focus();
     });
     document.addEventListener('click', (e) => {
+        // On the phone the menu is a sheet whose own box is the dimmed page.
         if (el.samplerPopover && !el.samplerPopover.hidden
-            && !el.samplerPopover.contains(e.target)
+            && (!el.samplerPopover.contains(e.target) || e.target === el.samplerPopover)
             && !el.samplerConfigureBtn.contains(e.target)) {
             setSamplerPopoverOpen(false);
         }
+    });
+
+    // Put the samplers back as a fresh install has them: the default ones
+    // shown, and every value at its default, written through the same input
+    // events typing sends, so sliders follow and the preset saves with them.
+    // Max response tokens lives in Context & generation, so it stays.
+    el.samplerDefaultsBtn?.addEventListener('click', async () => {
+        const ok = await confirmDialog({
+            title: 'Reset samplers to defaults?',
+            message: 'Only Temperature and Min-P stay on, and every sampler goes back to its default value.',
+            confirmLabel: 'Reset',
+            danger: false,
+        });
+        if (!ok) return;
+        resetActiveSamplers();
+        for (const [key, elName] of Object.entries(SAMPLER_FIELDS)) {
+            if (key === 'sampler_max_tokens' || !el[elName]) continue;
+            el[elName].value = SAMPLER_DEFAULTS[key];
+            el[elName].dispatchEvent(new Event('input'));
+        }
+        flushLLMSettingsSave();
     });
 
     // Sampler settings — autosave while editing, then flush on blur.
@@ -939,6 +1025,7 @@ function bindSettingsHandlers() {
     // the sampler field, so the reserved-response slice has to follow it.
     el.extraParams?.addEventListener('input', () => {
         state.extraRequestParams = el.extraParams.value;
+        markExtraParams();
         queueLLMSettingsSave({ extra_request_params: el.extraParams.value });
         updateContextViewsSoon();
     });
@@ -979,8 +1066,9 @@ function bindCharacterHandlers() {
     el.newCharBtn?.addEventListener('click', () => openCharacterModal());
     el.emptyNewCharBtn?.addEventListener('click', () => openCharacterModal());
 
-    // Recent and the character list — select / row menu / Archived section
-    el.charList.parentElement.addEventListener('click', e => {
+    // Recent, above the list, and the character list — select / row menu /
+    // Archived section
+    for (const part of [el.recentBtn.parentElement, el.charList.parentElement]) part.addEventListener('click', e => {
         if (e.target.closest('#recent-btn')) {
             toggleRecentMenu(undefined, e.detail === 0);
             return;
@@ -1102,12 +1190,12 @@ function bindRowMenuKeys(container, menu, triggerSelector, closeMenu) {
 // The model, the prompt and the samplers are read at startup and sent from
 // this page's copy from then on. An installed app stays open for days, so one
 // changed on another device went on being sent as it was. Read again on every
-// return, unless Settings is open here, where they are being typed.
+// return, unless Settings or the first-run setup is open here, where they are
+// being typed.
 async function refreshSettings() {
-    if (!el.settingsFlyout.hidden) return;
+    if (!el.settingsFlyout.hidden || setupOpen()) return;
     await flushLLMSettingsSave();
     await loadSystemPrompts(await loadLLMSettings());
-    applyAdvancedConfigurationVisibility();
     updateContextViews();
 }
 
@@ -1119,17 +1207,33 @@ async function refreshSettings() {
 function reloadAfterUpdate() {
     if (!serverBuild || serverBuild === document.documentElement.dataset.build
         || sessionStorage.getItem('cozy/reloaded-for') === serverBuild
-        || panelOpen() || confirmOpen() || state.currentEdit || llm.generationActive) return;
+        || panelOpen() || setupOpen() || confirmOpen() || state.currentEdit || llm.generationActive) return;
     sessionStorage.setItem('cozy/reloaded-for', serverBuild);
     saveDraft();
     location.reload();
 }
+
+// How long a reply's stream may stay silent once the page is back in front.
+const SILENT_STREAM_MS = 2000;
 
 function bindChatHandlers() {
     // Back in front: another device or window may have used this chat since,
     // or changed what it is sent with.
     document.addEventListener('visibilitychange', async () => {
         if (document.hidden) return;
+        // A reply's stream can come back from a locked phone as a connection
+        // that died without a word, and would wait on it forever. A live one
+        // brings the words written meanwhile at once, so one still silent is
+        // let go and the reply read again from the server, which keeps it
+        // from its first word. One silent because the model is still thinking
+        // costs only that. The reason is marked as a lost connection, and read
+        // off the signal, since WebKit tells the stream only that it was aborted.
+        const listening = llm.replyChatId && llm.abortController;
+        const back = performance.now();
+        if (listening) setTimeout(() => {
+            if (llm.abortController !== listening || replyHeardAt > back) return;
+            listening.abort(Object.assign(new Error('No word from the server'), { dropped: true }));
+        }, SILENT_STREAM_MS);
         updateTabTitle();
         refreshOpenChat();
         await refreshSettings();
@@ -1179,6 +1283,22 @@ function bindChatHandlers() {
             return;
         }
         Flyouts.closeAllExcept(null);
+    });
+    // A panel that calls itself modal keeps Tab to itself, as the confirm
+    // dialog does: from its last control, Tab went on into the page behind
+    // it. Each press is taken rather than only the ones at the two ends,
+    // because Safari skips buttons unless told otherwise, so where its own
+    // Tab would leave the panel can't be known from here.
+    document.addEventListener('keydown', e => {
+        if (e.key !== 'Tab' || e.defaultPrevented) return;
+        const modal = document.querySelector('.modal-overlay[aria-modal="true"]:not([hidden])');
+        if (!modal) return;
+        e.preventDefault();
+        const stops = [...modal.querySelectorAll('a[href], button, input, select, textarea, [tabindex]')]
+            .filter(stop => stop.tabIndex >= 0 && !stop.disabled && stop.checkVisibility());
+        const at = stops.indexOf(document.activeElement);
+        const next = at < 0 ? (e.shiftKey ? -1 : 0) : (at + (e.shiftKey ? -1 : 1)) % stops.length;
+        stops.at(next)?.focus();
     });
 
     // Chat list — select, or open a row's ⋯ menu (in flyout)
@@ -1267,17 +1387,12 @@ function bindMemoryHandlers() {
     el.lorebookFlyoutSelect?.addEventListener('change', onLorebookSelectChange);
     el.lorebookManageBtn?.addEventListener('click', e => {
         e.stopPropagation();
-        el.memoryFlyout.hidden = true;
-        // Open settings on the lorebooks tab
-        if (el.settingsFlyout?.hidden !== false) el.settingsBtn?.click();
-        applySettingsSection('lorebooks', { drillIntoOnMobile: true });
+        openSettingsSection('lorebooks');
     });
     // Summary config hint — deep-link to the Summaries settings page
     el.summaryConfigHint?.querySelector('#summary-open-settings')?.addEventListener('click', e => {
         e.stopPropagation();
-        el.memoryFlyout.hidden = true;
-        if (el.settingsFlyout?.hidden !== false) el.settingsBtn?.click();
-        applySettingsSection('summaries', { drillIntoOnMobile: true });
+        openSettingsSection('summaries');
     });
 
     // The picker shares the preset dropdown's keyboard and touch behavior.
@@ -1320,7 +1435,17 @@ function flashCopied(btn) {
 
 function bindMessageHandlers() {
     bindHeldActions();
+    // A button in the chat, the jump to the bottom among them, leaves focus
+    // where it is, as a toast does: taking it from the composer dropped a
+    // phone's keyboard mid-message. Edit moves focus to its own field itself.
+    el.chatHistory.parentElement.addEventListener('mousedown', e => {
+        if (e.target.closest('button')) e.preventDefault();
+    });
     el.chatHistory.addEventListener('click', async e => {
+        // A reply's markup keeps its class names, so a card could dress a word
+        // as any button below, and a click on it forked or deleted. Cozy's own
+        // buttons all sit outside the rendered text.
+        if (e.target.closest('.message-content, .thinking-content')) return;
         // A held bar's buttons put it away, bar the swipe arrows and Copy, whose
         // tick shows on the bar; Edit's own Save and Cancel then show in the
         // message's row (see bindHeldActions).
@@ -1393,7 +1518,7 @@ function bindMessageHandlers() {
                         await withBusy(e.target.closest('.delete-msg-btn'), null, () => API.deleteMessage(msg.id));
                     } catch (err) {
                         console.error('Message delete failed:', err);
-                        showToast('Failed to delete message: ' + err.message);
+                        showToast('Could not delete message: ' + err.message);
                         return;
                     }
                     if (!document.contains(msgEl)) return;
@@ -1432,12 +1557,19 @@ function bindMessageHandlers() {
             await handleSwipeAction(msgEl, isPrev);
         } else if (e.target.closest('.branch-pill')) {
             await withBusy(e.target.closest('.branch-pill'), null, () => switchBranch(msgEl));
+        } else if (e.target.closest('.top-msg-btn')) {
+            // Instant, as the other jumps are, to the message's top clear of
+            // the chat's fade; a reply streaming below no longer pulls it down.
+            const chat = el.chatHistory;
+            chat.scrollTop += msgEl.getBoundingClientRect().top - chat.getBoundingClientRect().top
+                - parseFloat(getComputedStyle(chat).scrollPaddingTop);
+            state.autoScroll = false;
         }
     });
 }
 
 // On a touch phone a message's buttons stay hidden until it is pressed and
-// held (the CSS in style.css's phone block decides which rows hide). The bar
+// held (mobile.css decides which rows hide). The bar
 // opens just above the finger, or below it when the finger is too near the top
 // of the transcript for the bar to fit above.
 const HOLD_MS = 450;
@@ -1492,23 +1624,25 @@ function bindComposerHandlers() {
     el.userInput.addEventListener('keydown', e => {
         if (handleSlashKeydown(e)) return;
         // Discord's and SillyTavern's keys for an empty box: Up edits your last
-        // message, Left and Right swipe the latest reply. Each clicks the
-        // message's own button, so its guards and states still apply.
-        const button = { ArrowUp: '.edit-msg-btn', ArrowLeft: '.swipe-prev', ArrowRight: '.swipe-next' }[e.key];
+        // message, Down the last reply, Left and Right swipe the latest reply.
+        // Each clicks the message's own button, so its guards and states still
+        // apply.
+        const button = { ArrowUp: '.edit-msg-btn', ArrowDown: '.edit-msg-btn',
+            ArrowLeft: '.swipe-prev', ArrowRight: '.swipe-next' }[e.key];
         if (button && !el.userInput.value && !llm.generationActive
             && !(e.shiftKey || e.altKey || e.ctrlKey || e.metaKey)) {
-            const rows = el.chatHistory.querySelectorAll(
-                e.key === 'ArrowUp' ? '.message-container.user' : '.message-container');
+            const rows = el.chatHistory.querySelectorAll({ ArrowUp: '.message-container.user',
+                ArrowDown: '.message-container.character' }[e.key] ?? '.message-container');
             const row = rows[rows.length - 1];
             const target = row?.querySelector(button);
             if (target && !target.disabled) {
                 e.preventDefault();
                 target.click();
-                // A long reply can push the message Up opens out of sight. One
-                // already in full view stays put; one cut off by either fade
-                // lands with its top just under the top fade. Left and Right
-                // change the newest reply, so they show the bottom of the chat.
-                if (e.key === 'ArrowUp') {
+                // A long reply can push the message Up or Down opens out of
+                // sight. One already in full view stays put; one cut off by
+                // either fade lands with its top just under the top fade. Left
+                // and Right change the newest reply, so they show the bottom.
+                if (target.matches('.edit-msg-btn')) {
                     const scroller = el.chatHistory;
                     const { paddingTop, paddingBottom } = getComputedStyle(scroller);
                     const band = scroller.clientHeight - parseFloat(paddingTop) - parseFloat(paddingBottom);
@@ -1540,7 +1674,7 @@ function bindComposerHandlers() {
     document.addEventListener('keydown', e => {
         if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented
             || e.target.closest('input, textarea, select, [contenteditable]')
-            || el.userInput.disabled || panelOpen() || confirmOpen()) return;
+            || el.userInput.disabled || panelOpen() || setupOpen() || confirmOpen()) return;
         e.preventDefault();
         el.userInput.focus();
     });
@@ -1570,10 +1704,28 @@ function bindPersonaHandlers() {
         }
     });
     document.addEventListener('click', e => {
-        if (!el.personaDropup.contains(e.target) && e.target !== el.userProfile) {
+        if (!e.target.closest('#persona-dropup, #persona-row-menu') && e.target !== el.userProfile) {
             closePersonaDropup();
         }
     });
+
+    // Row menu — acts on the persona it was opened from. As the chat rows':
+    // a click anywhere else closes it (capture phase, since the ⋯ stops its
+    // clicks), and so does scrolling the rows it sits by.
+    el.personaRowMenu.addEventListener('click', e => {
+        const action = e.target.closest('[data-action]')?.dataset.action;
+        if (!action) return;
+        const persona = state.personas.find(p => p.id === Number(el.personaRowMenu.dataset.personaId));
+        closePersonaMenu();
+        if (!persona) return;
+        if (action === 'edit') showPersonaForm(persona);
+        else deletePersona(persona);
+    });
+    document.addEventListener('click', e => {
+        if (!e.target.closest('#persona-row-menu, .persona-menu-btn')) closePersonaMenu();
+    }, true);
+    el.personaList.addEventListener('scroll', closePersonaMenu, { passive: true });
+    bindRowMenuKeys(el.sidebar, el.personaRowMenu, '.persona-menu-btn', closePersonaMenu);
 
     el.personaCreateBtn?.addEventListener('click', e => {
         e.stopPropagation();
@@ -1652,17 +1804,52 @@ function bindScrollHandlers() {
     // event restarted a follow the finger had just ended, the next draw wrote
     // again, and the reader could not scroll out of a reply.
     let lastScrollTop = el.chatHistory.scrollTop;
+    // The chat's own box changes when a phone turns or the window is resized,
+    // and a chat read at its bottom stays there. A new width reflows every
+    // message, and the scrollTop that was the bottom then lands the view some
+    // messages above it. The browser can report that with a scroll event
+    // before the resize, so both run this first.
+    const chatBox = () => `${el.chatHistory.clientWidth}x${el.chatHistory.clientHeight}`;
+    let lastBox = chatBox();
+    let wasAtBottom = true;
+    const holdBottom = () => {
+        const chat = el.chatHistory;
+        if (chatBox() !== lastBox && wasAtBottom) chat.scrollTop = chat.scrollHeight;
+        lastBox = chatBox();
+        wasAtBottom = chat.scrollHeight - chat.scrollTop - chat.clientHeight < 1;
+    };
     el.chatHistory.addEventListener('scroll', () => {
+        holdBottom();
         const { scrollTop, scrollHeight, clientHeight } = el.chatHistory;
         const fromBottom = scrollHeight - scrollTop - clientHeight;
-        const atBottom = fromBottom < 60;
         if (mouseHeld && scrollTop < lastScrollTop && fromBottom > 1) state.autoScroll = false;
         else if (fromBottom < 1 && leftBottom) state.autoScroll = true;
-        if (fromBottom >= 1) leftBottom = true;
+        if (fromBottom >= 1 && !atGlidePosition(scrollTop)) leftBottom = true;
         lastScrollTop = scrollTop;
-        el.scrollToBottomBtn?.classList.toggle('visible', !atBottom);
+        updateScrollButton();
         drawOlderSoon();
     });
+
+    // The chat also moves away from its bottom with no scroll event: a longer
+    // swipe shown on the last reply, a block opened, the window resized while
+    // reading further up. So the button is brought up to date whenever the
+    // chat changes size, a message in it does or one leaves it, as well as on
+    // scrolling. A message's Back to start button goes by the same sizes.
+    const resizes = new ResizeObserver(entries => {
+        holdBottom();
+        updateScrollButton();
+        const chatResized = entries.some(entry => entry.target === el.chatHistory);
+        updateTopButtons(chatResized ? [...el.chatHistory.children] : entries.map(entry => entry.target));
+    });
+    resizes.observe(el.chatHistory);
+    for (const child of el.chatHistory.children) resizes.observe(child);
+    new MutationObserver(changes => {
+        for (const { addedNodes, removedNodes } of changes) {
+            addedNodes.forEach(node => node.nodeType === 1 && resizes.observe(node));
+            removedNodes.forEach(node => node.nodeType === 1 && resizes.unobserve(node));
+        }
+        updateScrollButton();
+    }).observe(el.chatHistory, { childList: true });
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -1677,6 +1864,17 @@ async function init() {
     window.addEventListener('keydown', e => {
         if ((e.key === 'Enter' || e.key === 'Escape') && (e.isComposing || e.keyCode === 229)) e.stopPropagation();
     }, true);
+    // A message's markup is drawn inside Cozy's own page, so a style sheet in
+    // one restyles all of it: a card's greeting or a reply holding
+    // <style>body{display:none}</style> left a blank window on every load.
+    // A form would send the tab away, or post to Cozy's own routes. And an id
+    // or name of Cozy's own (user-input, chat-history) put the card's element
+    // in the way of every lookup that came after it in the page, so each one
+    // is kept apart by a prefix. data- attributes are what Cozy's own controls
+    // are found by (data-help opens a help page), so a message keeps none.
+    // A picture from another site is how cards illustrate themselves; sound
+    // and video from one are not, and can play as soon as the message is drawn.
+    DOMPurify.setConfig({ FORBID_TAGS: ['style', 'form', 'audio', 'video'], SANITIZE_NAMED_PROPS: true, ALLOW_DATA_ATTR: false });
     // A link in a reply would take Cozy's own tab, and the chat with it, so
     // every rendered link opens in a new one.
     DOMPurify.addHook('afterSanitizeAttributes', node => {
@@ -1708,12 +1906,12 @@ async function init() {
     // so they go out together. System prompts still follow settings so they
     // can reuse that response, but their own list was asked for above and is
     // usually back by then.
+    let settings;
     await Promise.all([
         loadThemeList(),
         loadPersonas(),
         loadLLMSettings()
-            .then(settings => loadSystemPrompts(settings))
-            .then(() => applyAdvancedConfigurationVisibility()),
+            .then(loaded => loadSystemPrompts(settings = loaded)),
         loadLorebooks(),
     ]);
     // Deliberately not in the group above: loadCharacters() cascades into
@@ -1732,6 +1930,7 @@ async function init() {
     bindSheetBackdropHandlers();
     bindSidebarHandlers();
     bindSwipeToClose();
+    bindPageScrollLock();
     bindSwipeToOpen();
     bindBackButton();
     bindSettingsHandlers();
@@ -1746,6 +1945,8 @@ async function init() {
     bindPersonaHandlers();
     bindScrollHandlers();
     enhanceSettingsSelects();
+    // After the selects are themed: the setup borrows the Theme picker.
+    if (settings?.setup_pending === '1') openSetup();
 }
 
 init().catch(err => {

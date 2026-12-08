@@ -1,6 +1,6 @@
 import { state, el } from './state.js';
 import { API } from './api.js';
-import { applyAvatar, AVATAR, getInitials, showToast, Flyouts, updateComposerState, withBusy, updateTabTitle } from './utils.js';
+import { applyAvatar, AVATAR, bindExportMenu, getInitials, showToast, Flyouts, updateComposerState, withBusy, updateTabTitle } from './utils.js';
 import { renderCharList, selectCharacter, deleteCharacter } from './characters.js';
 import { renderLorebookFlyout, renderLorebookList } from './lorebooks.js';
 import { renderMessages } from './messages.js';
@@ -17,7 +17,6 @@ const saveBtn   = document.getElementById('modal-save-btn');
 const cancelBtn = document.getElementById('modal-cancel-btn');
 const closeBtn  = document.getElementById('modal-close-btn');
 const deleteBtn = document.getElementById('modal-delete-btn');
-const exportWrap    = document.getElementById('export-dropdown-wrap');
 const exportTrigger = document.getElementById('export-card-btn');
 const exportMenu    = document.getElementById('export-menu');
 const exportLabel   = document.getElementById('export-menu-export-label');
@@ -84,11 +83,7 @@ avatarInput.addEventListener('change', () => {
     if (!file) return;
     pendingAvatarFile = file;
     const reader = new FileReader();
-    reader.onload = e => {
-        avatarPreview.style.backgroundImage = `url('${e.target.result}')`;
-        avatarPreview.dataset.hasImage = 'true';
-        avatarPreview.textContent = '';
-    };
+    reader.onload = e => applyAvatar(avatarPreview, { avatar_url: e.target.result });
     reader.readAsDataURL(file);
 });
 
@@ -119,9 +114,7 @@ function clearForm() {
     Object.values(fields).forEach(f => { f.value = ''; });
     tagEditor.set([]);
     greetingEditor.set([]);
-    avatarPreview.style.backgroundImage = '';
-    avatarPreview.dataset.hasImage = 'false';
-    avatarPreview.textContent = '?';
+    applyAvatar(avatarPreview, null, '?');
 }
 
 /** Drop every error message and invalid mark left by an earlier attempt. */
@@ -180,7 +173,7 @@ function open(char = null) {
     overlay.querySelectorAll('.field-unused-marker').forEach(marker => {
         marker.hidden = state.useCharacterPrompts;
     });
-    titleEl.textContent = char ? 'Edit Character' : 'New Character';
+    titleEl.textContent = char ? 'Edit character' : 'New character';
     // Export only makes sense when editing an existing card; import is always available
     exportLabel.hidden = !char;
     exportSep.hidden = !char;
@@ -351,24 +344,11 @@ async function importCardFile(file) {
         close();
         showToast(replacingId ? 'Character replaced' : 'Character imported', 'success');
     } catch (err) {
-        showToast('Import failed: ' + err.message, 'error');
+        showToast('Could not import: ' + err.message, 'error');
     }
 }
 
-function closeExportMenu() {
-    exportMenu.hidden = true;
-    exportWrap.classList.remove('open');
-    exportTrigger.setAttribute('aria-expanded', 'false');
-}
-
-// Import/Export dropdown — single trigger button toggles the menu
-exportTrigger.addEventListener('click', e => {
-    e.stopPropagation();
-    const opening = exportMenu.hidden;
-    exportMenu.hidden = !opening;
-    exportWrap.classList.toggle('open', opening);
-    exportTrigger.setAttribute('aria-expanded', opening ? 'true' : 'false');
-});
+const closeExportMenu = bindExportMenu(exportTrigger, exportMenu);
 // Clicking a menu item triggers import or an export download, then closes the menu
 exportMenu.addEventListener('click', e => {
     const btn = e.target.closest('[data-fmt], [data-action="import"]');
@@ -380,8 +360,6 @@ exportMenu.addEventListener('click', e => {
     }
     closeExportMenu();
 });
-// Close menu when clicking anywhere outside
-document.addEventListener('click', closeExportMenu);
 
 deleteBtn.addEventListener('click', async () => {
     if (!editingCharId) return;

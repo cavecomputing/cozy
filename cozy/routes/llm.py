@@ -22,7 +22,7 @@ from flask import Blueprint, request, jsonify, Response
 
 from cozy.routes.messages import insert_message, insert_swipe
 from cozy.routes.settings import get_settings
-from cozy.shared import get_db, json_body, not_found
+from cozy.shared import get_db, json_body, not_found, text_field
 from cozy.summarizer import close_incomplete_thinking, strip_thinking_content
 
 log = logging.getLogger('cozy')
@@ -202,7 +202,12 @@ def from_anthropic_event(event):
         if stop_reason == 'refusal':
             return {'error': 'Claude declined to continue this reply.'}
         if stop_reason:
-            return {'choices': [{'delta': {}, 'finish_reason': _finish_reason(stop_reason)}]}
+            chunk = {'choices': [{'delta': {}, 'finish_reason': _finish_reason(stop_reason)}]}
+            # Every token Claude wrote, its thinking among them.
+            output_tokens = (event.get('usage') or {}).get('output_tokens')
+            if output_tokens is not None:
+                chunk['usage'] = {'completion_tokens': output_tokens}
+            return chunk
     elif kind == 'message_stop':
         return '[DONE]'
     elif kind == 'error':
@@ -342,6 +347,8 @@ class Reply:
         self.events = []
         self.reasoning = []
         self.content = []
+        # The tokens the model wrote, thinking included, if its API said.
+        self.output_tokens = None
         self.done = False
         # What ended it early, if a failure did, and whether part of it was kept.
         self.error = None
@@ -369,8 +376,9 @@ def _relay(reply, payload, reasoning='', content=''):
 def _save_reply(reply, text):
     with get_db() as conn:
         if reply.message_id:
-            return insert_swipe(conn, reply.message_id, text)
-        return insert_message(conn, reply.chat_id, 'character', text)
+            return insert_swipe(conn, reply.message_id, text, reply.output_tokens)
+        return insert_message(conn, reply.chat_id, 'character', text,
+                              output_tokens=reply.output_tokens)
 
 
 def _finish(reply, whole=False, error=None):
@@ -389,6 +397,12 @@ def _finish(reply, whole=False, error=None):
         reasoning = ''.join(reply.reasoning)
         if reasoning:
             text = f'<think>{reasoning}</think>{text}'
+        # A provider that escapes its JSON can split an emoji between two
+        # chunks, half in each. Joined here they are still two halves, which
+        # the database refuses: the save raised, the reply never ended, and its
+        # chat took no other until a restart. The page reads the two as one
+        # character, so they are made one here, and a half left over a mark.
+        text = text.encode('utf-16', 'surrogatepass').decode('utf-16', 'replace')
         if not whole:
             text = close_incomplete_thinking(text) if strip_thinking_content(text) else ''
         try:
@@ -464,6 +478,7 @@ def _write_reply(reply, url, headers, body, anthropic, logged_url):
                 if not line.startswith('data:'):
                     continue
                 payload = line[5:].removeprefix(' ')
+                chunk = None
                 if anthropic:
                     try:
                         chunk = from_anthropic_event(json.loads(payload))
@@ -482,12 +497,18 @@ def _write_reply(reply, url, headers, body, anthropic, logged_url):
                 # from the same chunks, since this is the copy that is saved.
                 reasoning = content = ''
                 try:
-                    chunk = json.loads(payload)
+                    if chunk is None:
+                        chunk = json.loads(payload)
                     if chunk.get('error'):
                         # The provider gave up mid-reply. Not passed on as it
                         # is: what was kept has to reach the page first.
                         error = shown_error = _provider_message(payload)
                         return
+                    # The last chunk of a Chat Completions stream asked for
+                    # usage carries it and no choices.
+                    usage = chunk.get('usage') or {}
+                    if isinstance(usage.get('completion_tokens'), int):
+                        reply.output_tokens = usage['completion_tokens']
                     choice = chunk.get('choices', [{}])[0]
                     delta = choice.get('delta') or {}
                     reasoning = delta.get('reasoning_content') or delta.get('reasoning') or ''
@@ -537,6 +558,11 @@ def _write_reply(reply, url, headers, body, anthropic, logged_url):
 def _follow(reply):
     """The SSE response that plays a reply from its start and keeps up with it."""
     def events():
+        # The status and headers only leave with the first chunk of the body.
+        # Before the model's first word there is nothing to replay, and a page
+        # rejoining then would wait that long to hear a reply is there at all:
+        # with nothing drawn and Send free, only to be told one is under way.
+        yield ': following\n\n'
         sent = 0
         while True:
             with reply.changed:
@@ -559,7 +585,12 @@ def llm_chat():
     """Start the reply to a chat and follow it.
 
     ``chat_id`` names the chat, and ``message_id`` the message to add the
-    reply to as a new swipe, where it is not a new message.
+    reply to as a new swipe, where it is not a new message. ``user_message`` in
+    the body is the message being sent, ``{content, persona_id}``, saved here
+    with the reply started, and named first on the stream as ``{"sent": row}``.
+    Saved by a request of its own, it was parted from its reply whenever the
+    page was stopped between the two: a phone locked straight after Send kept
+    the message and never asked for the reply.
     """
     endpoint, api_key, _ = _llm_settings()
     if not endpoint:
@@ -567,6 +598,10 @@ def llm_chat():
     data = json_body()
     if not data:
         return jsonify({'ok': False, 'error': 'Invalid or missing JSON body'}), 400
+    # Cozy's, not the model's, so it goes no further than here.
+    sent = data.pop('user_message', None)
+    if sent is not None and not (isinstance(sent, dict) and text_field(sent, 'content')):
+        return jsonify({'ok': False, 'error': 'user_message needs content'}), 400
     if not data.get('model'):
         return jsonify({'ok': False, 'error': 'No model specified'}), 400
     chat_id = request.args.get('chat_id', type=int)
@@ -584,14 +619,22 @@ def llm_chat():
         return not_found('Message' if message_id else 'Chat')
 
     data['stream'] = True
-    url, headers = _upstream(endpoint, api_key, 'chat/completions')
     anthropic = is_anthropic(endpoint)
+    if not anthropic:
+        # The count of tokens the reply took, reasoning included, comes only
+        # when asked for.
+        data.setdefault('stream_options', {'include_usage': True})
+    url, headers = _upstream(endpoint, api_key, 'chat/completions')
 
     reply = Reply(chat_id, message_id)
     with _replies_lock:
         running = _replies.get(chat_id)
         if running and not running.done:
             return jsonify({'ok': False, 'error': 'A reply is already being written in this chat'}), 409
+        if sent:
+            with get_db() as conn:
+                row = insert_message(conn, chat_id, 'user', text_field(sent, 'content'), sent.get('persona_id'))
+            reply.events.append(json.dumps({'sent': row}))
         _replies[chat_id] = reply
 
     # One line at INFO says what was asked of which server. Chat text is

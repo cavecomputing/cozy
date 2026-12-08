@@ -3,7 +3,7 @@
 // ═══════════════════════════════════════════════════════════════════════════
 import { downloadUrl, sanitizeFilename, showToast } from './utils.js';
 
-export async function apiError(r, fallback) {
+async function apiError(r, fallback) {
     // Signed out behind COZY_PASSWORD (the password changed, or the session
     // ended): every API route answers 401, so go and sign in again.
     if (r.status === 401) location.assign('/login');
@@ -52,14 +52,18 @@ async function jsonRequest(url, { method = 'GET', body, fallback = 'Request fail
     return r.json();
 }
 
+// When the reply stream being read last heard from the server, as performance.now().
+export let replyHeardAt = 0;
+
 /**
  * Read a reply stream to its end, handing `onToken` the text so far as it
- * grows. Resolves with what the server saved of it, the message or the swipe,
- * or null when it kept nothing. A stream cut off by an error rejects with
- * `saved` on the error, and one the connection dropped with `dropped`: the
- * server is still writing that reply, or has it saved.
+ * grows, and `onSent` the message it is the reply to where the request saved
+ * that too. Resolves with what the server saved of it, the message or the
+ * swipe, or null when it kept nothing. A stream cut off by an error rejects
+ * with `saved` on the error, and one the connection dropped with `dropped`:
+ * the server is still writing that reply, or has it saved.
  */
-async function readReply(res, onToken) {
+async function readReply(res, onToken, onSent) {
     const reader = res.body.getReader();
     const decoder = new TextDecoder();
     let reasoning = '';
@@ -75,10 +79,11 @@ async function readReply(res, onToken) {
         let json;
         // Ignore unparseable fragments (e.g. a line truncated mid-stream)
         try { json = JSON.parse(line.slice(6)); } catch { return; }
+        if (json?.sent) { onSent?.(json.sent); return; }
         if (json?.saved) { saved = json.saved; return; }
         if (json?.error) throw Object.assign(new Error(json.error), { saved });
-        finishReason = json.choices?.[0]?.finish_reason || finishReason;
-        const delta = json.choices?.[0]?.delta || {};
+        finishReason = json?.choices?.[0]?.finish_reason || finishReason;
+        const delta = json?.choices?.[0]?.delta || {};
         const reasonTok = delta.reasoning_content || delta.reasoning || '';
         const contentTok = delta.content || '';
         if (reasonTok) reasoning += reasonTok;
@@ -99,6 +104,7 @@ async function readReply(res, onToken) {
             if (err.name !== 'AbortError') err.dropped = true;
             throw err;
         });
+        replyHeardAt = performance.now();
         if (done) {
             // Flush any trailing data left in the buffer. A stream that ends
             // without a final newline (e.g. a cut-off llama.cpp response)
@@ -129,6 +135,7 @@ async function formRequest(url, fields, fallback) {
         if (value != null) fd.append(key, value);
     }
     const r = await fetch(url, { method: 'POST', body: fd });
+    serverBuild = r.headers.get('X-Cozy-Build') || serverBuild;
     if (!r.ok) throw new Error(await apiError(r, fallback));
     return r.json();
 }
@@ -136,7 +143,7 @@ async function formRequest(url, fields, fallback) {
 export const API = {
     // Characters
     async getCharacters() {
-        return jsonRequest('/api/characters', { fallback: 'Failed to load characters' });
+        return jsonRequest('/api/characters', { fallback: 'Could not load characters' });
     },
     async createCharacter(data, imageFile) {
         return formRequest('/api/characters', {
@@ -178,7 +185,7 @@ export const API = {
     },
     // Chats
     async getChats(charId) {
-        return jsonRequest(`/api/characters/${charId}/chats`, { fallback: 'Failed to load chats' });
+        return jsonRequest(`/api/characters/${charId}/chats`, { fallback: 'Could not load chats' });
     },
     async createChat(charId, name) {
         return jsonRequest(`/api/characters/${charId}/chats`, {
@@ -236,7 +243,7 @@ export const API = {
         return r.json();
     },
     async getSummaryStatus(chatId) {
-        return jsonRequest(`/api/chats/${chatId}/summary/status`, { fallback: 'Failed to load summary status' });
+        return jsonRequest(`/api/chats/${chatId}/summary/status`, { fallback: 'Could not load summary status' });
     },
     async cancelSummary(chatId) {
         return jsonRequest(`/api/chats/${chatId}/summary/cancel`, { method: 'POST', fallback: 'Summary cancel failed' });
@@ -246,7 +253,7 @@ export const API = {
     },
     // Messages
     async getMessages(chatId) {
-        return jsonRequest(`/api/chats/${chatId}/messages`, { fallback: 'Failed to load messages' });
+        return jsonRequest(`/api/chats/${chatId}/messages`, { fallback: 'Could not load messages' });
     },
     async addMessage(chatId, role, content, personaId = null) {
         const payload = { role, content };
@@ -267,7 +274,7 @@ export const API = {
 
     // Personas
     async getPersonas() {
-        return jsonRequest('/api/personas', { fallback: 'Failed to load personas' });
+        return jsonRequest('/api/personas', { fallback: 'Could not load personas' });
     },
     async createPersona(data) {
         return jsonRequest('/api/personas', {
@@ -289,17 +296,23 @@ export const API = {
     /**
      * Ask for the reply to a chat and read it as it is written. The server
      * saves it: as a new message, or as a new swipe of message `swipeOf`.
+     * A `payload.user_message` is saved first, and handed to `onSent` once it is.
      */
-    async streamChatCompletion(payload, onToken, signal, chatId, swipeOf = null) {
+    async streamChatCompletion(payload, onToken, signal, chatId, { swipeOf = null, onSent } = {}) {
         const target = swipeOf ? `&message_id=${swipeOf}` : '';
         const res = await fetch(`/api/llm/chat?chat_id=${chatId}${target}`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(payload),
             signal,
+        }).catch(err => {
+            // The request may have reached the server before the connection
+            // went, a phone locked as it left, so the page goes to look.
+            if (err.name !== 'AbortError') err.dropped = true;
+            throw err;
         });
         if (!res.ok) throw new Error(await apiError(res, 'LLM request failed'));
-        return readReply(res, onToken);
+        return readReply(res, onToken, onSent);
     },
     /**
      * The reply the server is writing for a chat, to read from its first word:
@@ -346,17 +359,17 @@ export const API = {
 
     // Settings
     async getSettings() {
-        return jsonRequest('/api/settings', { fallback: 'Failed to load settings' });
+        return jsonRequest('/api/settings', { fallback: 'Could not load settings' });
     },
     async saveSettings(fields) {
         return jsonRequest('/api/settings', {
             method: 'PUT',
             body: fields,
-            fallback: 'Failed to save settings',
+            fallback: 'Could not save settings',
         });
     },
     async getStorageStats() {
-        return jsonRequest('/api/storage-stats', { fallback: 'Failed to load storage statistics' });
+        return jsonRequest('/api/storage-stats', { fallback: 'Could not load storage statistics' });
     },
     async restoreBackup(file) {
         return formRequest('/api/backup/restore', { file }, 'Restore failed');
@@ -364,7 +377,7 @@ export const API = {
 
     // System prompts
     async getSystemPrompts() {
-        return jsonRequest('/api/system-prompts', { fallback: 'Failed to load prompts' });
+        return jsonRequest('/api/system-prompts', { fallback: 'Could not load prompts' });
     },
     async createSystemPrompt(data) {
         return jsonRequest('/api/system-prompts', {
@@ -393,7 +406,7 @@ export const API = {
     // LLM utility endpoints
     async getModels(profile = 'main') {
         const query = profile === 'main' ? '' : `?profile=${encodeURIComponent(profile)}`;
-        return jsonRequest(`/api/llm/models${query}`, { fallback: 'Failed to fetch models' });
+        return jsonRequest(`/api/llm/models${query}`, { fallback: 'Could not fetch models' });
     },
     async testLLM() {
         return jsonRequest('/api/llm/test', { method: 'POST', fallback: 'Connection test failed' });
@@ -401,7 +414,7 @@ export const API = {
 
     // Presets
     async getPresets() {
-        return jsonRequest('/api/presets', { fallback: 'Failed to load presets' });
+        return jsonRequest('/api/presets', { fallback: 'Could not load presets' });
     },
     async createPreset(data) {
         return jsonRequest('/api/presets', {
@@ -433,10 +446,10 @@ export const API = {
 
     // Lorebooks (standalone DB-backed)
     async getLorebooks() {
-        return jsonRequest('/api/lorebooks', { fallback: 'Failed to load lorebooks' });
+        return jsonRequest('/api/lorebooks', { fallback: 'Could not load lorebooks' });
     },
     async getLorebook(id) {
-        return jsonRequest(`/api/lorebooks/${id}`, { fallback: 'Failed to load lorebook' });
+        return jsonRequest(`/api/lorebooks/${id}`, { fallback: 'Could not load lorebook' });
     },
     async createLorebook(data) {
         return jsonRequest('/api/lorebooks', {

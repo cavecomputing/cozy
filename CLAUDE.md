@@ -1,7 +1,6 @@
 # CLAUDE.md
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
-
+This file provides guidance to Claude Code (claude.ai/code) and any other agent harness when working with code in this repository.
 ## Git workflow
 
 The repository is **public and has users**, and `main` is what they run, so **`main` always
@@ -67,7 +66,8 @@ single-process app, and it stays approachable only while changes stay small.
 - Leave out what nothing needs yet: config knobs, feature flags, an abstraction with one caller,
   `try`/`except` around code that doesn't raise, re-validation of data the route already validated.
 - **Change the style itself, never pile an override on top.** When a look changes, edit the rule
-  that owns it in [static/css/style.css](static/css/style.css), or give two elements one shared
+  that owns it in [static/css/style.css](static/css/style.css) (or, for the phone, in
+  [static/css/mobile.css](static/css/mobile.css)), or give two elements one shared
   class. Don't add a later rule, a longer selector or an `!important` to beat the old one, or set
   styles from JS. A design mocked with injected override CSS gets rewritten into the real rules
   before it ships.
@@ -140,12 +140,13 @@ follows is the map, plus the rules the code cannot tell you on its own.
 | [app.py](app.py) | Entry point, and the only Python file at the repo root — `Flask(__name__)` resolves `templates/` and `static/` beside it, and `gunicorn app:app` names it. Registers eight blueprints from [cozy/routes/](cozy/routes/) (all `/api/*`), runs `init_db()` and the seeders, then installs the sign-in guard when `COZY_PASSWORD` is set. |
 | [cozy/auth.py](cozy/auth.py) | The optional password: sign-in page, the guard in front of every route, sign-out. |
 | [cozy/shared.py](cozy/shared.py) | Paths, `get_db()`, and the small request helpers. `BASE_DIR` is the *repo root*, one level above the package — bundled content and `static/themes` hang off it. |
-| [cozy/schema.py](cozy/schema.py) | `init_db()` and the `MIGRATIONS` tuple. |
-| [cozy/defaults.py](cozy/defaults.py) | The two seeders, the stock prompt texts old migrations match on, and `plain_prompt()`, which turns a template from the old editor into plain text. |
+| [cozy/schema.py](cozy/schema.py) | `init_db()`, `BASELINE_VERSION` and the `MIGRATIONS` tuple. |
+| [cozy/defaults.py](cozy/defaults.py) | The two seeders, and `plain_prompt()`, which turns an imported template from the old editor into plain text. |
 | [cozy/card_store.py](cozy/card_store.py) | Character-card reads/writes — the layer routes actually call. [cozy/png_utils.py](cozy/png_utils.py) is the raw tEXt-chunk reader beneath it. |
 | [cozy/thumbs.py](cozy/thumbs.py) | `/thumbs/...` WebP avatars, keyed by image content. Pure cache, safe to delete wholesale. |
 | [cozy/summarizer.py](cozy/summarizer.py) | Auto Summaries logic. **Keep it free of Flask, DB and network** so `cozy/routes/chats.py` and `cozy/routes/summaries.py` can both import it. |
 | [templates/index.html](templates/index.html) | The entire SPA. JS modules in [static/js/](static/js/), entry [main.js](static/js/main.js). |
+| [static/css/](static/css/) | [style.css](static/css/style.css) is every width; [mobile.css](static/css/mobile.css) is the phone layer on top of it, loaded only by the media query on its `<link>` (the same query as `MOBILE_SHELL_QUERY` in [utils.js](static/js/utils.js)). A phone-only change goes in mobile.css and leaves desktop rules alone. |
 
 ### Data lives in two places
 
@@ -159,8 +160,8 @@ Everything else is in `data/cozy_chat.db`; [docs/database-schema.md](docs/databa
 ### Bundled content, and who owns it afterwards
 
 Two seeders run from [app.py](app.py): characters from
-[default_characters/](default_characters/) and prompts from
-[default_prompts/](default_prompts/). Characters are handed over once and never looked at again;
+[cozy/bundled/characters/](cozy/bundled/characters/) and prompts from
+[cozy/bundled/prompts/](cozy/bundled/prompts/). Characters are handed over once and never looked at again;
 prompts are not.
 
 - Characters use the `default_characters_seeded` flag. It flips to `'1'` whether or not anything
@@ -169,20 +170,22 @@ prompts are not.
 - Characters seed on fresh installs only — an upgrade must not drop a card into a library the user
   curates.
 - Prompts are the exception to every line above: no flag, and **restored on every start**. Anything
-  in [default_prompts/](default_prompts/) missing from `system_prompts` is reinserted, so the
+  in [cozy/bundled/prompts/](cozy/bundled/prompts/) missing from `system_prompts` is reinserted, so the
   directory is the source of truth and a deleted preset comes back — removing one means deleting
-  its file. A title is the **filename**, and a preset is identified by that title **together with
-  its `version`** — the same pair `/api/system-prompts` rejects a duplicate on. So shipping a
-  revision means **bumping `version` inside the existing file**, not adding a new one: an install
-  holding `NanoBear` 2.1 gains `NanoBear` 2.2 beside it. An existing title *at that version* is
-  skipped, never overwritten, so user edits survive — and editing a file without bumping its
-  version reaches nobody who already has it. A fresh install activates the **standard NanoBear
-  carrying the greatest version** (`STANDARD_NANOBEAR_RE` in [cozy/defaults.py](cozy/defaults.py),
-  mirrored in [system-prompts.js](static/js/system-prompts.js)), compared numerically by
-  `version_key()` so `2.10` outranks `2.2`. An `Author` variant never wins, and with no standard
-  title the default falls back to the last preset seeded. A version is a number with at most one
-  decimal part and never carries the `v`; the picker's badge adds that. See the prompt section of
-  [docs/database-schema.md](docs/database-schema.md).
+  its file. A preset's name is the **filename**, version included: `NanoBear v4.0.json` holds only
+  `content` and `post_history_content` and seeds as `NanoBear v4.0`. There is no version or
+  description field. A trailing ` v<major>.<minor>` (digits only) is the version, read off
+  the name by `VERSIONED_NAME_RE` in [cozy/defaults.py](cozy/defaults.py), mirrored by
+  `splitVersion()` in [preset-match.js](static/js/preset-match.js): the picker shows it as a pill,
+  the list sorts by it, `/prompt` picks the newest edition by it, and `version_key()` compares it
+  numerically so `v2.10` outranks `v2.2`. A name is unique on its own, so shipping a revision means **a new
+  file named for the new version** (delete the old one): an install holding `NanoBear v4.0` gains
+  `NanoBear v4.1` beside it. An existing name is skipped, never overwritten, so user edits survive
+  — and editing a file without renaming it reaches nobody who already has it. A fresh install
+  activates the **standard NanoBear carrying the greatest version** (`STANDARD_NANOBEAR_RE` in
+  [cozy/defaults.py](cozy/defaults.py), mirrored in [system-prompts.js](static/js/system-prompts.js)).
+  A variant with another word after `NanoBear`, such as `NanoBear Story`, never wins, and with no
+  standard name the default falls back to the last preset seeded. See the prompt section of [docs/database-schema.md](docs/database-schema.md).
 
 A seeded character is ordinary user data afterwards — deleting it keeps it deleted.
 A seeded prompt is a copy of a file that outranks it.
@@ -191,8 +194,9 @@ A seeded prompt is a copy of a file that outranks it.
 
 `init_db()` must stay idempotent.
 
-- **Adding a column** → the `PRAGMA table_info` / `ALTER TABLE ADD COLUMN` block near the end of
-  `init_db()` in [cozy/schema.py](cozy/schema.py), guarded by a column-presence check.
+- **Adding a column** → the `CREATE TABLE` in `init_db()` in [cozy/schema.py](cozy/schema.py), plus
+  an `ALTER TABLE ADD COLUMN` at the marked spot after the script, guarded by a `PRAGMA table_info`
+  column-presence check, since a new database already has the column.
 - **Changing existing rows** (rewriting a stock template, renaming, deleting a retired setting) →
   the `MIGRATIONS` tuple in [cozy/schema.py](cozy/schema.py). Append with the next version and a new
   name; a shipped entry must **never be renumbered, renamed or reordered**, because
@@ -200,17 +204,24 @@ A seeded prompt is a copy of a file that outranks it.
   that no longer matches. Migrations touching stock prompts check for user edits first and skip
   customized rows.
 
+On 2026-11-14 the owner had the 21 migrations and every column upgrade removed, since theirs was
+the only install. `BASELINE_VERSION` (21) is what a new database is created at and the oldest one
+`init_db()` opens: on an older one it raises, before touching it, and names `LAST_UPGRADING_COMMIT`,
+the last build that can still upgrade it. The column upgrades are `message_swipes.output_tokens` and `chats.scene_persona_ids`; `MIGRATIONS` holds
+22 and 23, and the next migration is 24.
+
 ### The database version, and backups
 
-The highest version in `MIGRATIONS` **is** the database version — there is no
-second scheme, and the release number in `pyproject.toml` and the About build
+The highest version in `MIGRATIONS` **is** the database version, or `BASELINE_VERSION` while the
+tuple is empty; `database_version()` in [cozy/schema.py](cozy/schema.py) is the one place that says
+so. There is no second scheme, and the release number in `pyproject.toml` and the About build
 string are not it. A database's own version is the highest row in its `schema_migrations`
 ledger.
 
 `/api/backup` zips the data directory with a `cozy-backup.json` naming that
 number; `/api/backup/restore` refuses an archive numbered **higher** than this
-build's registry and migrates a lower one up by running `init_db()` after the
-swap. So appending a migration is also what makes older backups restorable —
+build's registry or **below the baseline**, and migrates a lower one up by running `init_db()`
+after the swap. So appending a migration is also what makes older backups restorable —
 nothing else needs bumping, and nothing may renumber what shipped.
 
 A start that finds an existing database behind the registry copies it first to
@@ -237,7 +248,10 @@ not fit unpacked in the free space is refused before it is staged
 folder inside the data directory and deleted **after** the whole backup has
 landed, so a move that fails partway is undone and the route says the data was
 put back (`_replace_data_dir()`); and the route holds `_RESTORE_LOCK` so two
-restores can't interleave. The
+restores can't interleave. A restore is also the one way a file name Cozy did not make reaches the
+database, and the routes join `characters.filename` and `personas.avatar_path` onto their folders
+and read, write or delete what that names, so an archive whose database holds more than a bare name
+in either is refused while staged (`_name_outside_its_folder()`). The
 per-request `max_content_length` has to be a **number** — Flask falls back to
 the app-wide 20 MB cap when it is `None`, which would 413 any real backup.
 
@@ -263,11 +277,8 @@ the user's box, which is saved from whatever that box holds.
 The meter counts a tag with the part it wraps, the first part for an opening tag and the last for
 a closing one, so the layout costs the parts it serves and nothing is left over to explain.
 
-Prompts used to be templates the user wrote. Migration 21 and the import route both run
-`plain_prompt()` in [cozy/defaults.py](cozy/defaults.py) over them, and the migration writes a
-template whose words did not all sit inside the two wrapper tags to
-`$DATA_DIR/old-prompt-templates.json` first. That file is the user's own text, so it travels in
-backups like any other.
+Prompts used to be templates the user wrote. The import route runs `plain_prompt()` in
+[cozy/defaults.py](cozy/defaults.py) over a file exported back then, so it comes in as plain text.
 
 ### Optional password
 
@@ -291,7 +302,7 @@ and nothing changes.
 
 ### LLM proxy and streaming
 
-[cozy/routes/llm.py](cozy/routes/llm.py) proxies any OpenAI-compatible endpoint, and `/api/llm/chat`
+[cozy/routes/llm.py](cozy/routes/llm.py) proxies OpenAI-compatible endpoints and Anthropic's Claude Messages API, and `/api/llm/chat`
 always streams SSE — so **never introduce middleware that buffers responses**. That is also why
 `app.py` uses Flask's dev server directly instead of `livereload.Server`, which buffered SSE.
 
@@ -300,10 +311,16 @@ always streams SSE — so **never introduce middleware that buffers responses**.
 message or as a new swipe of `message_id`, so a locked phone or a closed tab loses nothing. The
 response to that POST only *follows* the reply, and so does a `GET` of the same URL from a page that
 comes back or from another device; each is played the reply from its first event. A closed
-connection therefore means nothing. Only `DELETE` ends a reply, which is what the Stop button sends,
+connection therefore means nothing, and nor does a dead one: iOS can hand a woken page back a stream
+whose connection died without an error, so a page back in front that hears nothing on it for
+`SILENT_STREAM_MS` ([main.js](static/js/main.js)) lets it go and follows the reply again. Only `DELETE` ends a reply, which is what the Stop button sends,
 and `_finish()` holds the one rule for what a reply cut short keeps: the part that arrived, unless
 that was reasoning alone. The stream ends by saying what was saved (`{"saved": row}`), and that row
-is what the page shows; **the page never posts a reply**. In the page, aborting
+is what the page shows; **the page never posts a reply**. Nor does it save the message it sends
+on its own: that travels in the same POST as `user_message`, is saved by `llm_chat()` before the
+reply starts, and comes back first on the stream as `{"sent": row}`. Saved by a request of its own,
+a phone locked straight after Send kept the message and never asked for the reply; a message the
+server never named goes back into the composer (`takeBack()` in [send.js](static/js/send.js)). In the page, aborting
 `llm.abortController` only stops listening, as leaving a chat does, and `stopGeneration()` is what
 asks the server to stop. A reply that **failed** stays in `_replies` until the next `GET` for its
 chat, which is answered once with why as JSON, or until the chat is sent another: the page that
@@ -376,10 +393,13 @@ script and `applyTheme()` both use it, because two spellings of it would fetch t
   checking it too. A user-visible
   feature also means checking the README feature list and the matching `docs/` page.
 
-The About page's build string comes from the current Git commit via
-[cozy/build_info.py](cozy/build_info.py) (checkouts read `.git`, Docker embeds `.cozy-commit`). It
-names the exact build, while the release number in `pyproject.toml` (see Git workflow) names the
-release.
+The build label on the About page, in the startup banner and in the asset URLs comes from
+[cozy/build_info.py](cozy/build_info.py) (checkouts read `.git`, Docker embeds the commit and branch
+in `.cozy-commit`). A clean checkout of `main` is a release, since `main` holds nothing else, and
+is labelled with the release number in `pyproject.toml` alone: `v1.0.0`, linked to its GitHub
+release. Any other commit, dev above all, is that number plus the commit, `v1.0.0+dev.abc1234`
+(`.dirty` on the end with uncommitted changes), linked to the commit. A copy with no Git at all,
+such as a release's source archive, can only be the release it names.
 
 Every response carries that label as `X-Cozy-Build`, and the page carries the one it was rendered
 with (`data-build`). A page that comes back to the front and finds the two differ reloads itself,
@@ -389,7 +409,7 @@ stranding pages left open, an installed phone app above all.
 
 ## Testing gotchas
 
-[tests/conftest.py](tests/conftest.py) sets `COZY_DATA_DIR` to a temp dir at *import* time, then a per-test fixture monkeypatches `shared.DATABASE`/`CHARACTERS_DIR`/`PERSONAS_DIR`/`THEMES_DIR`. [app.py](app.py) and route modules resolve data paths through `cozy.shared`, so new path constants used at runtime should follow the same pattern or be included in the fixture when tests need to isolate them.
+[tests/conftest.py](tests/conftest.py) sets `COZY_DATA_DIR` to a temp dir at *import* time, then a per-test fixture monkeypatches `shared.DATA_DIR`/`DATABASE`/`CHARACTERS_DIR`/`PERSONAS_DIR`/`THEMES_DIR`/`THUMBS_DIR`. [app.py](app.py) and route modules resolve data paths through `cozy.shared`, so new path constants used at runtime should follow the same pattern or be included in the fixture when tests need to isolate them.
 
 That fixture patches attributes **on the `cozy.shared` module object**, which is why every other module has to reach a path as `shared.DATABASE` / `shared.CHARACTERS_DIR` and never `from cozy.shared import DATABASE`. A `from` import binds the value once at import time, the patch never reaches it, and the tests quietly start writing into the real `data/` directory instead of failing. [cozy/schema.py](cozy/schema.py) and [cozy/defaults.py](cozy/defaults.py) both depend on this.
 

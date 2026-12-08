@@ -2,14 +2,15 @@ import io
 import json
 import os
 import shutil
+import sqlite3
 import tempfile
 import zipfile
 
 import app as app_module
-from cozy import shared
+from cozy import schema, shared
 from cozy.png_utils import make_minimal_png
 from cozy.routes.settings import BACKUP_MANIFEST
-from cozy.schema import MIGRATIONS, before_update_path
+from cozy.schema import BASELINE_VERSION, before_update_path, database_version
 
 
 def create_character(client, name):
@@ -58,7 +59,7 @@ class TestBackupDownload:
             database = archive.read(os.path.basename(shared.DATABASE))
 
         assert manifest['app'] == 'cozy'
-        assert manifest['schema_version'] == MIGRATIONS[-1][0]
+        assert manifest['schema_version'] == database_version()
         assert database.startswith(b'SQLite format 3')
         assert 'themes/mine.css' in names
         assert any(name.startswith('characters/') for name in names)
@@ -136,11 +137,23 @@ class TestBackupRestore:
     def test_restore_rejects_a_newer_schema_version(self, client):
         body = make_backup_bytes(
             {os.path.basename(shared.DATABASE): b'SQLite format 3\x00'},
-            manifest={'app': 'cozy', 'schema_version': MIGRATIONS[-1][0] + 1},
+            manifest={'app': 'cozy', 'schema_version': database_version() + 1},
         )
         r = restore(client, body)
         assert r.status_code == 409
         assert 'newer version of Cozy' in r.get_json()['error']
+
+    def test_restore_rejects_a_backup_from_before_the_baseline(self, client):
+        create_character(client, 'Still Here')
+        body = make_backup_bytes(
+            {os.path.basename(shared.DATABASE): b'SQLite format 3\x00'},
+            manifest={'app': 'cozy', 'schema_version': BASELINE_VERSION - 1},
+        )
+        r = restore(client, body)
+        assert r.status_code == 409
+        assert 'older version of Cozy' in r.get_json()['error']
+        names = [c['name'] for c in client.get('/api/characters').get_json()]
+        assert names == ['Still Here']
 
     def test_restore_rejects_files_that_are_not_backups(self, client):
         assert restore(client, b'this is not a zip').status_code == 400
@@ -148,7 +161,7 @@ class TestBackupRestore:
         assert restore(client, no_manifest).status_code == 400
         no_database = make_backup_bytes(
             {'themes/mine.css': b'body {}'},
-            manifest={'app': 'cozy', 'schema_version': 1},
+            manifest={'app': 'cozy', 'schema_version': BASELINE_VERSION},
         )
         assert restore(client, no_database).status_code == 400
 
@@ -158,11 +171,56 @@ class TestBackupRestore:
                 os.path.basename(shared.DATABASE): b'SQLite format 3\x00',
                 '../escaped.txt': b'nope',
             },
-            manifest={'app': 'cozy', 'schema_version': 1},
+            manifest={'app': 'cozy', 'schema_version': BASELINE_VERSION},
         )
         r = restore(client, body)
         assert r.status_code == 400
         assert not os.path.exists(os.path.join(os.path.dirname(shared.DATA_DIR), 'escaped.txt'))
+
+    def test_restore_refuses_a_database_naming_files_outside_the_data_directory(self, client):
+        """Every route joins these names onto its folder and reads, writes or
+        deletes the result, so one that climbs out reached any file Cozy could:
+        the card export sent it back and Delete removed it."""
+        keeper = create_character(client, 'Still Here')
+        persona = client.post('/api/personas', json={'name': 'Mine'}).get_json()
+        outside = os.path.join(os.path.dirname(shared.DATA_DIR), 'outside.txt')
+        with open(outside, 'w', encoding='utf-8') as handle:
+            handle.write('not Cozy\'s to touch')
+        backup = download_backup(client)
+        climbing = os.path.relpath(outside, shared.CHARACTERS_DIR)
+        poisons = [
+            ("UPDATE characters SET filename = ? WHERE id = ?", (climbing, keeper['id'])),
+            ("UPDATE characters SET filename = ? WHERE id = ?", (outside, keeper['id'])),
+            ("UPDATE characters SET filename = ? WHERE id = ?", (os.path.join('sub', 'card.png'), keeper['id'])),
+            ("UPDATE characters SET filename = ? WHERE id = ?", ('..', keeper['id'])),
+            ("UPDATE characters SET filename = ? WHERE id = ?", (b'card.png', keeper['id'])),
+            ("UPDATE personas SET avatar_path = ? WHERE id = ?", (climbing, persona['id'])),
+            ("DROP TABLE personas", ()),
+        ]
+        for statement, values in poisons:
+            members = {name: backup.read(name) for name in backup.namelist() if name != BACKUP_MANIFEST}
+            with tempfile.TemporaryDirectory() as folder:
+                poisoned = os.path.join(folder, 'poisoned.db')
+                with open(poisoned, 'wb') as handle:
+                    handle.write(members[os.path.basename(shared.DATABASE)])
+                connection = sqlite3.connect(poisoned)
+                connection.execute(statement, values)
+                connection.commit()
+                connection.close()
+                with open(poisoned, 'rb') as handle:
+                    members[os.path.basename(shared.DATABASE)] = handle.read()
+            r = restore(client, make_backup_bytes(members, manifest=json.loads(backup.read(BACKUP_MANIFEST))))
+            assert r.status_code == 400, (statement, values)
+            # Nothing was swapped in, so the routes still act on Cozy's own files.
+            export = client.get(f'/api/characters/{keeper["id"]}/export?fmt=png')
+            assert export.data.startswith(b'\x89PNG'), (statement, values)
+        assert client.delete(f'/api/characters/{keeper["id"]}').status_code == 200
+        assert client.delete(f'/api/personas/{persona["id"]}').status_code == 200
+        with open(outside, encoding='utf-8') as handle:
+            assert handle.read() == 'not Cozy\'s to touch'
+        # The same archive untouched still restores, so the check isn't refusing everything.
+        members = {name: backup.read(name) for name in backup.namelist() if name != BACKUP_MANIFEST}
+        assert restore(client, make_backup_bytes(members, manifest=json.loads(backup.read(BACKUP_MANIFEST)))).status_code == 200
 
     def test_an_unreadable_database_is_refused_before_anything_is_deleted(self, client):
         """The check that matters: a broken archive must not cost the user the
@@ -170,12 +228,34 @@ class TestBackupRestore:
         create_character(client, 'Still Here')
         body = make_backup_bytes(
             {os.path.basename(shared.DATABASE): b'not a database at all'},
-            manifest={'app': 'cozy', 'schema_version': 1},
+            manifest={'app': 'cozy', 'schema_version': BASELINE_VERSION},
         )
         r = restore(client, body)
         assert r.status_code == 400
         names = [c['name'] for c in client.get('/api/characters').get_json()]
         assert names == ['Still Here']
+
+    def test_a_database_cozy_cannot_open_is_refused_before_anything_is_deleted(self, client):
+        """An empty file opens in SQLite as a database with nothing in it, and
+        so does any other app's. Either got past the check, the old data was
+        deleted, and then init_db() refused what had replaced it."""
+        create_character(client, 'Still Here')
+        with tempfile.TemporaryDirectory() as folder:
+            other = os.path.join(folder, 'other.db')
+            connection = sqlite3.connect(other)
+            connection.execute('CREATE TABLE notes (body TEXT)')
+            connection.commit()
+            connection.close()
+            with open(other, 'rb') as f:
+                another_apps = f.read()
+        for database in (b'', another_apps):
+            body = make_backup_bytes(
+                {os.path.basename(shared.DATABASE): database},
+                manifest={'app': 'cozy', 'schema_version': BASELINE_VERSION},
+            )
+            assert restore(client, body).status_code == 400
+            names = [c['name'] for c in client.get('/api/characters').get_json()]
+            assert names == ['Still Here']
 
     def test_a_backup_too_big_for_the_disk_is_refused_before_anything_is_moved(
             self, client, monkeypatch):
@@ -235,6 +315,26 @@ class TestBackupRestore:
         assert names == ['In The Backup']
         assert not [name for name in os.listdir(shared.DATA_DIR) if name.startswith('.restore-')]
 
+    def test_a_restore_whose_migration_fails_puts_the_old_data_back(self, client, monkeypatch):
+        """init_db() upgrades an older backup after it lands. It used to run
+        after the old data had been deleted, so a migration that raised left
+        the user with neither."""
+        create_character(client, 'In The Backup')
+        backup = client.get('/api/backup').data
+        create_character(client, 'Added Later')
+        before = sorted(os.listdir(shared.DATA_DIR))
+
+        def broken_migration():
+            raise sqlite3.OperationalError('no such column: imaginary')
+
+        monkeypatch.setattr('cozy.routes.settings.init_db', broken_migration)
+        r = restore(client, backup)
+        assert r.status_code == 500
+        assert 'put back' in r.get_json()['error']
+        assert sorted(os.listdir(shared.DATA_DIR)) == before
+        names = sorted(c['name'] for c in client.get('/api/characters').get_json())
+        assert names == ['Added Later', 'In The Backup']
+
     def test_old_data_that_cannot_be_set_aside_is_put_back(self, client, monkeypatch):
         create_character(client, 'Still Here')
         backup = client.get('/api/backup').data
@@ -271,21 +371,26 @@ class TestBackupRestore:
         assert len(oversized) > cap
         assert restore(client, oversized).status_code == 200
 
-    def test_an_older_backup_is_migrated_and_reseeded(self, client):
+    def test_an_older_backup_is_migrated_and_reseeded(self, client, monkeypatch):
         """A restore runs init_db(), so a database taken at an older schema
         version comes back recorded at this build's version."""
-        backup = client.get('/api/backup').data
-        with zipfile.ZipFile(io.BytesIO(backup)) as archive:
-            members = {
-                name: archive.read(name)
-                for name in archive.namelist() if name != BACKUP_MANIFEST
-            }
-        older = make_backup_bytes(members, manifest={'app': 'cozy', 'schema_version': 1})
+        older = client.get('/api/backup').data
+        newer_version = database_version() + 1
+        monkeypatch.setattr(schema, 'MIGRATIONS', (
+            *schema.MIGRATIONS, (newer_version, 'added_since_the_backup', lambda conn: None),
+        ))
 
         assert restore(client, older).status_code == 200
         with shared.get_db() as conn:
             version = conn.execute(
                 'SELECT MAX(version) AS version FROM schema_migrations'
             ).fetchone()['version']
-        assert version == MIGRATIONS[-1][0]
+        assert version == newer_version
         assert client.get('/api/system-prompts').get_json()
+
+    def test_restore_rejects_boolean_schema_version(self, client):
+        archive = make_backup_bytes(
+            {'cozy_chat.db': b'not-read'},
+            manifest={'app': 'cozy', 'schema_version': True},
+        )
+        assert restore(client, archive).status_code == 400

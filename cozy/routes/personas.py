@@ -2,17 +2,19 @@
 
 import os
 
-from flask import Blueprint, request, jsonify
+from flask import Blueprint, jsonify
 
 from cozy import shared
-from cozy.shared import get_db, json_body, not_found, persona_avatar_url, text_field
+from cozy.shared import avatar_upload, get_db, json_body, not_found, text_field
 
 personas_bp = Blueprint('personas', __name__)
 
 
 def persona_to_dict(row):
     d = dict(row)
-    d['avatar_url'] = persona_avatar_url(d.get('avatar_path'), d.get('updated_at'))
+    avatar_path = d.get('avatar_path')
+    stamp = (d.get('updated_at') or '').replace(' ', 'T').replace(':', '')
+    d['avatar_url'] = f'/personas/{avatar_path}?v={stamp}' if avatar_path else None
     return d
 
 
@@ -48,8 +50,8 @@ def update_persona(persona_id):
         data = json_body()
         name = text_field(data, 'name') or row['name']
         # Fall back only when the key is absent — an explicit '' clears the field
-        tagline = str(data.get('tagline', row['tagline']) or '').strip()
-        description = str(data.get('description', row['description']) or '').strip()
+        tagline = text_field(data, 'tagline') if 'tagline' in data else row['tagline']
+        description = text_field(data, 'description') if 'description' in data else row['description']
         conn.execute(
             'UPDATE personas SET name=?, tagline=?, description=?, updated_at=CURRENT_TIMESTAMP WHERE id=?',
             (name, tagline, description, persona_id)
@@ -87,21 +89,30 @@ def upload_persona_avatar(persona_id):
         row = conn.execute('SELECT * FROM personas WHERE id=?', (persona_id,)).fetchone()
         if not row:
             return not_found('Persona')
-        if 'avatar' not in request.files:
-            return jsonify({'error': 'No file provided'}), 400
-        file = request.files['avatar']
-        ext = shared.validate_image_extension(file)
-        if not ext:
-            return jsonify({'error': f'File type not allowed (use {", ".join(sorted(shared.ALLOWED_IMG))})'}), 400
-        if row['avatar_path']:
-            old = os.path.join(shared.PERSONAS_DIR, row['avatar_path'])
-            if os.path.exists(old):
-                os.remove(old)
+        file, ext, error = avatar_upload()
+        if error:
+            return error
+        # The new picture lands whole before the old one goes. The old one used
+        # to be deleted first, so a save that failed (a full disk) left the
+        # persona with no picture at all.
+        old_filename = row['avatar_path']
         filename = f"{persona_id}.{ext}"
-        file.save(os.path.join(shared.PERSONAS_DIR, filename))
-        conn.execute(
-            'UPDATE personas SET avatar_path=?, updated_at=CURRENT_TIMESTAMP WHERE id=?',
-            (filename, persona_id)
-        )
-        row = conn.execute('SELECT * FROM personas WHERE id=?', (persona_id,)).fetchone()
-        return jsonify(persona_to_dict(row))
+        target = os.path.join(shared.PERSONAS_DIR, filename)
+        shared.write_file_atomic(target, file.read())
+        try:
+            conn.execute(
+                'UPDATE personas SET avatar_path=?, updated_at=CURRENT_TIMESTAMP WHERE id=?',
+                (filename, persona_id)
+            )
+            row = conn.execute('SELECT * FROM personas WHERE id=?', (persona_id,)).fetchone()
+            conn.commit()
+        except Exception:
+            if filename != old_filename:
+                os.remove(target)
+            raise
+    if old_filename and old_filename != filename:
+        try:
+            os.remove(os.path.join(shared.PERSONAS_DIR, old_filename))
+        except FileNotFoundError:
+            pass
+    return jsonify(persona_to_dict(row))

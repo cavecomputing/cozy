@@ -1,19 +1,19 @@
 [project]
 name = "cozy"
-version = "0.0.0" # The release number; set only at a release (see CLAUDE.md).
+version = "1.0.0" # The release number; set only at a release (see CLAUDE.md).
 description = "A single-user Flask web app for chatting with LLM character cards."
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
     "flask>=3.1.3",
-    "gunicorn>=26.2.0",
+    "gunicorn>=27.0.1",
     "pillow>=13.0.0",
     "requests>=2.34.2",
 ]
 
 [dependency-groups]
 dev = [
-    "pytest>=9.1.1"
+    "pytest>=9.2.0"
 ]
 
 [tool.uv]

@@ -1,9 +1,9 @@
 /* Theme variables are loaded from static/themes/*.css.
 
-   Desktop rules come first, grouped by part. Phone and touch rules come after
-   them, in the Phone part, so they beat a desktop rule of equal specificity
-   without help. A container query sits after the rules it rearranges, and reduced motion
-   comes last.
+   This sheet is every width, grouped by part. The phone layer is mobile.css,
+   which loads after this one on a phone, so a rule there beats a rule
+   here of equal specificity without help. A container query sits after the
+   rules it rearranges, and reduced motion comes last.
 
    Contents
     1. Tokens
@@ -13,21 +13,19 @@
     5. Controls: Icon buttons, focus, disabled and label trimming, buttons, panel
        header, section label, avatars, form fields, custom select, menus, tabs, help
        tips, badges, empty boxes
-    6. Sidebar: Rail and header, character list, character row menu, user profile,
+    6. Sidebar: Rail, character list, recent, character row menu, user profile,
        persona flyout, persona form and rows
     7. Chat: Main pane, transcript, messages, message text, editing a message,
        message actions, context boundary, swipes, waiting and arriving, thinking
-       block, empty state
+       block, empty state, first-run setup
     8. Composer: Composer stack, chat list, chat flyout, input row, context token
        meter, send button, memory flyout
     9. Panels: Overlay and panel, panel layout, character editor, confirm dialog,
        toasts
    10. Settings: Shell and navigation, cards and rows, API and samplers, picker
        rows, prompt page, lorebooks page, about page, help panels, narrow panes
-   11. Phone: phone-only, backdrops, sheet and page motion, touch
-       screens; the phone block: base, controls, sidebar, chat, composer, panels,
-       settings, picker rows, prompt page, lorebooks page, about page, help
-       panels; smallest phones
+   11. Phone: what stays here of the phone layer: phone-only, backdrops, sheet
+       and page motion, touch screens
    12. Reduced motion */
 
 /* ═══════════════════════════════════════════════════════════════════════════
@@ -75,13 +73,16 @@
     --space-4: 0.75rem;    /* 12px — padding inside a card, panel or flyout */
     --space-5: 1rem;       /* 16px — between cards; page gutter on mobile */
     --space-6: 1.5rem;     /* 24px — page gutter on desktop; major group break */
-    /* Settings covers the sidebar with its menu column, and the page beside
-       that column is what a help panel takes half of. */
+    /* Settings covers the sidebar with its menu column. */
     --settings-nav-width: clamp(180px, 16vw, 230px);
-    --shell-pane-width: calc(100vw - var(--settings-nav-width));
+    --settings-gutter: clamp(var(--space-5), 2.5vw, 2.25rem);
+    /* A desktop page is one column the chat's width plus the gutter its
+       section icons hang in, as a message's avatar does beside it. */
+    --settings-title-inset: 3.25rem;
+    --settings-column: calc(var(--chat-max-width) + var(--settings-title-inset) + 2 * var(--settings-gutter));
 
-    /* One radius, which a theme names --radius-md: Cozy and Cozy Light set
-       10px, the other bundled themes take the 8px fallback. */
+    /* One radius, which a theme names --radius-md: the Cozy and Gruvbox
+       themes set 10px, the other bundled themes take the 8px fallback. */
     --radius: var(--radius-md, 8px);
     --radius-pill: 999px;   /* circles stay 50%: that is geometry, not a token */
     /* Two ranks of corner: small controls (buttons, fields, tags) and cards.
@@ -116,6 +117,16 @@
 
     --line:      var(--border-color);
     --line-soft: color-mix(in srgb, var(--border-color) 72%, transparent);
+
+    /* The settings pages on a desktop, in the gallery's (imgy's) quieter
+       style: a field filled with a wash of the text colour instead of an
+       edge, a tint for the current page and a hovered ghost button, and
+       hairlines drawn in the text colour, faint between rows and firmer
+       round a box. */
+    --surface-field: color-mix(in srgb, var(--fg) 7%, transparent);
+    --surface-tint:  color-mix(in srgb, var(--fg) 8%, transparent);
+    --line-faint:    color-mix(in srgb, var(--fg) 10%, transparent);
+    --line-firm:     color-mix(in srgb, var(--fg) 20%, transparent);
 
     --fg:         var(--text-color);
     --fg-quiet:   var(--text-secondary);
@@ -163,33 +174,10 @@
     scrollbar-color: var(--border-color) transparent;
 }
 
+/* !important, so that a rule giving an element its own display can never show
+   a hidden one. Nothing needs a [hidden] rule of its own to stay out of sight. */
 [hidden] {
     display: none !important;
-}
-
-*::-webkit-scrollbar {
-    width: 8px;
-    height: 8px;
-}
-
-*::-webkit-scrollbar-track {
-    background: transparent;
-}
-
-*::-webkit-scrollbar-thumb {
-    background-color: var(--border-color);
-    border-radius: var(--radius-pill);
-    border: 2px solid transparent;
-    background-clip: padding-box;
-}
-
-*::-webkit-scrollbar-thumb:hover {
-    background-color: var(--text-secondary);
-    background-clip: padding-box;
-}
-
-*::-webkit-scrollbar-corner {
-    background: transparent;
 }
 
 body {
@@ -264,11 +252,11 @@ body {
 /* ═══════════════════════════════════════════════════════════════════════════
    SIGN-IN PAGE
    ═══════════════════════════════════════════════════════════════════════════ */
-/* templates/login.html, served only when COZY_PASSWORD is set: the design
-   system's SignIn, one raised card in the middle of the page with the brand as
-   its title. Auto margins rather than grid centring, so a
-   card taller than the window (a phone on its side, keyboard up) scrolls
-   instead of losing its top. */
+/* templates/login.html, served only when COZY_PASSWORD is set: the logo, the
+   wordmark and one field on the bare surface. The field and its button are the
+   composer's (see #input-wrapper and #send-btn), so they change with it. Auto
+   margins rather than grid centring, so a column taller than the window (a
+   phone on its side, keyboard up) scrolls instead of losing its top. */
 body.signin {
     padding: var(--space-5);
     overflow-y: auto;
@@ -280,59 +268,51 @@ body.signin {
     display: flex;
     flex-direction: column;
     gap: var(--space-4);
+    text-align: center;
 }
 
-.signin-card p {
-    font-size: var(--text-lg);
-    line-height: 1.4;
-    color: var(--fg-quiet);
-}
-
-.signin-card .signin-error {
-    color: var(--status-danger);
-}
-
-.signin-brand {
-    display: flex;
-    align-items: center;
-    gap: var(--space-3);
-    color: var(--accent-alt, var(--status-success));
-}
-
-.signin-brand svg {
-    flex-shrink: 0;
-    width: 26px;
-    height: 26px;
+.signin-logo {
+    align-self: center;
+    width: 96px;
+    height: 96px;
 }
 
 .signin-wordmark {
+    margin-bottom: var(--space-4);
     font-family: var(--font-mono);
     font-size: var(--text-4xl);
     font-weight: 700;
     line-height: 1.1;
-    letter-spacing: -0.01em;
     color: var(--fg-heading);
 }
 
-.signin-field {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-2);
+/* Always there and a line tall, empty until a password is wrong, so the
+   reason fades in under the field without moving anything below it. */
+.signin-error {
+    min-height: 1lh;
+    margin-block: calc(var(--space-2) * -1);
+    font-size: var(--text-xl);
+    line-height: 1.4;
+    color: var(--status-danger);
+    animation: backdropIn var(--motion-slow) ease;
 }
 
-.signin-field .form-label {
-    margin: 0;
+/* The composer's text starts after its buttons; this field has none before
+   it, so its text steps in from the edge. An input is as wide as twenty
+   characters until told it may shrink, which on a 320px phone pushed the
+   send button out of the field. */
+.signin-field input {
+    min-width: 0;
+    text-indent: var(--space-2);
 }
 
 .signin-remember {
+    align-self: center;
     display: flex;
     align-items: center;
     gap: var(--space-3);
     font-size: var(--text-lg);
-}
-
-.signin-card .btn {
-    justify-content: center;
+    color: var(--fg-quiet);
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════
@@ -368,13 +348,15 @@ body.signin {
 .swipe-btn:active,
 .branch-pill:active,
 .scroll-to-bottom-btn:active,
-#send-btn:active {
+#send-btn:active,
+.signin-submit:active {
     transform: scale(0.95);
 }
 
 .icon-btn:disabled,
 .swipe-btn:disabled,
-#send-btn:disabled {
+#send-btn:disabled,
+.signin-submit:disabled {
     transform: none;   /* cancel the :active press */
 }
 
@@ -545,7 +527,6 @@ body.signin {
 }
 
 /* ── Section label ───────────────────────────────────────────────────────── */
-/* Sidebar Sections (Chats) */
 /* Shared typography for small uppercase section labels: the eyebrow, in mono
    and the accent, naming the app chrome above a group. */
 .section-label {
@@ -575,7 +556,6 @@ body.signin {
     background-size: cover;
     background-position: center;
     background-repeat: no-repeat;
-    margin-bottom: 0;
     overflow: hidden;
 }
 
@@ -707,6 +687,8 @@ input[type="checkbox"]:checked::after {
 .form-textarea,
 .settings-select {
     width: 100%;
+    min-width: 0;
+    max-width: 100%;
     background-color: var(--input-bg);
     border: 1px solid var(--line);
     border-radius: var(--radius-control);
@@ -724,13 +706,14 @@ input[type="checkbox"]:checked::after {
     transition: border-color var(--motion-base), box-shadow var(--motion-base);
 }
 
-/* Focus is an accent edge and a soft ring flat on the page: a field does not
-   lift, only buttons do. */
-.form-input:focus,
-.form-textarea:focus,
-.settings-select:focus {
-    border-color: color-mix(in srgb, var(--accent-color) 46%, var(--border-color));
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-color) 18%, transparent);
+/* A number field's native stepper shows on hover as a light box the themes
+   can't colour, and nothing here is worth stepping through one at a time. */
+.form-input[type="number"] {
+    appearance: textfield;
+}
+
+.form-input[type="number"]::-webkit-inner-spin-button {
+    appearance: none;
 }
 
 /* Firefox dims placeholders by default; --fg-quiet is already the quiet tier. */
@@ -760,14 +743,6 @@ input[type="checkbox"]:checked::after {
 .form-row .form-group {
     flex: 1;
 }
-
-:is(.form-input, .form-textarea, .cozy-select-trigger) {
-    min-width: 0;
-    max-width: 100%;
-    border-radius: var(--radius-control);
-}
-
-:is(.form-input, .cozy-select-trigger) { min-height: 34px; }
 
 /* ── Custom select (a listbox in place of the native popup) ──────────────── */
 .cozy-select {
@@ -826,16 +801,6 @@ input[type="checkbox"]:checked::after {
     border: 1px solid var(--line);
     border-radius: var(--radius);
     box-shadow: var(--shadow-md);
-    opacity: 1;
-    transform: translateY(0);
-    transition: opacity var(--motion-fast) ease-out, transform var(--motion-fast) ease-out;
-}
-
-.cozy-select-menu[hidden] {
-    display: block;
-    opacity: 0;
-    transform: translateY(-4px);
-    pointer-events: none;
 }
 
 .cozy-select-option {
@@ -922,8 +887,10 @@ input[type="checkbox"]:checked::after {
     white-space: nowrap;
 }
 
+/* Recent's rows are buttons in this menu but hover as the list's rows do,
+   so the open character keeps its bubble under the pointer. */
 @media (hover: hover) {
-    .export-menu button:hover {
+    .export-menu button:not(.char-select-btn):hover {
         background-color: var(--surface-quiet);
     }
 }
@@ -934,7 +901,7 @@ input[type="checkbox"]:checked::after {
     font-size: var(--text-2xs);
     font-weight: 700;
     text-transform: uppercase;
-    letter-spacing: 0.14em;
+    letter-spacing: 0.18em;
     color: var(--fg-quiet);
 }
 
@@ -989,6 +956,7 @@ input[type="checkbox"]:checked::after {
     font-size: var(--text-xs);
     font-weight: 700;
     cursor: help;
+    -webkit-user-select: none;
     user-select: none;
     line-height: 1;
     flex-shrink: 0;
@@ -1054,8 +1022,7 @@ input[type="checkbox"]:checked::after {
 
 /* ── Badges ──────────────────────────────────────────────────────────────── */
 /* The DS badge, minus its status dot: an inset pill in mono caps. */
-.sampler-advanced-badge,
-.advanced-badge {
+.sampler-advanced-badge {
     margin-left: auto;
     font-family: var(--font-mono);
     font-size: var(--text-2xs);
@@ -1106,10 +1073,6 @@ input[type="checkbox"]:checked::after {
     font-size: var(--text-lg);
 }
 
-.sampler-empty-state[hidden] {
-    display: none;
-}
-
 /* Both sampler empty states sit directly under a subsection header, whose
    rule they otherwise touch. */
 .sampler-empty-state {
@@ -1135,8 +1098,10 @@ input[type="checkbox"]:checked::after {
    ═══════════════════════════════════════════════════════════════════════════ */
 
 /* ── Rail ────────────────────────────────────────────────────────────────── */
-/* Rows fade out at both ends as the chat does, and the persona card sits in
-   the bottom fade (its negative top margin, --card-overlap), so the list
+/* New character stays put at the top, the persona card at the foot, and
+   the list scrolls between them. Rows fade out at both ends as the chat
+   does: under the top's bottom edge, and into the persona card, which sits
+   in the bottom fade (its negative top margin, --card-overlap), so the list
    dissolves at the card's edge instead of being cut off above it. */
 #sidebar {
     --list-fade: var(--space-6);
@@ -1144,17 +1109,10 @@ input[type="checkbox"]:checked::after {
     position: relative;
     width: 240px;
     background-color: var(--sidebar-bg);
-    border-right: 1px solid var(--border-color);
     z-index: 20;
     overflow: visible;   /* allow the profile dropup to escape the card */
     display: flex;
     flex-direction: column;
-    transition: width var(--motion-slow) cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-#main-content > header .icon-btn svg {
-    width: 20px;
-    height: 20px;
 }
 
 /* No header: the rail is the list, then the persona. Focused only so the
@@ -1190,7 +1148,7 @@ input[type="checkbox"]:checked::after {
     align-items: center;
     gap: 0.25rem;
     padding: 0;
-    border-radius: var(--radius);
+    border-radius: 16px;
     margin-bottom: 2px;
     transition: background-color var(--motion-base) ease, color var(--motion-base) ease, opacity var(--motion-base) ease;
     color: var(--fg-quiet);
@@ -1202,17 +1160,18 @@ input[type="checkbox"]:checked::after {
 
 @media (hover: hover) {
     .char-item:hover {
-        background-color: var(--surface-quiet);
+        background-color: color-mix(in srgb, var(--accent-color) 6%, transparent);
         color: var(--fg);
     }
 }
 
-/* The character on screen takes the selected fill and an accent name, flat on
-   the shell like every row in it. */
+/* The character on screen sits in a speech bubble the colour of the logo and
+   the Send button, its tail corner toward the picture. */
 .char-item.active {
-    background-color: var(--surface-selected);
-    color: var(--fg-accent);
+    background-color: var(--accent-color);
+    color: var(--btn-primary-color, white);
     font-weight: 700;
+    border-radius: 14px 14px 14px 4px;
 }
 
 .char-item.missing {
@@ -1281,9 +1240,10 @@ input[type="checkbox"]:checked::after {
 
 /* While a row's menu is open the row keeps its hover look and its ⋯ stays
    pressed, so the menu still reads as that row's with the pointer on it. The
-   chat rows' ⋯ menu works the same way. */
+   chat and persona rows' ⋯ menus work the same way. */
 .char-item:not(.active):has(.char-menu-btn[aria-expanded="true"]),
-.chat-item:not(.active):has(.chat-menu-btn[aria-expanded="true"]) {
+.chat-item:not(.active):has(.chat-menu-btn[aria-expanded="true"]),
+.persona-option:not(.active):has(.persona-menu-btn[aria-expanded="true"]) {
     background-color: var(--surface-quiet);
     color: var(--fg);
 }
@@ -1291,17 +1251,24 @@ input[type="checkbox"]:checked::after {
 /* The row's own hover fill is the shared hover colour, so the ⋯ hovers and
    presses a step darker to show against it. */
 .char-item-actions .char-menu-btn[aria-expanded="true"],
-.chat-item-actions .chat-menu-btn[aria-expanded="true"] {
-    background-color: color-mix(in srgb, var(--text-color) 12%, transparent);
+.chat-item-actions .chat-menu-btn[aria-expanded="true"],
+.persona-actions .persona-menu-btn[aria-expanded="true"] {
+    background-color: color-mix(in srgb, currentColor 12%, transparent);
     color: var(--text-color);
 }
 
 @media (hover: hover) {
     .char-item-actions .char-menu-btn:hover,
-    .chat-item-actions .chat-menu-btn:hover {
-        background-color: color-mix(in srgb, var(--text-color) 12%, transparent);
+    .chat-item-actions .chat-menu-btn:hover,
+    .persona-actions .persona-menu-btn:hover {
+        background-color: color-mix(in srgb, currentColor 12%, transparent);
         color: var(--text-color);
     }
+}
+
+/* In the bubble the name, star, ⋯ and Recent's time all take its ink. */
+.char-item.active :is(.char-select-btn, .char-pin-mark, .char-menu-btn, .recent-time) {
+    color: inherit;
 }
 
 /* Small enough that its hover fill sits inside the row; .icon-btn's 32px
@@ -1437,15 +1404,18 @@ input[type="checkbox"]:checked::after {
 }
 
 /* ── Recent ──────────────────────────────────────────────────────────────── */
-/* New character, with the clock for Recent beside it once the list is long.
-   Both scroll with the list, so a short window (a phone on its side) still
-   has room for it. */
+/* New character, with the clock for Recent beside it once the list is long,
+   above the list rather than in it, so neither scrolls away. It sits as far
+   from the top as the persona card does from the bottom, and as far in as
+   the list's own padding. That is margin rather than padding so Recent,
+   placed in this box, spans the list's width. */
 .sidebar-top {
     position: relative;
     display: flex;
     align-items: center;
     gap: 0.35rem;
-    margin-bottom: 0.25rem;
+    flex-shrink: 0;
+    margin: 0.625rem 0.5rem 0;   /* top matches #user-profile-container's bottom */
 }
 
 /* Sized and placed like a row's ⋯, 4px from the end, so its tile while open
@@ -1571,19 +1541,12 @@ input[type="checkbox"]:checked::after {
 }
 
 /* ── User profile ────────────────────────────────────────────────────────── */
-/* User Profile Section — a raised card at the foot of the rail. Settings'
-   menu ends in the same card, holding the way back where Settings stood. */
-#user-profile-container,
-.settings-nav-foot {
+/* User Profile Section — a raised card at the foot of the rail. */
+#user-profile-container {
     background-color: var(--surface-raised);
     padding: var(--space-2);
-    border-radius: var(--radius);
-    border: 1px solid var(--line);
-    box-shadow: var(--shadow-card);
+    border-radius: 18px;
     flex-shrink: 0;
-}
-
-#user-profile-container {
     position: relative;
     margin: calc(-1 * var(--card-overlap)) 0.5rem 0.625rem;   /* sides match .sidebar-scrollable's padding */
 }
@@ -1593,7 +1556,7 @@ input[type="checkbox"]:checked::after {
     align-items: center;
     gap: 0.6rem;
     padding: 0.35rem 0.6rem;
-    border-radius: var(--radius-control);
+    border-radius: 12px;   /* the card's 18px less its 6px padding, as Settings has */
     cursor: pointer;
     transition: background var(--motion-base);
 }
@@ -1618,7 +1581,10 @@ input[type="checkbox"]:checked::after {
     text-overflow: ellipsis;
 }
 
+/* Settings, and beside it the square that hides the rail on a wide screen. */
 .profile-settings-row {
+    display: flex;
+    gap: var(--space-2);
     margin-top: var(--space-1);
 }
 
@@ -1629,11 +1595,11 @@ input[type="checkbox"]:checked::after {
     align-items: center;
     justify-content: center;
     gap: 0.5rem;
-    width: 100%;
+    flex: 1;
     padding: var(--space-2) 0.7rem;   /* whole pixels, or the label rounds a pixel high */
     border: 1px solid var(--line);
     background-color: var(--surface-quiet);
-    border-radius: var(--radius-control);
+    border-radius: 12px;
     cursor: pointer;
     color: var(--fg);
     transition: border-color var(--motion-base), transform var(--motion-base);
@@ -1659,6 +1625,26 @@ input[type="checkbox"]:checked::after {
     flex-shrink: 0;
 }
 
+#sidebar-hide-btn {
+    flex: none;
+    width: 30px;   /* as tall as Settings beside it */
+    padding: 0;
+}
+
+/* Hidden: the rail takes no room and the chat has the window. The same icon
+   in the composer brings it back (#sidebar-show-btn), as does /sidebar.
+   Settings lives inside the rail and covers the whole window, so the rail
+   keeps it and puts away everything else. Not visibility: hidden on the
+   rail with the flyout set visible again: Safari drew no flyout. The
+   phone's drawer is untouched. */
+@media (min-width: 769px) and (min-height: 501px), (min-width: 769px) and (hover: hover) {
+    :root.sidebar-hidden #sidebar {
+        width: 0;
+        border-right-width: 0;
+    }
+    :root.sidebar-hidden #sidebar > :not(#settings-flyout) { display: none; }
+}
+
 .user-tagline {
     font-size: var(--text-xs);
     color: var(--text-secondary);
@@ -1668,17 +1654,17 @@ input[type="checkbox"]:checked::after {
 }
 
 /* ── Persona flyout ──────────────────────────────────────────────────────── */
-/* Dropup Menu */
 .dropup-content {
     display: none;
     position: absolute;
     bottom: calc(100% + 10px);
     left: 0;
     right: 0;
-    background-color: var(--bg-color);
+    background-color: var(--sidebar-bg);
     border-radius: var(--radius);
     border: 1px solid var(--border-color);
     z-index: 100;
+    flex-direction: column;
     padding: 0.5rem;
     /* Closing plays the opening backwards (see .chat-flyout). */
     opacity: 0;
@@ -1691,7 +1677,7 @@ input[type="checkbox"]:checked::after {
 }
 
 .dropup-content.show {
-    display: block;
+    display: flex;
     animation: slideUp 0.2s ease-out;
     opacity: 1;
     transform: none;
@@ -1729,39 +1715,27 @@ input[type="checkbox"]:checked::after {
         max-height: min(70vh, 520px);
         padding: 0;
         border-radius: var(--radius);
-        box-shadow: var(--shadow-md);
         z-index: 500;
         overflow: hidden;
-        flex-direction: column;
         transform: translateX(-8px);
     }
 
     #persona-dropup.dropup-content.show {
-        display: flex;
         animation: fadeIn 0.15s ease-out;
         transform: none;
     }
 
-    #persona-dropup > .panel-header,
-    #persona-dropup > .panel-divider,
-    #persona-dropup > #persona-create-btn,
-    #persona-dropup > #persona-inline-form {
-        flex-shrink: 0;
-    }
-
+    /* The list's side padding, so the eyebrow starts with the rows. */
     #persona-dropup > .panel-header {
-        padding: 0.6rem 0.75rem;
+        padding: 0.6rem 0.5rem;
     }
 
     #persona-dropup #persona-list {
-        overflow-y: auto;
-        flex: 1;
-        min-height: 0;
-        padding: 0.35rem 0.5rem 0;
+        padding-inline: 0.5rem;
     }
 
     #persona-dropup > #persona-create-btn {
-        margin: 0.25rem 0.5rem 0.35rem;
+        margin: 0.25rem 0.5rem 0.5rem;
         width: auto;
     }
 
@@ -1770,17 +1744,36 @@ input[type="checkbox"]:checked::after {
     }
 }
 
-/* The "Switch Persona" eyebrow reads from the left, over its hairline. */
+/* The "Switch Persona" eyebrow reads from the left, stepped in by a row's
+   padding so it starts over the avatars. */
 #persona-dropup .panel-title {
     text-align: left;
-    padding-left: 0.25rem;
+    padding-left: 0.6rem;
 }
 
+/* The menu is a column: the heading, New Persona and the form keep their
+   height, and the list between them takes what is left. */
+#persona-dropup > :not(#persona-list) {
+    flex-shrink: 0;
+}
+
+/* The list scrolls and fades out at both ends as the character list does
+   (--list-fade comes from #sidebar), so rows dissolve under the heading and
+   above New Persona instead of being cut off. No hairline under the heading:
+   the fade does that job. The scroll padding keeps an edit form brought into
+   view clear of the fades. */
 #persona-list {
     display: flex;
     flex-direction: column;
     gap: 0.25rem;
-    padding-top: 0.35rem;
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding-block: var(--list-fade);
+    scroll-padding-block: var(--list-fade);
+    scrollbar-width: none;
+    mask-image: linear-gradient(to bottom, transparent, #000 var(--list-fade),
+                                #000 calc(100% - var(--list-fade)), transparent);
 }
 
 .persona-option {
@@ -1816,8 +1809,13 @@ input[type="checkbox"]:checked::after {
     padding: 0.5rem;
     border: 1px solid var(--border-color);
     border-radius: var(--radius);
-    margin: 0.35rem 0.25rem;
+    margin: 0.35rem 0;   /* as wide as the rows it opens among */
     background-color: var(--surface-raised);
+}
+
+/* The phone's own (mobile.css), where the form takes the whole drawer. */
+.pf-label {
+    display: none;
 }
 
 .pf-row {
@@ -1868,8 +1866,9 @@ input[type="checkbox"]:checked::after {
     pointer-events: none;
 }
 
-/* Persona form inputs inherit from .form-input / .form-textarea */
-.persona-inline-form .form-input {
+/* Persona form inputs inherit from .form-input / .form-textarea; the name
+   takes the row beside the avatar. */
+.pf-row .form-input {
     flex: 1;
     min-width: 0;
 }
@@ -1880,7 +1879,6 @@ input[type="checkbox"]:checked::after {
 
 .pf-textarea {
     margin-bottom: 0.4rem;
-    resize: vertical;
 }
 
 .pf-buttons {
@@ -1889,7 +1887,6 @@ input[type="checkbox"]:checked::after {
     gap: 0.35rem;
 }
 
-/* Persona option delete button */
 .persona-info {
     flex: 1;
     min-width: 0;
@@ -1944,21 +1941,63 @@ input[type="checkbox"]:checked::after {
 .persona-actions {
     margin-left: auto;
     display: flex;
+    align-items: center;
     gap: 0.15rem;
 }
 
-.persona-edit-btn,
-.persona-delete-btn {
+/* The ⋯, shown on hover and while its menu is open, as on the chat rows. */
+.persona-menu-btn {
     opacity: 0;
     transition: opacity var(--motion-base);
-    padding: 2px;
 }
 
-.persona-option:hover .persona-edit-btn,
-.persona-option:hover .persona-delete-btn,
-.persona-option:focus-within .persona-edit-btn,
-.persona-option:focus-within .persona-delete-btn {
+.persona-option:hover .persona-menu-btn,
+.persona-option:focus-within .persona-menu-btn,
+.persona-menu-btn[aria-expanded="true"] {
     opacity: 1;
+}
+
+/* The tick that brings a persona into the open chat: an empty ring, filled in
+   the primary button's colours while they are in it. The speaker's is filled
+   and dimmed, since the one speaking can't leave. The ring is drawn in the
+   quiet text colour, not a hairline: several themes fill a hovered or
+   selected row with the hairline colour itself. */
+.persona-scene-tick {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 22px;
+    height: 22px;
+    margin-inline: 0.35rem 0.2rem;
+    padding: 0;
+    border: 1.5px solid var(--fg-quiet);
+    border-radius: 50%;
+    background: none;
+    color: transparent;
+    cursor: pointer;
+}
+
+.persona-scene-tick svg {
+    width: 13px;
+    height: 13px;
+    stroke-width: 3;
+}
+
+.persona-scene-tick[aria-pressed="true"] {
+    border-color: var(--accent-color);
+    background-color: var(--accent-color);
+    color: var(--btn-primary-color, white);
+}
+
+.persona-scene-tick:disabled {
+    opacity: 0.55;
+    cursor: default;
+}
+
+@media (hover: hover) {
+    .persona-scene-tick:not(:disabled):hover {
+        border-color: var(--accent-color);
+    }
 }
 
 /* Selected as the active chat row is: the selected fill and a bold accent name. */
@@ -1984,16 +2023,18 @@ input[type="checkbox"]:checked::after {
 }
 
 #main-content > header {
-    height: auto;
     padding: 1rem 1.5rem 0.5rem;
     background-color: var(--bg-color);
-    border-bottom: none;
-    box-shadow: none;
     z-index: 5;
     display: none;
     justify-content: space-between;
     align-items: center;
     position: relative;
+}
+
+#main-content > header .icon-btn svg {
+    width: 20px;
+    height: 20px;
 }
 
 #current-char-name {
@@ -2012,13 +2053,44 @@ input[type="checkbox"]:checked::after {
     padding: 0 0.625rem;
     min-height: 0;
     position: relative;
+    --chat-fade: var(--space-6);
+}
+
+/* Messages fade out at both edges instead of being cut off, so the chat
+   melts into the composer below and the frame or header above. Painted over
+   the transcript in the page's colour rather than masked out of it: a
+   mask-image on the scroller left whole paragraphs unpainted as an iPhone
+   scrolled a long chat, under the sticky phone header, as the same pair
+   once dropped rows from the drawer's list. */
+#chat-history::before,
+#chat-history::after {
+    content: '';
+    position: absolute;
+    inset-inline: 0;
+    height: var(--chat-fade);
+    z-index: 1;
+    pointer-events: none;
+}
+
+#chat-history::before {
+    top: 0;
+    background: linear-gradient(var(--bg-color), transparent);
+}
+
+#chat-history::after {
+    bottom: 0;
+    background: linear-gradient(transparent, var(--bg-color));
 }
 
 /* ── Transcript ──────────────────────────────────────────────────────────── */
+/* The jump button keeps to the window's edge, and a window narrow enough
+   brings Send under it. Its inset is Send's there, which is the composer's
+   side padding, border and inner padding, so the two share a right edge.
+   The phone's composer adds up to the same 17px. */
 .scroll-to-bottom-btn {
     position: absolute;
     bottom: 0.5rem;
-    right: 1.25rem;
+    right: calc(0.625rem + 1px + var(--space-2));
     width: 34px;
     height: 34px;
     border-radius: var(--radius-control);
@@ -2059,15 +2131,10 @@ input[type="checkbox"]:checked::after {
     gap: var(--space-4);
     border-radius: var(--radius);
     min-height: 0;
-    /* Messages fade out at both edges instead of being cut off, so the chat
-       melts into the composer below and the frame or header above. The
-       padding lets the first and newest messages rest clear of the fade once
-       scrolled to either end. */
-    --chat-fade: var(--space-6);
+    /* The padding lets the first and newest messages rest clear of the fade
+       (#chat-history::before and ::after) once scrolled to either end. */
     padding-block: var(--chat-fade);
     scroll-padding-block: var(--chat-fade);
-    mask-image: linear-gradient(to bottom, transparent, #000 var(--chat-fade),
-                                #000 calc(100% - var(--chat-fade)), transparent);
     /* The scripts place this view themselves: following a reply, jumping on
        send, holding still as older pages draw in. The browser's own scroll
        anchoring (new in Safari 27) moves it as well and pulls it back up. */
@@ -2106,7 +2173,6 @@ input[type="checkbox"]:checked::after {
     display: flex;
     flex-direction: column;
     position: relative;         /* anchor for .msg-actions absolute positioning */
-    padding-top: 0;
     width: 100%;
 }
 
@@ -2125,11 +2191,7 @@ input[type="checkbox"]:checked::after {
 .message .avatar {
     width: 46px;
     height: 46px;
-    border-radius: var(--radius-control);
-    margin-bottom: 0;
-    font-family: var(--font-mono);
     font-size: var(--text-lg);
-    font-weight: 700;
     align-self: flex-start;
 }
 
@@ -2138,7 +2200,7 @@ input[type="checkbox"]:checked::after {
     min-width: 0;
 }
 
-/* Wraps so a narrow pane drops the actions onto a row of their own rather
+/* Wraps so a narrow pane drops "(edited)" onto a line of its own rather
    than squeezing the name and time onto two lines each. */
 .msg-header {
     display: flex;
@@ -2157,23 +2219,26 @@ input[type="checkbox"]:checked::after {
 
 /* Faded rather than --fg-quiet so it stays legible on a theme's filled user
    bubble too. A character's card is never filled, so it takes the muted tone,
-   which a faded body colour falls short of on several themes' cards. */
+   which a faded body colour falls short of on several themes' cards. The
+   token count in the buttons' row reads the same way. */
 .msg-time,
-.msg-edited {
+.msg-edited,
+.msg-tokens {
     font-family: var(--font-mono);
     font-size: var(--text-sm);
     white-space: nowrap;
     opacity: 0.75;
 }
 
-.message.character :is(.msg-time, .msg-edited) {
+.message.character :is(.msg-time, .msg-edited, .msg-tokens) {
     color: var(--fg-quiet);
     opacity: 1;
 }
 
 /* Under a message that other chats branch at; it opens the next of them. It
-   sits under the text rather than in the header so a phone's line of name and
-   time keeps its room. */
+   sits at the far end of the reply's row of buttons, on a computer as on the
+   phone (mobile.css), so it stays on that line while the row waits for the
+   pointer rather than sitting alone beneath it. */
 .branch-pill {
     display: inline-flex;
     align-items: center;
@@ -2203,6 +2268,22 @@ input[type="checkbox"]:checked::after {
     }
 }
 
+@media (min-width: 769px) and (min-height: 501px), (min-width: 769px) and (hover: hover) {
+    .message.character .msg-body:has(> .branch-pill) {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        column-gap: var(--space-1);
+    }
+
+    .message.character .msg-body:has(> .branch-pill) > :not(.msg-actions, .branch-pill) {
+        grid-column: 1 / -1;
+    }
+
+    .message.character .branch-pill {
+        align-self: center;
+    }
+}
+
 /* Every --user-* variable here and in the message text below falls back to
    the character's own colour, so a theme names only what its bubble changes. */
 .message.user .msg-name {
@@ -2216,7 +2297,6 @@ input[type="checkbox"]:checked::after {
 .message.user {
     background-color: var(--user-msg-bg, var(--char-msg-bg));
     color: var(--user-msg-color, var(--text-color));
-    box-shadow: none;
     border-color: var(--user-msg-border, transparent);
 }
 
@@ -2259,10 +2339,6 @@ input[type="checkbox"]:checked::after {
    coming after them. */
 .avatar[data-has-image="true"] {
     font-size: 0;
-    image-rendering: auto;
-    background-size: cover;
-    background-position: center;
-    background-repeat: no-repeat;
 }
 
 /* Expandable message avatars, framed by a hairline like any picture */
@@ -2282,6 +2358,11 @@ input[type="checkbox"]:checked::after {
     word-wrap: break-word;
     overflow-wrap: break-word;
     line-height: 1.6;
+    /* A card's markup keeps its inline styles, so it can colour its own text.
+       This keeps whatever it draws inside its own message: a greeting holding
+       a position: fixed box used to cover the chat, the header and, on a
+       phone, the menu button. */
+    contain: layout paint;
 }
 
 /* Markdown typography inside bubbles — RP-enhanced styles */
@@ -2366,6 +2447,25 @@ input[type="checkbox"]:checked::after {
 }
 
 .message-content li { margin: 0.15em 0; }
+
+/* Table: columns stand apart and a hairline closes each row, with no outer
+   box. One wider than the message scrolls sideways inside it. */
+.message-content table {
+    display: block;
+    max-width: 100%;
+    overflow-x: auto;
+    margin: 0.5em 0;
+    border-collapse: collapse;
+}
+
+.message-content :is(th, td) {
+    padding: 0.3em 1.25em 0.3em 0;
+    border-bottom: 1px solid var(--line);
+}
+
+.message-content :is(th, td):last-child { padding-right: 0; }
+
+.message-content th:not([align]) { text-align: start; }
 
 /* Blockquote — a quoted document or inner monologue, boxed like a card */
 .message-content blockquote {
@@ -2506,19 +2606,56 @@ input[type="checkbox"]:checked::after {
     background-color: var(--user-editable-bg, color-mix(in srgb, var(--accent-color) 6%, transparent));
 }
 
-/* ── Message actions (the floating toolbar) ──────────────────────────────── */
+/* ── Message actions (the row under the text) ────────────────────────────── */
+/* It stands off the last line as the name line does above it. A reply's row
+   starts on the text's edge and a bubble's keeps to its right, each with
+   Back to start at the far end. On a computer a bubble's row hangs below the
+   bubble, on the page, so a bubble not pointed at fits its words; its row
+   keeps the room beneath it. */
 .msg-actions {
     display: flex;
     align-items: center;
     gap: var(--space-1);
-    margin-left: auto;
+    margin-top: var(--space-2);
     white-space: nowrap;
-    flex-shrink: 0;
+}
+
+.message.user .msg-actions {
+    justify-content: flex-end;
+}
+
+/* Stands a little off the icons, and is left out of a selection of the text. */
+.msg-tokens {
+    margin-inline: var(--space-2);
+    -webkit-user-select: none;
+    user-select: none;
+}
+
+.message.character .top-msg-btn {
+    margin-left: auto;
+}
+
+.message.user .top-msg-btn {
+    margin-right: auto;
+}
+
+@media (min-width: 769px) and (min-height: 501px), (min-width: 769px) and (hover: hover) {
+    /* 100% is the bubble's padding box, so its border is added to stand the
+       row as far off the bubble as a reply's stands off its text. */
+    .message.user .msg-actions {
+        position: absolute;
+        top: calc(100% + 1px);
+        inset-inline: 0;
+    }
+
+    .message-container.user {
+        padding-bottom: calc(28px + var(--space-2));
+    }
 }
 
 /* With a mouse, a message's buttons wait for it to be pointed at, except on
    the newest reply, whose swipes are the ones in reach. Opacity rather than
-   display, so the header keeps its height and nothing shifts on hover.
+   display, so the message keeps its height and nothing shifts on hover.
    Keyboard focus shows a bar too, but not the focus a click leaves on the
    button, which would hold the bar up after the pointer has moved on.
    Touch screens have no hover and keep every bar showing. */
@@ -2574,18 +2711,9 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
 .msg-action-btn.save-msg-btn:hover   { color: var(--success-color); }
 .msg-action-btn.fork-msg-btn:hover   { color: var(--accent-color); }
 
-.message.user .msg-action-btn { color: var(--user-action-color, var(--text-secondary)); }
-
-@media (hover: hover) {
-    .message.user .msg-action-btn:hover {
-        background-color: var(--user-action-hover-bg, var(--hover-bg));
-        color: var(--user-action-hover-color, var(--text-color));
-    }
-}
-
 /* The copied tick, in the same green Save uses. The pointer is still on the
    button when it appears, so it has to outrank both hover rules — hence the
-   user-bubble pair below the shared one. */
+   user-bubble pair, against the phone's bubble colours (mobile.css). */
 .msg-action-btn.copied,
 .message.user .msg-action-btn.copied,
 .message.user .msg-action-btn.copied:hover { color: var(--success-color); }
@@ -2605,6 +2733,7 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     font-size: var(--text-2xs);
     font-weight: 700;
     text-transform: uppercase;
+    -webkit-user-select: none;
     user-select: none;
     letter-spacing: 0.18em;
 }
@@ -2684,6 +2813,7 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     color: var(--fg);
     min-width: 2em;
     text-align: center;
+    -webkit-user-select: none;
     user-select: none;
 }
 
@@ -2792,6 +2922,8 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     color: var(--text-secondary);
     max-height: 300px;
     overflow-y: auto;
+    /* The model's markup too, kept inside its box as .message-content is. */
+    contain: layout paint;
 }
 
 .thinking-content.open { display: block; }
@@ -2818,6 +2950,11 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     pointer-events: auto;
 }
 
+/* Create Character, for a library with no characters in it. */
+#main-content:not(.library-empty) #empty-new-char-btn {
+    display: none;
+}
+
 .empty-state-icon {
     font-size: 2.5rem;
     opacity: 0.5;
@@ -2837,12 +2974,179 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     line-height: 1.45;
 }
 
+/* ── First-run setup ─────────────────────────────────────────────────────── */
+/* The whole window on a fresh install (static/js/setup.js hides the sidebar
+   and the chat while it is open): three steps on the bare surface, one hairline
+   between each, with the theme picker and Skip in a bar above them. */
+.setup {
+    flex: 1;
+    min-width: 0;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 0 var(--page-gutter) calc(env(safe-area-inset-bottom, 0px) + var(--space-6));
+    color: var(--fg-quiet);
+}
+
+.setup-bar {
+    align-self: stretch;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-4);
+    padding: calc(env(safe-area-inset-top, 0px) + var(--space-4)) 0 var(--space-4);
+}
+
+.setup-theme {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    font-family: var(--font-mono);
+    font-size: var(--text-lg);
+}
+
+.setup-theme .cozy-select { width: 11rem; }
+
+/* The padding is room to tap, pulled back out of the bar's end so the word
+   ends on the page's edge as "Theme" starts on it. */
+.setup-skip {
+    background: none;
+    border: none;
+    padding: var(--space-3);
+    margin-right: calc(-1 * var(--space-3));
+    min-height: var(--mobile-tap-target);
+    cursor: pointer;
+    font-family: var(--font-mono);
+    font-size: var(--text-lg);
+    color: var(--fg-quiet);
+}
+
+.setup-skip:hover { color: var(--fg); }
+
+.setup-inner {
+    width: 100%;
+    max-width: 32rem;
+    margin: auto 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-4);
+    text-align: center;
+}
+
+.setup-title {
+    margin-top: var(--space-1);
+    font-family: var(--font-mono);
+    font-size: var(--text-4xl);
+    color: var(--fg-heading);
+}
+
+.setup-lead { font-size: var(--text-2xl); }
+
+/* The steps are narrow enough that the moved API rows put each label over
+   its field, as they do on a phone-width settings card. */
+.setup-steps {
+    list-style: none;
+    align-self: stretch;
+    margin-top: var(--space-3);
+    text-align: left;
+    container-type: inline-size;
+}
+
+.setup-step {
+    display: grid;
+    grid-template-columns: 1.75rem minmax(0, 1fr);
+    gap: var(--space-4);
+    padding: var(--space-5) 0;
+    border-top: 1px solid var(--line);
+}
+
+.setup-step:last-child { border-bottom: 1px solid var(--line); }
+
+/* A step not reached yet is quieter, and setup.js hides its controls. */
+.setup-step.is-later { opacity: 0.55; }
+
+.setup-step-num {
+    width: 1.75rem;
+    height: 1.75rem;
+    border-radius: 50%;
+    border: 1px solid var(--line);
+    display: grid;
+    place-items: center;
+    font-family: var(--font-mono);
+    font-size: var(--text-md);
+    font-weight: 700;
+    color: var(--fg);
+}
+
+.setup-step.is-done .setup-step-num {
+    background: var(--status-success);
+    border-color: var(--status-success);
+    color: var(--app-bg);
+}
+
+.setup-step-title {
+    font-size: var(--text-2xl);
+    font-weight: 600;
+    line-height: 1.75rem;
+    color: var(--fg-heading);
+}
+
+.setup-step.is-done .setup-step-title { color: var(--fg-quiet); }
+
+.setup-step-text {
+    font-size: var(--text-xl);
+    line-height: 1.45;
+}
+
+.setup-step-act {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-3);
+    margin-top: var(--space-4);
+}
+
+.setup-step-act > .settings-row { align-self: stretch; }
+
+.setup-step-actions {
+    align-self: stretch;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3) var(--space-4);
+    font-size: var(--text-lg);
+}
+
+.setup-step-actions .form-input { flex: 1 1 10rem; max-width: 16rem; }
+
+.setup-step-note.is-error { color: var(--status-danger); }
+
+.setup-characters {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+}
+
+.setup-character {
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+    font-weight: 600;
+    color: var(--fg);
+}
+
+.setup-guide { font-size: var(--text-xl); }
+
+.setup-guide a { color: var(--fg-cool); }
+
 /* ═══════════════════════════════════════════════════════════════════════════
    COMPOSER
    ═══════════════════════════════════════════════════════════════════════════ */
 
 /* ── Composer stack ──────────────────────────────────────────────────────── */
-/* Floating Input */
 #input-container {
     flex-shrink: 0;
     position: relative;
@@ -2970,13 +3274,15 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     cursor: text;
 }
 
-/* Actions — the ⋯, shown on hover and while its menu is open */
+/* Actions — the ⋯, shown on hover and while its menu is open. The margin all
+   round sets the row's height, so the ⋯'s tile sits as far from the row's end
+   as from its top and bottom. */
 .chat-item-actions {
     display: flex;
     align-items: center;
     gap: 1px;
     flex-shrink: 0;
-    margin-left: 4px;
+    margin: var(--space-1);
     opacity: 0;
     pointer-events: none;
     transition: opacity var(--motion-fast);
@@ -2990,15 +3296,9 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
 }
 
 .chat-item-actions .icon-btn,
-.char-item-actions .icon-btn {
+.char-item-actions .icon-btn,
+.persona-actions .icon-btn {
     padding: 3px;
-    border-radius: var(--radius-control);
-}
-
-.chat-item-actions .icon-btn {
-    width: 20px;
-    height: 20px;
-    color: var(--text-secondary);
 }
 
 /* ── Chat flyout ─────────────────────────────────────────────────────────── */
@@ -3056,7 +3356,6 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
 
 .chat-flyout .chat-item {
     margin-bottom: 1px;
-    border-radius: var(--radius-control);
     font-size: var(--text-md);
     white-space: nowrap;
 }
@@ -3068,10 +3367,6 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
 /* The row's own left padding plus the gap, so a rename starts where the name was. */
 .chat-flyout .chat-rename-input {
     padding-left: 0.85rem;
-}
-
-.chat-flyout .chat-item:hover {
-    box-shadow: none;
 }
 
 /* ── Input row ───────────────────────────────────────────────────────────── */
@@ -3091,8 +3386,13 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     gap: 0;
     padding: 0.5rem;
     border: 1px solid transparent;
-    border-radius: var(--radius-control);
-    color: var(--text-secondary);
+}
+
+/* Only while the rail is hidden on a wide screen (see #sidebar-hide-btn). */
+#sidebar-show-btn { display: none; }
+
+@media (min-width: 769px) and (min-height: 501px), (min-width: 769px) and (hover: hover) {
+    :root.sidebar-hidden #sidebar-show-btn { display: flex; }
 }
 
 /* Split from the hover rule below: an open flyout keeps its lit button on
@@ -3109,13 +3409,25 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
         background-color: var(--hover-bg);
         color: var(--text-color);
     }
-}
-
-@media (hover: hover) {
     .composer-context-btn:disabled:hover {
         border-color: transparent;
         background-color: color-mix(in srgb, var(--hover-bg) 62%, transparent);
     }
+}
+
+/* The composer's well, which the sign-in page's password field wears too so
+   the first thing typed into Cozy looks like every message after it. */
+#input-wrapper,
+.signin-field {
+    /* A sunken well, like every other text field. */
+    background-color: var(--surface-sunken);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: var(--space-2);
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    transition: border-color var(--motion-base) ease;
 }
 
 #input-wrapper {
@@ -3125,14 +3437,6 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     margin-left: auto;
     margin-right: auto;
     position: relative;
-    /* A sunken well, like every other text field. */
-    background-color: var(--surface-sunken);
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    padding: var(--space-2);
-    display: flex;
-    align-items: center;
-    gap: var(--space-3);
     pointer-events: auto;
     /* Must beat .context-meter-segment's z-index: 1. The meter is not a stacking
        context, so its segments compete here directly, and the meter follows the
@@ -3140,11 +3444,13 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
        composer's popovers (slash menu, chat flyout), which are trapped in this
        wrapper's stacking context and cannot outrank it from the inside. */
     z-index: 2;
-    transition: border-color var(--motion-base) ease;
 }
 
-/* A text field shows focus in its border, never a ring as well. */
-#input-wrapper:focus-within {
+/* A text field shows focus in its border, never a ring as well. Only the
+   text box counts: a button in the bar that a closing sheet hands focus back
+   to is not somewhere to type. */
+#input-wrapper:has(#user-input:focus),
+.signin-field:focus-within {
     border-color: var(--fg-accent);
 }
 
@@ -3165,10 +3471,6 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
        the longest name up to half the menu, so /auto-summary never breaks. */
     display: grid;
     grid-template-columns: fit-content(50%) minmax(0, 1fr);
-}
-
-.slash-command-menu[hidden] {
-    display: none;
 }
 
 .slash-command-item {
@@ -3213,7 +3515,8 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     white-space: nowrap;
 }
 
-#user-input {
+#user-input,
+.signin-field input {
     flex: 1;
     background: none;
     border: none;
@@ -3228,7 +3531,8 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     line-height: 1.6;
 }
 
-#user-input::placeholder {
+#user-input::placeholder,
+.signin-field input::placeholder {
     color: var(--fg-quiet);
     opacity: 1;   /* Firefox dims placeholders by default; --fg-quiet is already the quiet tier. */
     /* The textarea starts one row tall, so a placeholder that wraps has its
@@ -3239,7 +3543,8 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     text-overflow: ellipsis;
 }
 
-#user-input:focus-visible {
+#user-input:focus-visible,
+.signin-field input:focus-visible {
     outline: none;
 }
 
@@ -3258,10 +3563,6 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     font-family: var(--font-mono);   /* the label is a token count */
     font-size: var(--text-xs);
     line-height: 1;
-}
-
-.context-token-meter[hidden] {
-    display: none;
 }
 
 .context-token-meter-track {
@@ -3348,7 +3649,8 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
 /* ── Send button ─────────────────────────────────────────────────────────── */
 /* The primary button as an icon: accent fill on the card shadow, brightening
    and lifting under the pointer like .btn-primary. */
-#send-btn {
+#send-btn,
+.signin-submit {
     background-color: var(--accent-color);
     border: 1px solid var(--accent-color);
     color: var(--btn-primary-color, white);
@@ -3366,7 +3668,8 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
 }
 
 @media (hover: hover) {
-    #send-btn:hover:not(:disabled) {
+    #send-btn:hover:not(:disabled),
+    .signin-submit:hover {
         filter: brightness(1.08);
         box-shadow: var(--shadow-lift);
         transform: translateY(-1px);
@@ -3391,46 +3694,18 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
 }
 
 /* ── Memory flyout ───────────────────────────────────────────────────────── */
-/* The lorebook picker inside the Memory flyout */
-.lorebook-flyout-select {
-    font-size: var(--text-lg);
-}
-
-/* A full-width ghost button, as .btn-secondary draws one. */
+/* A secondary button the width of the picker above it. */
 .lorebook-flyout-manage {
-    display: flex;
-    align-items: center;
     justify-content: center;
-    gap: 0.45rem;
     width: 100%;
     margin-top: 0.5rem;
-    padding: 0.4rem 0.75rem;
-    background-color: var(--surface-quiet);
-    border: 1px solid var(--line);
-    border-radius: var(--radius-control);
-    color: var(--fg);
-    font-size: var(--text-md);
-    font-family: var(--font-mono);
-    font-weight: 600;
-    cursor: pointer;
-    transition: border-color var(--motion-base) ease, transform var(--motion-base) ease;
 }
 
 .lorebook-flyout-manage svg { width: 15px; height: 15px; }
 
-@media (hover: hover) {
-    .lorebook-flyout-manage:hover {
-        border-color: var(--fg-quiet);
-        transform: translateY(-1px);
-    }
-}
-
-#memory-flyout-btn { flex-shrink: 0; }
-
 /* Memory flyout — one panel with icon-headed sections (Author's Note, active
    lorebook, Auto Summary), separated by full-width dividers. No nested cards. */
 .memory-flyout {
-    left: -1px;
     min-width: 300px;
     max-width: 400px;
     max-height: 80vh;
@@ -3503,9 +3778,7 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
 }
 
 #author-note-input {
-    resize: vertical;
     min-height: 4.5rem;
-    font-size: var(--text-lg);
 }
 
 .memory-authornote-counter {
@@ -3553,7 +3826,7 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     border: 2px solid var(--border-color);
     border-top-color: var(--accent-color);
     border-radius: 50%;
-    animation: spin 0.7s linear infinite;
+    animation: spin 0.8s linear infinite;
     flex: none;
 }
 
@@ -3578,18 +3851,16 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     margin-bottom: 0.6rem;
 }
 
-/* A muted mono label over its group, quieter than the header's eyebrow. */
+/* A muted mono label over the entries, quieter than the header's eyebrow. */
 .summary-group-label {
     font-family: var(--font-mono);
     font-size: var(--text-2xs);
     text-transform: uppercase;
-    letter-spacing: 0.16em;
+    letter-spacing: 0.18em;
     color: var(--text-secondary);
     font-weight: 700;
-    margin: 0.4rem 0 0.15rem;
+    margin: 0 0 0.15rem;
 }
-
-.summary-group-label:first-child { margin-top: 0; }
 
 .summary-line {
     display: flex;
@@ -3711,16 +3982,7 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     flex-shrink: 0;
 }
 
-.modal-footer .btn {
-    padding: 0.3rem 0.7rem;
-    font-size: var(--text-md);
-}
-
-.modal-footer-left {
-    display: flex;
-    gap: 0.5rem;
-}
-
+.modal-footer-left,
 .modal-footer-right {
     display: flex;
     gap: 0.5rem;
@@ -3731,7 +3993,6 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
 .modal-header {
     min-height: 48px;
     padding-inline: var(--space-5);
-    flex-shrink: 0;
 }
 
 /* ── Character editor ────────────────────────────────────────────────────── */
@@ -3777,11 +4038,8 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
 .modal-avatar {
     width: 54px;
     height: 54px;
-    font-family: var(--font-mono);
     font-size: var(--text-3xl);
-    font-weight: 700;
     border: 1px solid var(--line);
-    border-radius: var(--radius-control);
     cursor: pointer;
 }
 
@@ -3850,10 +4108,6 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     gap: 0;
 }
 
-.tab-panel[hidden] {
-    display: none;
-}
-
 #cf-description {
     min-height: 180px;
 }
@@ -3875,7 +4129,6 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
 .alt-greeting-item .form-textarea {
     flex: 1;
     min-height: 60px;
-    font-size: var(--text-xl);
 }
 
 .alt-greeting-item .remove-greeting-btn {
@@ -3896,11 +4149,6 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     box-shadow: var(--input-shadow, none);
     transition: border-color var(--motion-base), box-shadow var(--motion-base);
     min-height: 40px;
-}
-
-.tags-input-wrap:focus-within {
-    border-color: color-mix(in srgb, var(--accent-color) 46%, var(--border-color));
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-color) 18%, transparent);
 }
 
 .tags-chip-list {
@@ -3949,7 +4197,7 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     border: none;
     outline: none;
     font-family: inherit;
-    font-size: var(--text-xl);
+    font-size: var(--text-lg);
     color: var(--text-color);
     padding: 0.1rem 0.2rem;
 }
@@ -4009,13 +4257,19 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     color: var(--text-secondary);
 }
 
-.confirm-message[hidden] { display: none; }
+/* The prompt field, and the Version box beside it when one is asked for. */
+.confirm-fields {
+    display: flex;
+    gap: 0.5rem;
+    margin-top: 0.2rem;
+}
 
-/* The prompt field. .form-input sets `display: block`, which would win over
-   the hidden attribute, so confirm mode has to hide it explicitly. */
-.confirm-input { margin-top: 0.2rem; }
+.confirm-input { flex: 1; min-width: 0; }
 
-.confirm-input[hidden] { display: none; }
+.confirm-version {
+    flex: 0 0 6.5rem;
+    font-family: var(--font-mono);
+}
 
 .confirm-actions {
     display: flex;
@@ -4096,33 +4350,152 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
    ═══════════════════════════════════════════════════════════════════════════ */
 
 /* ── Shell and navigation ────────────────────────────────────────────────── */
-/* Preview / Help stack above the settings flyout they were opened from — each
-   opens against the Settings menu and takes half the page beside it, so the
-   pair reads as one split pane. The z-index is what puts them in *front* of
-   the flyout rather than behind it, and the body rule is what lets them
-   scroll. Desktop-only place and width: on mobile `.modal-overlay > .modal`
-   takes over and fills the screen. */
+/* A help page and the request preview stack above the settings flyout they
+   were opened from. The z-index is what puts them in *front* of the flyout
+   rather than behind it, and the body rule is what lets them scroll. On a
+   phone `.modal-overlay > .modal` fills the screen; the desktop's place is
+   below. */
 .settings-submodal { z-index: 600; }
 
-@media (min-width: 769px) and (min-height: 501px), (min-width: 769px) and (hover: hover) {
-    .settings-submodal { left: var(--settings-nav-width); }
-    .settings-submodal .modal { width: calc(var(--shell-pane-width) / 2); max-width: 90vw; }
-}
-
 .settings-submodal .modal-body {
-    flex: 1;
     min-height: 0;
-    overflow-y: auto;
     padding: 0.75rem 1rem 1rem;
 }
 
+/* The way back is the header's X, except on the desktop (below). */
+.settings-help-back { display: none; }
+
+/* On a desktop a help page takes the place of the page it came from, beside
+   the menu, in the same centred column, its title on the page title's edge.
+   A back button naming that page stands over the title in place of the X. */
 @media (min-width: 769px) and (min-height: 501px), (min-width: 769px) and (hover: hover) {
-    /* Mobile-only drill-down back arrow — never show on desktop */
-    #settings-back-btn { display: none; }
+    .settings-submodal {
+        left: var(--settings-nav-width);
+        margin-left: 0;
+    }
+    .settings-submodal .modal {
+        width: calc(100vw - var(--settings-nav-width));
+        border-right: 0;
+        box-shadow: none;
+        clip-path: none;
+        /* The column's side margin, never less than the gutter. */
+        --help-side: max(var(--settings-gutter), calc((100% - var(--chat-max-width) - var(--settings-title-inset)) / 2));
+    }
+    .settings-submodal .panel-divider { display: none; }
+    .settings-submodal .modal-header {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: center;
+        gap: 1.25rem var(--space-3);
+        height: auto;
+        padding: 1.25rem var(--help-side) 0;
+    }
+    .settings-submodal .modal-header-actions > [data-submodal-close] { display: none; }
+    .settings-help-back {
+        display: inline-flex;
+        grid-column: 1 / -1;
+        justify-self: start;
+        gap: var(--space-1);
+        min-height: 34px;
+        /* The chevron's stroke, 7.5px inside its box, on the title's edge. */
+        margin-left: calc(var(--settings-title-inset) - 6px - 7.5px);
+        padding: 0 var(--space-4) 0 6px;
+        border-radius: 10px;
+        color: var(--fg-quiet);
+        font-family: var(--font-sans);
+        font-size: var(--text-md);
+        font-weight: 500;
+    }
+    .settings-submodal .modal-header h2 {
+        padding-left: var(--settings-title-inset);
+        font-size: 1.625rem;
+        line-height: 34px;
+    }
+    .settings-submodal .modal-body {
+        padding: 1.75rem var(--help-side) 3rem calc(var(--help-side) + var(--settings-title-inset));
+    }
+    /* The prompt preview's box titles stand clear of the note over them. */
+    .prompt-rendered-body { margin-top: var(--space-6); }
+}
+
+@media (hover: hover) {
+    .settings-help-back:hover { background: var(--surface-tint); color: var(--fg); }
+}
+
+/* The phone's Done for its full-screen editor. mobile.css shows it only while
+   a long text is open, so it is hidden here at every width, with no gap
+   between the two layers' media queries for it to show in. */
+#settings-editor-done { display: none; }
+
+@media (min-width: 769px) and (min-height: 501px), (min-width: 769px) and (hover: hover) {
+    /* The phone's drill-down back arrow and top-bar help — never on desktop,
+       where each page's header carries its own help. */
+    :is(#settings-back-btn, #settings-page-help) { display: none; }
+
+    /* A section's buttons on its title line are icons alone, named by their
+       tooltip, so the line keeps room for its pickers. The phone shows them
+       as labelled cells instead. */
+    .settings-card-header :is(.icon-btn, .btn) > :is(span, .export-trigger-chevron) { display: none; }
+
+    /* Every button on a page's, a section's or a panel's title line (a picker's
+       actions, the samplers' reset and gear, Add entry, Backup, Help, a preview
+       page's download, the character editor's Import/Export and close) is a
+       ghost: no fill and no edge until the pointer tints it,
+       as tall as a picker and at least as wide, set 8px from the next. A
+       model field's Browse is filled like the field beside it, and Test
+       connection keeps the primary fill. The phone shows them as cells
+       instead. */
+    :is(.settings-page-header, .settings-card-header, .settings-model-row, .modal-header-actions) :is(.icon-btn, .btn) {
+        width: auto;
+        min-width: 34px;
+        min-height: 34px;
+        gap: var(--space-2);
+        padding-inline: var(--space-3);
+        border: 0;
+        border-radius: 10px;
+        box-shadow: none;
+    }
+
+    :is(.settings-page-header, .settings-card-header, .modal-header-actions) :is(.icon-btn, .btn):not(.btn-primary, [data-help]) {
+        background: transparent;
+        color: var(--fg);
+    }
+
+    /* A page's Help says its word, on a tint of the page's pastel, and its
+       main action (Test connection) is filled with the pastel. */
+    .settings-page-header [data-help] {
+        padding-inline: var(--space-4);
+        background: color-mix(in srgb, var(--page-hue) 14%, transparent);
+        color: var(--fg);
+    }
+    .settings-page-header [data-help] svg { color: var(--page-hue); }
+    .settings-page-header .btn-primary {
+        background-color: var(--page-hue);
+        border-color: var(--page-hue);
+    }
+
+    /* As tall as the field it stands beside. */
+    .settings-model-row .icon-btn {
+        min-height: 40px;
+        background: var(--surface-field);
+        color: var(--fg);
+    }
+
+    .sampler-toolbar { gap: var(--space-3); }
+
+    @media (hover: hover) {
+        :is(.settings-page-header, .settings-card-header, .settings-model-row, .modal-header-actions) :is(.icon-btn, .btn):not(.btn-primary, [data-help]):hover:not(:disabled) {
+            background: var(--surface-tint);
+            transform: none;
+        }
+        .settings-page-header [data-help]:hover {
+            background: color-mix(in srgb, var(--page-hue) 24%, transparent);
+        }
+    }
 
     /* Settings covers the character rail rather than opening beside it, so
        its own menu stands where the characters were and the window has two
-       columns, not three. "Back to chat" brings the rail back. On a phone
+       columns, not three. Closing it brings the rail back. On a phone
        every panel is full screen already, so this is for the desktop only. */
     #settings-flyout {
         left: 0;
@@ -4140,13 +4513,11 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
        layouts inside it still fit — the nav column comes out of that budget
        first. The @container rules further down read this. */
     container-type: inline-size;
-    --settings-gutter: clamp(var(--space-5), 2.5vw, 2.25rem);
 }
 
 .settings-body {
     display: flex;
     flex-direction: column;
-    flex: 1;
     min-height: 0;
     overflow: hidden;
     padding: 0;
@@ -4177,7 +4548,7 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     padding: var(--space-2) var(--space-4);
     border: 0;
     background: transparent;
-    border-radius: var(--radius);
+    border-radius: 8px;
     color: var(--fg);
     cursor: pointer;
     font: inherit;
@@ -4187,9 +4558,12 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     min-height: 36px;
 }
 
+/* Each page's current choice, beside its name in the phone's list. */
+.settings-nav-value { display: none; }
+
 .settings-nav-item svg {
     flex-shrink: 0;
-    color: var(--fg-quiet);
+    color: currentColor;
     width: 18px;
     height: 18px;
 }
@@ -4200,15 +4574,11 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     }
 }
 
-/* The current page takes the selected fill, named in the accent. */
+/* The current page takes a soft fill, named in the accent. */
 .settings-nav-item.active {
-    background-color: var(--surface-selected);
+    background-color: var(--surface-tint);
     color: var(--fg-accent);
-    font-weight: 600;
-}
-
-.settings-nav-item.active svg {
-    color: var(--fg-accent);
+    font-weight: 500;
 }
 
 .settings-pane {
@@ -4228,11 +4598,25 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     margin: 0;
 }
 
-/* On a desktop the nav is one full-height column, headed by the Settings
-   eyebrow and footed by the way back to the chat, with the page scrolling
-   beside it. The header sits above the nav in the markup because the phone
-   stacks them, so here the body and shell step aside and the modal places
-   all four. */
+/* Each page wears one of the context meter's colours, the same part of the
+   request's where it has one, on its menu icon, its section titles, its main
+   button and its help, so the two places with pastels share one set. About,
+   with no part of its own, takes the bold italic colour, which every bundled
+   theme's meter also uses. Titles are in the colour itself, so each theme's
+   meter colours read as text, 4.5:1 or more. A theme without them falls back
+   to its accent. */
+[data-section="general"] { --page-hue: var(--meter-character-card, var(--fg-accent)); }
+:is([data-section="api"], #api-help-modal, #prompt-preview-modal) { --page-hue: var(--meter-message-history, var(--fg-accent)); }
+:is([data-section="prompt"], #prompt-help-modal, #prompt-rendered-modal) { --page-hue: var(--meter-system-prompt, var(--fg-accent)); }
+:is([data-section="lorebooks"], #lorebook-help-modal) { --page-hue: var(--meter-lorebook, var(--fg-accent)); }
+:is([data-section="summaries"], #summary-help-modal) { --page-hue: var(--meter-auto-summary, var(--fg-accent)); }
+[data-section="about"] { --page-hue: var(--rp-intense-color, var(--fg-accent)); }
+
+/* On a desktop the nav is one full-height column, headed by the logo and name
+   and footed by GitHub and the credit, with the page scrolling beside it and
+   the way back to the chat an X at its top right. The header sits above the
+   nav in the markup because the phone stacks them, so here the body and shell
+   step aside and the modal places them all. */
 @media (min-width: 769px) and (min-height: 501px), (min-width: 769px) and (hover: hover) {
     .settings-modal {
         display: grid;
@@ -4250,28 +4634,68 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
         min-height: 0;
         padding: 1.25rem 0.875rem var(--space-2);
     }
+    /* The page names itself, so the menu needs no Settings heading. */
+    #settings-title { display: none; }
     .settings-nav { grid-area: 2 / 1; }
-    /* The menu's card sits where the sidebar's does, so the way back is
-       under the pointer that opened Settings. */
-    .settings-nav-foot {
-        grid-area: 3 / 1;
-        margin: 0 0.5rem 0.625rem;
-    }
-    /* The page draws the column's edge, the full height beside header, menu
-       and card. */
+    /* The pages are listed quietly, so the current one stands out, its row
+       tinted in its pastel. */
+    .settings-nav-item:not(.active) { color: var(--fg-quiet); }
+    .settings-nav-item[data-section] svg { color: var(--page-hue); }
+    .settings-nav-item.active { background-color: color-mix(in srgb, var(--page-hue) 13%, transparent); }
+    .settings-nav-foot { grid-area: 3 / 1; }
+    /* No edge between the menu and the page, as between the rail and the chat. */
     .settings-pane {
         grid-area: 1 / 2 / 4;
-        border-left: 1px solid var(--line);
     }
-    /* The eyebrow starts on the nav icons' edge. */
-    #settings-title {
-        padding: 0 var(--space-4) var(--space-2);
-        border-bottom: 1px solid var(--line);
+    /* Over the page's pinned header, level with its title and as tall as the
+       buttons on it. It is pinned inside the page's scroller, not laid over it,
+       so a scrollbar that takes room moves it with the content's edge; the
+       margin under it gives back the height it would take. */
+    #settings-close-btn {
+        position: sticky;
+        top: 2.25rem;
+        align-self: flex-end;
+        flex: none;
+        z-index: 6;
+        width: 34px;
+        height: 34px;
+        margin: 2.25rem var(--settings-gutter) calc(-2.25rem - 34px) 0;
+        border-radius: 10px;
+        color: var(--fg-quiet);
     }
 }
 
+@media (hover: hover) {
+    #settings-close-btn:hover { background: var(--surface-tint); color: var(--fg); }
+}
+/* A desktop's menu answers a pointer by its text alone. */
+@media (min-width: 769px) and (hover: hover) {
+    .settings-nav-item:not(.active):hover { background-color: transparent; color: var(--fg); }
+}
+
+/* The logo and name, starting on the nav icons' edge. */
+.settings-brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 0 var(--space-4) var(--space-4);
+    font-family: var(--font-sans);
+    font-size: 1.0625rem;
+    font-weight: 600;
+    line-height: 26px;
+    letter-spacing: -0.01em;
+    color: var(--fg);
+}
+
+/* GitHub sits where the chat rail's Settings button does, its row centred on
+   that button's line, 31px above the window's foot. */
+.settings-nav-foot { padding: 0 0.875rem 13px; }
+.settings-nav-foot .settings-nav-item { text-decoration: none; }
+
 .settings-page-header {
-    padding: 1.25rem var(--settings-gutter) var(--space-5);
+    /* The right side clears the close X, which keeps to the pane's edge, once
+       the pane is too narrow for the centred column to leave it room. */
+    padding: 2.25rem max(var(--settings-gutter), calc(var(--settings-gutter) + 42px - max(0px, (100% - var(--settings-column)) / 2))) var(--space-5) var(--settings-gutter);
     border-bottom: 1px solid transparent;
     background-color: var(--bg-color);
     /* Page headers pin to the top of the scroll pane, so a long page keeps its
@@ -4287,52 +4711,41 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     border-color: var(--line-soft);
 }
 
-/* The actions drop under the tagline once the pane is too narrow for both,
-   rather than squeezing the tagline into a column of single words. */
+/* The title and the page's actions share one line. */
 .settings-page-header--with-action {
     display: flex;
-    flex-wrap: wrap;
-    align-items: flex-start;
+    align-items: center;
     justify-content: space-between;
-    gap: var(--space-2) var(--space-5);
+    gap: var(--space-5);
 }
 
 .settings-page-title {
-    flex: 1 1 20rem;
+    flex: 1 1 auto;
     min-width: 0;
 }
 
+/* On the section titles' edge. */
 .settings-page-header h3 {
     margin: 0;
-    font-family: var(--font-mono);
-    font-size: var(--text-4xl);
-    font-weight: 700;
-    line-height: 1.2;
+    padding-left: var(--settings-title-inset);
+    font-family: var(--font-sans);
+    font-size: 1.625rem;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    /* As tall as the buttons beside it, so the two share a middle. */
+    line-height: 34px;
     color: var(--fg-heading);
-}
-
-.settings-page-header p {
-    margin: var(--space-2) 0 0;
-    font-size: var(--text-xl);
-    line-height: 1.65;
-    color: var(--fg-quiet);
-    /* Measured in ch so the line length tracks the reader's font size rather
-       than a fixed rem width. Replaces the rem caps that used to bound the
-       header box and the card column instead of the text inside them. */
-    max-width: 65ch;
 }
 
 .settings-section-stack,
 .settings-section-body {
     display: flex;
     flex-direction: column;
-    gap: var(--space-5);
-    padding: 0 var(--settings-gutter) var(--space-5);
+    padding: var(--space-2) var(--settings-gutter) var(--space-5);
 }
 
-.settings-section[hidden] { display: none; }
-
-.settings-nav-item[hidden] { display: none; }
+/* Sections are parted by space alone (their titles draw no rule). */
+.settings-section-body { gap: 2.75rem; }
 
 .settings-hint {
     font-size: var(--text-sm);
@@ -4370,7 +4783,7 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     display: inline-flex;
     align-items: center;
     gap: var(--space-2);
-    font-family: var(--font-mono);
+    font-family: var(--font-sans);
     font-weight: 600;
     color: var(--fg);
     opacity: 0;
@@ -4399,68 +4812,54 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
    list of which sections opted out. Capping the text directly needs none of
    that bookkeeping, and a card is free to use the width its controls want. */
 
-/* A raised card resting on the pane, as every box in the settings reads. */
+/* A section of a settings page. It draws no box: the space before its title
+   is all that sets it apart from the next one. */
 .settings-card {
-    background-color: var(--surface-card);
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    box-shadow: var(--shadow-card);
-    padding: var(--space-5);
     min-width: 0;
 }
 
-/* Two cards side by side on a wide pane (Context and Samplers), each as tall
-   as the other; one column once the pane is too narrow for both. */
+/* Context and Samplers, one under the other as every other section is. */
 .settings-card-grid {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--space-5);
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2.75rem;
 }
 
-/* The section title: the section's icon in the success green, the title in
-   mono, an optional "| qualifier", and the section's own controls pushed to
-   the right, all over a hairline. A description, where a card has one, wraps
-   onto a line of its own under the title. */
+/* The section title: a small quiet title with the section's own controls at
+   its right end, on one line. The controls sit on the content's edge, level
+   with the fields below. It is not positioned, so a menu opened from it (the
+   samplers' gear, a picker, Import/export) stacks above the next section's
+   title. */
 .settings-card-header {
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
-    gap: var(--space-2) 0.625rem;
+    gap: var(--space-3);
 }
 
-/* The header rules itself off only from something showing under it: the
+/* The header keeps its distance only from something showing under it: the
    Lorebooks card with no book open is its picker alone. */
 .settings-card-header:has(~ :not([hidden])) {
-    margin: 0 0 var(--space-3);
-    padding-bottom: 0.625rem;
-    border-bottom: 1px solid var(--line);
+    margin: 0 0 var(--space-2);
 }
+
 
 /* Section icons take a theme's second accent (the design system's green),
    falling back to its success colour. */
 .settings-card-icon {
     flex-shrink: 0;
-    width: 22px;
-    height: 22px;
+    width: 26px;
+    height: 26px;
     color: var(--accent-alt, var(--status-success));
 }
 
-/* The gear may not set the title row's height, or the Samplers title would
-   sit lower than its neighbour's. On the toolbar, not the button, so the
-   popover still opens below the gear. */
-.settings-card-header > .sampler-toolbar {
-    margin-block: calc(-1 * var(--space-2));
-}
-
-/* A labelled rule above a sub-group of rows inside a card. */
+/* A label above a sub-group of rows inside a card. */
 .preset-subhead {
     padding-bottom: var(--space-3);
-    border-bottom: 1px solid var(--line);
 }
 
 /* One rank for every box title: a settings card, a sub-group inside one, a
    sampler group, the prompt reference panel. Sentence case in mono and the
-   heading hue; a card's own title is set larger in the next rule.
+   heading hue; a card's own title is sized in the next rule.
    Uppercase small-caps is a different job entirely — it belongs to
    .section-label, which names app chrome, not content. */
 .settings-card-header h4,
@@ -4480,21 +4879,22 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
 }
 
 .settings-card-header h4 {
-    font-size: 1.125rem;
+    flex: 1 1 0;
+    min-width: min-content;
+    min-height: 2.75rem;
+    font-size: var(--text-lg);
     line-height: 1.25;
 }
 
-/* A full line under the title: capping its measure here would let it fit
-   beside the title instead of wrapping under it. */
-.settings-card-header p {
-    flex-basis: 100%;
-    margin: 0;
+/* A section's description, under its title. */
+.settings-card-desc {
+    margin: calc(-1 * var(--space-1)) 0 var(--space-3);
     font-size: var(--text-sm);
     line-height: 1.4;
     color: var(--text-secondary);
 }
 
-.settings-card-header code {
+.settings-card-desc code {
     font-family: var(--font-mono);
     font-size: var(--text-sm);
     background: var(--code-bg);
@@ -4524,14 +4924,8 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
 
 .settings-row-text > .settings-row-hint { margin: 0; }
 
-.settings-row--field > .form-input[type="number"] { width: 7.5rem; }
-
-.settings-row--field > .cozy-select { max-width: 20rem; }
-
-.settings-section-body {
-    background-color: transparent;
-    max-width: none;
-}
+/* Every number box is one width, at the row's end where the switches sit. */
+.settings-row--field > .form-input[type="number"] { width: 6.5rem; justify-self: end; }
 
 .settings-row {
     display: flex;
@@ -4542,10 +4936,7 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     padding: var(--space-2) 0;
     margin-inline: 0;
     gap: var(--space-3);
-    border-color: var(--line-soft);
 }
-
-.settings-row[hidden] { display: none; }
 
 .settings-row-hint {
     font-size: var(--text-sm);
@@ -4554,11 +4945,8 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
 }
 
 .sampler-group {
-    border-top: 1px solid var(--line-soft);
     overflow: hidden;
 }
-
-.sampler-group[hidden] { display: none; }
 
 .sampler-group-header {
     padding: var(--space-4) 0 var(--space-1);
@@ -4570,37 +4958,15 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     padding-left: var(--space-4);
 }
 
-.sampler-group .settings-row + .settings-row {
-    border-top: 1px solid var(--line-soft);
-}
-
-.settings-row + .settings-row {
-    border-top: 1px solid var(--line-soft);
-}
-
-/* Sampler rows: draw a divider between consecutive *visible* rows within a
-   subsection. Uses the general-sibling combinator with :not([hidden]) so an
-   inactive (hidden) sampler sitting between two rows — e.g. Dynamic
-   Temperature between Temperature and Top-P — doesn't swallow the divider the
-   way the adjacent-sibling rule above does. */
-.sampler-subsection > .settings-row:not([hidden]) ~ .settings-row:not([hidden]) {
-    border-top: 1px solid var(--line-soft);
-}
-
-.settings-card > .settings-row:first-of-type {
-    border-top: 0;
-}
-
 .settings-row:has(input[type="checkbox"]) {
     flex-direction: row;
     align-items: center;
     justify-content: space-between;
 }
 
-/* Numbers and versions are technical values, so they read in mono wherever a
-   settings page asks for one. */
-.settings-pane :is(.form-input[type="number"], .prompt-version-input) {
-    font-family: var(--font-mono);
+/* Figures of one width, so a column of numbers lines up. */
+.settings-pane .form-input[type="number"] {
+    font-variant-numeric: tabular-nums;
 }
 
 .settings-row-label {
@@ -4616,8 +4982,121 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
 
 .settings-row > .cozy-select { flex-basis: 200px; }
 
+/* A desktop's pages read like the chat: one column the chat's width, centred
+   in the pane, each section's icon hanging in the gutter where a message's
+   avatar sits and its title set like a speaker's name, in the page's pastel.
+   Rows part with a hairline, labels are a medium weight, and fields and
+   buttons are filled with a faint wash of the text colour instead of drawn
+   with an edge. Buttons, numbers and the prompt boxes are sans; mono is kept
+   for machine text (an endpoint, a key, a model, JSON). */
+@media (min-width: 769px) and (min-height: 501px), (min-width: 769px) and (hover: hover) {
+    :is(.settings-page-header, .settings-section-body, .settings-footer) {
+        box-sizing: border-box;
+        width: 100%;
+        max-width: var(--settings-column);
+        margin-inline: auto;
+    }
+    /* The Saved tick starts on the titles' edge. */
+    .settings-footer { padding-left: calc(var(--settings-gutter) + var(--settings-title-inset)); }
+
+    .settings-card {
+        position: relative;
+        padding-left: var(--settings-title-inset);
+    }
+    /* Centred on the title's line, in the gutter's middle. */
+    .settings-card-icon {
+        position: absolute;
+        top: 9px;
+        left: 5px;
+        color: var(--page-hue);
+        stroke-width: 1.5;
+    }
+    .settings-card-header h4 { color: var(--page-hue); }
+
+    /* On the desktop every button and tab is sans, wherever it stands. */
+    :is(.btn, .tab-btn) { font-family: var(--font-sans); }
+
+    /* The endpoint's detected format is a status, not help, so it sits at the
+       end of the field as a pill, as a prompt's version does in its picker.
+       The first-run page borrows this row and keeps the format under the
+       label, where its one narrow column has room for it. */
+    .settings-pane .settings-row-text { display: contents; }
+    .settings-pane :is(#api-endpoint-hint, #settings-api-endpoint) { grid-area: 1 / 2; }
+    .settings-pane #settings-api-endpoint { padding-right: 10.25rem; }
+    .settings-pane #api-endpoint-hint {
+        z-index: 1;
+        justify-self: end;
+        margin: 0 8px 0 0;
+        padding: 2px 8px;
+        border-radius: 6px;
+        background: var(--surface-field);
+        box-shadow: inset 0 0 0 1px var(--line-faint);
+        color: var(--fg-cool);
+        font-family: var(--font-mono);
+        font-size: var(--text-xs);
+        font-weight: 600;
+        pointer-events: none;
+    }
+
+    :is(.settings-row--field, .settings-card > .settings-row, .sampler-card .settings-row) {
+        padding-block: 12px;
+        border-top: 1px solid var(--line-faint);
+    }
+    :is(.settings-card-header, .settings-card-desc) + .settings-row,
+    #settings-lorebook-meta > .settings-row:first-child,
+    .sampler-card .settings-row:nth-child(1 of .settings-row:not([hidden])) {
+        border-top: 0;
+    }
+    .settings-row-label { font-weight: 500; }
+
+    /* On the desktop a field is a filled, round-cornered box with no edge,
+       on a settings page, in the character editor, a sheet, a form or a
+       dialog alike. The phone keeps its own (mobile.css). */
+    :is(.form-input, .form-textarea, .settings-select, .tags-input-wrap, .btn-secondary) {
+        background-color: var(--surface-field);
+        border-color: transparent;
+        box-shadow: none;
+    }
+    /* A button among the fields (a lorebook's Save, Connect, Manage
+       lorebooks) is as tall and as round as a field. The row of buttons that
+       closes a form (the editor's, the persona form's, a dialog's) is a title
+       line's in height and corner. */
+    :is(.form-input, .form-textarea, .settings-select, .tags-input-wrap, .btn) { border-radius: 14px; }
+    .btn { min-height: 40px; }
+    :is(.modal-footer, .confirm-actions, .pf-buttons) .btn {
+        min-height: 34px;
+        border-radius: 10px;
+    }
+    :is(.form-input, .settings-select) {
+        min-height: 40px;
+        padding-left: 12px;
+    }
+    /* A long text starts on the same edge as a one-line field above or below it. */
+    :is(.form-input, .form-textarea) { padding-right: 12px; }
+    .form-textarea { padding-left: 12px; }
+    /* Focus lifts the field to the raised surface inside a thin accent ring. */
+    :is(.form-input, .form-textarea, .settings-select):focus,
+    .tags-input-wrap:focus-within {
+        border-color: transparent;
+        background-color: var(--surface-raised);
+        box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent-color) 55%, transparent);
+    }
+
+    /* A title is set as a settings page's is: sans, in its own case. */
+    :is(.modal-header h2, .confirm-title, .setup-title) {
+        font-family: var(--font-sans);
+        font-weight: 600;
+        letter-spacing: -0.01em;
+    }
+    .modal-header h2 {
+        font-size: 1.0625rem;
+        text-transform: none;
+        color: var(--fg-heading);
+    }
+}
+
 .settings-action-label {
-    font-family: var(--font-mono);
+    font-family: var(--font-sans);
     font-weight: 600;
     font-size: var(--text-sm);
     line-height: 1.3;
@@ -4664,7 +5143,7 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
 
 .sampler-card .settings-row > .form-input:not(.settings-select) {
     justify-self: end;
-    width: 7rem;
+    width: 6.5rem;
 }
 
 /* Slider + number pairs on sampler rows. The range input is injected by
@@ -4678,7 +5157,7 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
 }
 
 .sampler-value-wrap > .form-input[type="number"] {
-    flex: 0 0 4.5rem;
+    flex: 0 0 6.5rem;
     min-width: 0;
 }
 
@@ -4693,7 +5172,7 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
 .settings-model-row {
     display: flex;
     align-items: center;
-    gap: 0.35rem;
+    gap: var(--space-3);
 }
 
 /* Model picker (text input + dropdown button) */
@@ -4709,21 +5188,12 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     z-index: 30;
     max-height: 240px;
     overflow-y: auto;
+    overscroll-behavior: contain;
     background-color: var(--surface-raised);
     border: 1px solid var(--line);
     border-radius: var(--radius);
     box-shadow: var(--shadow-md);
     padding: 0.25rem;
-    opacity: 1;
-    transform: translateY(0);
-    transition: opacity var(--motion-fast) ease-out, transform var(--motion-fast) ease-out;
-}
-
-.model-picker-menu[hidden] {
-    display: block;
-    opacity: 0;
-    transform: translateY(-4px);
-    pointer-events: none;
 }
 
 .model-picker-item {
@@ -4759,10 +5229,6 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     font-size: var(--text-md);
     color: var(--text-secondary);
     font-style: italic;
-}
-
-.settings-model-row .icon-btn {
-    flex-shrink: 0;
 }
 
 /* Sub-section headers inside the combined sampler card. The core header
@@ -4812,20 +5278,9 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     border-radius: var(--radius);
     box-shadow: var(--shadow-md);
     padding: 0.25rem;
-    opacity: 1;
-    transform: translateY(0);
-    transition: opacity var(--motion-fast) ease-out, transform var(--motion-fast) ease-out;
     max-width: min(320px, calc(100vw - 66px));
     max-height: min(420px, 55dvh);
     overflow-y: auto;
-}
-
-.sampler-popover[hidden] {
-    /* Override default `display:none` so we can fade out smoothly */
-    display: block;
-    opacity: 0;
-    transform: translateY(-4px);
-    pointer-events: none;
 }
 
 /* A menu row: mono like every menu item, on the small control corner. */
@@ -4838,6 +5293,7 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     font-family: var(--font-mono);
     font-size: var(--text-md);
     cursor: pointer;
+    -webkit-user-select: none;
     user-select: none;
 }
 
@@ -4880,27 +5336,25 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
 .sampler-done-btn { display: none; }
 
 /* ── Picker rows (a preset picker and its buttons) ───────────────────────── */
-.settings-card-header > :is(.preset-select-row, .sampler-toolbar) {
-    margin-left: auto;
-}
-
-/* A picker in the title row keeps a usable width and leaves the title room;
-   below the width where both fit it drops to a full line of its own. */
-.settings-card-header > .preset-select-row {
+/* A picker stays on its title line at every desktop width: it starts at a
+   comfortable width and gives it up as the window narrows, down to a floor,
+   while the title and the buttons keep theirs. */
+.settings-card-header > :is(.preset-select-row, .prompt-select-row) {
     flex: 1 1 auto;
+    min-width: 0;
     justify-content: flex-end;
 }
 
-.settings-card-header > .preset-select-row > .cozy-select {
+.settings-card-header > :is(.preset-select-row, .prompt-select-row) > .cozy-select {
     flex: 0 1 17rem;
-    min-width: 12rem;
+    min-width: 8rem;
 }
 
 .prompt-select-row,
 .preset-select-row {
     display: flex;
     align-items: center;
-    gap: 0.35rem;
+    gap: var(--space-3);
 }
 
 .prompt-select-row .cozy-select,
@@ -4915,38 +5369,9 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     flex: none;
 }
 
-/* The actions beside a picker, and a model field's Browse, are small ghost
-   buttons, as tall as the field beside them: an inset fill, a hairline edge
-   that firms up under the pointer, and Delete's icon in the danger hue. Only
-   the icon: as text on the fill the hue drops below 4.5:1 in most themes. */
-:is(.preset-select-row, .prompt-select-row, .settings-model-row) .icon-btn {
-    width: auto;
-    min-height: 34px;
-    gap: var(--space-2);
-    padding-inline: var(--space-3);
-    background: var(--surface-quiet);
-    border: 1px solid var(--line);
-    border-radius: var(--radius-control);
-    color: var(--fg);
-}
-
-@media (hover: hover) {
-    :is(.preset-select-row, .prompt-select-row, .settings-model-row) .icon-btn:hover:not(:disabled) {
-        border-color: var(--fg-quiet);
-        transform: translateY(-1px);
-    }
-}
-
+/* Delete's icon in the danger hue. Only the icon: as text on a button's fill
+   the hue drops below 4.5:1 in most themes. */
 :is(.preset-select-row, .prompt-select-row) [id$="-delete"] svg { color: var(--status-danger); }
-
-/* Against the settings pane's container, which is the viewport minus the
-   sidebar and the settings nav: the preset picker's row of actions wraps. */
-@container (max-width: 800px) {
-    :is(.preset-select-row, .prompt-select-row) { flex-wrap: wrap; }
-    :is(.preset-select-row, .prompt-select-row) > .cozy-select { flex: 1 1 100%; }
-    .settings-card-header > .preset-select-row { flex-basis: 100%; }
-    .settings-card-header > .preset-select-row > .cozy-select { flex: 1 1 100%; }
-}
 
 /* ── Prompt page ─────────────────────────────────────────────────────────── */
 /* Prompt section: the preset's controls, then the editor. */
@@ -4957,27 +5382,12 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
 }
 
 .prompt-section-body {
-    display: grid;
-    min-height: 0;
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto auto;
     flex: none;
-    align-items: stretch;
+    min-height: 0;
 }
 
 .prompt-section-left {
     display: contents;
-}
-
-.prompt-section-controls {
-    grid-column: 1 / -1;
-}
-
-/* Scoped to the description and version rows on purpose: the extra class
-   outweighs .form-input's own `width: 100%`, so the version box keeps its
-   width wherever the two rules sit. */
-.prompt-meta-row .prompt-version-input {
-    width: 7.5rem;
 }
 
 /* Name plain, version as a pill, in both the trigger and the open menu. */
@@ -5019,121 +5429,48 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
 .prompt-header-actions {
     display: flex;
     align-items: center;
-    gap: var(--space-2);
+    gap: var(--space-3);
     flex: none;
     /* Right-hand even when it wraps under the title, as on the phone's API page. */
     margin-left: auto;
 }
 
+/* The editor's System / Post-History switch sits among the title line's
+   controls: two segments in an inset on the page colour, as tall as Preview
+   beside it, the open one raised in the card colour. */
 .prompt-builder-tabs {
     display: flex;
-    flex: 1;
-    min-width: 0;
-}
-
-/* The editor's tab bar is its title row: the tabs set as the title, the
-   active one underlined on the header's hairline. The negative margin takes
-   back the header's bottom padding, which the tab carries itself so its
-   underline can reach that line. */
-.prompt-builder-tabs .tab-btn {
-    padding: 0 var(--space-3) calc(0.625rem - 1px);
-    margin-bottom: calc(-0.625rem - 1px);
-    font-size: 1.125rem;
-    font-weight: 700;
-    line-height: 1.25;
-}
-
-.prompt-builder-tabs .tab-btn:first-child { padding-left: 0; }
-
-.prompt-rendered-btn {
     flex: none;
-    width: auto;
-    display: flex;
-    gap: var(--space-2);
-    padding: var(--space-3);
-    color: var(--fg-cool);
-    /* Like a title-row button elsewhere, Preview may not set the row's height. */
-    margin-block: calc(-1 * var(--space-2));
+    gap: 2px;
+    padding: 2px;
+    background: var(--bg-color);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-control);
+}
+
+.prompt-builder-tabs .tab-btn {
+    justify-content: center;
+    min-height: 28px;
+    margin: 0;
+    padding: 0 var(--space-3);
+    border: none;
+    border-radius: calc(var(--radius-control) - 2px);
+}
+
+.prompt-builder-tabs .tab-btn.active {
+    background: var(--surface-card);
+    color: var(--fg-heading);
+    box-shadow: 0 0 0 1px var(--line);
 }
 
 .prompt-section-right {
-    grid-row: 2;
-    flex: 1;
-    min-width: 0;
     display: flex;
     flex-direction: column;
-    position: relative;
-    grid-column: 1;
     min-height: 480px;
 }
 
-/* Filled-in preview — slides over the editor it belongs to, rather than
-   stacking another modal on top of the settings flyout. */
-.prompt-rendered-flyout {
-    position: absolute;
-    inset: 0;
-    z-index: 20;
-    display: flex;
-    flex-direction: column;
-    background: var(--bg-color);
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    box-shadow: var(--shadow-md);
-    animation: slideInRight 0.18s ease-out;
-}
-
-.prompt-rendered-flyout[hidden] {
-    display: none;
-}
-
-/* The editor's textarea overhangs its card slightly on narrow screens, so
-   hiding it keeps a stray line of template from peeking under the preview. */
-.prompt-section-right:has(.prompt-rendered-flyout:not([hidden])) .form-textarea {
-    visibility: hidden;
-}
-
-.prompt-rendered-header {
-    display: flex;
-    align-items: baseline;
-    gap: 0.5rem;
-    flex: none;
-    padding: 0.55rem 0.6rem 0.5rem 0.75rem;
-    border-bottom: 1px solid var(--line);
-}
-
-/* The flyout's name as an eyebrow, the label of what floats over the editor. */
-.prompt-rendered-header h4 {
-    margin: 0;
-    font-family: var(--font-mono);
-    font-size: var(--text-xs);
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.18em;
-    color: var(--fg-accent);
-}
-
-.prompt-rendered-sub {
-    margin: 0;
-    flex: 1;
-    min-width: 0;
-    font-size: var(--text-xs);
-    color: var(--fg-quiet);
-}
-
-.prompt-rendered-header .icon-btn {
-    flex: none;
-    align-self: center;
-}
-
-.prompt-rendered-body {
-    flex: 1;
-    min-height: 0;
-    overflow-y: auto;
-    padding: 0.6rem 0.75rem 0.75rem;
-}
-
 .prompt-rendered-block + .prompt-rendered-block {
-    margin-top: 0.85rem;
+    margin-top: var(--space-6);
 }
 
 .prompt-rendered-block-title {
@@ -5154,20 +5491,6 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     color: var(--fg-quiet);
 }
 
-.prompt-rendered-text {
-    margin: 0;
-    white-space: pre-wrap;
-    word-break: break-word;
-    font-family: var(--font-mono);
-    font-size: var(--text-sm);
-    line-height: 1.55;
-    padding: 0.6rem 0.75rem;
-    background: var(--pre-bg);
-    border: 1px solid var(--pre-border);
-    border-radius: var(--radius);
-    color: var(--text-color);
-}
-
 .prompt-rendered-tag {
     color: var(--fg-cool);
 }
@@ -5178,12 +5501,9 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
 
 .prompt-section-right .form-textarea {
     flex: 1;
-    width: 100%;
     min-height: 420px;
     max-height: none;
-    resize: vertical;
     line-height: 1.65;
-    font-family: var(--font-mono);
 }
 
 /* Use character prompts. While a card's own prompt is sent in place of the
@@ -5224,17 +5544,7 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     border-top: 1px solid var(--line-soft);
 }
 
-/* Import/export makes this picker row one button wider than the others, too
-   wide for its card just above the width where the shared rule wraps them.
-   The picker gives up width down to its 12rem floor first, then the row wraps
-   rather than running off the card. (On a phone the row is a grid.) */
-@media (min-width: 769px) and (min-height: 501px), (min-width: 769px) and (hover: hover) {
-    .prompt-select-row { flex-wrap: wrap; }
-    .settings-card-header > .prompt-select-row > .cozy-select { flex: 1 1 12rem; max-width: 17rem; }
-}
-
 /* ── Lorebooks page ──────────────────────────────────────────────────────── */
-/* Settings panel — lorebook editor */
 .lorebook-entries-count {
     color: var(--fg-quiet);
     font-weight: 400;
@@ -5261,10 +5571,6 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     height: 3.6rem;
 }
 
-.lorebook-empty-panel[hidden] {
-    display: none;
-}
-
 .lorebook-empty-panel span {
     max-width: 28rem;
 }
@@ -5281,24 +5587,19 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     flex: 1 1 8rem;
     min-width: 0;
     margin-left: auto;
-    padding: 0 0.5rem;
-    font-size: var(--text-md);
+    padding-block: 0;
     /* Narrower than the shared 100% cap on fields. */
     max-width: 18rem;
 }
 
-/* .lorebook-entry sets `display: flex`, which would beat the UA [hidden] rule. */
-.lorebook-entry[hidden] { display: none; }
-
 /* Reordering a filtered list would swap rows with invisible neighbours. */
 .lorebook-entries.is-filtering :is(.lorebook-entry-up, .lorebook-entry-down) { display: none; }
 
-/* An entry is an inset card inside its region: sunk, not raised. */
+/* Outlined with no fill, so its fields read as they do on the rest of the page. */
 .lorebook-entry {
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
+    border: 1px solid var(--line-firm);
+    border-radius: 10px;
     padding: var(--space-4);
-    background-color: var(--surface-inset);
     display: flex;
     flex-direction: column;
     gap: 0.65rem;
@@ -5323,12 +5624,7 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
 
 .lorebook-entry-keys { flex: 1; }
 
-/* Keys are matched character for character, so they read in mono. */
-.lorebook-entry :is(.lorebook-entry-keys, [data-field="secondary_keys"]) {
-    font-family: var(--font-mono);
-}
-
-.lorebook-entry-content { font-size: var(--text-lg); line-height: 1.5; }
+.lorebook-entry-content { line-height: 1.5; }
 
 /* The 4 checkboxes fit on one row at normal widths and wrap only when
    the entry card is too narrow. Toggle labels never break mid-phrase. */
@@ -5370,19 +5666,26 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
 
 /* Lorebook picker: the shared preset row lays it out; these rules only style
    the character and entry-count detail carried on each option. The source
-   wears the prompt picker's badge. */
+   wears the prompt picker's badge. The closed picker keeps to one line, its
+   name giving way first, so it fits its title line; an open option wraps. */
 .lorebook-picker :is(.cozy-select-value:has(> *), .cozy-select-option) {
     display: flex;
     align-items: center;
-    flex-wrap: wrap;
     gap: var(--space-1) var(--space-3);
+}
+
+.lorebook-picker .cozy-select-option {
+    flex-wrap: wrap;
     white-space: normal;
+    padding: var(--space-2) var(--space-3);
 }
 
 .lorebook-picker .cozy-select-label {
     flex: 1 1 140px;
     min-width: 0;
+    overflow: hidden;
     overflow-wrap: anywhere;
+    text-overflow: ellipsis;
     font-weight: 600;
 }
 
@@ -5406,31 +5709,15 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
 
 .lorebook-picker .cozy-select-menu { max-height: min(320px, 45dvh); overscroll-behavior: contain; }
 
-.lorebook-picker .cozy-select-option { padding: var(--space-2) var(--space-3); }
-
-/* The picker takes the title row as the API preset picker does, only wider:
-   each option also carries its source and entry count. */
-.settings-card-header > .lorebook-picker {
-    flex: 1 1 auto;
-    justify-content: flex-end;
-    margin-left: auto;
-}
-
-.settings-card-header > .lorebook-picker > .cozy-select { min-width: 12rem; max-width: 26rem; }
-
-/* Add entry as tall as the search beside it. */
-#settings-lorebook-add-entry { align-self: stretch; }
-
-/* The select needs about 20rem to keep its source and count beside the name,
-   so the actions drop under it at a wider pane than the API picker's do. */
-@container (max-width: 960px) {
-    .settings-card-header > .lorebook-picker { flex-basis: 100%; flex-wrap: wrap; }
-    .settings-card-header > .lorebook-picker > .cozy-select { flex-basis: 100%; max-width: none; }
-}
+/* The book picker starts wider than the other pickers: each option also
+   carries its source and entry count. */
+.settings-card-header > .lorebook-picker > .cozy-select { flex-basis: 26rem; }
 
 /* Phone-narrow: Add entry stays in the title row and the search takes the
-   line under it; labels go over controls, and an entry's keys take a full
-   line with its move and delete buttons under them. */
+   line under it; labels go over controls, except a number's, which stays
+   beside it as in a settings row, an entry's keys take a full line with its
+   move and delete buttons under them, and its switches go one to a line
+   rather than wrapping two and then one. */
 @container (max-width: 640px) {
     .lorebook-entry-search {
         order: 1;
@@ -5438,8 +5725,10 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
         max-width: none;
     }
     #settings-lorebook-add-entry { margin-left: auto; }
-    .lorebook-entry-field { grid-template-columns: minmax(0, 1fr); }
+    .lorebook-entry-field:not(.lorebook-entry-field-narrow) { grid-template-columns: minmax(0, 1fr); }
+    .lorebook-entry-field-narrow { grid-template-columns: minmax(0, 1fr) auto; }
     .lorebook-entry-keys-wrap { flex-basis: 100%; }
+    .lorebook-entry-meta { flex-direction: column; }
 }
 
 /* ── About page ──────────────────────────────────────────────────────────── */
@@ -5453,10 +5742,6 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     width: 72px;
     height: 72px;
     flex-shrink: 0;
-    border-radius: var(--radius);
-    /* The mark is a dark rounded square, so it disappears into dark themes
-       without an edge of its own. */
-    border: 1px solid var(--line);
 }
 
 .about-identity-text {
@@ -5550,7 +5835,7 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     font-weight: 700;
     line-height: 1.2;
     text-transform: uppercase;
-    letter-spacing: 0.14em;
+    letter-spacing: 0.18em;
 }
 
 .about-storage-total {
@@ -5603,31 +5888,23 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
 .about-storage-segment--other,
 .about-storage-dot--other { background-color: var(--storage-other); }
 
-/* The breakdown reads as a data table: one bordered box on the shell colour,
-   its rows parted by soft rules. */
+/* The breakdown: plain rows on the page, as every settings section's are,
+   in two columns where there is room. */
 .about-storage-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    margin-top: var(--space-4);
-    background-color: var(--surface-panel);
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    overflow: hidden;
+    column-gap: var(--space-5);
+    margin-top: var(--space-3);
 }
 
-/* A row of the table. Every row rules its top edge and rides up a pixel, so
-   the first row's rule tucks under the box's own edge and is clipped, in one
-   column or two. */
 .about-storage-tile {
     display: grid;
     grid-template-columns: 7px minmax(0, 1fr) auto;
     align-items: center;
     gap: 0.5rem;
     min-width: 0;
-    min-height: 58px;
-    margin-top: -1px;
-    padding: var(--space-3) var(--space-4);
-    border-top: 1px solid var(--line-soft);
+    min-height: 52px;
+    padding: var(--space-3) 0;
 }
 
 .about-storage-dot {
@@ -5636,24 +5913,27 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     border-radius: var(--radius-pill);
 }
 
+/* The thumbnail cache is not in the total, so its pill is only an outline. */
+.about-storage-dot--cache {
+    box-sizing: border-box;
+    border: 1.5px dashed var(--fg-quiet);
+}
+
 .about-storage-tile-body,
-.about-storage-tile-value,
-.about-storage-cache-body {
+.about-storage-tile-value {
     display: flex;
     flex-direction: column;
     min-width: 0;
 }
 
-.about-storage-tile-title,
-.about-storage-cache-body strong {
+.about-storage-tile-title {
     color: var(--fg);
     font-size: var(--text-sm);
     font-weight: 700;
     line-height: 1.3;
 }
 
-.about-storage-tile-desc,
-.about-storage-cache-body span {
+.about-storage-tile-desc {
     margin-top: 0.08rem;
     overflow: hidden;
     color: var(--fg-quiet);
@@ -5682,30 +5962,6 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     color: var(--fg-quiet);
     font-size: var(--text-2xs);
     line-height: 1.3;
-}
-
-.about-storage-cache {
-    display: grid;
-    grid-template-columns: 30px minmax(0, 1fr) auto;
-    align-items: center;
-    gap: 0.55rem;
-    margin-top: 0.55rem;
-    /* The tiles' 12px inline, so its icon and size line up with theirs. */
-    padding: var(--space-4);
-    border-radius: var(--radius);
-    border: 0;
-    background: transparent;
-}
-
-.about-storage-cache-icon {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 30px;
-    height: 30px;
-    color: var(--text-secondary);
-    background-color: var(--hover-bg);
-    border-radius: 50%;
 }
 
 .about-storage-status {
@@ -5743,35 +5999,22 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     text-decoration-thickness: 2px;
 }
 
-/* Documentation links: tiles rather than a bare list. */
+/* Documentation links: plain rows, two to a line where there is room. */
 .about-link-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.4rem;
-    margin-top: 0.4rem;
+    column-gap: var(--space-5);
 }
 
-/* A documentation link is a small card on the shell colour: the one kind of
-   tile here you can open, so it answers the pointer in the link hue. */
+/* A documentation link is a row: its icon, then the underlined title with a
+   line about it. Only the title is underlined, so the row as a whole isn't. */
 .settings-section[data-section="about"] a.about-link {
     display: flex;
     align-items: center;
     gap: 0.55rem;
-    padding: 0.5rem 0.6rem;
-    background-color: var(--surface-panel);
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
+    padding: var(--space-2) 0;
     color: var(--fg);
     text-decoration: none;
-    transition: background-color var(--motion-base) ease, border-color var(--motion-base) ease;
-}
-
-@media (hover: hover) {
-    .settings-section[data-section="about"] a.about-link:hover {
-        background-color: var(--surface-quiet);
-        border-color: var(--fg-cool);
-        text-decoration: none;
-    }
 }
 
 .about-link-icon {
@@ -5803,17 +6046,15 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     text-underline-offset: 3px;
 }
 
+/* The whole row answers the pointer, through its title. */
+.about-link:hover .about-link-title {
+    text-decoration-thickness: 2px;
+}
+
 .about-link-desc {
     font-size: var(--text-xs);
     line-height: 1.35;
     color: var(--fg-quiet);
-}
-
-/* First child of its card, and the only one that is a bordered box — without
-   this its border would sit on the header's separator. Matches the gap
-   `.about-link-grid` already leaves below it. */
-.about-link--primary {
-    margin-top: 0.4rem;
 }
 
 .about-link--primary .about-link-icon {
@@ -5830,22 +6071,12 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     font-size: var(--text-2xs);
 }
 
-.about-link-arrow {
-    flex-shrink: 0;
-    margin-left: auto;
-    color: var(--fg-quiet);
-}
-
-.about-link:hover .about-link-arrow {
-    color: var(--fg-cool);
-}
-
 /* A credit is a field row: the name in the label column, the note beside it,
    the name level with the note's first line. */
 .settings-row--field.about-credit { align-items: baseline; }
 
-/* The link tiles are boxes of their own, so the note under them needs room. */
-.about-link-grid + .settings-hint { padding-top: var(--space-4); }
+/* The note under the links stands apart from the last row of them. */
+.about-link-grid + .settings-hint { padding-top: var(--space-3); }
 
 /* ── Help panels ─────────────────────────────────────────────────────────── */
 /* Shared by every settings help panel — the prose ones (Prompt syntax) and the
@@ -5986,7 +6217,7 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
 
 .sampler-help-row {
     display: grid;
-    grid-template-columns: minmax(140px, 180px) 1fr;
+    grid-template-columns: 9.5rem minmax(0, 1fr);
     gap: 0.3rem 1rem;
     padding: 0.55rem 0;
     border-bottom: 1px solid var(--line-soft);
@@ -6016,14 +6247,66 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
 }
 
 /* Common-endpoints rows are labeled with full URLs, which need more than the
-   default 180px dt column — size to the longest URL, wrapping on narrow screens. */
+   default dt column — size to the longest URL, wrapping on narrow screens. */
 .sampler-help-list--urls .sampler-help-row {
-    grid-template-columns: minmax(140px, max-content) 1fr;
+    grid-template-columns: minmax(9.5rem, max-content) minmax(0, 1fr);
 }
 
 .sampler-help-list--urls .sampler-help-row dt { min-width: 0; }
 
 .sampler-help-list--urls .sampler-help-row dt code { overflow-wrap: anywhere; }
+
+/* A desktop's help page is set for reading: no boxes, the chat's text size
+   and line height, titles set like the page's section titles in its pastel,
+   and a narrow term column so the explanation gets the width. */
+@media (min-width: 769px) and (min-height: 501px), (min-width: 769px) and (hover: hover) {
+    .settings-help-body {
+        font-size: var(--text-lg);
+        line-height: 1.7;
+        color: var(--fg);
+    }
+    :where(.settings-help-body) p { margin: 0 0 0.9rem; }
+    .prompt-help-callout {
+        margin: 0 0 2rem;
+        padding: 0;
+        background: none;
+        border: 0;
+        font-size: 1.125rem;
+        line-height: 1.65;
+    }
+    .sampler-help-section {
+        margin: 0 0 2.25rem;
+        padding: 0;
+        background: none;
+        border: 0;
+        border-radius: 0;
+    }
+    :is(.settings-help-body, .sampler-help-section) h3 {
+        margin: 2.25rem 0 0.6rem;
+        padding: 0;
+        border: 0;
+        font-size: var(--text-lg);
+        color: var(--page-hue);
+    }
+    .sampler-help-section h3 { margin-top: 0; }
+    .sampler-help-intro { color: var(--fg-quiet); }
+    .sampler-help-row {
+        gap: 0.25rem 1.5rem;
+        padding: 0.75rem 0;
+        border-bottom-color: var(--line-faint);
+    }
+    .sampler-help-list dt { font-family: var(--font-sans); font-weight: 600; }
+    .sampler-help-footnote {
+        margin-top: 0.9rem;
+        padding: 0;
+        background: none;
+        border: 0;
+        color: var(--fg-quiet);
+    }
+    .prompt-help-tips { padding-left: 1.25rem; color: var(--fg-quiet); }
+    .prompt-help-tips li { margin-bottom: 0.5rem; }
+    .prompt-help-note { font-style: normal; }
+}
 
 /* ── Narrow panes ────────────────────────────────────────────────────────── */
 /* These answer to the settings pane's own width, not the viewport's: the
@@ -6033,58 +6316,49 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
    Placed after every rule they rearrange — a container query carries no
    extra specificity, so it only wins by coming last. */
 
-/* The paired cards stack before their field rows get cramped, and the field
-   rows put the label over the control once a card is phone-narrow, when the
-   storage table's two columns would also run each title into its size. */
-@container (max-width: 1060px) {
-    .settings-card-grid { grid-template-columns: minmax(0, 1fr); }
-}
-
+/* The field rows put the label over the control once a card is
+   phone-narrow, when the storage table's two columns would also run each
+   title into its size. A number is the exception: it fits beside its label,
+   so it stays there, at the row's end where the switches sit. */
 @container (max-width: 640px) {
-    .settings-row.settings-row--field { grid-template-columns: minmax(0, 1fr); }
-    /* Under its label a select runs the row's width, as the switches do. */
-    .settings-row--field > .cozy-select { max-width: none; }
+    .settings-row.settings-row--field:not(:has(> .form-input[type="number"])) {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .settings-row.settings-row--field:has(> .form-input[type="number"]) {
+        grid-template-columns: minmax(0, 1fr) auto;
+    }
     .about-storage-grid { grid-template-columns: minmax(0, 1fr); }
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════
    PHONE
    ═══════════════════════════════════════════════════════════════════════════ */
+/* The phone layer itself is mobile.css, which loads only at phone widths. What
+   stays here is what the desktop needs to know about the phone: the pieces it
+   hides, and the touch-screen rule below. */
 
 /* ── Phone-only ──────────────────────────────────────────────────────────── */
 .mobile-only { display: none; }
 
 /* ── Backdrops ───────────────────────────────────────────────────────────── */
-/* Backdrop shown when sidebar is open on mobile */
-#mobile-backdrop {
-    display: none;
-    position: fixed;
-    inset: 0;
-    background: var(--backdrop-bg, rgba(0, 0, 0, 0.35));
-    z-index: 99;
-    backdrop-filter: blur(2px);
-}
-
-/* Backdrop behind mobile bottom sheets. Toggled by JS whenever a composer
-   flyout is open, but only ever rendered at mobile widths (see media block). */
-#sheet-backdrop {
-    display: none;
-    position: fixed;
-    inset: 0;
-    background: var(--backdrop-bg, rgba(0, 0, 0, 0.35));
-    z-index: 310;
-    backdrop-filter: blur(2px);
-}
-
-/* Both fade with the panel in front of them, out as well as in. */
+/* Shared by the mobile sidebar drawer (#mobile-backdrop) and bottom sheets
+   (#sheet-backdrop); both fade with the panel in front of them, out as well as in. */
 #mobile-backdrop,
 #sheet-backdrop {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: var(--backdrop-bg, rgba(0, 0, 0, 0.35));
+    backdrop-filter: blur(2px);
     opacity: 0;
     pointer-events: none;
     transition-property: opacity, display;
     transition-duration: var(--motion-base);
     transition-behavior: allow-discrete;
 }
+
+#mobile-backdrop { z-index: 99; }
+#sheet-backdrop { z-index: 310; }
 
 #mobile-backdrop.show,
 #sheet-backdrop.show {
@@ -6129,1089 +6403,9 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
         pointer-events: auto;
     }
 
-    .persona-edit-btn,
-    .persona-delete-btn {
+    .persona-menu-btn {
         opacity: 1;
     }
-}
-
-/* ── The phone block ─────────────────────────────────────────────────────── */
-/* Phones and narrow windows (768px and under), and a phone turned sideways,
-   which is short and has no hover. */
-@media (max-width: 768px), (max-height: 500px) and (hover: none) {
-    /* ── Base ────────────────────────────────────────────────────────────── */
-    .mobile-only { display: flex; }
-
-    /* The app runs edge to edge, stopping only at the safe area so it clears
-       the notch, the status bar and the home indicator (all zero in a plain
-       upright tab). Every full-screen view (the modals, the settings) fills this
-       same box rather than the viewport, and since the box already clears the
-       insets none of them add their own. The drawer and the bottom sheets are
-       the exception: they run to the screen's edge and pad their contents in
-       instead, or the chat shows as a band beneath them by the home indicator. */
-    :root {
-        --frame-top:    env(safe-area-inset-top, 0px);
-        --frame-right:  env(safe-area-inset-right, 0px);
-        --frame-bottom: env(safe-area-inset-bottom, 0px);
-        --frame-left:   env(safe-area-inset-left, 0px);
-    }
-
-    body {
-        width: 100%;
-        padding: var(--frame-top) var(--frame-right) var(--frame-bottom) var(--frame-left);
-        overscroll-behavior: auto;
-        touch-action: manipulation;
-    }
-
-    body.mobile-drawer-open {
-        position: fixed;
-        inset: 0;
-    }
-
-    /* ── Controls ────────────────────────────────────────────────────────── */
-    .icon-btn,
-    #send-btn {
-        min-width: var(--mobile-tap-target);
-        min-height: var(--mobile-tap-target);
-        padding: 0.6rem;
-    }
-
-    .btn {
-        justify-content: center;
-    }
-
-    .form-input,
-    .form-textarea,
-    .settings-select {
-        min-height: var(--mobile-tap-target);
-        font-size: 16px;
-    }
-
-    .modal-tabs {
-        overflow-x: auto;
-        scrollbar-width: none;
-        padding-left: var(--mobile-inline-padding);
-        padding-right: var(--mobile-inline-padding);
-    }
-
-    .modal-tabs::-webkit-scrollbar {
-        display: none;
-    }
-
-    .tab-btn {
-        flex: 0 0 auto;
-        padding: 0.45rem 0.8rem;
-    }
-
-    /* The rest of the fields a phone would zoom into (see .message's phone rule);
-       the composer and the settings fields are 16px there already. */
-    :is(#author-note-input, .chat-rename-input, .tags-text-input, .alt-greeting-item .form-textarea) {
-        font-size: 16px;
-    }
-
-    :is(.icon-btn, .btn, .tab-btn, .cozy-select-trigger, .export-menu button) {
-        min-height: 44px;
-        min-width: 44px;
-    }
-
-    /* 26 + 9 + 9 = the 44px tap target, so this margin is not spacing. */
-    input[type="checkbox"] {
-        width: 44px;
-        height: 26px;
-        margin-block: 9px;
-        flex-shrink: 0;
-    }
-
-    /* -9px is half the knob's own height, which is what centres it. */
-    input[type="checkbox"]::after {
-        width: 18px;
-        height: 18px;
-        margin-top: -9px;
-    }
-
-    input[type="checkbox"]:checked::after { transform: translateX(18px); }
-
-    .cozy-select-option {
-        min-height: 44px;
-        padding-block: var(--space-4);
-        white-space: normal;
-        overflow-wrap: anywhere;
-    }
-
-    /* ── Sidebar: an off-screen drawer ───────────────────────────────────── */
-    #sidebar {
-        position: fixed;
-        top: 0;
-        left: var(--frame-left);
-        bottom: 0;
-        padding-block: var(--frame-top) var(--frame-bottom);
-        width: min(88vw, 360px);
-        max-width: 100vw;
-        margin: 0;
-        z-index: 100;
-        transform: translateX(calc(-100% - var(--frame-left)));
-        visibility: hidden;
-        pointer-events: none;
-        /* Its list scrolls up and down as the browser does it; a drag to the
-           left is Cozy's, to close the drawer (bindDragToClose in main.js). */
-        touch-action: pan-y;
-        /* visibility rides along so the drawer is still there to slide out. */
-        transition: transform var(--motion-slow) cubic-bezier(0.4, 0, 0.2, 1),
-                    visibility var(--motion-slow);
-        box-shadow: var(--shadow-md);
-    }
-
-    #sidebar.mobile-open {
-        transform: translateX(0);
-        visibility: visible;
-        pointer-events: auto;
-        overflow-x: hidden;
-    }
-
-    #sidebar.mobile-closing-immediate {
-        transition: none;
-    }
-
-    #mobile-backdrop.show { display: block; }
-
-    /* The drawer's own pan-y (above) stops at the nearest scroller, which is
-       this list, so it needs the same to leave a leftward drag to Cozy. */
-    .sidebar-scrollable {
-        padding-inline: 0.6rem;
-        touch-action: pan-y;
-    }
-
-    .char-list {
-        margin-bottom: 1rem;
-    }
-
-    .char-item,
-    .new-char-row {
-        font-size: var(--text-2xl);
-    }
-
-    .char-select-btn .avatar,
-    .new-char-row .add-row-icon {
-        width: 36px;
-        height: 36px;
-        border-radius: var(--radius-control);
-    }
-
-    .recent-btn {
-        position: relative;
-        width: 28px;
-        height: var(--mobile-tap-target);
-        border-radius: var(--radius-control);
-    }
-
-    .recent-btn::after {
-        content: '';
-        position: absolute;
-        inset: 0 0 0 -16px;
-    }
-
-    .recent-btn svg {
-        width: 20px;
-        height: 20px;
-    }
-
-    .recent-list .char-select-btn {
-        min-height: 44px;
-        font-size: var(--text-lg);
-    }
-
-    .recent-list .char-select-btn .avatar {
-        width: 28px;
-        height: 28px;
-    }
-
-    .char-select-btn,
-    .new-char-row,
-    .chat-select-btn,
-    .persona-option {
-        min-height: 48px;
-        padding-top: 0.45rem;
-        padding-bottom: 0.45rem;
-    }
-
-    .char-select-btn,
-    .new-char-row {
-        min-height: 52px;
-    }
-
-    .char-archived-btn {
-        min-height: var(--mobile-tap-target);
-    }
-
-    .chat-item-actions .icon-btn,
-    .persona-actions .icon-btn {
-        width: var(--mobile-tap-target);
-        height: var(--mobile-tap-target);
-    }
-
-    /* A character row's ⋯ draws a 28px tile 4px from the row's end, so its dots
-       sit as far in as the avatar does from the start, and its hit area reaches
-       back to the full 44px over the free space beside it. */
-    .char-item-actions {
-        margin-right: var(--space-1);
-    }
-
-    .char-item-actions .icon-btn {
-        position: relative;
-        width: 28px;
-        height: var(--mobile-tap-target);
-    }
-
-    .char-item-actions .icon-btn::after {
-        content: '';
-        position: absolute;
-        inset: 0 0 0 -16px;
-    }
-
-    #user-profile-container {
-        margin: calc(-1 * var(--card-overlap)) 0.6rem 0.6rem;
-    }
-
-    #persona-dropup.dropup-content {
-        position: absolute;
-        left: 0;
-        right: 0;
-        bottom: calc(100% + 0.55rem);
-        max-height: min(46dvh, 360px);
-        overflow-y: auto;
-        border-radius: var(--radius);
-        box-shadow: var(--shadow-md);
-        z-index: 240;
-        padding-top: 0;   /* the 44px header band already clears the eyebrow */
-    }
-
-    #persona-dropup.dropup-content.show {
-        display: block;
-    }
-
-    /* The desktop header's side padding, so the eyebrow starts on its hairline. */
-    #persona-dropup > .panel-header {
-        padding: 0 0.75rem;
-    }
-
-    /* ── Chat ────────────────────────────────────────────────────────────── */
-    /* A sideways drag on the chat is Cozy's, to bring the drawer in from the
-       left (bindSwipeToOpen in main.js); up and down still scroll. */
-    #main-content {
-        width: 100%;
-        min-width: 0;
-        touch-action: pan-y pinch-zoom;
-    }
-
-    #main-content > header {
-        display: flex;
-        align-items: center;
-        height: var(--mobile-header-height);
-        padding: 0 var(--mobile-inline-padding) 0 calc(var(--space-5) - (var(--mobile-tap-target) - 20px) / 2);
-        gap: 0.5rem;
-        flex-shrink: 0;
-    }
-
-    /* Sticky for iOS's sake, not for scrolling: the page never scrolls, so
-       this sits where the relative header does. An installed app on iOS 26
-       and later gets a system blur over its top edge unless the box found
-       there is fixed or sticky, full width and one plain colour, which WebKit
-       then carries up into the status bar instead (fixedContainerEdges).
-       Only while the drawer is shut: with it open the drawer is the box at
-       the top edge and keeps that colour, and a sticky header beneath it had
-       iPhones dropping rows from the drawer's list as it scrolled. */
-    body:not(.mobile-drawer-open) #main-content > header {
-        position: sticky;
-        top: 0;
-    }
-
-    #main-content > header #current-char-name {
-        flex: 1;
-        min-width: 0;
-        padding-right: var(--mobile-tap-target);
-        text-align: center;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-    }
-
-    #chat-history {
-        margin: 0;
-        padding: 0 var(--mobile-inline-padding);
-    }
-
-    /* Messages sit further apart than a reply's paragraphs (1lh), or a
-       reply's last paragraph reads as the start of the next message. */
-    #chat-scroll {
-        gap: var(--space-6);
-        border-radius: 0;
-        /* #main-content's pan-y stops at the nearest scroller, which is this. */
-        touch-action: pan-y pinch-zoom;
-    }
-
-    .message-container.user {
-        justify-content: flex-end;
-    }
-
-    .message-container.character {
-        justify-content: flex-start;
-    }
-
-    .message-wrapper {
-        width: auto;
-        max-width: 100%;
-    }
-
-    .message-container.user .message-wrapper {
-        max-width: min(86%, 34rem);
-    }
-
-    /* Full width even for a one-word reply, so its row of buttons fits. */
-    .message-container.character .message-wrapper {
-        width: 100%;
-        max-width: 100%;
-    }
-
-    /* A phone has no width to give an avatar column, so the avatar joins the
-       name and time on one line and the text runs the full width beneath.
-       The body and header boxes step aside so their pieces land on this grid:
-       the header line first, then thinking and text, then the buttons as a
-       row of their own under the text, where they close the message off
-       instead of parting its name from its words. */
-    .message {
-        display: grid;
-        grid-template-columns: auto minmax(0, auto) minmax(0, 1fr);
-        align-items: center;
-        gap: var(--space-2) var(--space-3);
-        width: auto;
-        max-width: 100%;
-        padding: 0.625rem 0.75rem;
-        /* Safari on a phone zooms into text under 16px when it takes focus,
-           as a message does when Edit starts, and stays zoomed after. */
-        font-size: 16px;
-        border-radius: var(--radius);
-    }
-
-    .message.user {
-        grid-template-columns: minmax(0, auto) minmax(0, 1fr);
-        max-width: 100%;
-        border-radius: var(--radius) var(--radius) var(--radius) var(--radius);
-    }
-
-    .msg-body,
-    .msg-header {
-        display: contents;
-    }
-
-    .msg-name,
-    .msg-time,
-    .msg-edited {
-        grid-row: 1;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-    }
-
-    .thinking-block,
-    .message-content,
-    .msg-actions {
-        grid-column: 1 / -1;
-    }
-
-    /* A message other chats branch at gets a fourth column for its pill, at
-       the far end of the buttons' row rather than on a row of its own. When
-       the buttons wrap on the narrowest phones, it keeps to their last line,
-       centred on the 32px buttons. */
-    .message:has(.branch-pill) {
-        grid-template-columns: auto minmax(0, auto) minmax(0, 1fr) auto;
-    }
-
-    .message:has(.branch-pill) .msg-actions {
-        grid-column: 1 / -2;
-    }
-
-    .branch-pill {
-        grid-column: -2;
-        order: 1;
-        align-self: end;
-        margin-top: 0;
-        margin-bottom: calc((32px - 28px) / 2);
-        /* The branch pill is a button too small to hit on a phone, so it gets the
-           same grown hit area, wider as well, into the gap beside it. */
-        position: relative;
-        min-height: 28px;
-    }
-
-    .message.character {
-        max-width: 100%;
-    }
-
-    .message .avatar {
-        grid-row: 1;
-        align-self: center;
-        width: 28px;
-        height: 28px;
-        font-size: var(--text-2xs);
-    }
-
-    /* A tapped avatar grows to the card picture; it takes the header line to
-       itself and the name and time drop beneath it. */
-    .message .avatar.avatar-expanded {
-        grid-column: 1 / -1;
-    }
-
-    .message:has(.avatar-expanded) :is(.msg-name, .msg-time, .msg-edited) {
-        grid-row: 2;
-    }
-
-    .msg-time,
-    .msg-edited {
-        font-size: var(--text-xs);
-    }
-
-    /* Under the text, on the text's edge; last in the grid's order. On the
-       narrowest phones a character's full row of tap targets is wider than
-       the card, so it wraps rather than spilling past the edge. */
-    .msg-actions {
-        order: 1;
-        margin-left: 0;
-        flex-wrap: wrap;
-        gap: 0.15rem;
-    }
-
-    /* At the 44px touch minimum a character's row no longer fits a 320px phone
-       and the swipe pill swells, so the buttons stay 32px and their hit area
-       grows to the full touch height instead, as in the Auto Summary header.
-       Vertical only: the buttons sit 2.4px apart. The Thinking toggle takes
-       the same size, at which its hit area just fills the gap to the name
-       line above. */
-    .msg-action-btn,
-    .swipe-btn,
-    .thinking-toggle {
-        position: relative;
-        min-width: 32px;
-        min-height: 32px;
-    }
-
-    .msg-action-btn::after,
-    .swipe-btn::after,
-    .thinking-toggle::after {
-        content: '';
-        position: absolute;
-        inset: calc((32px - var(--mobile-tap-target)) / 2) 0;
-    }
-
-    .branch-pill::after {
-        content: '';
-        position: absolute;
-        inset: calc((28px - var(--mobile-tap-target)) / 2) -8px;
-    }
-
-    /* Likewise the jump button, which floats clear of everything else. */
-    .scroll-to-bottom-btn::after {
-        content: '';
-        position: absolute;
-        inset: calc((34px - var(--mobile-tap-target)) / 2);
-    }
-
-    /* Its buttons are already full tap height, and the pill's padding made the
-       row 2px taller than the Save and Cancel that replace it while editing,
-       which lifted the text beneath by as much. */
-    .swipe-nav {
-        padding-block: 0;
-    }
-
-    /* The bubble's buttons keep to its right edge, the icons' own inset
-       lining them up with the text above. */
-    .message.user .msg-actions {
-        justify-content: flex-end;
-        margin-left: auto;
-        margin-right: -6px;
-    }
-
-    /* A touch phone keeps a message's buttons out of sight until it is
-       pressed and held, as chat apps do; the bar then floats at the finger
-       (bindMessageHandlers in main.js places it). The newest reply keeps its
-       row, its swipes being the ones in reach, and an edit keeps Save and
-       Cancel. Holding would otherwise start a text selection, so the text
-       isn't selectable outside an edit; Copy takes the whole message. */
-    @media (hover: none) {
-        .message:not(.editing) {
-            -webkit-user-select: none;
-            user-select: none;
-            -webkit-touch-callout: none;
-        }
-        .msg-actions {
-            display: none;
-        }
-        .message-container.character:last-child .msg-actions,
-        .message.editing .msg-actions {
-            display: flex;
-        }
-        .message-container.actions-open .msg-actions {
-            display: flex;
-            position: absolute;
-            z-index: 20;
-            left: 0;
-            margin: 0;
-            padding: var(--space-1);
-            background-color: var(--surface-raised);
-            border: 1px solid var(--line);
-            border-radius: var(--radius);
-            box-shadow: var(--shadow-md);
-        }
-        .message-container.user.actions-open .msg-actions {
-            left: auto;
-            right: 0;
-        }
-    }
-
-    /* ── Composer: flyouts become bottom sheets ──────────────────────────── */
-    /* An edge-to-edge bar on the shell's own surface; the chat fades into it. */
-    #input-container {
-        padding: 0.45rem var(--mobile-inline-padding) 0.5rem;
-        background-color: var(--bg-color);
-    }
-
-    #input-wrapper {
-        min-height: 52px;
-        padding: 0.25rem 0.35rem;
-        gap: 0.2rem;
-    }
-
-    .composer-context-controls {
-        flex: 0 0 auto;
-        max-width: none;
-        gap: 0.1rem;
-    }
-
-    #user-input {
-        min-height: 34px;
-        max-height: 34dvh;
-        padding: 0.35rem 0.2rem;
-        font-size: 16px;
-        line-height: 1.4;
-    }
-
-    #input-container.composer-no-character #chat-flyout-btn,
-    #input-container.composer-no-character #send-btn {
-        display: none;
-    }
-
-    #input-container.composer-no-character .composer-context-controls {
-        display: none;
-    }
-
-    #input-container.composer-no-character #input-wrapper {
-        justify-content: center;
-        min-height: 44px;
-        padding: 0.3rem 0.8rem;
-    }
-
-    #input-container.composer-no-character #user-input {
-        flex: 0 1 auto;
-        width: auto;
-        min-height: 32px;
-        height: 32px !important;
-        max-height: 32px;
-        overflow: hidden;
-        text-align: center;
-        white-space: nowrap;
-        text-overflow: ellipsis;
-    }
-
-    #main-content:has(#empty-state:not([hidden]) #empty-new-char-btn:not([hidden])) #input-container {
-        display: none;
-    }
-
-    .context-token-meter {
-        gap: 0.4rem;
-    }
-
-    .slash-command-menu {
-        left: 0;
-        right: 0;
-        max-height: 42dvh;
-        overflow-y: auto;
-    }
-
-    .slash-command-item {
-        min-height: 44px;
-    }
-
-    #sheet-backdrop.show { display: block; }
-
-    .chat-flyout {
-        position: fixed;
-        left: var(--frame-left);
-        right: var(--frame-right);
-        bottom: 0;
-        width: auto;
-        min-width: 0;
-        max-width: none;
-        max-height: min(60dvh, 440px);
-        border-radius: var(--radius) var(--radius) 0 0;
-        padding: 0 0 calc(0.35rem + var(--frame-bottom));
-        z-index: 320;
-        animation: sheetUp 0.25s cubic-bezier(0.4, 0, 0.2, 1);
-        transition-duration: var(--motion-base);
-    }
-
-    .chat-flyout[hidden] {
-        transform: translateY(100%);
-    }
-
-    /* Drag-handle pill: pull the sheet down to dismiss it, or tap the
-       backdrop. Its own element, so that a touch on it can be refused to the
-       page's scrolling and the drag be Cozy's (bindDragToClose in main.js). */
-    .sheet-grabber {
-        display: flex;
-        flex-shrink: 0;
-        align-items: center;
-        justify-content: center;
-        height: 1.5rem;
-        touch-action: none;
-    }
-
-    .sheet-grabber::before {
-        content: '';
-        width: 2.25rem;
-        height: 4px;
-        border-radius: var(--radius-pill);
-        background: var(--border-color);
-    }
-
-    .chat-flyout .chat-list {
-        padding: 0.4rem;
-    }
-
-    .chat-flyout .chat-select-btn,
-    .lorebook-flyout-manage {
-        min-height: var(--mobile-tap-target);
-    }
-
-    .chat-flyout .chat-select-btn {
-        padding: 0.65rem 0.75rem;
-    }
-
-    .chat-flyout .chat-rename-input {
-        padding-left: 1.1rem;
-    }
-
-    /* A 24px box is under the touch minimum the phone block gives every other
-       .icon-btn, and growing the button would put the header's height straight
-       back. Grow the hit area instead — the full row, which is free space the
-       padding was wasting. Vertical only: the buttons sit 2.4px apart in the Auto
-       Summary header, so widening them would have neighbours stealing each
-       other's taps. */
-    .memory-card-header .icon-btn { position: relative; }
-
-    .memory-card-header .icon-btn::after {
-        content: '';
-        position: absolute;
-        inset: -0.45rem 0;
-    }
-
-    /* ── Panels: full screen ─────────────────────────────────────────────── */
-    .modal-overlay {
-        position: fixed;
-        inset: var(--frame-top) var(--frame-right) var(--frame-bottom) var(--frame-left);
-        margin-left: 0;
-        background: var(--bg-color);
-        overflow: hidden;
-        display: flex;
-        align-items: stretch;
-        justify-content: stretch;
-        z-index: 200;
-        animation: pushIn 0.2s ease-out;
-    }
-
-    /* And closes back out to the right. */
-    .modal-overlay[hidden] {
-        transform: translateX(3rem);
-    }
-
-    .modal-overlay > .modal {
-        width: 100%;
-        max-width: 100%;
-        height: 100%;
-        border-radius: 0;
-        border: none;
-    }
-
-    .modal-header {
-        height: auto;
-        padding: var(--space-2) var(--space-4);
-    }
-
-    .modal-body {
-        padding: 0.65rem var(--mobile-inline-padding);
-    }
-
-    /* Settings keeps its desktop zero padding over the phone .modal-body's. */
-    .settings-body {
-        padding: 0;
-    }
-
-    .modal-footer {
-        align-items: stretch;
-        padding: 0.55rem var(--mobile-inline-padding);
-    }
-
-    .modal-footer-left,
-    .modal-footer-right {
-        display: flex;
-        gap: 0.5rem;
-    }
-
-    .modal-footer-left {
-        flex: 0 0 auto;
-    }
-
-    .modal-footer-right {
-        flex: 1;
-    }
-
-    .modal-footer-right .btn {
-        flex: 1;
-    }
-
-    .form-row,
-    .alt-greeting-item {
-        flex-direction: column;
-        align-items: stretch;
-    }
-
-    #toast-container {
-        top: calc(env(safe-area-inset-top, 0px) + 0.6rem);
-        left: var(--mobile-inline-padding);
-        right: var(--mobile-inline-padding);
-        align-items: stretch;
-    }
-
-    .toast {
-        max-width: none;
-        width: 100%;
-    }
-
-    /* ── Settings: a drill-down list ─────────────────────────────────────── */
-    .settings-shell { position: relative; overflow: hidden; }
-
-    .settings-nav {
-        padding: var(--space-4) var(--space-5);
-    }
-
-    .settings-nav-foot {
-        margin: 0 0.6rem 0.6rem;   /* as #user-profile-container's on the phone */
-    }
-
-    .settings-nav-item {
-        padding: var(--space-3) 0.8rem;
-        font-size: var(--text-2xl);
-        min-height: 44px;
-    }
-
-    .settings-page-header--with-action {
-        flex-direction: column;
-        gap: 0.55rem;
-    }
-
-    /* A header's icon buttons stay inline, top-right, with the tagline wrapping
-       beside them; the API page's Test connection is too wide for that, so
-       there the actions drop under the tagline. */
-    .settings-page-header--icons {
-        flex-direction: row;
-        flex-wrap: wrap;
-        align-items: flex-start;
-        gap: 0.5rem;
-    }
-
-    .settings-page-header--icons .settings-page-title {
-        flex: 1 1 12rem;
-    }
-
-    .settings-page-header--icons .settings-page-title p {
-        font-size: var(--text-sm);
-    }
-
-    .settings-section-body,
-    .settings-section-stack,
-    .prompt-section-body {
-        padding-block: 0.65rem;
-    }
-
-    .settings-card {
-        padding: var(--space-4);
-    }
-
-    .settings-nav-item::after {
-        content: '›';
-        margin-left: auto;
-        opacity: 0.5;
-        font-size: var(--text-3xl);
-    }
-
-    /* List view (default on mobile open) — hide pane */
-    .settings-shell:not(.in-detail) .settings-pane { display: none; }
-
-    /* Detail view — hide nav and the way back, show pane */
-    .settings-shell.in-detail :is(.settings-nav, .settings-nav-foot) { display: none; }
-
-    /* A page pushes in from the right; Back brings the list in from the left. */
-    .settings-shell.in-detail .settings-pane { animation: pushIn 0.2s ease-out; }
-
-    .settings-shell.popped .settings-nav { animation: popIn 0.2s ease-out; }
-
-    /* Don't highlight active in list view on mobile — back arrow chevron is enough */
-    .settings-shell:not(.in-detail) .settings-nav-item.active {
-        background-color: transparent;
-        color: var(--fg);
-        font-weight: 400;
-    }
-
-    .settings-shell:not(.in-detail) .settings-nav-item.active svg {
-        color: var(--fg-quiet);
-    }
-
-    @media (hover: hover) {
-        .settings-shell:not(.in-detail) .settings-nav-item.active:hover {
-            background-color: var(--surface-quiet);
-        }
-    }
-
-    .settings-model-row {
-        flex-wrap: wrap;
-    }
-
-    .settings-model-row .form-input {
-        flex: 1 1 12rem;
-    }
-
-    /* iOS shrinks the visual viewport for the keyboard without resizing the
-       layout viewport, so 100dvh leaves the modal's footer under the keyboard.
-       main.js measures visualViewport and publishes it as this custom property;
-       the fallback is what non-iOS browsers use. */
-    .settings-modal {
-        width: 100%;
-        max-width: 100%;
-        height: var(--settings-viewport-height, 100dvh);
-    }
-
-    /* In a page the title names it, as the desktop page header does; the list
-       keeps the plain eyebrow. */
-    #settings-flyout:has(.in-detail) #settings-title {
-        font-size: var(--text-4xl);
-        font-weight: 700;
-        line-height: 1.2;
-        text-transform: none;
-        letter-spacing: 0;
-        color: var(--fg-heading);
-        text-align: center;
-        padding-right: 44px;
-    }
-
-    .settings-page-header { position: static; padding: var(--space-3) var(--page-gutter); }
-
-    .settings-page-header h3 { display: none; }
-
-    .settings-page-header p { margin: 0; font-size: var(--text-lg); }
-
-    .settings-pane { scroll-padding-block: var(--space-5); }
-
-    .settings-section-body { gap: var(--space-4); padding-inline: var(--space-5); }
-
-    .settings-row { min-height: 52px; }
-
-    .settings-row:has(> input[type="checkbox"]) { position: relative; }
-
-    .settings-row:has(> input[type="checkbox"]) > label::after {
-        content: '';
-        position: absolute;
-        right: 0;
-        top: 50%;
-        width: 44px;
-        height: 44px;
-        transform: translateY(-50%);
-    }
-
-    .settings-row > .cozy-select { flex-basis: 150px; }
-
-    .sampler-slider { min-height: 44px; }
-
-    /* Phone inputs are set at 16px, so the value needs the wider box to show
-       "0.05" whole. */
-    .sampler-value-wrap > .form-input[type="number"] { flex-basis: 5.25rem; }
-
-    .sampler-popover-row { min-height: 44px; }
-
-    .sampler-subsection-header { align-items: center; }
-
-    /* Over the .modal-overlay inset, which otherwise pins the top to the
-       layout viewport while Safari scrolls the keyboard's view down, leaving
-       the chat showing under a settings page cut off above. */
-    #settings-flyout.modal-overlay,
-    .settings-submodal.modal-overlay {
-        top: calc(var(--settings-viewport-top, 0px) + var(--frame-top));
-        bottom: auto;
-        height: calc(var(--settings-viewport-height, 100dvh) - var(--frame-top) - var(--frame-bottom));
-    }
-
-    .settings-submodal > .modal { height: 100%; }
-
-    .settings-submodal .modal-body { padding-bottom: var(--space-5); }
-
-    .sampler-reset-btn { min-height: 44px; }
-
-    .sampler-popover {
-        position: fixed;
-        top: calc(80px + env(safe-area-inset-top, 0px));
-        bottom: calc(76px + env(safe-area-inset-bottom, 0px));
-        left: calc(16px + env(safe-area-inset-left, 0px));
-        right: calc(16px + env(safe-area-inset-right, 0px));
-        width: auto;
-        min-width: 0;
-        max-width: none;
-        max-height: none;
-    }
-
-    .sampler-popover-footer { display: flex; }
-
-    .sampler-done-btn {
-        display: block;
-        min-height: 44px;
-        padding: 0 0.6rem;
-        background: none;
-        border: 0;
-        border-radius: var(--radius-control);
-        color: var(--fg-accent);
-        font: 600 var(--text-md) var(--font-mono);
-        cursor: pointer;
-    }
-
-    .sampler-popover input[type="checkbox"] { margin-block: 0; }
-
-    .settings-submodal.modal-overlay { z-index: 600; }
-
-    .settings-submodal .icon-btn { min-width: 44px; min-height: 44px; }
-
-    .model-picker-item { min-height: 44px; }
-
-    /* ── Picker rows ─────────────────────────────────────────────────────── */
-    /* The picker takes a line to itself, and the buttons share the next one
-       however many of them show: three for a preset, four for a chosen
-       lorebook, two for none. Each grows from its label's width, so a longer
-       label like "Save as preset" stays on one line. */
-    :is(.preset-select-row, .prompt-select-row) {
-        display: flex;
-        flex-wrap: wrap;
-        gap: var(--space-3);
-    }
-
-    :is(.preset-select-row, .prompt-select-row) > .cozy-select { flex-basis: 100%; }
-
-    :is(.preset-select-row, .prompt-select-row) > .icon-btn { flex: 1 1 auto; }
-
-    .prompt-select-row .export-dropdown > .icon-btn { width: 100%; }
-
-    .settings-action-label { font-size: var(--text-xs); }
-
-    :is(.preset-select-row, .prompt-select-row) .icon-btn {
-        min-height: var(--mobile-tap-target);
-        padding-inline: var(--space-1);
-        gap: var(--space-1);
-    }
-
-    .settings-model-row .icon-btn { min-height: var(--mobile-tap-target); }
-
-    .prompt-select-row .export-dropdown { flex-basis: 100%; }
-
-    /* ── Prompt page ─────────────────────────────────────────────────────── */
-    /* Preview keeps its desktop padding over the phone .icon-btn padding. */
-    .prompt-rendered-btn {
-        padding: var(--space-3);
-    }
-
-    .prompt-section-body {
-        display: flex;
-        flex-direction: column;
-        align-items: stretch;
-    }
-
-    .prompt-section-controls,
-    .prompt-section-right {
-        grid-column: auto;
-        grid-row: auto;
-    }
-
-    .prompt-builder-tabs .tab-btn { min-height: 44px; }
-
-    .prompt-section-right { flex: none; min-height: 0; }
-
-    .prompt-section-right .form-textarea {
-        min-height: 180px;
-        height: clamp(180px, calc(var(--settings-viewport-height, 100dvh) * 0.45), 360px);
-        background: var(--input-bg);
-        border: 1px solid var(--line-soft);
-        padding: var(--space-4);
-    }
-
-    /* On focus an outline takes the place of the field's border and ring. */
-    .prompt-section-right .form-textarea:focus {
-        border-color: transparent;
-        box-shadow: none;
-    }
-
-    .prompt-section-right .form-textarea:focus-visible {
-        outline: 2px solid var(--fg-accent);
-        outline-offset: 2px;
-    }
-
-    /* ── Lorebooks page ──────────────────────────────────────────────────── */
-    /* The description keeps its desktop floor over the phone field height. */
-    .lorebook-description {
-        min-height: 0;
-    }
-
-    .lorebook-entry-toggle {
-        min-height: 44px;
-        white-space: normal;
-    }
-
-    .lorebook-picker .cozy-select-label { flex-basis: 100%; }
-
-    .lorebook-picker .cozy-select-detail { max-width: 100%; flex: 1 1 110px; }
-
-    /* ── About page ──────────────────────────────────────────────────────── */
-    .about-identity { align-items: flex-start; }
-
-    .about-logo { width: 48px; height: 48px; }
-
-    :is(.about-storage-grid, .about-link-grid) { grid-template-columns: minmax(0, 1fr); }
-
-    :is(.about-storage-summary-note, .about-storage-tile-desc, .about-storage-cache-body span) {
-        white-space: normal;
-    }
-
-    .about-build { overflow-wrap: anywhere; }
-
-    /* ── Help panels ─────────────────────────────────────────────────────── */
-    .sampler-help-row { grid-template-columns: 1fr; }
-
-    .sampler-help-list--urls .sampler-help-row { grid-template-columns: 1fr; }
-
-    .sampler-help-row dt { margin-bottom: 0.1rem; }
-}
-
-/* ── Smaller phones ──────────────────────────────────────────────────────── */
-/* Title-size tabs and Preview share one row. Below the width of a current
-   iPhone the pencil gives up its place, and on the smallest phones Preview's
-   label does too. */
-@media (max-width: 389px) {
-    .prompt-builder-bar > .settings-card-icon { display: none; }
-}
-
-@media (max-width: 359px) {
-    .prompt-rendered-btn .settings-action-label { display: none; }
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════

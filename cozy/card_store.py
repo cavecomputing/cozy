@@ -8,7 +8,7 @@ from copy import deepcopy
 from PIL import Image
 
 from cozy import shared
-from cozy.shared import get_db
+from cozy.shared import get_db, write_file_atomic
 from cozy.png_utils import extract_png_chara, write_png_chara
 
 Image.MAX_IMAGE_PIXELS = shared.MAX_IMAGE_PIXELS
@@ -32,10 +32,15 @@ CARD_DATA_DEFAULTS = {
 }
 
 
+def bytes_crc(data):
+    """Compute CRC32 of raw bytes, returned as an 8-character hex string."""
+    return format(zlib.crc32(data) & 0xFFFFFFFF, '08x')
+
+
 def file_crc(path):
     """Compute CRC32 of a file, returned as an 8-character hex string."""
     with open(path, 'rb') as f:
-        return format(zlib.crc32(f.read()) & 0xFFFFFFFF, '08x')
+        return bytes_crc(f.read())
 
 
 def read_character_card(path):
@@ -117,18 +122,28 @@ def read_character_card_cached(path):
 
 
 def get_character_card(conn, char_id):
-    """Return (row, full_card_dict) for *char_id*, or (None, None) if absent/missing."""
+    """Return (row, full_card_dict) for *char_id*, or (None, None) if absent/missing.
+
+    Uses the read-only cached reader; callers that mutate the card before
+    writing it back must call read_character_card() directly.
+    """
     row = conn.execute('SELECT * FROM characters WHERE id=?', (char_id,)).fetchone()
     if not row or row['missing']:
         return None, None
     path = os.path.join(shared.CHARACTERS_DIR, row['filename'])
-    return row, read_character_card(path)
+    return row, read_character_card_cached(path)
 
 
 def get_character_card_data(conn, char_id):
     """Return the character card's inner `data` dict, or `{}` if absent/missing."""
     _, card = get_character_card(conn, char_id)
     return card.get('data', card) if card else {}
+
+
+def character_name(conn, char_id, fallback='Character'):
+    """Return a character's display name as text, coercing numeric names."""
+    data = get_character_card_data(conn, char_id)
+    return _typed_like(data.get('name'), '') or fallback
 
 
 def normalize_to_v2(card_data):
@@ -266,61 +281,34 @@ def ensure_png(image_bytes):
     return buf.getvalue()
 
 
-def write_file_atomic(path, data):
-    """Write *data* to *path* whole or not at all.
-
-    A card's PNG is the only copy of its character, and writing over it in
-    place truncates it first: a crash or a full disk partway through left a
-    card that no longer opened. The bytes go to a sibling file and are renamed
-    over the original only once they are all on disk. The sibling's name does
-    not end in .png, so the folder scan never mistakes it for a card, and a
-    write that fails takes its sibling with it.
-    """
-    tmp = path + '.tmp'
-    try:
-        with open(tmp, 'wb') as f:
-            f.write(data)
-            f.flush()
-            os.fsync(f.fileno())
-        os.replace(tmp, path)
-    except OSError:
-        try:
-            os.remove(tmp)
-        except FileNotFoundError:
-            pass
-        raise
-
-
 def write_character_card(path, card):
     """Embed card data in an existing PNG file and return its CRC."""
     with open(path, 'rb') as f:
-        png_bytes = f.read()
-    write_file_atomic(path, write_png_chara(png_bytes, card))
-    return file_crc(path)
+        png_bytes = write_png_chara(f.read(), card)
+    write_file_atomic(path, png_bytes)
+    return bytes_crc(png_bytes)
 
 
-def set_character_book(char_id, new_book):
+def set_character_book(char_id, new_book, conn=None):
     """Set an embedded character_book, returning an error message on failure."""
-    with get_db() as conn:
-        row = conn.execute(
-            'SELECT * FROM characters WHERE id=?', (char_id,)
-        ).fetchone()
+    def _apply(db):
+        row = db.execute('SELECT * FROM characters WHERE id=?', (char_id,)).fetchone()
         if not row or row['missing']:
             return 'Character not found'
-
         path = os.path.join(shared.CHARACTERS_DIR, row['filename'])
-        with open(path, 'rb') as f:
-            png_bytes = f.read()
-
-        existing_card = extract_png_chara(png_bytes) or {'data': {}}
+        existing_card = read_character_card(path) or {'data': {}}
         existing_data = existing_card.get('data', existing_card)
         existing_data['character_book'] = normalize_character_book(new_book)
-
         card = {
             'spec': 'chara_card_v2',
             'spec_version': '2.0',
             'data': existing_data,
         }
-        write_file_atomic(path, write_png_chara(png_bytes, card))
+        crc = write_character_card(path, card)
+        db.execute('UPDATE characters SET crc=? WHERE id=?', (crc, char_id))
+        return None
 
-        conn.execute('UPDATE characters SET crc=? WHERE id=?', (file_crc(path), char_id))
+    if conn is not None:
+        return _apply(conn)
+    with get_db() as db:
+        return _apply(db)

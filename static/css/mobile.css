@@ -1,0 +1,1884 @@
+/* The phone layer: phones and narrow windows (768px and under), and a phone
+   turned sideways, which is short and has no hover. index.html loads this file
+   after style.css with that media query on the link, so nothing here needs its
+   own @media wrapper and every rule applies on top of the desktop styles. */
+/* ── Base ────────────────────────────────────────────────────────────── */
+.mobile-only { display: flex; }
+
+/* The app runs edge to edge, stopping only at the safe area so it clears
+   the notch, the status bar and the home indicator (all zero in a plain
+   upright tab). Every full-screen view (the modals, the settings) fills this
+   same box rather than the viewport, and since the box already clears the
+   insets none of them add their own. The drawer and the bottom sheets are
+   the exception: they run to the screen's edge and pad their contents in
+   instead, or the chat shows as a band beneath them by the home indicator. */
+:root {
+    --frame-top:    env(safe-area-inset-top, 0px);
+    --frame-right:  env(safe-area-inset-right, 0px);
+    --frame-bottom: env(safe-area-inset-bottom, 0px);
+    --frame-left:   env(safe-area-inset-left, 0px);
+    /* What the keyboard leaves of the home indicator's inset (see body). */
+    --frame-bottom-uncovered: max(0px, var(--frame-bottom) - (100dvh - var(--settings-viewport-height, 100dvh)));
+}
+
+/* The page is pinned to the view the keyboard leaves, as Settings is. iOS
+   shrinks the visual viewport for the keyboard but not the layout viewport,
+   and scrolls only far enough to show the caret, so a 100dvh page left the
+   foot of the composer under the keyboard. main.js measures the view
+   (fitSettingsViewport); the fallbacks are the whole screen. The home
+   indicator's inset lies under the keyboard while it is up, so only what
+   the keyboard leaves of it is padded. */
+body {
+    position: fixed;
+    top: var(--settings-viewport-top, 0px);
+    left: 0;
+    width: 100%;
+    height: var(--settings-viewport-height, 100dvh);
+    padding: var(--frame-top) var(--frame-right) var(--frame-bottom-uncovered) var(--frame-left);
+    overscroll-behavior: auto;
+    touch-action: manipulation;
+    /* Turned sideways, an iPhone enlarges text it judges small for the wider
+       page. Every size here is already chosen for the phone. */
+    -webkit-text-size-adjust: 100%;
+}
+
+/* ── Controls ────────────────────────────────────────────────────────── */
+.icon-btn,
+#send-btn,
+.signin-submit {
+    min-width: var(--mobile-tap-target);
+    min-height: var(--mobile-tap-target);
+    padding: 0.6rem;
+}
+
+.btn {
+    justify-content: center;
+}
+
+.form-input,
+.form-textarea,
+.settings-select {
+    min-height: var(--mobile-tap-target);
+    font-size: 16px;
+}
+
+.modal-tabs {
+    overflow-x: auto;
+    scrollbar-width: none;
+    padding-left: var(--mobile-inline-padding);
+    padding-right: var(--mobile-inline-padding);
+}
+
+.modal-tabs::-webkit-scrollbar {
+    display: none;
+}
+
+.tab-btn {
+    flex: 0 0 auto;
+    padding: 0.45rem 0.8rem;
+}
+
+/* The rest of the fields a phone would zoom into (see .message's phone rule);
+   the composer and the .form-input/.form-textarea fields are 16px already. */
+:is(.chat-rename-input, .tags-text-input) {
+    font-size: 16px;
+}
+
+:is(.btn, .tab-btn, .cozy-select-trigger, .export-menu button) {
+    min-height: 44px;
+    min-width: 44px;
+}
+
+/* A phone has no keyboard to steer, so nothing draws a focus ring: Safari
+   would otherwise ring a control that a closing menu hands focus back to,
+   as if it had been tabbed to. */
+:focus-visible,
+.context-meter-segment:focus-visible {
+    outline: none;
+}
+
+/* Sign-in and inline rename keep their resting edge while focused on touch. */
+.signin-field:focus-within,
+.chat-rename-input { border-color: var(--line); }
+
+/* A message being edited is marked by its tint and by Save and Cancel. */
+.message.editing { border-color: var(--user-msg-border, transparent); }
+
+.message.character.editing { outline: none; }
+
+/* 26 + 9 + 9 = the 44px tap target, so this margin is not spacing. */
+input[type="checkbox"] {
+    width: 44px;
+    height: 26px;
+    margin-block: 9px;
+}
+
+/* -9px is half the knob's own height, which is what centres it. */
+input[type="checkbox"]::after {
+    width: 18px;
+    height: 18px;
+    margin-top: -9px;
+}
+
+input[type="checkbox"]:checked::after { transform: translateX(18px); }
+
+.cozy-select-option {
+    min-height: 44px;
+    padding-block: var(--space-4);
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+/* ── Sidebar: an off-screen drawer ───────────────────────────────────── */
+/* Pinned inside the page rather than to the screen, so it shrinks with the
+   page to the view the keyboard leaves and the persona form at its foot
+   stays above the keyboard. It takes the page's own top and bottom padding
+   for the same reason: the home indicator's inset only while it shows. */
+#sidebar {
+    position: absolute;
+    top: 0;
+    left: var(--frame-left);
+    bottom: 0;
+    padding-block: inherit;
+    width: min(88vw, 360px);
+    max-width: 100vw;
+    margin: 0;
+    z-index: 100;
+    transform: translateX(calc(-100% - var(--frame-left)));
+    visibility: hidden;
+    pointer-events: none;
+    /* Its list scrolls up and down as the browser does it; a drag to the
+       left is Cozy's, to close the drawer (bindDragToClose in main.js). */
+    touch-action: pan-y;
+    /* visibility rides along so the drawer is still there to slide out. */
+    transition: transform var(--motion-slow) cubic-bezier(0.4, 0, 0.2, 1),
+                visibility var(--motion-slow);
+    box-shadow: var(--shadow-md);
+}
+
+#sidebar.mobile-open {
+    transform: translateX(0);
+    visibility: visible;
+    pointer-events: auto;
+    overflow-x: hidden;
+}
+
+#sidebar.mobile-closing-immediate {
+    transition: none;
+}
+
+#mobile-backdrop.show { display: block; }
+
+/* As far from the top as the persona card is from the bottom, and inset
+   as far as the list below it. */
+.sidebar-top {
+    margin: 0.6rem 0.6rem 0;
+}
+
+/* The drawer's own pan-y (above) stops at the nearest scroller, which is
+   this list, so it needs the same to leave a leftward drag to Cozy. */
+.sidebar-scrollable {
+    padding-inline: 0.6rem;
+    touch-action: pan-y;
+}
+
+.char-list {
+    margin-bottom: 1rem;
+}
+
+.char-item,
+.new-char-row {
+    font-size: var(--text-2xl);
+}
+
+.char-select-btn .avatar,
+.new-char-row .add-row-icon {
+    width: 36px;
+    height: 36px;
+    border-radius: var(--radius-control);
+}
+
+.recent-btn {
+    position: relative;
+    width: 28px;
+    height: var(--mobile-tap-target);
+    border-radius: var(--radius-control);
+}
+
+.recent-btn svg {
+    width: 20px;
+    height: 20px;
+}
+
+.recent-list .char-select-btn {
+    min-height: 44px;
+    font-size: var(--text-lg);
+}
+
+.recent-list .char-select-btn .avatar {
+    width: 28px;
+    height: 28px;
+}
+
+.char-select-btn,
+.new-char-row,
+.chat-select-btn,
+.persona-option {
+    padding-top: 0.45rem;
+    padding-bottom: 0.45rem;
+}
+
+.chat-select-btn,
+.persona-option {
+    min-height: 48px;
+}
+
+.char-select-btn,
+.new-char-row {
+    min-height: 52px;
+}
+
+.char-archived-btn {
+    min-height: var(--mobile-tap-target);
+}
+
+/* A row's end buttons draw a 28px tile 4px from the row's end, so their ink
+   sits as far in as the avatar or the "#" does from the start, and each hit
+   area reaches back to the full 44px over the free space beside it. */
+.char-item-actions {
+    margin-right: var(--space-1);
+}
+
+/* A persona row keeps the height its words need, as on a computer: the list
+   is a flex column that scrolls, and a row allowed to shrink was squeezed to
+   the 48px above, pushing the default persona's badge and tagline out past
+   the selected fill. Its 44px ⋯ reaches through the row's padding rather
+   than adding to it, so a one-line-and-tagline row stays 48px. */
+.persona-option {
+    flex: none;
+    padding-right: var(--space-1);
+}
+
+.persona-actions {
+    align-self: stretch;
+    margin-block: -0.45rem;
+}
+
+.char-item-actions .icon-btn,
+.chat-item-actions .icon-btn,
+.persona-actions .icon-btn {
+    position: relative;
+    width: 28px;
+    min-width: 0;
+    height: var(--mobile-tap-target);
+    padding: 0;
+}
+
+.recent-btn::after,
+.char-item-actions .icon-btn::after,
+.chat-item-actions .icon-btn::after,
+.persona-actions .icon-btn::after {
+    content: '';
+    position: absolute;
+    inset: 0 0 0 -16px;
+}
+
+/* A bigger ring, 4px in from the row's end as the ⋯ tiles are, and a hit
+   area grown to the full 44px over the space around it. */
+.persona-scene-tick {
+    position: relative;
+    width: 26px;
+    height: 26px;
+    margin-inline: 10px 6px;
+}
+
+.persona-scene-tick::after {
+    content: '';
+    position: absolute;
+    inset: -9px;
+}
+
+#user-profile-container {
+    margin: calc(-1 * var(--card-overlap)) 0.6rem 0.6rem;
+}
+
+/* The drawer puts itself away; hiding the rail is for a wide screen. */
+#sidebar-hide-btn { display: none; }
+
+/* Settings keeps its 30px look, and takes a touch over the gap above it and
+   the card's foot below, which makes the 44px tap target. */
+#settings-btn { position: relative; }
+#settings-btn::after {
+    content: '';
+    position: absolute;
+    inset: -4px 0 -10px;
+}
+
+#persona-dropup.dropup-content {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: calc(100% + 0.55rem);
+    max-height: min(46dvh, 360px);
+    overflow-y: auto;   /* only when the open form outgrows a short screen */
+    border-radius: var(--radius);
+    z-index: 240;
+    padding-top: 0;   /* the 44px header band already clears the eyebrow */
+}
+
+/* The menu's own padding already insets the heading as far as the rows. */
+#persona-dropup > .panel-header {
+    padding: 0;
+}
+
+/* Editing or making a persona, the menu becomes the whole drawer, on the
+   rail's own surface, and the form starts at its top. Low on the screen, a
+   field made iOS pan the view up to clear the keyboard before the drawer
+   shrank to the space left, so the whole menu jumped and its heading went
+   off the top; at the top there is nothing to pan. The card lets go of the
+   menu so it is placed against the drawer, and the list steps aside so an
+   edit form seated in it is the menu's own child. */
+#user-profile-container:has(#persona-inline-form:not([hidden])) {
+    position: static;
+}
+
+#persona-dropup:has(#persona-inline-form:not([hidden])) {
+    inset: 0;
+    max-height: none;
+    padding: calc(var(--frame-top) + var(--space-4)) var(--space-4) 0;   /* the buttons pad the foot */
+    border: 0;
+    border-radius: 0;
+}
+
+#persona-dropup:has(#persona-inline-form:not([hidden])) > .panel-header,
+#persona-dropup:has(#persona-inline-form:not([hidden])) .persona-option {
+    display: none;
+}
+
+#persona-dropup:has(#persona-inline-form:not([hidden])) #persona-list {
+    display: contents;
+}
+
+/* The form, only ever seen filling the drawer: no box of its own, the
+   avatar and name at the top, labelled fields, the description taking the
+   height left over, and Cancel and Save side by side at the foot, just above
+   the keyboard. With the keyboard up an iPhone leaves it as little as 350px
+   (Safari's address bar, the keyboard and its accessory bar), so nothing
+   else takes a line; and where even that is too short, the buttons stay
+   pinned to the foot while the fields scroll under them. */
+.persona-inline-form {
+    flex: 1 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+}
+
+.pf-row {
+    margin-bottom: var(--space-1);
+}
+
+.pf-avatar-wrap .avatar {
+    width: 56px;
+    height: 56px;
+    font-size: var(--text-3xl);
+}
+
+.pf-avatar-badge {
+    border-color: var(--sidebar-bg);
+}
+
+.pf-label {
+    display: block;
+    margin-top: var(--space-2);
+    font-family: var(--font-mono);
+    font-size: var(--text-md);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--text-secondary);
+}
+
+#pf-tagline,
+.pf-textarea {
+    margin-bottom: 0;
+}
+
+.pf-textarea {
+    flex: 1;
+    min-height: 6rem;
+    resize: none;
+    line-height: 1.45;
+}
+
+.pf-buttons {
+    position: sticky;
+    bottom: 0;
+    padding: var(--space-1) 0 calc(var(--frame-bottom-uncovered) + var(--space-4));
+    background-color: var(--sidebar-bg);
+}
+
+.pf-buttons .btn {
+    flex: 1;
+}
+
+/* ── Chat ────────────────────────────────────────────────────────────── */
+/* A sideways drag on the chat is Cozy's, to bring the drawer in from the
+   left (bindSwipeToOpen in main.js); up and down still scroll. */
+#main-content {
+    width: 100%;
+    min-width: 0;
+    touch-action: pan-y pinch-zoom;
+}
+
+#main-content > header {
+    display: flex;
+    height: var(--mobile-header-height);
+    padding: 0 var(--mobile-inline-padding) 0 calc(var(--space-5) - (var(--mobile-tap-target) - 20px) / 2);
+    gap: 0.5rem;
+    flex-shrink: 0;
+}
+
+/* Sticky for iOS's sake, not for scrolling: the page never scrolls, so
+   this sits where the relative header does. An installed app on iOS 26
+   and later gets a system blur over its top edge unless the box found
+   there is fixed or sticky, full width and one plain colour, which WebKit
+   then carries up into the status bar instead (fixedContainerEdges).
+   Only while the drawer is shut: with it open the drawer is the box at
+   the top edge and keeps that colour, and a sticky header beneath it had
+   iPhones dropping rows from the drawer's list as it scrolled. */
+body:not(.mobile-drawer-open) #main-content > header {
+    position: sticky;
+    top: 0;
+}
+
+#main-content > header #current-char-name {
+    flex: 1;
+    min-width: 0;
+    padding-right: var(--mobile-tap-target);
+    text-align: center;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+#chat-history {
+    margin: 0;
+    padding: 0 var(--mobile-inline-padding);
+}
+
+/* Messages sit further apart than a reply's paragraphs (1lh), or a
+   reply's last paragraph reads as the start of the next message. */
+#chat-scroll {
+    gap: var(--space-6);
+    border-radius: 0;
+    /* #main-content's pan-y stops at the nearest scroller, which is this. */
+    touch-action: pan-y pinch-zoom;
+}
+
+.message-container.character {
+    justify-content: flex-start;
+}
+
+.message-wrapper {
+    width: auto;
+    max-width: 100%;
+}
+
+.message-container.user .message-wrapper {
+    max-width: min(86%, 34rem);
+}
+
+/* Full width even for a one-word reply, so its row of buttons fits. */
+.message-container.character .message-wrapper {
+    width: 100%;
+    max-width: 100%;
+}
+
+/* A phone has no width to give an avatar column, so the avatar joins the
+   name and time on one line and the text runs the full width beneath.
+   The body and header boxes step aside so their pieces land on this grid:
+   the header line first, then thinking and text, then the buttons as a
+   row of their own under the text, where they close the message off
+   instead of parting its name from its words. The last column holds
+   "(edited)" at the header's far end, and the branch pill: left to the
+   grid's own devices, "(edited)" made a column beyond the template that
+   rows spanning 1 / -1 stop short of. */
+.message {
+    display: grid;
+    grid-template-columns: auto minmax(0, auto) minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--space-2) var(--space-3);
+    width: auto;
+    max-width: 100%;
+    padding: 0.625rem 0.75rem;
+    /* Safari on a phone zooms into text under 16px when it takes focus,
+       as a message does when Edit starts, and stays zoomed after. */
+    font-size: 16px;
+}
+
+.message.user {
+    grid-template-columns: minmax(0, auto) minmax(0, 1fr) auto;
+}
+
+.msg-body,
+.msg-header {
+    display: contents;
+}
+
+.msg-name,
+.msg-time,
+.msg-edited {
+    grid-row: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.thinking-block,
+.message-content,
+.msg-actions {
+    grid-column: 1 / -1;
+}
+
+/* A message other chats branch at puts its pill in the last column, at
+   the far end of the buttons' row rather than on a row of its own. When
+   the buttons wrap on the narrowest phones, it keeps to their last line,
+   centred on the 32px buttons. */
+.message:has(.branch-pill) .msg-actions {
+    grid-column: 1 / -2;
+}
+
+.branch-pill {
+    grid-column: -2;
+    order: 1;
+    align-self: end;
+    margin-top: 0;
+    margin-bottom: calc((32px - 28px) / 2);
+    /* The branch pill is a button too small to hit on a phone, so it gets the
+       same grown hit area, wider as well, into the gap beside it. */
+    position: relative;
+    min-height: 28px;
+}
+
+.message .avatar {
+    grid-row: 1;
+    align-self: center;
+    width: 28px;
+    height: 28px;
+    font-size: var(--text-2xs);
+}
+
+/* A tapped avatar grows to the card picture; it takes the header line to
+   itself and the name and time drop beneath it. */
+.message .avatar.avatar-expanded {
+    grid-column: 1 / -1;
+}
+
+.message:has(.avatar-expanded) :is(.msg-name, .msg-time, .msg-edited) {
+    grid-row: 2;
+}
+
+.msg-time,
+.msg-edited,
+.msg-tokens {
+    font-size: var(--text-xs);
+}
+
+/* The row's count is the number alone: with the word, a reply's row ran
+   a few pixels past a 390px phone and pushed Back to start onto a line of
+   its own. The tooltip still says what it counts. */
+.msg-tokens-unit {
+    display: none;
+}
+
+/* Under the text, on the text's edge; last in the grid's order. On the
+   narrowest phones a character's full row of tap targets is wider than
+   the card, so it wraps rather than spilling past the edge. */
+.msg-actions {
+    order: 1;
+    margin-top: 0;
+    flex-wrap: wrap;
+    gap: 0.15rem;
+}
+
+/* At the 44px touch minimum a character's row no longer fits a 320px phone
+   and the swipe pill swells, so the buttons stay 32px and their hit area
+   grows to the full touch height instead, as in the Auto Summary header.
+   Vertical only: the buttons sit 2.4px apart. The Thinking toggle takes
+   the same size, at which its hit area just fills the gap to the name
+   line above. */
+.msg-action-btn,
+.swipe-btn,
+.thinking-toggle {
+    position: relative;
+    min-width: 32px;
+    min-height: 32px;
+}
+
+.msg-action-btn::after,
+.swipe-btn::after,
+.thinking-toggle::after {
+    content: '';
+    position: absolute;
+    inset: calc((32px - var(--mobile-tap-target)) / 2) 0;
+}
+
+.branch-pill::after {
+    content: '';
+    position: absolute;
+    inset: calc((28px - var(--mobile-tap-target)) / 2) -8px;
+}
+
+/* Likewise the jump button, which floats clear of everything else. */
+.scroll-to-bottom-btn::after {
+    content: '';
+    position: absolute;
+    inset: calc((34px - var(--mobile-tap-target)) / 2);
+}
+
+/* Its buttons are already full tap height, and the pill's padding made the
+   row 2px taller than the Save and Cancel that replace it while editing,
+   which lifted the text beneath by as much. */
+.swipe-nav {
+    padding-block: 0;
+}
+
+/* The bubble's buttons keep to its right edge, the icons' own inset
+   lining them up with the text above. Only a phone draws them on the
+   bubble's fill, so only here do they take its colours. */
+.message.user .msg-actions {
+    margin-right: -6px;
+}
+
+.message.user .msg-action-btn { color: var(--user-action-color, var(--text-secondary)); }
+
+@media (hover: hover) {
+    .message.user .msg-action-btn:hover {
+        background-color: var(--user-action-hover-bg, var(--hover-bg));
+        color: var(--user-action-hover-color, var(--text-color));
+    }
+}
+
+/* A touch phone keeps a message's buttons out of sight until it is
+   pressed and held, as chat apps do; the bar then floats at the finger
+   (bindMessageHandlers in main.js places it). The newest reply keeps its
+   row, its swipes being the ones in reach, and an edit keeps Save and
+   Cancel. Holding would otherwise start a text selection, so the text
+   isn't selectable outside an edit; Copy takes the whole message. */
+@media (hover: none) {
+    .message:not(.editing) {
+        -webkit-user-select: none;
+        user-select: none;
+        -webkit-touch-callout: none;
+    }
+    .msg-actions {
+        display: none;
+    }
+    .message-container.character:last-child .msg-actions,
+    .message.editing .msg-actions {
+        display: flex;
+    }
+    /* As wide as its buttons and count: the bubble it is placed in can be
+       narrower than they are. */
+    .message-container.actions-open .msg-actions {
+        display: flex;
+        width: max-content;
+        position: absolute;
+        z-index: 20;
+        left: 0;
+        margin: 0;
+        padding: var(--space-1);
+        background-color: var(--surface-raised);
+        border: 1px solid var(--line);
+        border-radius: var(--radius);
+        box-shadow: var(--shadow-md);
+    }
+    .message-container.user.actions-open .msg-actions {
+        left: auto;
+        right: 0;
+    }
+}
+
+/* ── Composer: flyouts become bottom sheets ──────────────────────────── */
+/* An edge-to-edge bar on the shell's own surface; the chat fades into it. */
+#input-container {
+    padding: 0.45rem var(--mobile-inline-padding) 0.5rem;
+    background-color: var(--bg-color);
+}
+
+#input-wrapper,
+.signin-field {
+    min-height: 52px;
+    padding: 0.25rem;
+    gap: 0.2rem;
+}
+
+.composer-context-controls {
+    flex: 0 0 auto;
+    max-width: none;
+    gap: 0.1rem;
+}
+
+/* A third of the view, measured above the keyboard while it is up, so the
+   chat keeps the rest of what the keyboard leaves. */
+#user-input,
+.signin-field input {
+    min-height: 34px;
+    max-height: calc(var(--settings-viewport-height, 100dvh) * 0.34);
+    padding: 0.35rem 0.2rem;
+    font-size: 16px;
+    line-height: 1.4;
+}
+
+#input-container.composer-no-character #chat-flyout-btn,
+#input-container.composer-no-character #send-btn {
+    display: none;
+}
+
+#input-container.composer-no-character .composer-context-controls {
+    display: none;
+}
+
+#input-container.composer-no-character #input-wrapper {
+    justify-content: center;
+    min-height: 44px;
+    padding: 0.3rem 0.8rem;
+}
+
+#input-container.composer-no-character #user-input {
+    flex: 0 1 auto;
+    width: auto;
+    min-height: 32px;
+    height: 32px !important;
+    max-height: 32px;
+    overflow: hidden;
+    text-align: center;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+#main-content.library-empty #input-container {
+    display: none;
+}
+
+.context-token-meter {
+    gap: 0.4rem;
+}
+
+/* Measured above the keyboard as the composer is, or the list runs up
+   under the top bar. */
+.slash-command-menu {
+    left: 0;
+    right: 0;
+    max-height: calc(var(--settings-viewport-height, 100dvh) * 0.42);
+    overflow-y: auto;
+}
+
+.slash-command-item {
+    min-height: 44px;
+}
+
+#sheet-backdrop.show { display: block; }
+
+.chat-flyout {
+    position: fixed;
+    left: var(--frame-left);
+    right: var(--frame-right);
+    bottom: 0;
+    width: auto;
+    min-width: 0;
+    max-width: none;
+    max-height: min(60dvh, 440px);
+    border-radius: var(--radius) var(--radius) 0 0;
+    padding: 0 0 calc(0.35rem + var(--frame-bottom));
+    z-index: 320;
+    animation: sheetUp 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+    transition-duration: var(--motion-base);
+}
+
+.chat-flyout[hidden] {
+    transform: translateY(100%);
+}
+
+/* Drag-handle pill: pull the sheet down to dismiss it, or tap the
+   backdrop. Its own element, so that a touch on it can be refused to the
+   page's scrolling and the drag be Cozy's (bindDragToClose in main.js). */
+.sheet-grabber {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    height: 1.5rem;
+    touch-action: none;
+}
+
+.sheet-grabber::before {
+    content: '';
+    width: 2.25rem;
+    height: 4px;
+    border-radius: var(--radius-pill);
+    background: var(--border-color);
+}
+
+.chat-flyout .chat-list {
+    padding: 0.4rem;
+}
+
+.chat-flyout .chat-select-btn,
+.lorebook-flyout-manage {
+    min-height: var(--mobile-tap-target);
+}
+
+.chat-flyout .chat-select-btn {
+    padding: 0.65rem 0.75rem;
+}
+
+.chat-flyout .chat-rename-input {
+    padding-left: 1.1rem;
+}
+
+/* A 24px box is under the touch minimum this sheet gives every other
+   .icon-btn, and growing the button would put the header's height straight
+   back. Grow the hit area instead — the full row, which is free space the
+   padding was wasting. Vertical only: the buttons sit 2.4px apart in the Auto
+   Summary header, so widening them would have neighbours stealing each
+   other's taps. */
+.memory-card-header .icon-btn { position: relative; }
+
+.memory-card-header .icon-btn::after {
+    content: '';
+    position: absolute;
+    inset: -0.45rem 0;
+}
+
+/* ── Panels: full screen ─────────────────────────────────────────────── */
+.modal-overlay {
+    position: fixed;
+    inset: var(--frame-top) var(--frame-right) var(--frame-bottom) var(--frame-left);
+    margin-left: 0;
+    background: var(--bg-color);
+    overflow: hidden;
+    display: flex;
+    align-items: stretch;
+    justify-content: stretch;
+    z-index: 200;
+    animation: pushIn 0.2s ease-out;
+}
+
+/* And closes back out to the right. */
+.modal-overlay[hidden] {
+    transform: translateX(3rem);
+}
+
+.modal-overlay > .modal {
+    width: 100%;
+    max-width: 100%;
+    height: 100%;
+    border-radius: 0;
+    border: none;
+}
+
+.modal-header {
+    height: auto;
+    padding: var(--space-2) var(--space-4);
+}
+
+.modal-body {
+    padding: 0.65rem var(--mobile-inline-padding);
+}
+
+/* Settings keeps its desktop zero padding over the phone .modal-body's. */
+.settings-body {
+    padding: 0;
+}
+
+.modal-footer {
+    align-items: stretch;
+    padding: 0.55rem var(--mobile-inline-padding);
+}
+
+.modal-footer-left {
+    flex: 0 0 auto;
+}
+
+.modal-footer-right {
+    flex: 1;
+}
+
+.modal-footer-right .btn {
+    flex: 1;
+}
+
+.form-row {
+    flex-direction: column;
+    align-items: stretch;
+}
+
+/* The bin's icon sits level with the greeting's first line, as on the
+   desktop: its 44px tap target is 4px taller above the icon than the line is
+   below the box's top. */
+.alt-greeting-item .remove-greeting-btn { margin-top: -4px; }
+
+/* Toasts come up just under the top bar, which is in the same place on every
+   screen: the chat's title, a panel's, a settings page's. Over the bar they
+   hid the way back and the page's name; at the foot they would hide the box
+   being typed in. The top follows Safari's view as Settings does while the
+   keyboard is up. */
+#toast-container {
+    top: calc(var(--settings-viewport-top, 0px) + var(--frame-top) + var(--mobile-header-height) + var(--space-4));
+    left: calc(var(--frame-left) + var(--mobile-inline-padding));
+    right: calc(var(--frame-right) + var(--mobile-inline-padding));
+    align-items: stretch;
+}
+
+.toast {
+    max-width: none;
+    width: 100%;
+}
+
+/* ── Settings: a drill-down list ─────────────────────────────────────── */
+/* The phone's settings look like any mobile app's: a list of pages, and on
+   each page its sections as a title over groups of cells, the values at the
+   right, the actions as cells of their own with their icon at the right end,
+   and no hints. The back arrow leaves a page for the list and the list for
+   the chat, so the list has no way back at its foot. */
+.settings-shell { position: relative; overflow: hidden; }
+
+.settings-nav {
+    padding: var(--space-5);
+    gap: 0;
+}
+
+/* The phone goes back with the arrow at the top left and titles the page there
+   instead, so the desktop's close X, logo and menu foot are left out. */
+:is(#settings-close-btn, .settings-brand, .settings-nav-foot) { display: none; }
+
+/* The list is one group: each page's icon, name and current value. */
+.settings-nav-item {
+    min-height: 48px;
+    padding: 0 var(--space-4);
+    font-size: var(--text-3xl);
+    border-radius: 0;
+    background-color: var(--surface-card);
+    border-top: 1px solid var(--line-soft);
+}
+
+.settings-nav-item:nth-child(1 of :not([hidden])) {
+    border-top: 0;
+    border-radius: var(--radius) var(--radius) 0 0;
+}
+
+.settings-nav-item:nth-last-child(1 of :not([hidden])) {
+    border-bottom-left-radius: var(--radius);
+    border-bottom-right-radius: var(--radius);
+}
+
+.settings-nav-item svg {
+    width: 20px;
+    height: 20px;
+}
+
+.settings-nav-item > span:first-of-type { flex: 1; }
+
+.settings-nav-value {
+    display: block;
+    max-width: 45%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--fg-quiet);
+}
+
+.settings-nav-item::after {
+    content: '›';
+    margin-left: var(--space-2);
+    opacity: 0.5;
+    font-size: var(--text-3xl);
+}
+
+/* List view (default on mobile open) — hide pane */
+.settings-shell:not(.in-detail) .settings-pane { display: none; }
+
+/* Detail view — hide the list, show the page */
+.settings-shell.in-detail .settings-nav { display: none; }
+
+/* A page pushes in from the right; Back brings the list in from the left. */
+.settings-shell.in-detail .settings-pane { animation: pushIn 0.2s ease-out; }
+
+.settings-shell.popped .settings-nav { animation: popIn 0.2s ease-out; }
+
+/* The list marks no page as current: the back arrow is enough. */
+.settings-shell:not(.in-detail) .settings-nav-item.active {
+    background-color: var(--surface-card);
+    color: var(--fg);
+    font-weight: 400;
+}
+
+.settings-nav-item svg,
+.settings-shell:not(.in-detail) .settings-nav-item.active svg {
+    color: var(--accent-alt, var(--status-success));
+}
+
+@media (hover: hover) {
+    .settings-shell:not(.in-detail) .settings-nav-item.active:hover {
+        background-color: var(--surface-quiet);
+    }
+}
+
+/* iOS shrinks the visual viewport for the keyboard without resizing the
+   layout viewport, so 100dvh leaves the modal's footer under the keyboard.
+   main.js measures visualViewport and publishes it as this custom property;
+   the fallback is what non-iOS browsers use. */
+.settings-modal {
+    width: 100%;
+    max-width: 100%;
+    height: var(--settings-viewport-height, 100dvh);
+}
+
+/* The top bar names the page, or Settings on the list, centred between the
+   back arrow and the page's help, or the room the help would take. */
+#settings-title {
+    font-size: var(--text-4xl);
+    font-weight: 700;
+    line-height: 1.2;
+    text-transform: none;
+    letter-spacing: 0;
+    color: var(--fg-heading);
+    text-align: center;
+}
+
+#settings-title:has(+ #settings-page-help[hidden]) {
+    padding-right: 44px;
+}
+
+/* The top bar shows the page's title and its help button instead, and the
+   descriptions go, as every hint on the phone does. */
+.settings-page-header { position: static; display: block; padding: 0 var(--space-5); }
+
+:is(.settings-page-header h3, .settings-page-header [data-help]) { display: none; }
+
+/* What says how the page stands stays: the endpoint's detected format, a
+   card's prompt, why the samplers are dimmed. */
+.settings-hint:not([id="prompt-card-none"]),
+.settings-card-desc,
+.lorebook-empty-panel span {
+    display: none;
+}
+
+/* The note on dimmed samplers stands clear of the cells under it. */
+.sampler-unsent-note { margin-bottom: var(--space-3); }
+
+.settings-pane { scroll-padding-block: var(--space-5); }
+
+.settings-section-body { padding-inline: var(--space-5); }
+
+.settings-section-body,
+.settings-section-stack,
+.prompt-section-body {
+    padding-block: var(--space-2) var(--space-5);
+}
+
+.settings-section-stack,
+.settings-card-grid { gap: var(--space-2); }
+
+/* ── Settings: sections and their cells ──────────────────────────────── */
+/* A section lays its parts out itself: the header and its picker row step
+   aside, so the icon, title and any button for the whole list (the samplers'
+   gear, Add entry) make the title line, the picker is a group under it, the
+   rows follow, and the actions come last, Delete apart from the rest. */
+:is(.settings-card, .sampler-subsection):has(> .settings-card-header) {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: var(--space-2);
+}
+
+.settings-card-header,
+.settings-card-header > :is(.preset-select-row, .prompt-select-row) {
+    display: contents;
+}
+
+:is(.settings-card, .sampler-subsection) > *,
+.settings-card-header > *,
+.settings-card-header > :is(.preset-select-row, .prompt-select-row) > * {
+    grid-column: 1 / -1;
+}
+
+.settings-card-icon {
+    grid-column: 1;
+    width: 18px;
+    height: 18px;
+}
+
+.settings-card-header h4 {
+    grid-column: 2;
+    font-size: var(--text-3xl);
+}
+
+:is(.sampler-toolbar, #settings-lorebook-add-entry, #about-backup-dropdown) { grid-column: 3; }
+
+/* The entry search runs the width under the title line: a bar on the cells'
+   colour that, like a value in a cell, looks the same while it is typed in. */
+.settings-card-header > .lorebook-entry-search {
+    grid-row: 2;
+    margin-bottom: var(--space-4);
+    padding-inline: var(--space-4);
+    background-color: var(--surface-card);
+    border: 0;
+    border-radius: var(--radius);
+    box-shadow: none;
+}
+
+/* Under the label, a line of its own; in a cell, a 44px tap target. */
+#settings-lorebook-add-entry,
+.settings-card-header .sampler-toolbar .icon-btn {
+    background: none;
+    border: 0;
+    box-shadow: none;
+}
+
+/* A cell: a row, a picker or an action on the card colour, ruled from the one
+   above it, with a group's first and last cells rounding its corners and
+   the last one keeping the next group at a distance. */
+.settings-pane .settings-row {
+    min-height: 48px;
+    padding: var(--space-2) var(--space-4);
+    background-color: var(--surface-card);
+    border-top: 1px solid var(--line-soft);
+}
+
+/* A sampler with several settings (Dynamic temperature, DRY…) is a subhead
+   cell over its rows, inside its section's group, so it counts as one cell of
+   that group when the group's ends are found. */
+.settings-pane .settings-row:not(.sampler-group > *):nth-child(1 of :is(.settings-row, .sampler-group):not([hidden])),
+.sampler-group:nth-child(1 of :is(.settings-row, .sampler-group):not([hidden])) > .sampler-group-header {
+    border-top: 0;
+    border-radius: var(--radius) var(--radius) 0 0;
+}
+
+.settings-pane .settings-row:not(.sampler-group > *):nth-last-child(1 of :is(.settings-row, .sampler-group):not([hidden])),
+.sampler-group:nth-last-child(1 of :is(.settings-row, .sampler-group):not([hidden])) {
+    margin-bottom: var(--space-5);
+}
+
+.settings-pane .settings-row:not(.sampler-group > *):nth-last-child(1 of :is(.settings-row, .sampler-group):not([hidden])),
+.sampler-group:nth-last-child(1 of :is(.settings-row, .sampler-group):not([hidden])) > .settings-row:last-child {
+    border-bottom-left-radius: var(--radius);
+    border-bottom-right-radius: var(--radius);
+}
+
+.sampler-group-header {
+    padding: var(--space-3) var(--space-4) 0;
+    background-color: var(--surface-card);
+    border-top: 1px solid var(--line-soft);
+    font-size: var(--text-md);
+    color: var(--fg-quiet);
+}
+
+.settings-pane .sampler-group-header + .settings-row { border-top: 0; }
+
+.settings-row-label { font-size: var(--text-3xl); }
+
+/* A warning is the foot of the cell it is about, on the cell's colour, so
+   it does not cut its group in two. Its action is a few words of small
+   type, so the tap target reaches past them. */
+.settings-warning {
+    padding: 0 var(--space-4) var(--space-3);
+    background-color: var(--surface-card);
+    font-size: var(--text-md);
+}
+
+.settings-warning button { position: relative; }
+
+.settings-warning button::after {
+    content: '';
+    position: absolute;
+    inset: -0.9rem -0.5rem;
+}
+
+/* Values sit in their cell without a box of their own: text under its label,
+   a number or a picker at the right end of the label's line. */
+.settings-pane .settings-row :is(.form-input, .form-textarea, .cozy-select-trigger) {
+    background-color: transparent;
+    border-color: transparent;
+    box-shadow: none;
+    padding-left: 0;
+    color: var(--fg-quiet);
+}
+
+/* A value too long for its line ends in an ellipsis, as a picker's does,
+   so it does not look like the whole of it. */
+.settings-pane .settings-row :is(.form-input, .form-textarea) { padding-right: 0; text-overflow: ellipsis; }
+
+/* A picker keeps enough right padding for its chevron, which ends where the
+   other cells' values and icons end: at the cell's padding, so it is placed
+   from the picker's outer edge, unseen border included. */
+.settings-pane .settings-row .cozy-select-trigger {
+    padding-right: var(--space-5);
+    background-position: right center;
+    background-origin: border-box;
+}
+
+.settings-pane .settings-row .form-input[type="number"] { text-align: right; }
+
+/* A cell whose value cannot be saved or sent shows it on its leading edge, in
+   the danger colour. */
+.settings-row:has(:is(.form-input, .form-textarea)[aria-invalid="true"]) {
+    box-shadow: inset 3px 0 0 var(--status-danger);
+}
+
+/* A picker or a number is at the end of its label's line at every phone
+   width, a phone on its side included, which is wider than the card width
+   the desktop rule goes by. The number is as wide as its longest value,
+   which leaves "Max response tokens" one line on the narrowest phone. */
+.settings-pane .settings-row.settings-row--field:has(> :is(.cozy-select, .form-input[type="number"])) {
+    grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.settings-pane .settings-row--field > .form-input[type="number"] { width: 5rem; }
+
+/* A number in a cell is a technical value, in mono. */
+.settings-pane .form-input[type="number"] { font-family: var(--font-mono); }
+
+.settings-row > .cozy-select { flex-basis: 150px; }
+
+.settings-pane .settings-row .cozy-select-value { text-align: right; }
+
+/* In a settings cell the arrow ends where the fields above and below it end. */
+.settings-pane .settings-model-row .icon-btn {
+    min-height: var(--mobile-tap-target);
+    justify-content: flex-end;
+    padding-right: 0;
+    background: none;
+    border: 0;
+    color: var(--fg);
+}
+
+/* On the first-run page it is a tile drawn as the field beside it is, with
+   the arrow in its middle. */
+.setup .settings-model-row .icon-btn {
+    background-color: var(--input-bg);
+    border: 1px solid var(--line);
+    color: var(--fg);
+}
+
+.settings-model-row .settings-action-label { display: none; }
+
+.settings-row:has(> input[type="checkbox"]) { position: relative; }
+
+.settings-row:has(> input[type="checkbox"]) > label::after {
+    content: '';
+    position: absolute;
+    right: 0;
+    top: 50%;
+    width: 44px;
+    height: 44px;
+    transform: translateY(-50%);
+}
+
+/* The picker is a group of its own: its name at the left, the choice at the
+   right. The name is the select's own accessible one. */
+.settings-card-header > :is(.preset-select-row, .prompt-select-row) > .cozy-select {
+    order: 0;
+    width: auto;
+    max-width: none;
+    margin-bottom: var(--space-5);
+    background-color: var(--surface-card);
+    border-radius: var(--radius);
+}
+
+/* The picker is the whole cell, so it brings the cell's side padding and
+   draws its chevron at the end of that, on the line the cells' icons end on. */
+:is(.preset-select-row, .prompt-select-row) > .cozy-select > .cozy-select-trigger {
+    gap: var(--space-4);
+    min-height: 48px;
+    padding-left: var(--space-4);
+    padding-right: calc(var(--space-4) + var(--space-5));
+    background-position: right var(--space-4) center;
+    background-color: transparent;
+    border: 0;
+    box-shadow: none;
+}
+
+:is(.preset-select-row, .prompt-select-row) > .cozy-select > .cozy-select-trigger::before {
+    content: attr(aria-label);
+    flex: none;
+    color: var(--fg);
+}
+
+/* A plain choice (an API preset) ends in an ellipsis at the right; one with
+   parts (a prompt's version, a book's source) is a flex row of them. */
+:is(.preset-select-row, .prompt-select-row) .cozy-select-value {
+    justify-content: flex-end;
+    text-align: right;
+    color: var(--fg-quiet);
+}
+
+:is(.preset-select-row, .prompt-select-row) .cozy-select-value > :is(.cozy-select-detail, .cozy-select-count) {
+    display: none;
+}
+
+/* A prompt's name sits against its version at the row's end, as a book's
+   does against its source, not out at the label. */
+.prompt-picker .cozy-select-label { margin-right: 0; }
+
+/* An action: its name at the left, its icon at the right end in the section
+   icons' colour. */
+:is(.preset-select-row, .prompt-select-row) > :is(.icon-btn, .export-dropdown),
+.prompt-header-actions > :not([data-help]) {
+    order: 1;
+    width: 100%;
+    margin: 0;
+    background-color: var(--surface-card);
+    border: 0;
+    border-top: 1px solid var(--line-soft);
+    border-radius: 0;
+    box-shadow: none;
+}
+
+:is(.preset-select-row, .prompt-select-row) > .icon-btn,
+.prompt-select-row .export-dropdown > .icon-btn,
+.prompt-header-actions > :not([data-help]) {
+    flex-direction: row-reverse;
+    justify-content: space-between;
+    gap: var(--space-4);
+    min-height: 48px;
+    padding: 0 var(--space-4);
+    color: var(--fg);
+}
+
+.prompt-select-row .export-dropdown > .icon-btn {
+    width: 100%;
+    background: none;
+    border: 0;
+}
+
+:is(.preset-select-row, .prompt-select-row, .prompt-header-actions) svg {
+    width: 18px;
+    height: 18px;
+    color: var(--accent-alt, var(--status-success));
+}
+
+/* The request preview has no label of its own on the desktop, where its eye
+   stands alone. */
+.prompt-header-actions > .icon-btn:not([data-help])::after { content: attr(aria-label); }
+
+.settings-action-label,
+.prompt-header-actions > .icon-btn:not([data-help])::after {
+    font-family: var(--font-sans);
+    font-size: var(--text-3xl);
+    font-weight: 400;
+}
+
+:is(.preset-select-row, .prompt-select-row) > :nth-child(1 of :is(.icon-btn, .export-dropdown):not([hidden], [id$="-delete"])),
+.prompt-header-actions > :nth-child(1 of :not([data-help])) {
+    border-top: 0;
+    border-radius: var(--radius) var(--radius) 0 0;
+}
+
+:is(.preset-select-row, .prompt-select-row) > :nth-last-child(1 of :is(.icon-btn, .export-dropdown):not([hidden], [id$="-delete"])),
+.prompt-header-actions > :nth-last-child(1 of :not([data-help])) {
+    margin-bottom: var(--space-5);
+    border-bottom-left-radius: var(--radius);
+    border-bottom-right-radius: var(--radius);
+}
+
+.prompt-header-actions {
+    flex-direction: column;
+    gap: 0;
+    width: 100%;
+}
+
+.prompt-header-actions:has(> :not([data-help])) { margin-top: var(--space-4); }
+
+#settings-test-api { min-width: 0; justify-content: space-between; }
+
+/* Delete is a group of its own, after the others, in the danger colour. */
+:is(.preset-select-row, .prompt-select-row) > [id$="-delete"] {
+    order: 2;
+    margin-bottom: var(--space-5);
+    border-top: 0;
+    border-radius: var(--radius);
+}
+
+:is(.preset-select-row, .prompt-select-row) > [id$="-delete"],
+:is(.preset-select-row, .prompt-select-row) > [id$="-delete"] svg {
+    color: var(--danger-color);
+}
+
+/* Pickers, the Samplers menu, and Import/export / Backup all open as sheets:
+   their own box is the dimmed page, which closes them when tapped, and their
+   choices rise from the foot of the screen. */
+.settings-pane .cozy-select-menu,
+.sampler-popover,
+.settings-pane .export-menu {
+    position: fixed;
+    inset: 0;
+    z-index: 700;
+    display: flex;
+    flex-direction: column;
+    background-color: rgb(0 0 0 / 0.45);
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+}
+
+.settings-pane .cozy-select-menu {
+    max-height: none;
+    padding: 33dvh var(--space-5) calc(var(--space-5) + var(--frame-bottom));
+    overscroll-behavior: contain;
+}
+
+.settings-pane .cozy-select-menu:not([hidden]) > .cozy-select-option {
+    animation: sheetUp var(--motion-base) ease-out;
+}
+
+.settings-pane .cozy-select-option {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: var(--space-3);
+    min-height: 52px;
+    padding: 0 var(--space-4);
+    font-size: var(--text-3xl);
+    background-color: var(--surface-card);
+    border-top: 1px solid var(--line-soft);
+    border-radius: 0;
+}
+
+.settings-pane .cozy-select-option:first-child {
+    margin-top: auto;
+    border-top: 0;
+    border-radius: var(--radius) var(--radius) 0 0;
+}
+
+.settings-pane .cozy-select-option:last-child {
+    border-bottom-left-radius: var(--radius);
+    border-bottom-right-radius: var(--radius);
+}
+
+.settings-pane .cozy-select-option > .cozy-select-label { flex: 1; }
+
+/* The current choice is ticked at the right end. */
+.settings-pane .cozy-select-option.selected::after {
+    content: "";
+    flex: none;
+    width: 18px;
+    height: 18px;
+    margin-left: auto;
+    background-color: var(--fg-accent);
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='20 6 9 17 4 12'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+/* Long text has a cell to itself, a few lines of it fading out at the
+   foot. Tapped, it opens full screen under the top bar: while it has focus
+   it fills the settings shell, the nearest positioned box that the page
+   does not scroll, and the top bar trades its arrow and help for Done.
+   FULL_SCREEN_TEXT in main.js names the same fields, for Back and Esc. */
+.prompt-section-right > .form-textarea,
+#settings-extra-params,
+.lorebook-entry-content {
+    height: 7.5rem;
+    resize: none;
+    overflow: hidden;
+    mask-image: linear-gradient(to bottom, #000 55%, transparent);
+}
+
+.prompt-section-right > .form-textarea,
+#settings-extra-params {
+    min-height: 0;
+    border: 0;
+}
+
+/* A prompt box is its own cell. The extra parameters sit inside one, which
+   has the colour and the padding already. */
+.prompt-section-right > .form-textarea {
+    margin-bottom: var(--space-5);
+    padding: var(--space-4);
+    background-color: var(--surface-card);
+    border-radius: var(--radius);
+}
+
+:is(.prompt-section-right > .form-textarea, #settings-extra-params, .lorebook-entry-content):focus {
+    position: absolute;
+    inset: 0;
+    z-index: 650;
+    height: auto;
+    margin: 0;
+    padding: var(--space-5);
+    background-color: var(--bg-color);
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    outline: none;
+    overflow-y: auto;
+    mask-image: none;
+}
+
+#settings-editor-done {
+    padding-inline: var(--space-3);
+    font-weight: 600;
+    color: var(--fg-accent);
+}
+
+.settings-modal:has(:is(.prompt-section-right > .form-textarea, #settings-extra-params, .lorebook-entry-content):focus) #settings-editor-done { display: inline-flex; }
+
+.settings-modal:has(:is(.prompt-section-right > .form-textarea, #settings-extra-params, .lorebook-entry-content):focus) #settings-page-help { display: none; }
+
+.settings-modal:has(:is(.prompt-section-right > .form-textarea, #settings-extra-params, .lorebook-entry-content):focus) #settings-back-btn { visibility: hidden; }
+
+.sampler-slider { min-height: 44px; }
+
+/* A sampler's name stays on one line: the label column fits the longest,
+   "Frequency penalty", and gives way only on the narrowest phones, where
+   the slider needs the room more. */
+.sampler-card .settings-row { grid-template-columns: minmax(0, 9rem) minmax(7.5rem, 1fr); }
+
+.sampler-card .settings-row > .form-input:not(.settings-select) { width: 7rem; }
+
+/* A value in a cell has no box or padding, so its width is five figures at
+   the phone's 16px ("-1.25", "4096") and the slider has the rest. */
+.sampler-value-wrap > .form-input[type="number"] { flex-basis: 3.5rem; }
+
+.sampler-subsection-header { align-items: center; }
+
+/* Settings covers the chat, which is hidden under it so nothing of it can
+   show at an edge Settings does not reach: above the keyboard while Safari
+   settles the view, or where a drag pulls the page past its end. The two >
+   keep it to body's own children: Safari answers a :has() looking anywhere
+   below with a search of the whole page each time anything there is shown or
+   hidden, which grows with every message drawn. */
+body:has(> #settings-flyout:not([hidden])) > #main-content { visibility: hidden; }
+
+/* While a sheet or the samplers menu is open, the page under it holds
+   still, so a drag on it does not scroll the page behind. */
+.settings-pane:has(:is(.cozy-select-menu, .export-menu, .sampler-popover):not([hidden])) { overflow: hidden; }
+
+/* Over the .modal-overlay inset, which otherwise pins the top to the
+   layout viewport while Safari scrolls the keyboard's view down, leaving
+   the chat showing under a settings page cut off above. */
+#settings-flyout.modal-overlay,
+.settings-submodal.modal-overlay {
+    top: calc(var(--settings-viewport-top, 0px) + var(--frame-top));
+    bottom: auto;
+    /* The home indicator's inset is only at the screen's foot: with the
+       keyboard up the view ends at the keyboard, so nothing is taken off it
+       there, or the chat shows in a strip above the keyboard. */
+    height: min(
+        calc(var(--settings-viewport-height, 100dvh) - var(--frame-top)),
+        calc(100dvh - var(--frame-top) - var(--frame-bottom))
+    );
+}
+
+/* A dialog is centred in what the keyboard leaves of the screen, by the
+   same measure: one that asks for a name would otherwise sit at the middle
+   of the whole screen, its buttons at or under the keyboard's edge. The
+   dimming still covers the screen. */
+.confirm-overlay {
+    padding-top: calc(1rem + var(--settings-viewport-top, 0px));
+    padding-bottom: calc(1rem + 100dvh - var(--settings-viewport-top, 0px) - var(--settings-viewport-height, 100dvh));
+}
+
+.settings-submodal .modal-body { padding-bottom: var(--space-5); }
+
+/* Twelve switches need more of the screen than a picker's third leaves, so
+   only a strip of the page, tall enough to tap, is kept above them, and on a
+   phone too short for that the sheet scrolls. */
+.sampler-popover {
+    width: auto;
+    min-width: 0;
+    max-width: none;
+    max-height: none;
+    padding: calc(var(--frame-top) + 44px) var(--space-5) calc(var(--space-5) + var(--frame-bottom));
+    overscroll-behavior: contain;
+}
+
+.sampler-popover > :first-child { margin-top: auto; }
+
+.sampler-popover:not([hidden]) > * { animation: sheetUp var(--motion-base) ease-out; }
+
+/* A cell: the sampler's name, its ADV badge, and the switch at the end. */
+.sampler-popover-row,
+.sampler-popover-footer {
+    min-height: 44px;
+    background-color: var(--surface-card);
+    border-top: 1px solid var(--line-soft);
+}
+
+.sampler-popover-row {
+    padding: 0 var(--space-4);
+    border-radius: 0;
+    font-family: var(--font-sans);
+    font-size: var(--text-3xl);
+}
+
+.sampler-popover-row:first-child {
+    border-top: 0;
+    border-radius: var(--radius) var(--radius) 0 0;
+}
+
+.sampler-popover-row > span:first-of-type { flex: 1; }
+
+.sampler-popover-row input[type="checkbox"] { order: 1; margin-block: 0; }
+
+.sampler-popover-footer {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin-top: 0;
+    padding: var(--space-2) var(--space-4) var(--space-2) 0;
+    border-radius: 0 0 var(--radius) var(--radius);
+}
+
+.sampler-reset-btn {
+    min-height: 44px;
+    padding-left: var(--space-4);
+}
+
+.sampler-done-btn {
+    display: inline-flex;
+    min-height: 44px;
+}
+
+.settings-submodal.modal-overlay { z-index: 600; }
+
+.model-picker-item { min-height: 44px; }
+
+/* ── Prompt page ─────────────────────────────────────────────────────── */
+.prompt-section-body { gap: var(--space-2); }
+
+.prompt-section-right { min-height: 0; }
+
+/* The System and Post-History switch runs the width under the title, the
+   editor under it, then Preview and the character prompts switch. */
+.prompt-builder-tabs { margin-bottom: var(--space-4); }
+
+.prompt-builder-tabs .tab-btn {
+    flex: 1;
+    min-height: calc(var(--mobile-tap-target) - 6px);
+}
+
+.prompt-card-switch { order: 2; }
+
+/* ── Lorebooks page ──────────────────────────────────────────────────── */
+/* The description is as tall as its text, from the desktop's two lines up:
+   a longer one used to scroll inside its cell and stay scrolled, its first
+   lines out of sight under the label. */
+.lorebook-description {
+    min-height: 3.6rem;
+    height: auto;
+    field-sizing: content;
+    resize: none;
+}
+
+/* With no books, the empty state stands apart from New and Import under it. */
+.lorebook-empty-panel { margin-bottom: var(--space-5); }
+
+/* An entry is a group of cells: its keys with its move and delete buttons,
+   its text, a cell for each switch with the switch at the right end, then
+   its fields, as a settings section's rows are. */
+.lorebook-entry {
+    gap: 0;
+    padding: 0;
+    background-color: var(--surface-card);
+    border: 0;
+    border-radius: var(--radius);
+    overflow: hidden;
+}
+
+.lorebook-entry-meta { display: contents; }
+
+.lorebook-entry > :not(.lorebook-entry-meta, .lorebook-entry-row),
+.lorebook-entry-toggle,
+.lorebook-entry-field {
+    min-height: 48px;
+    padding: var(--space-2) var(--space-4);
+    border-top: 1px solid var(--line-soft);
+}
+
+.lorebook-entry > .lorebook-entry-header {
+    flex-wrap: nowrap;
+    gap: 0;
+    padding-right: var(--space-2);
+    border-top: 0;
+}
+
+.lorebook-entry-keys-wrap { flex: 1 1 0; }
+
+.lorebook-entry-header .icon-btn { color: var(--fg-quiet); }
+
+.lorebook-entry .form-input {
+    background-color: transparent;
+    border-color: transparent;
+    box-shadow: none;
+    padding-inline: 0;
+    color: var(--fg-quiet);
+    text-overflow: ellipsis;
+}
+
+.lorebook-entry .lorebook-entry-keys { color: var(--fg); }
+
+.lorebook-entry > .lorebook-entry-content {
+    padding-block: var(--space-3);
+    color: var(--fg);
+    background-color: transparent;
+    border-inline: 0;
+    border-bottom: 0;
+    border-radius: 0;
+    box-shadow: none;
+}
+
+.lorebook-entry-field-narrow > .form-input { text-align: right; }
+
+.lorebook-entry-toggle {
+    flex-direction: row-reverse;
+    justify-content: space-between;
+    font-size: var(--text-3xl);
+    color: var(--fg);
+    white-space: normal;
+}
+
+.lorebook-entry-field { font-size: var(--text-3xl); }
+
+.lorebook-entry-field span { color: var(--fg); }
+
+/* ── About page ──────────────────────────────────────────────────────── */
+/* About is cells too: the app's name as one, its storage as a group (the
+   total and its bar, then a cell for each kind of data with its size at the
+   right end), and its links as a group of rows that open with a chevron,
+   the repository apart from the guides. */
+.about-identity {
+    align-items: flex-start;
+    padding: var(--space-4);
+    background-color: var(--surface-card);
+    border-radius: var(--radius);
+}
+
+.about-logo { width: 48px; height: 48px; }
+
+.about-build { overflow-wrap: anywhere; }
+
+#about-backup-btn {
+    background: none;
+    border: 0;
+    box-shadow: none;
+}
+
+#about-storage-content {
+    overflow: hidden;
+    background-color: var(--surface-card);
+    border-radius: var(--radius);
+}
+
+.about-storage-summary { padding: var(--space-4) var(--space-4) 0; }
+
+.about-storage-bar { width: auto; margin: 0 var(--space-4) var(--space-4); }
+
+:is(.about-storage-summary-note, .about-storage-tile-desc, .about-link-desc) { display: none; }
+
+.about-storage-grid {
+    grid-template-columns: minmax(0, 1fr);
+    margin-top: 0;
+}
+
+.about-storage-tile {
+    min-height: 48px;
+    padding: var(--space-2) var(--space-4);
+    border-top: 1px solid var(--line-soft);
+}
+
+.about-storage-dot { height: 20px; }
+
+.about-storage-tile-title {
+    font-size: var(--text-3xl);
+    font-weight: 400;
+}
+
+.about-storage-tile-value strong {
+    font-size: var(--text-lg);
+    font-weight: 400;
+    color: var(--fg-quiet);
+}
+
+.about-link-grid {
+    grid-template-columns: minmax(0, 1fr);
+    overflow: hidden;
+    border-radius: var(--radius);
+}
+
+.settings-section[data-section="about"] a.about-link {
+    gap: var(--space-3);
+    min-height: 48px;
+    padding: var(--space-2) var(--space-4);
+    background-color: var(--surface-card);
+}
+
+.about-link-grid > .about-link + .about-link { border-top: 1px solid var(--line-soft); }
+
+.about-link--primary {
+    margin-bottom: var(--space-5);
+    border-radius: var(--radius);
+}
+
+.about-link::after {
+    content: '›';
+    margin-left: auto;
+    opacity: 0.5;
+    font-size: var(--text-3xl);
+}
+
+.about-link-icon,
+.about-link--primary .about-link-icon {
+    width: 20px;
+    height: 20px;
+    background: none;
+    color: var(--accent-alt, var(--status-success));
+}
+
+.about-link-title,
+.about-link--primary .about-link-title {
+    font-family: inherit;
+    font-size: var(--text-3xl);
+    font-weight: 400;
+    color: var(--fg);
+    text-decoration: none;
+}
+
+/* Import/export and Backup open as sheets, anchored to the foot of the screen. */
+.settings-pane .export-menu {
+    justify-content: flex-end;
+    padding: var(--space-5) var(--space-5) calc(var(--space-5) + var(--frame-bottom));
+}
+
+#about-backup-dropdown .export-menu { left: 0; }
+
+.settings-pane .export-menu li {
+    animation: sheetUp var(--motion-base) ease-out;
+    background-color: var(--surface-card);
+    border-top: 1px solid var(--line-soft);
+}
+
+.settings-pane .export-menu li:first-child {
+    border-top: 0;
+    border-radius: var(--radius) var(--radius) 0 0;
+}
+
+.settings-pane .export-menu li:last-child {
+    border-bottom-left-radius: var(--radius);
+    border-bottom-right-radius: var(--radius);
+}
+
+.settings-pane .export-menu button {
+    min-height: 52px;
+    padding: 0 var(--space-4);
+    font-size: var(--text-3xl);
+}
+
+/* ── Help panels ─────────────────────────────────────────────────────── */
+.sampler-help-row,
+.sampler-help-list--urls .sampler-help-row { grid-template-columns: 1fr; }
+
+.sampler-help-row dt { margin-bottom: 0.1rem; }

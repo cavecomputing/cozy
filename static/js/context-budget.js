@@ -39,19 +39,14 @@ export function getResponseTokenReserve() {
 /**
  * Return the raw-history zone used by requests, memory aging, and the context
  * UI. Once an active summary covers a positive message id, keeping that same
- * message verbatim would double-count it. Rebuilds opt back into full history.
+ * message verbatim would double-count it.
  */
-export function getRawHistoryMessages(messages = state.messages, {
-    excludeLastN = 0,
-    includeSummarized = false,
-} = {}) {
+export function getRawHistoryMessages(messages = state.messages, { excludeLastN = 0 } = {}) {
     const source = Array.isArray(messages) ? messages : [];
     const candidates = excludeLastN > 0
         ? source.slice(0, -excludeLastN)
         : source;
-    if (includeSummarized || !state.activeChat?.summary_enabled) {
-        return candidates;
-    }
+    if (!state.activeChat?.summary_enabled) return candidates;
 
     const watermark = Number(state.activeChat.summary_up_to_msg_id) || 0;
     if (watermark <= 0) return candidates;
@@ -74,15 +69,6 @@ function resolveActiveLorebook(chat, character, lorebooks) {
 }
 
 /**
- * Everything a context analysis is built from, gathered in one place.
- * context-analysis.js works from this alone and cannot see `state`, which is
- * what lets it hand back the analysis it already has when nothing here has
- * changed. Anything new the analysis needs from the app has to be added here.
- *
- * `candidates` are copies holding only what assembly reads: the raw-history
- * messages, then the draft if there is one.
- */
-/**
  * The open card's own prompt for a box (`system_prompt` or
  * `post_history_instructions`) while Use character prompts has it sent in
  * place of the user's, or '' when the user's is.
@@ -93,27 +79,32 @@ export function cardPrompt(field) {
     return /^(\{\{original\}\}\s*)*$/i.test(text) ? '' : text;
 }
 
-export function contextInputs({
-    excludeLastN = 0,
-    draftText = '',
-    summaryText = '',
-    includeSummarized = false,
-    messages = state.messages,
-} = {}) {
-    const candidates = getRawHistoryMessages(messages, { excludeLastN, includeSummarized })
+/**
+ * Everything a context analysis is built from, gathered in one place.
+ * context-analysis.js works from this alone and cannot see `state`, which is
+ * what lets it hand back the analysis it already has when nothing here has
+ * changed. Anything new the analysis needs from the app has to be added here.
+ *
+ * `candidates` are copies holding only what assembly reads: the raw-history
+ * messages, then the draft if there is one.
+ */
+export function contextInputs({ excludeLastN = 0, draftText = '', summaryText = '' } = {}) {
+    const candidates = getRawHistoryMessages(state.messages, { excludeLastN })
         .map(message => ({
             role: message.role,
             text: message.text,
             id: message.id,
+            personaName: message.persona?.name,
             _contextSource: message._contextSource || 'message_history',
         }));
-    const draft = String(draftText || '').trim();
-    if (draft) {
-        candidates.push({ role: 'user', text: draft, _contextSource: 'current_draft', _isDraft: true });
-    }
-
     const character = state.activeCharacter || {};
     const persona = state.activePersona || {};
+    const draft = String(draftText || '').trim();
+    if (draft) {
+        candidates.push({ role: 'user', text: draft, personaName: persona.name, _contextSource: 'current_draft', _isDraft: true });
+    }
+
+    const scenePersonaIds = state.activeChat?.scene_persona_ids || [];
     const prompt = state.systemPrompts.find(item => item.id === state.activeSystemPromptId);
     return {
         candidates,
@@ -129,6 +120,10 @@ export function contextInputs({
             mes_example: character.mes_example,
         },
         persona: { name: persona.name, description: persona.description },
+        // Everyone in the scene, the speaker among them, in the persona menu's order.
+        scene: state.personas
+            .filter(p => p.id === persona.id || scenePersonaIds.includes(p.id))
+            .map(p => ({ name: p.name, description: p.description })),
         systemText: cardPrompt('system_prompt') || prompt?.content || '',
         postHistoryText: cardPrompt('post_history_instructions') || prompt?.post_history_content || '',
         lorebook: resolveActiveLorebook(state.activeChat, character, state.lorebooks),

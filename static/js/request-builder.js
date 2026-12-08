@@ -67,15 +67,18 @@ export function previewRenderedPrompts() {
 /**
  * Ask the LLM for a character response to chat `chatId`, which the server
  * saves: as a new message, or as a new swipe of message `swipeOf`. Resolves
- * with what it saved.
+ * with what it saved. `sending` is the message this is the reply to, where it
+ * is not saved yet, `{content, persona_id}`: the server saves it with the
+ * reply started and hands it to `onSent`.
  * @param {number} [excludeLastN=0] — drop last N messages for regen
  * @param {(text: string) => void} onToken — receives the accumulated streamed text
  */
-export async function generateResponse(excludeLastN = 0, onToken, signal, chatId, swipeOf = null) {
+export async function generateResponse(excludeLastN = 0, onToken, signal, chatId, { swipeOf = null, sending = null, onSent } = {}) {
     const payload = buildChatPayload(excludeLastN);
-    if (!payload.model) throw new Error('No model configured \u2014 check Settings');
+    if (!payload.model) throw new Error('No model configured. Check Settings.');
     if (payload.messages.length === 0) throw new Error('No messages to send');
     if (typeof onToken !== 'function') throw new TypeError('Streaming token callback is required');
+    if (sending) payload.user_message = sending;
     llm.replyChatId = chatId;
-    return API.streamChatCompletion(payload, onToken, signal, chatId, swipeOf);
+    return API.streamChatCompletion(payload, onToken, signal, chatId, { swipeOf, onSent });
 }

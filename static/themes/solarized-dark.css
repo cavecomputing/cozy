@@ -3,7 +3,7 @@
     /* Layout  (Solarized base03/base02 — deeper app-bg, lighter panels) */
     --app-bg:         #16353f;
     --bg-color:       #0c3d4e;
-    --sidebar-bg:     #0c3d4e;
+    --sidebar-bg:     var(--bg-color);
     --char-msg-bg:    #0f4356;
     --hover-bg:       #165060;
     --active-bg:      #054f5e;
@@ -53,6 +53,19 @@
     --overlay-bg:     rgba(0, 0, 0, 0.55);
     --overlay-color:  #fdf6e3;
     --backdrop-bg:    rgba(0, 0, 0, 0.45);
+
+    /* Context token meter: one Solarized pastel per source; Settings pages
+       wear the same ones. */
+    --meter-system-prompt:    #ffda8e;
+    --meter-character-card:   #fe8bb9;
+    --meter-persona:          #7fd6cc;
+    --meter-lorebook:         #9ed972;
+    --meter-author-note:      #fe9f7c;
+    --meter-auto-summary:     #c9a4f2;
+    --meter-message-history:  #b0b5ea;
+    --meter-current-draft:    #a6b5b4;
+    --meter-response-reserve: #f5807a;
+    --meter-unused:           var(--border-color);
 
     /* User-message bubble (darkened solarized blue, not raw accent) */
     --user-msg-bg:              #06445e;

@@ -57,7 +57,7 @@ export async function saveLLMSettings(fields) {
         flashSettingsSavedTick();
     } catch (e) {
         console.warn('Failed to save LLM settings:', e);
-        showToast('Failed to save settings: ' + e.message);
+        showToast('Could not save settings: ' + e.message);
     }
 }
 
@@ -102,7 +102,7 @@ async function drainLLMSettingsQueue() {
             // field-by-field when the failed snapshot is put back for retry.
             pendingSettings = { ...fields, ...pendingSettings };
             console.warn('Failed to autosave LLM settings:', error);
-            showToast('Failed to save settings: ' + error.message);
+            showToast('Could not save settings: ' + error.message);
             return { ok: false, error, saved };
         }
     }
@@ -214,7 +214,6 @@ async function loadModels(profile) {
     picker.details = body.model_details || {};
     picker.loaded = true;
     if (profile === 'main') {
-        state.modelList = picker.models;
         state.modelDetails = picker.details;
         state.modelContextLength = picker.details[input?.value || ''] ?? null;
         updateContextSizeWarning();
@@ -222,10 +221,14 @@ async function loadModels(profile) {
     return true;
 }
 
+// The menu for a name being typed. With nothing to offer it stays shut: a menu
+// that only said so sat over whatever is under the box, which in the first-run
+// setup is the Connect button the typed name was for. So does a menu whose one
+// entry is the whole name already typed.
 function openModelSearchResults(profile, query) {
-    const trimmed = query.trim();
     const matches = filterModels(profile, query);
-    renderModelMenu(profile, matches, trimmed ? 'No matching models' : 'No models found');
+    if (!matches.length || (matches.length === 1 && matches[0] === query.trim())) return closePicker(profile);
+    renderModelMenu(profile, matches);
     setModelMenuOpen(profile, true);
 }
 
@@ -248,15 +251,14 @@ async function fetchPickerModels(profile, { force = false, filter = '' } = {}) {
             setModelMenuOpen(profile, true);
         }
     } catch (e) {
-        renderModelMenu(profile, [], 'Failed to fetch: ' + e.message);
+        // Browse asked for the list, so it is told why there is none. A name
+        // being typed did not: it only goes without suggestions.
+        if (filter) return closePicker(profile);
+        renderModelMenu(profile, [], 'Could not list models: ' + e.message);
         setModelMenuOpen(profile, true);
     } finally {
         button.classList.remove('spinning');
     }
-}
-
-function browsePickerModels(profile) {
-    return fetchPickerModels(profile, { force: true });
 }
 
 function searchPickerModels(profile) {
@@ -276,8 +278,6 @@ function searchPickerModels(profile) {
             return;
         }
 
-        renderModelMenu(profile, [], 'Loading models...');
-        setModelMenuOpen(profile, true);
         await fetchPickerModels(profile, { filter: query });
     }, MODEL_SEARCH_DEBOUNCE_MS);
 }
@@ -290,7 +290,6 @@ function clearPickerCache(profile) {
     picker.details = {};
     closePicker(profile);
     if (profile === 'main') {
-        state.modelList = [];
         state.modelDetails = {};
         state.modelContextLength = null;
     }
@@ -298,7 +297,7 @@ function clearPickerCache(profile) {
 
 export const fetchModels = options => fetchPickerModels('main', options);
 export const browseModels = () => fetchModels({ force: true });
-export const browseSummaryModels = () => browsePickerModels('summary');
+export const browseSummaryModels = () => fetchPickerModels('summary', { force: true });
 export const searchModelsFromInput = () => searchPickerModels('main');
 export const searchSummaryModelsFromInput = () => searchPickerModels('summary');
 export const closeModelMenu = () => closePicker('main');
@@ -361,7 +360,7 @@ function renderPresetDropdown() {
     updatePresetButtonStates();
 }
 
-export async function loadPresets() {
+async function loadPresets() {
     try {
         state.apiPresets = await API.getPresets();
         renderPresetDropdown();
@@ -380,16 +379,15 @@ function applySettingsToUI(s) {
         el.apiKey.placeholder = apiKeySet ? 'Key saved (edit to change)' : 'sk-...';
     }
     if (el.apiModel) el.apiModel.value = state.apiModel;
-    if (el.settingsContextTokens) el.settingsContextTokens.value = s.context_max_tokens || '32768';
-    state.contextMaxTokens = s.context_max_tokens || '32768';
     state.showContextTokenMeter = s.show_context_token_meter === '1';
     if (el.settingsContextMeterToggle) el.settingsContextMeterToggle.checked = state.showContextTokenMeter;
-    state.showAdvancedConfiguration = s.show_advanced_configuration === '1';
-    if (el.settingsAdvancedToggle) el.settingsAdvancedToggle.checked = state.showAdvancedConfiguration;
     state.useCharacterPrompts = s.use_character_prompts === '1';
     if (el.useCharacterPrompts) el.useCharacterPrompts.checked = state.useCharacterPrompts;
     state.extraRequestParams = s.extra_request_params || '';
-    if (el.extraParams) el.extraParams.value = state.extraRequestParams;
+    if (el.extraParams) {
+        el.extraParams.value = state.extraRequestParams;
+        markExtraParams();
+    }
     // Auto Summaries config
     state.summaryApiEndpoint = s.summary_api_endpoint || '';
     state.summaryApiKeySet   = s.summary_api_key_set || false;
@@ -403,6 +401,21 @@ function applySettingsToUI(s) {
     if (el.summaryModel) el.summaryModel.value = state.summaryApiModel;
     if (el.summaryCapInput) el.summaryCapInput.value = state.summaryCapPct;
     state.modelContextLength = state.modelDetails[state.apiModel] ?? null;
+}
+
+/**
+ * Marks the Extra request parameters box when what it holds will not be sent:
+ * buildChatPayload() merges a JSON object and leaves anything else out.
+ */
+export function markExtraParams() {
+    let sendable;
+    try {
+        const extra = JSON.parse(el.extraParams.value);
+        sendable = !!extra && typeof extra === 'object' && !Array.isArray(extra);
+    } catch {
+        sendable = !el.extraParams.value.trim();
+    }
+    el.extraParams.setAttribute('aria-invalid', String(!sendable));
 }
 
 /** Say on the API page when the endpoint gets Claude's format, which sends no samplers. */
@@ -419,27 +432,6 @@ export function showSummaryFallbacks() {
     if (el.summaryKey && !state.summaryApiKeySet) el.summaryKey.placeholder = el.apiKey?.value ? 'Main key' : 'sk-...';
 }
 
-// ── Advanced configuration gate ──────────────────────────────────────────
-// Surfaces hidden unless "Show advanced configuration" is checked in the
-// General tab: the Summaries Behavior card and the Extra request parameters
-// card.
-export function applyAdvancedConfigurationVisibility() {
-    const visible = Boolean(state.showAdvancedConfiguration);
-    document.querySelectorAll('#summary-behavior-card, #extra-params-card')
-        .forEach(node => { node.hidden = !visible; });
-}
-
-/**
- * Show or hide the advanced configuration UI and remember the choice.
- * Shared by the General-tab checkbox, so gated pages update live.
- */
-export function setAdvancedConfigurationVisible(visible) {
-    state.showAdvancedConfiguration = visible;
-    if (el.settingsAdvancedToggle) el.settingsAdvancedToggle.checked = visible;
-    saveLLMSettings({ show_advanced_configuration: visible ? '1' : '0' });
-    applyAdvancedConfigurationVisibility();
-}
-
 export async function activatePreset(id) {
     if (!id) { updatePresetButtonStates(); return; }
     try {
@@ -453,7 +445,7 @@ export async function activatePreset(id) {
         if (el.apiPreset) el.apiPreset.value = String(id);
         updatePresetButtonStates();
     } catch (e) {
-        showToast('Failed to activate preset');
+        showToast('Could not activate preset: ' + e.message);
         console.warn(e);
     }
 }
@@ -487,11 +479,10 @@ export async function createNewPreset() {
         await loadPresets();
         if (created?.id && el.apiPreset) {
             await activatePreset(String(created.id));
-            updatePresetButtonStates();
         }
         showToast('Preset saved', 'success');
     } catch (e) {
-        showToast(e?.message || 'Failed to create preset');
+        showToast(e?.message || 'Could not create preset');
         console.warn(e);
     }
 }
@@ -510,7 +501,7 @@ export async function renamePreset() {
         await loadPresets();
         showToast('Preset renamed', 'success');
     } catch (e) {
-        showToast(e?.message || 'Failed to rename preset');
+        showToast(e?.message || 'Could not rename preset');
         console.warn(e);
     }
 }
@@ -527,7 +518,7 @@ export async function deletePreset() {
         await loadPresets();
         showToast('Preset deleted', 'success');
     } catch (e) {
-        showToast('Failed to delete preset');
+        showToast('Could not delete preset: ' + e.message);
         console.warn(e);
     }
 }

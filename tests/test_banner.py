@@ -9,7 +9,7 @@ def test_the_banner_names_build_address_data_and_password(monkeypatch):
     monkeypatch.setattr(auth, 'PASSWORD', 'secret')
     text = banner.banner(['http://127.0.0.1:5000', 'http://192.0.2.7:5000'], color=False)
     lines = text.splitlines()
-    assert f'  build     {shared.BUILD_INFO.display}' in lines
+    assert f'  version   {shared.BUILD_INFO.display}' in lines
     assert '  open      http://127.0.0.1:5000' in lines
     assert '            http://192.0.2.7:5000' in lines
     assert f'  data      {shared.DATA_DIR}' in lines

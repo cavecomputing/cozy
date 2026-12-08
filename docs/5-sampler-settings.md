@@ -19,6 +19,10 @@ The samplers are in **Settings → API**, in the **Samplers** card. To turn a
 sampler on or off, click the gear icon at the top right of that card. The
 steps are in [Check the samplers](1-getting-started.md#2-check-the-samplers).
 
+To go back to the defaults, click the round arrow beside the gear and then
+**Reset**. Only Temperature and Min-P are left on, every sampler's value goes
+back to its default, and **Max response tokens** keeps its value.
+
 The rest of this guide:
 
 - [How samplers are sent](#how-samplers-are-sent)
@@ -102,14 +106,15 @@ If a message fails after you turned a sampler on:
 Some servers accept settings that Cozy has no control for, such as Mirostat
 or Typical-P. You can send them as JSON.
 
-1. Open **Settings → General** and turn on **Show advanced configuration**.
-2. Open **Settings → API**. An **Extra request parameters** card is now on
-   the page.
-3. Type the settings as JSON. For example `{"mirostat": 2, "mirostat_tau": 5.0}`
+1. Open **Settings → API** and find the **Extra request parameters** card.
+2. Type the settings as JSON. For example `{"mirostat": 2, "mirostat_tau": 5.0}`
    or `{"typical_p": 0.9}`.
 
 Cozy adds this JSON to every request. Use the setting names from your AI
 server's documentation.
+
+The JSON has to be one object, written inside `{` and `}`. If the box is marked
+in red, Cozy cannot read what is in it as a JSON object and sends none of it.
 
 ---
 

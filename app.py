@@ -31,6 +31,9 @@ log.setLevel(os.environ.get('COZY_LOG_LEVEL', 'INFO').upper())
 app = Flask(__name__)
 app.config['TEMPLATES_AUTO_RELOAD'] = True
 app.config['MAX_CONTENT_LENGTH'] = 20 * 1024 * 1024  # 20 MB
+# Flask stops a form field that is not a file at 500 kB unless told otherwise,
+# and a new character's card arrives as one.
+app.config['MAX_FORM_MEMORY_SIZE'] = app.config['MAX_CONTENT_LENGTH']
 
 
 # ── Global error handlers (always return JSON for API consumers) ──────────
@@ -42,13 +45,6 @@ def handle_exception(e):
     return jsonify({'error': 'Internal server error'}), 500
 
 
-# ── Same-origin writes only ───────────────────────────────────────────────
-# Without COZY_PASSWORD Cozy has no login, so any other page open in the same
-# browser can send it requests; with it, a page served from another port on the
-# same host still gets the cookie. A file upload needs no CORS preflight, which
-# put every upload route in reach — /api/backup/restore among them, which
-# replaces the whole data directory. Browsers say where a request came from;
-# writes that did not come from Cozy's own page are refused.
 @app.after_request
 def name_the_build(response):
     # A page left open across an update reads this on its way back to the
@@ -57,6 +53,23 @@ def name_the_build(response):
     return response
 
 
+@app.after_request
+def refuse_framing_and_sniffing(response):
+    # No page may show Cozy in a frame, where a page on another site could get
+    # it clicked through unseen. And the browser takes every response as the
+    # type it is served as, so nothing uploaded is run as a page or a script.
+    response.headers['Content-Security-Policy'] = "frame-ancestors 'none'"
+    response.headers['X-Content-Type-Options'] = 'nosniff'
+    return response
+
+
+# ── Same-origin writes only ───────────────────────────────────────────────
+# Without COZY_PASSWORD Cozy has no login, so any other page open in the same
+# browser can send it requests; with it, a page served from another port on the
+# same host still gets the cookie. A file upload needs no CORS preflight, which
+# put every upload route in reach — /api/backup/restore among them, which
+# replaces the whole data directory. Browsers say where a request came from;
+# writes that did not come from Cozy's own page are refused.
 @app.before_request
 def refuse_cross_site_writes():
     if request.method in ('GET', 'HEAD', 'OPTIONS'):
@@ -168,7 +181,8 @@ def serve_theme(filename):
     # the file as it is now may be kept for good. An edited theme has a new
     # version, which the next page load names. Any other request, a stale
     # version included, gets the current file and revalidates as before.
-    if request.args.get('v') == _file_version(os.path.join(directory, filename)):
+    version = request.args.get('v')
+    if version and version == _file_version(os.path.join(directory, filename)):
         resp.headers['Cache-Control'] = 'private, max-age=31536000, immutable'
     return resp
 
@@ -224,7 +238,7 @@ if auth.PASSWORD:
     )
     app.secret_key = auth.signing_key()
     app.before_request(auth.require_login)
-    app.after_request(auth.refuse_framing_and_caching)
+    app.after_request(auth.keep_api_out_of_the_cache)
     app.register_blueprint(auth.bp)
 
 # ── Entry point ─────────────────────────────────────────────────────────────

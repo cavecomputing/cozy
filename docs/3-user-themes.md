@@ -5,9 +5,9 @@ A theme sets Cozy's colors. To change the theme:
 1. Open **Settings → General**.
 2. Pick one under **Theme**.
 
-Cozy comes with six themes: **Cozy** (the default), **Cozy Light**,
-**Everforest Dark**, **Everforest Light**, **Solarized Dark** and **Solarized
-Light**. The choice is saved in the browser you made it in, so your phone and
+Cozy comes with eight themes: **Cozy** (the default), **Cozy Light**,
+**Gruvbox**, **Gruvbox Light**, **Everforest Dark**, **Everforest Light**,
+**Solarized Dark** and **Solarized Light**. The choice is saved in the browser you made it in, so your phone and
 your computer can use different themes.
 
 You can also add a theme of your own. A theme you add is called a user theme.
@@ -56,12 +56,12 @@ themes, and an update can overwrite it.
 Create a file named `my-theme.css` in the themes folder, with this content:
 
 ```css
-@import url("/themes/cozy.css");
+@import url("/themes/gruvbox.css");
 
 :root {
     --app-bg: #10131a;
     --bg-color: #181d27;
-    --sidebar-bg: #141923;
+    --sidebar-bg: #181d27;
     --char-msg-bg: #202736;
 
     --text-color: #edf1f7;
@@ -74,9 +74,9 @@ Create a file named `my-theme.css` in the themes folder, with this content:
 
 What each part does:
 
-- The `@import` line loads Cozy's default theme, so every color starts with a
-  value. It must be the first line of the file. CSS ignores an `@import` that
-  comes after any other rule.
+- The `@import` line loads the built-in Gruvbox theme, so every color starts
+  with a value. It must be the first line of the file. CSS ignores an
+  `@import` that comes after any other rule.
 - The lines inside `:root { }` replace eight of those values with your own.
   Each line is one variable: a name that starts with `--`, a colon, a color,
   and a semicolon.
@@ -97,7 +97,7 @@ gray background turns dark blue and the yellow accent turns light blue.
 
 Some colors stay as they were, because the example does not set them: speech
 in quotes stays green, the character's name stays pink, and the icons on
-settings cards stay green. Each of those has its own variable. Find it in the
+settings section titles stay green. Each of those has its own variable. Find it in the
 [Variable reference](#variable-reference) and add it to your file.
 
 If **My Theme** is not in the list, see
@@ -154,12 +154,14 @@ set. Change the file name in it to start from another one:
 @import url("/themes/everforest-dark.css");
 ```
 
-Cozy has six built-in themes:
+Cozy has eight built-in themes:
 
 | File name to import | Name in the list | Kind |
 |---|---|---|
 | `cozy.css` | Cozy (the default) | Dark |
 | `cozy-light.css` | Cozy Light | Light |
+| `gruvbox.css` | Gruvbox | Dark |
+| `gruvbox-light.css` | Gruvbox Light | Light |
 | `everforest-dark.css` | Everforest Dark | Dark |
 | `everforest-light.css` | Everforest Light | Light |
 | `solarized-dark.css` | Solarized Dark | Dark |
@@ -217,11 +219,11 @@ example with comments.
 |---|---|
 | `--bg-color` | The main surface: the page, the chat and the Settings pages. |
 | `--app-bg` | The darkest ground: the loading screen, and quote blocks in your own messages. |
-| `--sidebar-bg` | The sidebar. |
-| `--char-msg-bg` | Raised surfaces: settings cards and your own message bubble. |
+| `--sidebar-bg` | The sidebar. The built-in themes set it to `var(--bg-color)`, since no line divides the sidebar from the chat. |
+| `--char-msg-bg` | Raised surfaces, such as your own message bubble. |
 | `--input-bg` | Text fields and other sunken areas. |
 | `--hover-bg` | The fill under the pointer on buttons and rows. |
-| `--active-bg` | The selected row, such as the open character. |
+| `--active-bg` | The selected row, such as the open chat in Chats or the persona in use. |
 | `--border-color` | Borders, divider lines and scrollbars. |
 | `--shadow-md` | The shadow under things that float: menus, panels, dialogs and notices. A `box-shadow` value, not a color. |
 
@@ -261,7 +263,7 @@ imported value until it sets its own.
 |---|---|---|
 | `--radius-md` | How round the corners of cards are. Buttons and fields take 0.6 of it. `0px` makes cards, buttons and fields square. | `8px` |
 | `--accent-text` | The accent where it is used as text: labels, active rows, focus rings. Set a darker or lighter step of the accent when the accent itself is hard to read on your surfaces. | `--accent-color` |
-| `--accent-alt` | A second accent, for the icons beside settings card titles. | `--success-color` |
+| `--accent-alt` | A second accent, for the icons beside settings section titles. | `--success-color` |
 | `--cool-color` | Links, references and previews. | A mix of `--rp-action-color` and `--text-color` |
 | `--char-name-color` | The character's name above its messages. | The accent text color |
 | `--btn-primary-color` | Text and icons on accent-filled buttons, such as Send. | `white` |
@@ -295,9 +297,15 @@ color, and the segments have to stay easy to tell apart.
 | `--meter-response-reserve` | The room kept for the reply | `#f97316` |
 | `--meter-unused` | The empty part | A mix of `--border-color` and `--bg-color` |
 
-Only `cozy.css` and `cozy-light.css` set these. The other four built-in themes
-use the fallbacks, which were chosen for dark themes. Set your own if they are
-hard to see on your colors.
+Every built-in theme sets these. The fallbacks were chosen for dark themes, so
+set your own if they are hard to see on your colors.
+
+The Settings pages wear the same colors on their menu icons and section titles:
+General uses `--meter-character-card`, API uses `--meter-message-history`,
+Prompt uses `--meter-system-prompt`, Lorebooks uses `--meter-lorebook` and
+Summaries uses `--meter-auto-summary`. About uses `--rp-intense-color`. Since the
+titles are text, these colors need to read clearly on `--bg-color`. A page whose
+variable your theme leaves out uses `--accent-text` (or `--accent-color`) instead.
 
 ### Optional: your own messages
 
@@ -333,7 +341,7 @@ only the ones you want to be different.
 | `--user-pre-bg` | The background of a code block. | `--pre-bg` |
 | `--user-pre-border` | The border of a code block. | `--pre-border` |
 | `--user-editable-bg` | The tint behind the text while you edit it. | A faint tint of `--accent-color` |
-| `--user-action-color` | The small buttons on the bubble (copy, edit, delete). | `--text-secondary` |
+| `--user-action-color` | The small buttons on the bubble (copy, edit, delete), on a phone. On a computer they sit below the bubble, in the page's own colours. | `--text-secondary` |
 | `--user-action-hover-color` | Those buttons while the pointer is on one. | `--text-color` |
 | `--user-action-hover-bg` | The fill behind a button while the pointer is on it. | `--hover-bg` |
 

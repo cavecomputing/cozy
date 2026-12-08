@@ -17,7 +17,7 @@ import uuid
 import requests as http_requests
 from flask import Blueprint, request, jsonify
 
-from cozy.card_store import get_character_card_data
+from cozy.card_store import character_name
 from cozy.routes.chats import chat_to_dict
 from cozy.routes.llm import (
     _error_detail, _summary_llm_settings, _upstream, from_anthropic_message, is_anthropic,
@@ -28,21 +28,21 @@ from cozy.shared import get_db, not_found
 from cozy.summarizer import (
     BATCH_TARGET_TOKENS,
     append_entry_problems,
-    append_token_limits,
     append_summary,
     build_append_messages,
     collapse_story_lines,
     dump_summary_json,
     enforce_cap,
+    entry_token_limit,
     estimate_tokens,
     fit_append_entries,
     parse_summary_json,
     parse_summarizer_output,
     resolve_names,
     retry_note,
-    section_lines,
-    section_to_text,
     strip_thinking_content,
+    summary_lines,
+    summary_to_text,
     token_batches,
 )
 
@@ -53,18 +53,29 @@ summaries_bp = Blueprint('summaries', __name__)
 # One production process serves requests with gthread workers. A generation token keeps
 # an old HTTP call from mistaking a newly-started run's ``running`` row for its own job.
 _job_tokens = {}
-_job_tokens_lock = threading.RLock()
+_job_tokens_lock = threading.Lock()
 
 # Each batch gets one retry. The pause gives a restarting or overloaded endpoint a
 # moment before the same request goes out again.
 BATCH_ATTEMPTS = 2
 RETRY_DELAY_SECONDS = 5
+# The allowance for a retry after a cut-off reply, unless four times the first one is
+# more. A model that thinks spends the allowance on its thinking before it writes, and
+# resending the first allowance only had it run out at the same place again.
+CUTOFF_RETRY_TOKENS = 16384
+
+
+class SummaryCutOff(RuntimeError):
+    """The summarizer ran out of completion tokens before it finished its reply."""
 
 
 # ── Summarizer LLM call ─────────────────────────────────────────────────────
 
-def call_summarizer(messages, cap_tokens=0):
-    """One non-streaming summarizer completion. Mirrors ``test_llm`` in routes/llm.py."""
+def call_summarizer(messages, cap_tokens=0, after_cutoff=False):
+    """One non-streaming summarizer completion. Mirrors ``test_llm`` in routes/llm.py.
+
+    ``after_cutoff`` asks for the larger retry allowance (``CUTOFF_RETRY_TOKENS``).
+    """
     endpoint, api_key, model = _summary_llm_settings()
     if not endpoint:
         raise RuntimeError('No summarizer endpoint configured (Settings → Summaries)')
@@ -73,6 +84,8 @@ def call_summarizer(messages, cap_tokens=0):
     url, headers = _upstream(endpoint, api_key, 'chat/completions')
     payload = {'model': model, 'messages': messages, 'stream': False}
     budget = _completion_budget(get_settings(), cap_tokens)
+    if after_cutoff:
+        budget = max(budget * 4, CUTOFF_RETRY_TOKENS)
     if budget:
         payload['max_tokens'] = budget
     anthropic = is_anthropic(endpoint)
@@ -97,10 +110,11 @@ def call_summarizer(messages, cap_tokens=0):
     if choices[0].get('finish_reason') == 'length':
         # A truncated reply can still parse (the cut lands mid-bullet or right
         # after a heading) and would retire history against chopped memory.
-        raise RuntimeError(
-            'Summarizer response was cut off by its completion token limit; raise Max '
-            'response tokens (Settings → API → Context & generation) or use a summarizer '
-            'model that does not reason at length'
+        limit = f' of {budget:,} tokens' if budget else ''
+        raise SummaryCutOff(
+            f'Summarizer response was cut off by its completion token limit{limit}; use '
+            'a summarizer model that does not reason at length (Settings → Summaries) or '
+            'raise Max response tokens (Settings → API → Context & generation)'
         )
     message = choices[0].get('message')
     if not isinstance(message, dict):
@@ -226,18 +240,6 @@ def _release_job_generation(chat_id, job_token):
             _job_tokens.pop(chat_id, None)
 
 
-def _cancel_job_generation(chat_id):
-    """Retire the live generation for a chat so its worker stops publishing.
-
-    Dropping the token is what makes a cancel bite immediately: the worker's next
-    ``_require_job_generation`` raises before it can reach a model call, and
-    ``_persist_summary`` refuses the checkpoint it may already be holding. The status
-    flip alone would leave a worker mid-batch able to publish once more.
-    """
-    with _job_tokens_lock:
-        _job_tokens.pop(chat_id, None)
-
-
 def _check_job_active(row, require_running):
     if not require_running:
         return
@@ -335,7 +337,7 @@ def _speaker_names(conn, chat):
     The user is the chat's own persona, falling back to the default persona — the
     browser's own last choice, which the page falls back to first, never reaches here.
     """
-    char = get_character_card_data(conn, chat['character_id']).get('name') or 'Character'
+    char = character_name(conn, chat['character_id'])
     persona = None
     if chat['persona_id'] is not None:
         persona = conn.execute(
@@ -352,23 +354,19 @@ def _summarize_batch(chat_id, summary_obj, chunk, cap_tokens, batch_label,
                      require_running=False, job_token=None):
     """Ask the summarizer for one batch's delta. Returns ``(delta, warning)``.
 
-    A batch gets ``BATCH_ATTEMPTS`` tries. A failed request is sent again after a pause;
-    a reply that broke the format or the length limits is sent again with a note saying
+    A batch gets ``BATCH_ATTEMPTS`` tries. A failed request is sent again after a pause,
+    and a cut-off one at once with a larger allowance (``CUTOFF_RETRY_TOKENS``); a
+    reply that broke the format or the length limits is sent again with a note saying
     what was wrong, since resending the same request invites the same reply. A second
     reply that still overshoots is trimmed to fit and accepted with a warning: failing it
     stalled the chat, because every later run resends the same messages and sending
     waits on the summary. Only a second request or format failure raises.
     """
-    limits = append_token_limits(cap_tokens)
-    story_entry_tokens, _, bonds_update_tokens = limits
-    system, user = build_append_messages(
-        section_to_text(summary_obj, 'story'),
-        section_to_text(summary_obj, 'bonds'),
-        chunk,
-        *limits,
-    )
-    request = [system, user]
-    previous_story = [line['text'] for line in section_lines(summary_obj, 'story')]
+    entry_tokens = entry_token_limit(cap_tokens)
+    system, user = build_append_messages(summary_to_text(summary_obj), chunk, entry_tokens)
+    messages = [system, user]
+    previous_story = [line['text'] for line in summary_lines(summary_obj)]
+    cut_off = False
     for attempt in range(1, BATCH_ATTEMPTS + 1):
         final = attempt == BATCH_ATTEMPTS
         if attempt > 1:
@@ -380,12 +378,14 @@ def _summarize_batch(chat_id, summary_obj, chunk, cap_tokens, batch_label,
             chat_id, require_running=require_running, job_token=job_token
         )
         try:
-            reply = call_summarizer(request, story_entry_tokens + bonds_update_tokens)
+            reply = call_summarizer(messages, entry_tokens, after_cutoff=cut_off)
         except RuntimeError as e:
             if final:
                 raise
             log.warning('Summarizer request for chat %s failed, retrying: %s', chat_id, e)
-            time.sleep(RETRY_DELAY_SECONDS)
+            cut_off = isinstance(e, SummaryCutOff)
+            if not cut_off:
+                time.sleep(RETRY_DELAY_SECONDS)
             continue
         # A disable may have committed while the HTTP request was in flight. Do not
         # parse or publish that now-stale result.
@@ -399,13 +399,13 @@ def _summarize_batch(chat_id, summary_obj, chunk, cap_tokens, batch_label,
                 raise
             problems = [str(e)]
         else:
-            problems = append_entry_problems(delta, *limits)
+            problems = append_entry_problems(delta, entry_tokens)
             if not problems:
                 return delta, ''
             if final:
                 # "Kept what fit" describes a trimmed line; a batch with no story line
                 # at all is retired without an entry, and the status has to say that.
-                if not section_lines(delta, 'story'):
+                if not summary_lines(delta):
                     warning = (
                         f'The summarizer wrote no story entry for {batch_label}, even '
                         'after a retry, so the story has none for those messages.'
@@ -415,10 +415,10 @@ def _summarize_batch(chat_id, summary_obj, chunk, cap_tokens, batch_label,
                         f'The summarizer still broke its limits on {batch_label} after a '
                         f'retry ({"; ".join(problems)}), so Cozy kept what fit.'
                     )
-                return fit_append_entries(delta, *limits), warning[:300]
+                return fit_append_entries(delta, entry_tokens), warning[:300]
         log.warning('Summarizer reply for chat %s rejected, retrying: %s',
                     chat_id, '; '.join(problems))
-        request = [system, {**user, 'content': user['content'] + retry_note(problems)}]
+        messages = [system, {**user, 'content': user['content'] + retry_note(problems)}]
 
 
 def _run_summary_job(chat_id, up_to_msg_id, require_running=False, job_token=None):
@@ -449,22 +449,23 @@ def _run_summary_job(chat_id, up_to_msg_id, require_running=False, job_token=Non
             summary_obj = parse_summary_json(row['summary_json'])
             watermark = row['summary_up_to_msg_id'] or 0
             char_name, user_name = _speaker_names(conn, row)
+            msgs = (
+                conn.execute(
+                    'SELECT m.id, m.role, m.content, '
+                    'COALESCE(p.name, m.persona_name) AS persona_name FROM messages m '
+                    'LEFT JOIN personas p ON p.id = m.persona_id '
+                    'WHERE m.chat_id=? AND m.id>? AND m.id<=? ORDER BY m.id ASC',
+                    (chat_id, watermark, up_to_msg_id)
+                ).fetchall()
+                if up_to_msg_id is not None else None
+            )
 
-        if up_to_msg_id is None:
+        if msgs is None:
             _set_status(
                 chat_id, status='idle', detail='', require_running=require_running,
                 job_token=job_token,
             )
             return
-
-        with get_db() as conn:
-            msgs = conn.execute(
-                'SELECT m.id, m.role, m.content, '
-                'COALESCE(p.name, m.persona_name) AS persona_name FROM messages m '
-                'LEFT JOIN personas p ON p.id = m.persona_id '
-                'WHERE m.chat_id=? AND m.id>? AND m.id<=? ORDER BY m.id ASC',
-                (chat_id, watermark, up_to_msg_id)
-            ).fetchall()
 
         batch = []
         sizes = []
@@ -644,11 +645,10 @@ def run_summary(chat_id):
             ).rowcount
             if claimed:
                 _job_tokens[chat_id] = job_token
+                row = conn.execute('SELECT * FROM chats WHERE id=?', (chat_id,)).fetchone()
 
     if not claimed:
-        with get_db() as conn:
-            fresh = conn.execute('SELECT * FROM chats WHERE id=?', (chat_id,)).fetchone()
-        return jsonify({'already_running': True, **_summary_state(fresh)}), 409
+        return jsonify({'already_running': True, **_summary_state(row)}), 409
 
     try:
         _spawn_job(chat_id, up_to_msg_id, job_token)
@@ -660,9 +660,7 @@ def run_summary(chat_id):
         )
         return jsonify({'error': 'Could not start summary job'}), 500
 
-    with get_db() as conn:
-        fresh = conn.execute('SELECT * FROM chats WHERE id=?', (chat_id,)).fetchone()
-    return jsonify(_summary_state(fresh)), 202
+    return jsonify(_summary_state(row)), 202
 
 
 @summaries_bp.route('/api/chats/<int:chat_id>/summary/cancel', methods=['POST'])
@@ -692,7 +690,9 @@ def cancel_summary(chat_id):
                     (chat_id,),
                 )
             fresh = conn.execute('SELECT * FROM chats WHERE id=?', (chat_id,)).fetchone()
-        _cancel_job_generation(chat_id)
+        # Drop the live generation token so any worker mid-batch stops before
+        # its next model call or checkpoint write.
+        _job_tokens.pop(chat_id, None)
     return jsonify(_summary_state(fresh))
 
 

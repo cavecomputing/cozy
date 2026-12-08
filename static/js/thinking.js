@@ -2,7 +2,7 @@
 // THINKING TAG PARSER
 // ═══════════════════════════════════════════════════════════════════════════
 // Known thinking tag pairs — checked in order, first match wins
-export const THINKING_TAG_PAIRS = [
+const THINKING_TAG_PAIRS = [
     { open: '<think>',       close: '</think>' },
     { open: '<thinking>',    close: '</thinking>' },
     { open: '<|thinking|>',  close: '<|/thinking|>' },
@@ -54,6 +54,29 @@ export function parseThinkingContent(text) {
     };
 }
 
+/**
+ * Advance a streaming reveal cutoff past any thinking tag it landed inside,
+ * so a partial `<think>` or `</think>` does not briefly render as visible text.
+ */
+export function revealPastThinkingTag(text, cutoff) {
+    for (const pair of THINKING_TAG_PAIRS) {
+        for (const tag of [pair.open, pair.close]) {
+            const from = Math.max(0, cutoff - tag.length + 1);
+            const idx = text.indexOf(tag, from);
+            if (idx !== -1 && idx < cutoff && cutoff < idx + tag.length) {
+                return idx + tag.length;
+            }
+        }
+    }
+    return cutoff;
+}
+
+// The reasoning each thinking block was last drawn from. A streaming reply is
+// redrawn many times a second, and once its reasoning has closed only the
+// answer below it is still growing: parsing and rebuilding unchanged
+// reasoning on every draw cost as much again as the answer itself.
+const drawnThinking = new WeakMap();
+
 /** Render or update the thinking block above message content. */
 export function renderThinkingBlock(msgBody, parsed, { collapse = false } = {}) {
     let block = msgBody.querySelector('.thinking-block');
@@ -80,7 +103,11 @@ export function renderThinkingBlock(msgBody, parsed, { collapse = false } = {}) 
     const label = block.querySelector('.thinking-label');
     label.textContent = parsed.incomplete ? 'Thinking\u2026' : 'Thinking';
     const thinkContent = block.querySelector('.thinking-content');
-    thinkContent.innerHTML = DOMPurify.sanitize(marked.parse(parsed.thinking || ''));
+    const thinking = parsed.thinking || '';
+    if (drawnThinking.get(thinkContent) !== thinking) {
+        thinkContent.innerHTML = DOMPurify.sanitize(marked.parse(thinking));
+        drawnThinking.set(thinkContent, thinking);
+    }
     if (collapse) {
         block.querySelector('.thinking-toggle').classList.remove('open');
         thinkContent.classList.remove('open');

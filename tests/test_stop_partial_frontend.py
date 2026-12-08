@@ -92,8 +92,28 @@ def test_stream_resolves_with_what_the_server_saved():
 
         // A new swipe names the message it belongs to.
         stubStream(['data: [DONE]\n']);
-        assert.equal(await API.streamChatCompletion({ model: 'm' }, () => {}, null, 7, 12), null);
+        assert.equal(await API.streamChatCompletion({ model: 'm' }, () => {}, null, 7, { swipeOf: 12 }), null);
         assert.equal(requests[1].url, '/api/llm/chat?chat_id=7&message_id=12');
+    """)
+
+
+def test_stream_reads_past_a_chunk_that_is_not_an_object():
+    """The server passes on what the provider sent, and `null` is valid JSON.
+    Reading `choices` of it threw, which the page showed as the reply failing
+    though the server went on to save it."""
+    run_node_module(STREAM_SETUP + r"""
+        stubStream([
+            'data: null\n',
+            'data: [1, 2]\n',
+            'data: "text"\n',
+            'data: {"choices":[{"delta":{"content":"Hello"}}]}\n',
+            'data: [DONE]\n',
+            'data: {"saved":{"id":9,"content":"Hello"}}\n',
+        ]);
+        const seen = [];
+        const saved = await API.streamChatCompletion({ model: 'm' }, text => seen.push(text), null, 7);
+        assert.deepEqual(saved, { id: 9, content: 'Hello' });
+        assert.deepEqual(seen, ['Hello']);
     """)
 
 
@@ -209,7 +229,7 @@ SWIPE_SETUP = r"""
     // them, so createElement has to hand back something navigable.
     function stubEl() {
         return {
-            className: '', textContent: '', innerHTML: '', type: '', hidden: false,
+            className: '', textContent: '', innerHTML: '', type: '', hidden: false, childNodes: [],
             remove() {}, setAttribute() {}, appendChild() {}, insertBefore() {},
             addEventListener() {},
             querySelector() { return stubEl(); },
@@ -260,7 +280,7 @@ SWIPE_SETUP = r"""
     const stops = [];
     API.stopReply = async chatId => { stops.push(chatId); return {}; };
 
-    const contentEl = { innerHTML: '' };
+    const contentEl = { innerHTML: '', replaceChildren() {}, append() {} };
     const msgBody = { querySelector() { return null; }, insertBefore() {} };
     const msgEl = {
         dataset: { msgId: '2' },
@@ -284,7 +304,7 @@ SWIPE_SETUP = r"""
 def test_stop_asks_the_server_and_lands_the_swipe_it_kept():
     run_node_module(SWIPE_SETUP + r"""
         let aborted;
-        API.streamChatCompletion = async (payload, onToken, signal, chatId, swipeOf) => {
+        API.streamChatCompletion = async (payload, onToken, signal, chatId, { swipeOf }) => {
             assert.deepEqual([chatId, swipeOf], [7, 2]);
             onToken('a half-finished ');
             onToken('a half-finished repl');
@@ -482,4 +502,28 @@ def test_rapid_second_regen_does_not_start_another_generation():
         assert.equal(reply.activeSwipeIndex, 1);
         assert.equal(generationCalls, 1);
         assert.equal(llm.generationActive, false);
+    """)
+
+
+def test_streaming_reveal_does_not_flash_partial_thinking_tags():
+    """Revealing `<think>...</think>` a third at a time must skip over tag halves."""
+    run_node_module(SWIPE_SETUP + r"""
+        import { streamInto } from './static/js/messages.js';
+
+        const rendered = [];
+        globalThis.marked = { parse: value => { rendered.push(value); return value; } };
+        globalThis.performance = { now: (() => { let t = 100; return () => (t += 100); })() };
+
+        const stream = streamInto(msgBody, contentEl);
+        stream.onToken('<think>Hmm');
+        await new Promise(resolve => setTimeout(resolve, 25));
+        stream.onToken('<think>Hmm</think>Hello');
+        await new Promise(resolve => setTimeout(resolve, 25));
+        stream.stop();
+
+        assert.ok(rendered.length > 0);
+        for (const text of rendered) {
+            assert.doesNotMatch(text, /<\/?think/);
+        }
+        assert.ok(rendered.includes('Hello'));
     """)

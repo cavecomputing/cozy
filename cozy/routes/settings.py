@@ -14,8 +14,8 @@ from datetime import datetime, timezone
 from flask import Blueprint, request, jsonify, Response
 
 from cozy import shared
-from cozy.defaults import VERSION_RE, plain_prompt, seed_default_prompts, version_key
-from cozy.schema import MIGRATIONS, before_update_path, init_db
+from cozy.defaults import VERSIONED_NAME_RE, plain_prompt, seed_default_prompts, version_key
+from cozy.schema import BASELINE_VERSION, before_update_path, database_version, init_db
 from cozy.shared import get_db, json_body, json_download, not_found, safe_download_name, text_field
 
 log = logging.getLogger('cozy')
@@ -65,14 +65,18 @@ def _directory_stats(path, *, excluded_paths=()):
     return totals
 
 
-def collect_storage_stats():
-    """Measure durable Cozy data separately from its thumbnail cache."""
-    database_paths = [
+def _database_paths():
+    return (
         shared.DATABASE,
         f'{shared.DATABASE}-wal',
         f'{shared.DATABASE}-shm',
         f'{shared.DATABASE}-journal',
-    ]
+    )
+
+
+def collect_storage_stats():
+    """Measure durable Cozy data separately from its thumbnail cache."""
+    database_paths = _database_paths()
     database = {'bytes': 0, 'files': 0}
     for path in database_paths:
         measured = _file_stats(path)
@@ -117,13 +121,13 @@ SETTINGS_KEYS = {
     'sampler_seed',
     'active_samplers',
     'show_context_token_meter',
-    'show_advanced_configuration',
     'use_character_prompts',
     'context_max_tokens',
     'extra_request_params',
     # Auto Summaries — configuration (per-chat enablement lives on the chat row)
     'summary_api_endpoint', 'summary_api_key', 'summary_api_model',
     'summary_cap_pct',
+    'setup_pending',
 }
 
 # Settings keys holding secrets: masked on read, and skipped on write when the
@@ -164,15 +168,6 @@ def upsert_setting(conn, key, value):
     )
 
 
-def _invalid_version(version):
-    """The 400 response for a malformed version, or None when it is fine."""
-    if version == '' or VERSION_RE.match(version):
-        return None
-    return jsonify({
-        'error': '"version" must be a number like "2" or "2.1", with no "v"'
-    }), 400
-
-
 @settings_bp.route('/api/settings', methods=['GET'])
 def read_settings():
     s = get_settings()
@@ -211,13 +206,12 @@ def write_settings():
 def _prompt_order(prompt):
     """Group a prompt's editions together, newest first.
 
-    Sorted here rather than in SQL because `version` is TEXT, where "2.10"
-    would rank below "2.2". `created_at` breaks a tie between two rows sharing
-    a name and a version, which only an old database can hold — the routes
-    reject that pair now.
+    Sorted here rather than in SQL, where "NanoBear v2.10" would rank below
+    "NanoBear v2.2".
     """
-    major, minor = version_key(prompt['version'])
-    return (prompt['name'].lower(), -major, -minor, prompt['created_at'] or '')
+    match = VERSIONED_NAME_RE.match(prompt['name'])
+    major, minor = version_key(prompt['name'])
+    return ((match.group(1) if match else prompt['name']).lower(), -major, -minor)
 
 
 @settings_bp.route('/api/system-prompts', methods=['GET'])
@@ -230,8 +224,6 @@ def list_system_prompts():
 # What a prompt holds besides its name, and what each is when a new prompt
 # leaves it out.
 NEW_PROMPT_TEXT = {
-    'version': '',
-    'description': '',
     'content': '',
     'post_history_content': '',
 }
@@ -243,24 +235,21 @@ def _prompt_text(data, fallback):
     A field ``data`` leaves out takes its value from ``fallback``: the defaults
     for a new prompt, the stored row for an edit. Returns ``(fields, invalid)``,
     where ``invalid`` is None, or the 400 response for a field that is not a
-    string or a version that is not a number.
+    string.
     """
     fields = {}
     for key in NEW_PROMPT_TEXT:
         fields[key] = data.get(key, fallback[key])
         if not isinstance(fields[key], str):
             return None, (jsonify({'error': f'"{key}" must be a string'}), 400)
-    fields['version'] = fields['version'].strip()
-    return fields, _invalid_version(fields['version'])
+    return fields, None
 
 
 def _insert_prompt(conn, name, fields):
     """Store a new prompt and return its row as a dict."""
     cur = conn.execute(
-        'INSERT INTO system_prompts (name, version, description, content, post_history_content) '
-        'VALUES (?, ?, ?, ?, ?)',
-        (name, fields['version'], fields['description'], fields['content'],
-         fields['post_history_content'])
+        'INSERT INTO system_prompts (name, content, post_history_content) VALUES (?, ?, ?)',
+        (name, fields['content'], fields['post_history_content'])
     )
     return dict(conn.execute(
         'SELECT * FROM system_prompts WHERE id = ?', (cur.lastrowid,)
@@ -278,9 +267,7 @@ def create_system_prompt():
         return invalid
     fields['content'] = fields['content'].strip()
     with get_db() as conn:
-        if conn.execute(
-            'SELECT 1 FROM system_prompts WHERE name = ? AND version = ?', (name, fields['version'])
-        ).fetchone():
+        if conn.execute('SELECT 1 FROM system_prompts WHERE name = ?', (name,)).fetchone():
             return jsonify({'error': f'A prompt named "{name}" already exists'}), 409
         return jsonify(_insert_prompt(conn, name, fields)), 201
 
@@ -296,20 +283,14 @@ def update_system_prompt(prompt_id):
         fields, invalid = _prompt_text(data, row)
         if invalid:
             return invalid
-        version = fields['version']
-        # Name and version identify a prompt together, so a rename only clashes
-        # with a row that matches both — the same prompt at another version is
-        # meant to sit beside this one.
-        if (name, version) != (row['name'], row['version']) and conn.execute(
-            'SELECT 1 FROM system_prompts WHERE name = ? AND version = ? AND id != ?',
-            (name, version, prompt_id)
+        if conn.execute(
+            'SELECT 1 FROM system_prompts WHERE name = ? AND id != ?', (name, prompt_id)
         ).fetchone():
             return jsonify({'error': f'A prompt named "{name}" already exists'}), 409
         conn.execute(
-            'UPDATE system_prompts SET name = ?, version = ?, description = ?, content = ?, '
-            'post_history_content = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?',
-            (name, version, fields['description'], fields['content'],
-             fields['post_history_content'], prompt_id)
+            'UPDATE system_prompts SET name = ?, content = ?, post_history_content = ?, '
+            'updated_at = CURRENT_TIMESTAMP WHERE id = ?',
+            (name, fields['content'], fields['post_history_content'], prompt_id)
         )
         updated = conn.execute('SELECT * FROM system_prompts WHERE id = ?', (prompt_id,)).fetchone()
         return jsonify(dict(updated))
@@ -318,10 +299,8 @@ def update_system_prompt(prompt_id):
 @settings_bp.route('/api/system-prompts/<int:prompt_id>', methods=['DELETE'])
 def delete_system_prompt(prompt_id):
     with get_db() as conn:
-        row = conn.execute('SELECT * FROM system_prompts WHERE id = ?', (prompt_id,)).fetchone()
-        if not row:
+        if conn.execute('DELETE FROM system_prompts WHERE id = ?', (prompt_id,)).rowcount == 0:
             return not_found('System prompt')
-        conn.execute('DELETE FROM system_prompts WHERE id = ?', (prompt_id,))
         return jsonify({'success': True})
 
 
@@ -333,15 +312,13 @@ def import_system_prompt():
     """Create a paired prompt from an uploaded JSON file.
 
     Expects multipart upload with a ``file`` field whose contents parse as
-    ``{"name": str, "version": str, "description": str, "content": str,
-    "post_history_content": str}``. ``version`` and ``description`` are
-    optional; a version must read as a number ("2", "2.1"). A file exported
-    before the fixed layout holds two templates, and comes in as their plain
-    text (plain_prompt() in cozy/defaults.py).
+    ``{"name": str, "content": str, "post_history_content": str}``. A file
+    exported before the fixed layout holds two templates, and comes in as their
+    plain text (plain_prompt() in cozy/defaults.py).
 
-    Name and version identify a prompt together: importing a newer edition of
-    one already installed keeps its own name and sits beside it, while the
-    same name at the same version is a duplicate and is refused with 409.
+    The name carries the version ("NanoBear v3.1"), so a newer edition of one
+    already installed sits beside it, while a name already taken is refused
+    with 409.
     """
     if not request.files or 'file' not in request.files:
         return jsonify({'error': 'No file uploaded'}), 400
@@ -357,46 +334,40 @@ def import_system_prompt():
         return invalid
     name = text_field(payload, 'name') or 'Imported Prompt'
     fields['content'], fields['post_history_content'] = plain_prompt(
-        fields['content'], fields['post_history_content'])[:2]
+        fields['content'], fields['post_history_content'])
 
     with get_db() as conn:
-        if conn.execute(
-            'SELECT 1 FROM system_prompts WHERE name = ? AND version = ?', (name, fields['version'])
-        ).fetchone():
-            return jsonify({
-                'error': f'A prompt named "{name}" at that version already exists'
-            }), 409
+        if conn.execute('SELECT 1 FROM system_prompts WHERE name = ?', (name,)).fetchone():
+            return jsonify({'error': f'A prompt named "{name}" already exists'}), 409
         prompt = _insert_prompt(conn, name, fields)
-        log.info('Imported the prompt %s %s', name, fields['version'])
+        log.info('Imported the prompt %s', name)
         return jsonify(prompt), 201
 
 
 @settings_bp.route('/api/system-prompts/<int:prompt_id>/export', methods=['GET'])
 def export_system_prompt(prompt_id):
-    """Download a paired prompt as a {name, version, description, content, post_history_content} JSON file."""
+    """Download a paired prompt as a {name, content, post_history_content} JSON file."""
     with get_db() as conn:
         row = conn.execute(
-            'SELECT name, version, description, content, post_history_content '
-            'FROM system_prompts WHERE id = ?', (prompt_id,)
+            'SELECT name, content, post_history_content FROM system_prompts WHERE id = ?',
+            (prompt_id,)
         ).fetchone()
         if not row:
             return not_found('System prompt')
 
     body = {
         'name': row['name'],
-        'version': row['version'],
-        'description': row['description'],
         'content': row['content'],
         'post_history_content': row['post_history_content'],
     }
-    # Two editions of one prompt would otherwise land in a downloads folder
-    # under the same filename, where the second silently becomes "… (1)".
-    # Appended after sanitizing, because safe_download_name() drops the dot —
-    # a version is digits and at most one dot, so it carries nothing the
-    # quoted Content-Disposition header needs protecting from.
-    stem = safe_download_name(row['name'], 'prompt')
-    if VERSION_RE.match(row['version'] or ''):
-        stem = f"{stem} {row['version']}"
+    # The version is put back after sanitizing, because safe_download_name()
+    # drops its dot and two editions would share "NanoBear v30.json". A version
+    # is digits and at most one dot, so it carries nothing the quoted
+    # Content-Disposition header needs protecting from.
+    match = VERSIONED_NAME_RE.match(row['name'])
+    stem = safe_download_name(match.group(1) if match else row['name'], 'prompt')
+    if match:
+        stem = f'{stem} v{match.group(2)}'
     return json_download(body, f'{stem}.json')
 
 
@@ -525,16 +496,12 @@ def update_preset(preset_id):
 @settings_bp.route('/api/presets/<int:preset_id>', methods=['DELETE'])
 def delete_preset(preset_id):
     with get_db() as conn:
-        row = conn.execute('SELECT * FROM api_presets WHERE id = ?', (preset_id,)).fetchone()
-        if not row:
+        if conn.execute('DELETE FROM api_presets WHERE id = ?', (preset_id,)).rowcount == 0:
             return not_found('Preset')
-        active = conn.execute(
-            'SELECT value FROM settings WHERE key = ?',
-            ('active_api_preset',)
-        ).fetchone()
-        conn.execute('DELETE FROM api_presets WHERE id = ?', (preset_id,))
-        if active and active['value'] == str(preset_id):
-            upsert_setting(conn, 'active_api_preset', '')
+        conn.execute(
+            "UPDATE settings SET value = '' WHERE key = 'active_api_preset' AND value = ?",
+            (str(preset_id),)
+        )
         return jsonify({'success': True})
 
 
@@ -567,7 +534,8 @@ def activate_preset(preset_id):
 #
 # Restoring is destructive by design: the data directory is emptied and the
 # archive takes its place. init_db() then runs, so a backup from an older build
-# is migrated up exactly as a normal start would migrate it.
+# is migrated up exactly as a normal start would migrate it. One from before
+# the baseline is refused, as a start on its database would be.
 
 BACKUP_MANIFEST = 'cozy-backup.json'
 
@@ -583,28 +551,25 @@ RESTORE_MAX_BYTES = 64 * 1024 ** 3
 _RESTORE_LOCK = threading.Lock()
 
 
-def _quiet_remove(path):
-    try:
-        os.remove(path)
-    except OSError:
-        pass
-
-
 def _database_snapshot(path):
     """Copy the live database to *path* through SQLite's backup API, less the
-    sign-in secret.
+    sign-in secret, and return the snapshot's schema version.
 
     That secret stays with this install (cozy/auth.py): a backup holding it,
     plus one sign-in cookie, would let the password be guessed offline.
-    secure_delete overwrites the row instead of leaving it in a free page.
+    Deleting the row is not enough. The backup API copies pages whole, so the
+    copy also holds every place the row used to sit before the table around it
+    grew, and VACUUM rebuilds the file from the rows that are left.
     """
     with get_db() as conn:
         destination = sqlite3.connect(path)
         try:
             conn.backup(destination)
-            destination.execute('PRAGMA secure_delete = ON')
             destination.execute("DELETE FROM settings WHERE key = 'secret_key'")
             destination.commit()
+            destination.execute('VACUUM')
+            row = destination.execute('SELECT MAX(version) FROM schema_migrations').fetchone()
+            return row[0] or 0
         finally:
             destination.close()
 
@@ -618,9 +583,7 @@ def _backup_payload_files():
     """
     skipped = {
         os.path.normcase(os.path.abspath(p))
-        for p in (shared.THUMBS_DIR, shared.DATABASE,
-                  f'{shared.DATABASE}-wal', f'{shared.DATABASE}-shm',
-                  f'{shared.DATABASE}-journal', before_update_path())
+        for p in (shared.THUMBS_DIR, *_database_paths(), before_update_path())
     }
     for directory, dirnames, filenames in os.walk(shared.DATA_DIR):
         dirnames[:] = [
@@ -637,12 +600,10 @@ def _backup_payload_files():
 def _write_backup(zip_path):
     with tempfile.TemporaryDirectory() as workspace:
         snapshot = os.path.join(workspace, 'cozy_chat.db')
-        _database_snapshot(snapshot)
-        with get_db() as conn:
-            row = conn.execute('SELECT MAX(version) AS version FROM schema_migrations').fetchone()
+        schema_version = _database_snapshot(snapshot)
         manifest = {
             'app': 'cozy',
-            'schema_version': row['version'] or 0,
+            'schema_version': schema_version,
             'build': shared.BUILD_INFO.display,
             'created_at': datetime.now(timezone.utc).isoformat(timespec='seconds'),
         }
@@ -692,20 +653,45 @@ def download_backup():
 
 
 def _usable_database(path):
-    """True when SQLite can open *path* and read its schema.
+    """True when *path* is a database this build opens.
 
     Checked while the archive is still staged, because the alternative is
-    finding out after the data directory has already been emptied.
+    finding out after the data directory has already been emptied. SQLite has
+    to read it, and its own ledger has to put it where the manifest did: an
+    empty file opens as a database with nothing in it, and init_db() refuses
+    one below the baseline, which it used to do after the old data was gone.
     """
     try:
         connection = sqlite3.connect(path)
         try:
-            connection.execute('SELECT count(*) FROM sqlite_master')
+            version = connection.execute('SELECT MAX(version) FROM schema_migrations').fetchone()[0]
         finally:
             connection.close()
     except sqlite3.Error:
         return False
-    return True
+    return version is not None and BASELINE_VERSION <= version <= database_version()
+
+
+def _name_outside_its_folder(path):
+    """The first file the database at *path* names outside its own folder, or
+    None.
+
+    The routes join `characters.filename` and `personas.avatar_path` onto their
+    folders and read, write or delete whatever that names, and a restore is the
+    one way in for a name Cozy did not make itself. A row naming
+    '../../.ssh/id_ed25519' had the card export send that file back, an avatar
+    upload overwrite it and Delete remove it.
+    """
+    connection = sqlite3.connect(path)
+    try:
+        names = connection.execute(
+            'SELECT filename FROM characters UNION ALL '
+            "SELECT avatar_path FROM personas WHERE avatar_path IS NOT NULL AND avatar_path != ''"
+        ).fetchall()
+    finally:
+        connection.close()
+    return next((name for (name,) in names if not isinstance(name, str)
+                 or name in ('', '.', '..') or name != os.path.basename(name)), None)
 
 
 def _stage_backup(archive, staged):
@@ -734,17 +720,20 @@ def _room_to_restore(archive, workspace):
                            shutil.disk_usage(shared.DATA_DIR).free)
 
 
-def _replace_data_dir(staged):
+def _replace_data_dir(staged, finish):
     """Put the staged backup where the data directory's contents were.
 
     The old contents are only set aside, in a folder inside the data directory
     so that each is one rename away, and deleted once the whole backup has
-    landed. A move that fails partway used to leave whatever had landed and
-    nothing of the old data. Now what landed is removed, the old contents are
-    renamed back, and the error is returned for the route to report.
+    landed and *finish* (the migration the backup needs) has run on it. A move
+    that fails partway used to leave whatever had landed and nothing of the old
+    data, and a migration that failed found the old data already deleted. Now
+    what landed is removed, the old contents are renamed back, and the error is
+    returned for the route to report.
     """
     aside = tempfile.mkdtemp(prefix='.restore-', dir=shared.DATA_DIR)
     landed = []
+    in_place = False
     try:
         for name in os.listdir(shared.DATA_DIR):
             if name != os.path.basename(aside):
@@ -752,20 +741,29 @@ def _replace_data_dir(staged):
         for name in os.listdir(staged):
             landed.append(os.path.join(shared.DATA_DIR, name))
             shutil.move(os.path.join(staged, name), landed[-1])
-    except OSError as error:
+        in_place = True
+        for directory in (shared.CHARACTERS_DIR, shared.PERSONAS_DIR,
+                          shared.THEMES_DIR, shared.THUMBS_DIR):
+            os.makedirs(directory, exist_ok=True)
+        finish()
+    except Exception as error:
+        if in_place:
+            # Everything here now came from the backup or from *finish*.
+            landed = [os.path.join(shared.DATA_DIR, name) for name in os.listdir(shared.DATA_DIR)
+                      if name != os.path.basename(aside)]
         for path in landed:
             if os.path.isdir(path):
                 shutil.rmtree(path, ignore_errors=True)
             else:
-                _quiet_remove(path)
+                try:
+                    os.remove(path)
+                except OSError:
+                    pass
         for name in os.listdir(aside):
             os.rename(os.path.join(aside, name), os.path.join(shared.DATA_DIR, name))
         os.rmdir(aside)
         return error
     shutil.rmtree(aside, ignore_errors=True)
-    for directory in (shared.CHARACTERS_DIR, shared.PERSONAS_DIR,
-                      shared.THEMES_DIR, shared.THUMBS_DIR):
-        os.makedirs(directory, exist_ok=True)
 
 
 @settings_bp.route('/api/backup/restore', methods=['POST'])
@@ -777,7 +775,7 @@ def restore_backup():
     upload = request.files.get('file')
     if not upload:
         return jsonify({'error': 'No file uploaded'}), 400
-    known_version = MIGRATIONS[-1][0]
+    known_version = database_version()
     with _RESTORE_LOCK, tempfile.TemporaryDirectory() as workspace:
         staged = os.path.join(workspace, 'data')
         os.makedirs(staged)
@@ -787,7 +785,7 @@ def restore_backup():
                 if not isinstance(manifest, dict) or manifest.get('app') != 'cozy':
                     raise ValueError('no Cozy manifest')
                 version = manifest.get('schema_version')
-                if not isinstance(version, int):
+                if isinstance(version, bool) or not isinstance(version, int):
                     raise ValueError('manifest names no schema version')
                 if os.path.basename(shared.DATABASE) not in archive.namelist():
                     raise ValueError('no database in the archive')
@@ -796,32 +794,49 @@ def restore_backup():
                         'This backup was made by a newer version of Cozy '
                         f'(database version {version}, this build understands '
                         f'{known_version}). Update Cozy, then restore it.'}), 409
+                if version < BASELINE_VERSION:
+                    return jsonify({'error':
+                        'This backup was made by an older version of Cozy '
+                        f'(database version {version}, this build opens '
+                        f'{BASELINE_VERSION} and later). Nothing was changed.'}), 409
                 if not _room_to_restore(archive, workspace):
                     return jsonify({'error':
                         'There is not enough free disk space to unpack this '
                         'backup. Nothing was changed.'}), 507
                 _stage_backup(archive, staged)
-            if not _usable_database(os.path.join(staged, os.path.basename(shared.DATABASE))):
-                raise ValueError('the database in it is unreadable')
-        except (zipfile.BadZipFile, KeyError, ValueError, UnicodeDecodeError) as e:
+            staged_database = os.path.join(staged, os.path.basename(shared.DATABASE))
+            if not _usable_database(staged_database):
+                raise ValueError('the database in it is not one this Cozy can open')
+            outside = _name_outside_its_folder(staged_database)
+            if outside is not None:
+                raise ValueError(f'its database names a file outside the data folder, {outside!r}')
+            # A backup carries no sign-in secret (_database_snapshot()). Put this
+            # install's in before it lands, or the next start would make a new
+            # one and sign every device out (cozy/auth.py).
+            with get_db() as conn:
+                secret = conn.execute("SELECT value FROM settings WHERE key='secret_key'").fetchone()
+            if secret:
+                staged_conn = sqlite3.connect(staged_database)
+                try:
+                    upsert_setting(staged_conn, 'secret_key', secret['value'])
+                    staged_conn.commit()
+                finally:
+                    staged_conn.close()
+        except (zipfile.BadZipFile, KeyError, ValueError, UnicodeDecodeError, sqlite3.Error) as e:
             return jsonify({'error': f'That file is not a Cozy backup ({e}).'}), 400
-        # A backup carries no sign-in secret (_database_snapshot()). Put this
-        # install's back, or the next start would make a new one and sign
-        # every device out (cozy/auth.py).
-        with get_db() as conn:
-            secret = conn.execute("SELECT value FROM settings WHERE key='secret_key'").fetchone()
-        failure = _replace_data_dir(staged)
+
+        def finish():
+            # An older backup arrives at whatever schema it was taken at, so
+            # upgrade it and restore any bundled prompt it predates, the way a
+            # start would. Both run before the old data is deleted.
+            init_db()
+            seed_default_prompts()
+
+        failure = _replace_data_dir(staged, finish)
         if failure:
             log.error('Restore failed and was undone: %s', failure)
             return jsonify({'error':
                 f'The restore failed partway ({failure}). Your data was put '
                 'back as it was.'}), 500
-    # An older backup arrives at whatever schema it was taken at, so upgrade it
-    # and restore any bundled prompt it predates, the way a start would.
-    init_db()
-    if secret:
-        with get_db() as conn:
-            upsert_setting(conn, 'secret_key', secret['value'])
-    seed_default_prompts()
     log.info('Restored a backup made at database version %d', version)
     return jsonify({'success': True, 'schema_version': version})

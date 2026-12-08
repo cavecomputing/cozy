@@ -25,7 +25,7 @@ export async function loadLorebooks() {
         state.lorebooks = await API.getLorebooks();
     } catch (e) {
         console.warn('Failed to load lorebooks:', e);
-        showToast('Failed to load lorebooks: ' + e.message);
+        showToast('Could not load lorebooks: ' + e.message);
         state.lorebooks = [];
     }
     updateComposerState();
@@ -174,7 +174,7 @@ function buildEntryRow(entry, idx, origIndex = -1) {
     row.innerHTML = `
         <div class="lorebook-entry-header">
             <div class="lorebook-entry-keys-wrap">
-                <input type="text" class="form-input lorebook-entry-keys" data-field="keys"
+                <input type="text" class="form-input mono-input lorebook-entry-keys" data-field="keys"
                     placeholder="key1, key2 (comma-separated triggers)">
             </div>
             <button type="button" class="icon-btn lorebook-entry-up" title="Move up" aria-label="Move up">
@@ -196,7 +196,7 @@ function buildEntryRow(entry, idx, origIndex = -1) {
         <div class="lorebook-entry-row">
             <label class="lorebook-entry-field">
                 <span>Secondary keys</span>
-                <input type="text" class="form-input" data-field="secondary_keys" placeholder="optional, comma-separated">
+                <input type="text" class="form-input mono-input" data-field="secondary_keys" placeholder="optional, comma-separated">
             </label>
             <label class="lorebook-entry-field lorebook-entry-field-narrow">
                 <span>Insertion order</span>
@@ -205,7 +205,7 @@ function buildEntryRow(entry, idx, origIndex = -1) {
         </div>
         <label class="lorebook-entry-field">
             <span>Comment (optional)</span>
-            <input type="text" class="form-input" data-field="comment" placeholder="Notes about this entry — not sent to the model">
+            <input type="text" class="form-input" data-field="comment" placeholder="Notes about this entry (not sent to the model)">
         </label>
     `;
 
@@ -228,7 +228,7 @@ function renderEntries(entries) {
     if (entries.length === 0) {
         const empty = document.createElement('div');
         empty.className = 'lorebook-entry-empty';
-        empty.textContent = 'No entries yet. Use Add entry to create the first trigger and lore text.';
+        empty.textContent = 'No entries yet. Add one with + to create the first trigger and lore text.';
         el.lorebookEntries.appendChild(empty);
     }
     if (el.lorebookEntrySearch) el.lorebookEntrySearch.value = '';  // a new book starts unfiltered
@@ -300,7 +300,7 @@ function loadIntoEditor(book) {
 export async function selectLorebook(kind, id) {
     if (kind === 'standalone') {
         const full = await API.getLorebook(id).catch(err => {
-            showToast('Failed to load lorebook: ' + err.message);
+            showToast('Could not load lorebook: ' + err.message);
             return null;
         });
         if (!full) { renderLorebookList(); return; }
@@ -350,9 +350,9 @@ export async function newLorebook() {
             el.lorebookName.select();
             el.lorebookName.focus();
         }
-        showToast('Lorebook created — rename it above', 'success');
+        showToast('Lorebook created. Rename it above', 'success');
     } catch (e) {
-        showToast('Failed to create: ' + e.message);
+        showToast('Could not create the lorebook: ' + e.message);
     }
 }
 
@@ -361,6 +361,12 @@ async function saveStandalone(target, book) {
     await loadLorebooks();
     target.original = updated.book;
     return updated;
+}
+
+function setCharBookInState(charId, book) {
+    const char = state.characters.find(c => c.id === charId);
+    if (char) char.character_book = book;
+    if (state.activeCharacter?.id === charId) state.activeCharacter.character_book = book;
 }
 
 async function saveEmbedded(target, book) {
@@ -421,26 +427,22 @@ export async function saveLorebook() {
             await API.embedLorebookInCharacter(target.id, wantsEmbeddedCharId, true);
             // Re-write entries from the editor (embed-in-character used the *saved* JSON).
             await API.updateCharacter(wantsEmbeddedCharId, { character_book: book });
-            const charRefreshed = state.characters.find(c => c.id === wantsEmbeddedCharId);
-            if (charRefreshed) charRefreshed.character_book = book;
+            setCharBookInState(wantsEmbeddedCharId, book);
             await loadLorebooks();
             saved = { kind: 'embedded', id: wantsEmbeddedCharId, original: book };
         } else if (!isStandalone && wantsStandalone) {
             // Move embedded → new standalone DB row, then clear the embedded one.
-            const char = state.characters.find(c => c.id === target.id);
             const created = await API.createLorebook({ name: book.name, book });
             await API.updateCharacter(target.id, { character_book: null });
-            if (char) char.character_book = null;
+            setCharBookInState(target.id, null);
             await loadLorebooks();
             saved = { kind: 'standalone', id: created.id, original: book };
         } else if (!isStandalone && wantsEmbeddedCharId !== target.id && wantsEmbeddedCharId != null) {
             // Move from one character's card to another's.
             await API.updateCharacter(wantsEmbeddedCharId, { character_book: book });
             await API.updateCharacter(target.id, { character_book: null });
-            const fromChar = state.characters.find(c => c.id === target.id);
-            const toChar = state.characters.find(c => c.id === wantsEmbeddedCharId);
-            if (fromChar) fromChar.character_book = null;
-            if (toChar) toChar.character_book = book;
+            setCharBookInState(target.id, null);
+            setCharBookInState(wantsEmbeddedCharId, book);
             saved = { kind: 'embedded', id: wantsEmbeddedCharId, original: book };
         }
         showToast('Saved', 'success');
@@ -460,7 +462,7 @@ export async function saveLorebook() {
         updateComposerState();
         updateContextViews();
     } catch (e) {
-        showToast('Save failed: ' + e.message);
+        showToast('Could not save: ' + e.message);
     }
 }
 
@@ -472,6 +474,13 @@ export async function deleteLorebook(kind, id) {
         id = editing.id;
     }
     const isEditing = editing && editing.kind === kind && editing.id === id;
+    const refreshAfterDelete = () => {
+        if (isEditing) clearEditor();
+        else renderLorebookList();
+        renderLorebookFlyout();
+        updateComposerState();
+        updateContextViews();
+    };
     if (kind === 'standalone') {
         const lb = state.lorebooks.find(b => b.id === id);
         const ok = await confirmDialog({
@@ -482,14 +491,10 @@ export async function deleteLorebook(kind, id) {
         try {
             await API.deleteLorebook(id);
             await loadLorebooks();
-            if (isEditing) clearEditor();
-            else renderLorebookList();
-            renderLorebookFlyout();
-            updateComposerState();
-            updateContextViews();
+            refreshAfterDelete();
             showToast('Lorebook deleted', 'success');
         } catch (e) {
-            showToast('Delete failed: ' + e.message);
+            showToast('Could not delete: ' + e.message);
         }
     } else {
         const char = state.characters.find(c => c.id === id);
@@ -500,16 +505,11 @@ export async function deleteLorebook(kind, id) {
         if (!ok) return;
         try {
             await API.updateCharacter(id, { character_book: null });
-            if (char) char.character_book = null;
-            if (state.activeCharacter?.id === id) state.activeCharacter.character_book = null;
-            if (isEditing) clearEditor();
-            else renderLorebookList();
-            renderLorebookFlyout();
-            updateComposerState();
-            updateContextViews();
+            setCharBookInState(id, null);
+            refreshAfterDelete();
             showToast('Embedded lorebook removed', 'success');
         } catch (e) {
-            showToast('Remove failed: ' + e.message);
+            showToast('Could not remove: ' + e.message);
         }
     }
 }
@@ -585,7 +585,7 @@ export async function handleImportFile(e) {
         await selectLorebook('standalone', created.id);
         showToast('Lorebook imported', 'success');
     } catch (err) {
-        showToast('Import failed: ' + err.message);
+        showToast('Could not import: ' + err.message);
     }
 }
 
@@ -628,12 +628,13 @@ export function renderLorebookFlyout() {
 
     const embedded = char?.character_book || char?.data?.character_book;
     if (embedded && Array.isArray(embedded.entries) && embedded.entries.length > 0) {
-        const label = `${char.name}'s lorebook (${embedded.entries.length} entries)`;
+        const count = embedded.entries.length;
+        const label = `${char.name}'s lorebook (${count} ${count === 1 ? 'entry' : 'entries'})`;
         option('embedded', label, chat?.active_lorebook_embedded === true);
     }
 
     for (const lb of state.lorebooks) {
-        const label = `${lb.name} · ${lb.entry_count} entries`;
+        const label = `${lb.name} · ${lb.entry_count} ${lb.entry_count === 1 ? 'entry' : 'entries'}`;
         option(`standalone:${lb.id}`, label, chat?.active_lorebook_id === lb.id);
     }
 
@@ -667,7 +668,7 @@ async function setActiveLorebook(sel) {
         updateComposerState();
         updateContextViews();
     } catch (e) {
-        showToast('Failed to set lorebook: ' + e.message);
+        showToast('Could not set lorebook: ' + e.message);
     }
 }
 
@@ -709,7 +710,7 @@ async function saveAuthorNote() {
         if (idx >= 0) state.chats[idx] = updated;
         updateContextViews();
     } catch (e) {
-        showToast('Failed to save note: ' + e.message);
+        showToast('Could not save note: ' + e.message);
     }
 }
 

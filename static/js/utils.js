@@ -8,19 +8,27 @@ import { API } from './api.js';
 /**
  * The shell breakpoint: a phone-narrow window, or a touch screen too short for
  * the desktop shell, as a phone on its side is. There the sidebar, the modals
- * and the composer flyouts all switch to their mobile arrangement. Every phone
- * block in style.css repeats it.
+ * and the composer flyouts all switch to their mobile arrangement. The media
+ * attribute that loads mobile.css in index.html and login.html repeats it.
  */
 export const MOBILE_SHELL_QUERY = '(max-width: 768px), (max-height: 500px) and (hover: none)';
 export function autoResize(textarea) {
-    // The composer shares the column with the chat, so growing it shortens the
-    // chat from below, and the 'auto' pass briefly lengthens it, clamping
-    // scrollTop. Measured first and put back after, the gap to the chat's
-    // bottom holds, so the newest messages ride up with the composer.
+    // The 'auto' pass briefly lengthens the chat, clamping scrollTop.
+    keepChatBottom(() => {
+        textarea.style.height = 'auto';
+        textarea.style.height = `${textarea.scrollHeight}px`;
+    });
+}
+
+/**
+ * Run a change that shortens or lengthens the chat from below, such as the
+ * composer growing or the keyboard coming up, keeping the gap to the chat's
+ * bottom, so the newest messages ride up with the composer.
+ */
+export function keepChatBottom(change) {
     const chat = el.chatHistory;
     const fromBottom = chat.scrollHeight - chat.scrollTop - chat.clientHeight;
-    textarea.style.height = 'auto';
-    textarea.style.height = (textarea.scrollHeight + 2) + 'px';
+    change();
     const scrollTop = chat.scrollHeight - chat.clientHeight - fromBottom;
     if (Math.abs(chat.scrollTop - scrollTop) >= 1) chat.scrollTop = scrollTop;
 }
@@ -44,24 +52,26 @@ export function downloadUrl(url, filename) {
     document.body.removeChild(a);
 }
 
+/** Trigger a browser download for an in-memory text or JSON string. */
+export function downloadText(text, filename, type = 'text/plain') {
+    const url = URL.createObjectURL(new Blob([text], { type }));
+    downloadUrl(url, filename);
+    URL.revokeObjectURL(url);
+}
+
 export function sanitizeFilename(name) {
     return (name || '').replace(/[\\/:*?"<>|]/g, '_');
 }
 
-/**
- * Matches the chatStamp() default name given to new chats. The second branch is
- * the retired syslog-style stamp ("May 18 16:54:17"), still worn by chats made
- * before the switch.
- */
-export const DEFAULT_CHAT_NAME_RE =
-    /^(?:\d{4}-\d{2}-\d{2}:\d{2}-\d{2}-\d{2}|[A-Z][a-z]{2} {1,2}\d{1,2} \d{2}:\d{2}:\d{2})$/;
+/** Matches the chatStamp() default name given to new chats. */
+export const DEFAULT_CHAT_NAME_RE = /^\d{4}-\d{2}-\d{2}:\d{2}-\d{2}-\d{2}$/;
 
 /** User-facing chat name: the stored name, with a fallback for unnamed chats. */
 export function displayChatName(chat) {
     const name = (chat?.name || '').trim();
-    if (!name || name === 'New Chat') return 'New chat';
+    if (!name) return 'New chat';
     // An unrenamed chat keeps chatStamp()'s name on disk and shows it as a date.
-    if (/^\d/.test(name) && DEFAULT_CHAT_NAME_RE.test(name)) {
+    if (DEFAULT_CHAT_NAME_RE.test(name)) {
         const [year, month, day, hour, minute] = name.split(/[-:]/).map(Number);
         const format = year === new Date().getFullYear() ? STAMP_FORMATS.dayTime : STAMP_FORMATS.full;
         return format.format(new Date(year, month - 1, day, hour, minute));
@@ -81,9 +91,13 @@ const STAMP_FORMATS = {
     }),
 };
 
-/** A database timestamp (UTC, no zone marker) as a Date, or now when there is none. */
+/**
+ * A database timestamp (UTC, no zone marker) as a Date, or now when there is
+ * none. SQLite writes a space between the date and the time; the T makes it
+ * the one format every engine has to parse.
+ */
 export function parseDbStamp(utc) {
-    return utc ? new Date(utc + 'Z') : new Date();
+    return utc ? new Date(utc.replace(' ', 'T') + 'Z') : new Date();
 }
 
 /** The whole local date and time, for a tooltip behind a shortStamp(). */
@@ -188,6 +202,9 @@ export function showToast(message, type = 'error', duration = 5000, action = nul
         e.stopPropagation();
         toast.remove();
     };
+    // The press leaves focus where it is. Taking it from a field being typed
+    // in would drop a phone's keyboard, and close the full-screen editor.
+    toast.onmousedown = e => e.preventDefault();
     container.appendChild(toast);
     // Its time is time on screen. Counted from now, a failure raised while the
     // tab was hidden was gone before anyone came back to read it.
@@ -258,10 +275,10 @@ let apiNotice = null;
 export function showApiNotice() {
     apiNotice?.remove();
     apiNotice = showToast(
-        'No API configured — connect an endpoint and choose a model to start chatting.',
+        'No API configured. Connect an endpoint and choose a model to start chatting.',
         'error',
         5000,
-        { label: 'Open API Settings', onClick: openApiSettings },
+        { label: 'Open API Settings', onClick: () => openSettingsSection('api') },
     );
 }
 
@@ -271,9 +288,12 @@ export function dismissApiNotice() {
     apiNotice = null;
 }
 
-function openApiSettings() {
+/** Open Settings (closing other flyouts cleanly) and navigate to `section`. */
+export function openSettingsSection(section = null) {
+    Flyouts.closeAllExcept('settings');
+    if (section) state.settingsSection = section;
     if (el.settingsFlyout?.hidden !== false) el.settingsBtn?.click();
-    document.querySelector('.settings-nav-item[data-section="api"]')?.click();
+    if (section) document.querySelector(`.settings-nav-item[data-section="${section}"]`)?.click();
 }
 
 export function scrollToBottom() {
@@ -283,6 +303,57 @@ export function scrollToBottom() {
 
 export function maybeScrollToBottom() {
     if (state.autoScroll) scrollToBottom();
+}
+
+/**
+ * Show the jump button while the chat sits well above its bottom. A reply
+ * being followed trails its newest lines by a little as it glides, so the
+ * button waits while one is under way and followed.
+ */
+export function updateScrollButton() {
+    const chat = el.chatHistory;
+    const fromBottom = chat.scrollHeight - chat.scrollTop - chat.clientHeight;
+    el.scrollToBottomBtn?.classList.toggle('visible',
+        fromBottom >= 60 && !(state.autoScroll && llm.abortController));
+}
+
+// A streaming reply's follow eases the view down to the new bottom instead of
+// jumping there on every draw: each frame covers a share of the way left, so
+// the chat glides at the pace the text arrives. The positions it writes are
+// kept, since a scroll event can arrive after the reader has taken over and
+// report one of them; the scroll listener must not count those as the reader's.
+const GLIDE_MS = 60;   // time constant: about two thirds of the way in this long
+const glideWrites = [];
+let glideFrame = 0;
+let glideAt = 0;
+
+export function glideToBottom() {
+    if (!state.autoScroll) return;
+    if (globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+        scrollToBottom();
+        return;
+    }
+    if (glideFrame) return;
+    glideAt = performance.now();
+    glideFrame = requestAnimationFrame(glide);
+}
+
+function glide(now) {
+    glideFrame = 0;
+    const chat = el.chatHistory;
+    const gap = chat.scrollHeight - chat.clientHeight - chat.scrollTop;
+    if (!state.autoScroll || !(gap >= 1)) return;
+    const step = gap * (1 - Math.exp(-Math.max(0, now - glideAt) / GLIDE_MS));
+    glideAt = now;
+    chat.scrollTop += gap - step < 1 ? gap : Math.max(1, step);
+    glideWrites.push(chat.scrollTop);
+    if (glideWrites.length > 8) glideWrites.shift();
+    glideFrame = requestAnimationFrame(glide);
+}
+
+/** Whether the chat sits where the glide last put it, rather than where the reader did. */
+export function atGlidePosition(scrollTop) {
+    return glideWrites.some(top => Math.abs(top - scrollTop) < 1);
 }
 
 /**
@@ -301,17 +372,11 @@ export function stopGeneration() {
     }
 }
 
-// The screen wake lock held while a reply generates, as its pending request.
-let screenLock = null;
-
 /** Claim the single generation slot before an async preflight can yield. */
 export function beginGeneration() {
     if (llm.generationActive) return false;
     llm.generationActive = true;
     llm.failureShownFor = null;
-    // A slow reply can outlast a phone's auto-lock, and a locked phone stops
-    // the page mid-stream. Best effort: unsupported or refused is fine.
-    screenLock = navigator.wakeLock?.request('screen').catch(() => null);
     return true;
 }
 
@@ -323,7 +388,6 @@ export function whenGenerationEnds(fn) {
     afterGeneration = fn;
 }
 
-/** Release the generation slot on every success, failure and abort path. */
 /**
  * Name the open character on the tab, so that two Cozy tabs can be told
  * apart, behind a dot while a reply that ended with the tab hidden is `unseen`.
@@ -333,6 +397,7 @@ export function updateTabTitle(unseen = false) {
     document.title = `${unseen ? '● ' : ''}${name ? `${name} · ` : ''}Cozy`;
 }
 
+/** Release the generation slot on every success, failure and abort path. */
 export function endGeneration() {
     if (document.hidden) updateTabTitle(true);
     llm.abortController = null;
@@ -341,8 +406,6 @@ export function endGeneration() {
     llm.generationActive = false;
     setSendButtonMode('send');
     updateComposerState();
-    screenLock?.then(lock => lock?.release());
-    screenLock = null;
     const after = afterGeneration;
     afterGeneration = null;
     after?.();
@@ -393,7 +456,7 @@ function updateComposerContextControls(hasChat, hasCharacter) {
         const label = hasChat ? activeLorebookLabel() : 'Memory';
         el.memoryFlyoutBtn.disabled = !hasChat;
         el.memoryFlyoutBtn.title = hasChat
-            ? `Memory — Author's Note, Auto Summary & lorebook (${label})`
+            ? `Memory: Author's Note, Auto Summary & lorebook (${label})`
             : (hasCharacter ? 'Create or select a chat to use memory' : 'Select a character to use memory');
         el.memoryFlyoutBtn.setAttribute('aria-label', el.memoryFlyoutBtn.title);
         if (!hasChat && el.memoryFlyout) {
@@ -432,12 +495,17 @@ export function showEmptyState(title, text, showCreate = false) {
     if (!el.emptyState) return;
     if (el.emptyStateTitle) el.emptyStateTitle.textContent = title;
     if (el.emptyStateText) el.emptyStateText.textContent = text;
-    if (el.emptyNewCharBtn) el.emptyNewCharBtn.hidden = !showCreate;
+    // A class rather than the button's hidden: on the phone the composer
+    // goes too, and a rule asking whether the button somewhere inside the
+    // chat is hidden had Safari search the whole chat at every hidden change.
+    el.mainContent.classList.toggle('library-empty', showCreate);
     el.emptyState.hidden = false;
 }
 
 export function hideEmptyState() {
-    if (el.emptyState) el.emptyState.hidden = true;
+    if (!el.emptyState) return;
+    el.emptyState.hidden = true;
+    el.mainContent.classList.remove('library-empty');
 }
 
 const nameCollator = new Intl.Collator(undefined, { sensitivity: 'base', numeric: true });
@@ -552,7 +620,98 @@ export function savePrefs() {
         activeChatId:     state.activeChat?.id ?? null,
         activePersonaId:  state.activePersona?.id ?? null,
         settingsSection:  state.settingsSection,
+        sidebarHidden:    document.documentElement.classList.contains('sidebar-hidden'),
     }));
+}
+
+/** Put the desktop rail away, or bring it back, and remember which. The
+    class on <html> is the only copy; the head of index.html sets it from
+    these prefs before the first paint. */
+export function toggleSidebar() {
+    document.documentElement.classList.toggle('sidebar-hidden');
+    savePrefs();
+}
+
+/** Close one `.export-dropdown` menu. Returns true when it was open. */
+export function closeExportMenu(menu) {
+    if (!menu || menu.hidden) return false;
+    menu.hidden = true;
+    const dropdown = menu.closest('.export-dropdown');
+    dropdown?.classList.remove('open');
+    dropdown?.querySelector('[aria-haspopup]')?.setAttribute('aria-expanded', 'false');
+    return true;
+}
+
+/**
+ * Wire one `.export-dropdown`: its button toggles the menu, and a click
+ * anywhere outside the pair closes it. Returns the closer for menu items.
+ */
+export function bindExportMenu(button, menu) {
+    const dropdown = menu.closest('.export-dropdown');
+    button.addEventListener('click', e => {
+        e.stopPropagation();
+        if (closeExportMenu(menu)) return;
+        menu.hidden = false;
+        dropdown.classList.add('open');
+        button.setAttribute('aria-expanded', 'true');
+    });
+    document.addEventListener('click', e => {
+        // On the phone the menu is a sheet whose own box is the dimmed page.
+        if (!dropdown.contains(e.target) || e.target === menu) closeExportMenu(menu);
+    });
+    return () => closeExportMenu(menu);
+}
+
+/** Close a ⋯ row menu. Returns true when it was open, so Escape knows to stop. */
+export function closeRowMenu(menu, scope, triggerSelector) {
+    if (menu.hidden) return false;
+    menu.hidden = true;
+    const trigger = scope.querySelector(`${triggerSelector}[aria-expanded="true"]`);
+    trigger?.setAttribute('aria-expanded', 'false');
+    // A menu opened by pointer lets go of the ⋯ it focused, or the focused row
+    // would keep showing it after the pointer leaves.
+    if (!menu.dataset.keyboard && document.activeElement === trigger) trigger.blur();
+    return true;
+}
+
+/**
+ * Open and place a ⋯ row menu, or close it when that row's menu is already
+ * open. `prepare(menu)` updates item visibility/labels; `desktopAnchor`
+ * returns `{ top, left }` relative to `container`.
+ */
+export function toggleRowMenu({
+    menu, scope, triggerSelector, trigger, idKey, id, fromKeyboard = false, container, prepare, desktopAnchor,
+}) {
+    const sameRow = !menu.hidden && menu.dataset[idKey] === String(id);
+    closeRowMenu(menu, scope, triggerSelector);
+    if (sameRow) return;
+
+    prepare?.(menu);
+    menu.dataset[idKey] = id;
+    menu.dataset.keyboard = fromKeyboard ? '1' : '';
+    menu.hidden = false;
+    trigger.setAttribute('aria-expanded', 'true');
+    const focusTarget = fromKeyboard
+        ? (menu.querySelector('li:not([hidden]) > button') || menu.querySelector('button'))
+        : trigger;
+    focusTarget?.focus({ preventScroll: true, focusVisible: fromKeyboard });
+
+    const box = container.getBoundingClientRect();
+    const at = trigger.getBoundingClientRect();
+    const height = menu.offsetHeight;
+    if (window.matchMedia(MOBILE_SHELL_QUERY).matches) {
+        const fitsBelow = at.bottom + 4 + height <= box.bottom;
+        menu.style.top = `${(fitsBelow ? at.bottom + 4 : at.top - 4 - height) - box.top}px`;
+        menu.style.left = 'auto';
+        menu.style.right = `${box.right - at.right}px`;
+        menu.style.transformOrigin = fitsBelow ? 'top right' : 'bottom right';
+    } else {
+        const { top, left } = desktopAnchor(box, at, height);
+        menu.style.top = `${top}px`;
+        menu.style.left = `${left}px`;
+        menu.style.right = 'auto';
+        menu.style.transformOrigin = 'top left';
+    }
 }
 
 export function closeMobileSidebar({ restoreFocus = true, immediate = false } = {}) {
@@ -564,10 +723,9 @@ export function closeMobileSidebar({ restoreFocus = true, immediate = false } = 
     el.mobileBackdrop.classList.remove('show');
     el.mobileMenuBtn?.setAttribute('aria-expanded', 'false');
     document.body.classList.remove('mobile-drawer-open');
-    const main = document.getElementById('main-content');
-    if (main) {
-        main.inert = false;
-        main.removeAttribute('aria-hidden');
+    if (el.mainContent) {
+        el.mainContent.inert = false;
+        el.mainContent.removeAttribute('aria-hidden');
     }
     if (wasOpen && restoreFocus) el.mobileMenuBtn?.focus();
     if (immediate) {
@@ -595,6 +753,9 @@ export async function copyText(text) {
             // Fall through to the legacy path below.
         }
     }
+    // Selecting the stand-in takes focus, so it goes back where it was after:
+    // the composer, with its caret and a phone's keyboard.
+    const focused = document.activeElement;
     try {
         const ta = document.createElement('textarea');
         ta.value = text;
@@ -605,6 +766,7 @@ export async function copyText(text) {
         ta.select();
         const ok = document.execCommand('copy');
         document.body.removeChild(ta);
+        focused?.focus({ preventScroll: true });
         return ok;
     } catch {
         return false;

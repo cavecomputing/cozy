@@ -1,14 +1,13 @@
 import { state, el } from './state.js';
-import { autoResize, showToast, Flyouts } from './utils.js';
-import { createNewChat, startChatRename } from './chats.js';
-import { exportChat } from './export.js';
+import { autoResize, showToast, Flyouts, toggleSidebar, openSettingsSection } from './utils.js';
+import { createNewChat, exportChat, startChatRename } from './chats.js';
 import { clearDraft } from './drafts.js';
 import { regenerateLastAssistantMessage } from './messages.js';
 import { jumpToContextBoundary, setContextMeterVisible } from './context-meter.js';
-import { matchPresetByName, labelPresets } from './preset-match.js';
+import { matchPresetByName } from './preset-match.js';
 import { activatePreset, flushLLMSettingsSave } from './llm-settings.js';
 import { selectSystemPrompt } from './system-prompts.js';
-import { selectPersona } from './personas.js';
+import { selectPersona, toggleScenePersona } from './personas.js';
 import { selectCharacter } from './characters.js';
 import { summarizerConfigured } from './summaries.js';
 
@@ -19,11 +18,12 @@ const COMMANDS = [
     { name: '/export', description: 'Export the current chat', run: exportCurrentChat },
     { name: '/jump',   description: 'Jump to where the context window starts', run: jumpToContext },
     { name: '/meter',  description: 'Show or hide the context token meter', run: toggleMeter },
+    { name: '/sidebar', description: 'Hide or show the character sidebar', run: toggleSidebar },
     { name: '/context', description: 'Set max context tokens: /context <tokens>', run: setContextTokens },
     { name: '/auto-summary', description: 'Turn auto summaries on or off: /auto-summary [on|off]', run: setAutoSummary },
-    { name: '/prompt', description: 'Switch prompt preset: /prompt <name> [version]', run: switchPromptPreset },
+    { name: '/prompt', description: 'Switch prompt preset: /prompt <name>', run: switchPromptPreset },
     { name: '/api',    description: 'Switch API preset: /api <name>', run: switchApiPreset },
-    { name: '/persona', description: 'Switch persona: /persona <name>', run: switchPersona },
+    { name: '/persona', description: 'Switch persona: /persona <name>, or +<name> / -<name> for who else is in the chat', run: switchPersona },
     { name: '/char',   description: 'Switch character: /char <name>', run: switchCharacter },
     { name: '/settings', description: 'Open settings: /settings [page]', run: openSettingsPage },
 ];
@@ -92,17 +92,20 @@ function presetSuggestions(value) {
     const key = m?.[1].toLowerCase();
     const source = NAME_SOURCES[key];
     if (!source) return null;
-    const partial = m[2].trim().toLowerCase();
-    // Labels qualify a repeated name with its version, and a label is itself a
-    // valid query — so each edition gets its own row that selects that edition.
-    const named = source.list().filter(p => typeof p?.name === 'string');
-    return labelPresets(named)
-        .filter(label => label.toLowerCase().startsWith(partial))
+    // "/persona +Ne" and "-Ne" are offered the names too, keeping the sign.
+    const typed = m[2].trim();
+    const sign = key === '/persona' && /^[+-]/.test(typed) ? typed[0] : '';
+    const partial = typed.slice(sign.length).toLowerCase();
+    // A name is itself a valid query, version and all, so each edition of a
+    // prompt gets its own row that selects that edition.
+    return source.list()
+        .map(p => p?.name)
+        .filter(name => typeof name === 'string' && name.toLowerCase().startsWith(partial))
         .slice(0, 8)
-        .map(label => ({
-            name: `${key} ${label}`,
-            description: source.description,
-            args: label,
+        .map(name => ({
+            name: `${key} ${sign}${name}`,
+            description: { '+': 'Bring into this chat', '-': 'Take out of this chat' }[sign] || source.description,
+            args: sign + name,
             run: source.run,
         }));
 }
@@ -299,31 +302,46 @@ function candidateNames(candidates) {
     return candidates.length > 6 ? `${candidates.slice(0, 6).join(', ')}, …` : candidates.join(', ');
 }
 
-async function switchPromptPreset(args) {
-    const { preset, label, error, candidates } = matchPresetByName(state.systemPrompts, args);
-    if (!preset) {
-        if (candidates.length === 0) return showToast('No prompt presets yet — create one in Settings → Prompt');
-        const active = state.systemPrompts.find(p => p.id === state.activeSystemPromptId);
-        if (error === 'missing') {
-            return showToast(`Current prompt: ${active?.name || 'none'}. Available: ${candidateNames(candidates)}`);
-        }
-        return showToast(`No prompt preset matches "${String(args).trim()}". Available: ${candidateNames(candidates)}`);
+/** Match `raw` against `list` and toast a helpful message when none is chosen. */
+function resolveTarget(list, raw, { empty, currentLabel, currentName, kind, plural }) {
+    const { preset, error, candidates } = matchPresetByName(list, raw);
+    if (preset) return preset;
+    if (candidates.length === 0) { showToast(empty); return null; }
+    if (error === 'missing') {
+        showToast(`Current ${currentLabel}: ${currentName || 'none'}. Available: ${candidateNames(candidates)}`);
+    } else if (error === 'ambiguous') {
+        showToast(`Multiple ${plural} match "${String(raw).trim()}": ${candidateNames(candidates)}`);
+    } else {
+        showToast(`No ${kind} matches "${String(raw).trim()}". Available: ${candidateNames(candidates)}`);
     }
-    await selectSystemPrompt(preset.id);
+    return null;
+}
+
+function switchPromptPreset(args) {
+    const active = state.systemPrompts.find(p => p.id === state.activeSystemPromptId);
+    const preset = resolveTarget(state.systemPrompts, args, {
+        empty: 'No prompt presets yet. Create one in Settings → Prompt',
+        currentLabel: 'prompt',
+        currentName: active?.name,
+        kind: 'prompt preset',
+        plural: 'prompt presets',
+    });
+    if (!preset) return;
+    selectSystemPrompt(preset.id);
     if (el.syspromptSelect) el.syspromptSelect.value = String(preset.id);
-    showToast(`Prompt preset: ${label}`, 'success');
+    showToast(`Prompt preset: ${preset.name}`, 'success');
 }
 
 async function switchApiPreset(args) {
-    const { preset, error, candidates } = matchPresetByName(state.apiPresets, args);
-    if (!preset) {
-        if (candidates.length === 0) return showToast('No API presets yet — create one in Settings → API');
-        const active = state.apiPresets.find(p => String(p.id) === String(state.activePresetId));
-        if (error === 'missing') {
-            return showToast(`Current API preset: ${active?.name || 'none'}. Available: ${candidateNames(candidates)}`);
-        }
-        return showToast(`No API preset matches "${String(args).trim()}". Available: ${candidateNames(candidates)}`);
-    }
+    const active = state.apiPresets.find(p => String(p.id) === String(state.activePresetId));
+    const preset = resolveTarget(state.apiPresets, args, {
+        empty: 'No API presets yet. Create one in Settings → API',
+        currentLabel: 'API preset',
+        currentName: active?.name,
+        kind: 'API preset',
+        plural: 'API presets',
+    });
+    if (!preset) return;
     await activatePreset(String(preset.id));
     // activatePreset toasts on failure, so confirm only a real switch.
     if (String(state.activePresetId) === String(preset.id)) {
@@ -331,14 +349,24 @@ async function switchApiPreset(args) {
     }
 }
 
-async function switchPersona(args) {
-    const { preset, error, candidates } = matchPresetByName(state.personas, args);
-    if (!preset) {
-        if (candidates.length === 0) return showToast('No personas yet — create one from the persona menu');
-        if (error === 'missing') {
-            return showToast(`Current persona: ${state.activePersona?.name || 'none'}. Available: ${candidateNames(candidates)}`);
-        }
-        return showToast(`No persona matches "${String(args).trim()}". Available: ${candidateNames(candidates)}`);
+function switchPersona(args) {
+    // "+Nell" brings a persona into the chat beside you, "-Nell" takes them out.
+    const sign = /^\s*([+-])/.exec(args || '')?.[1];
+    const query = sign ? args.trim().slice(1) : args;
+    const preset = resolveTarget(state.personas, query, {
+        empty: 'No personas yet. Create one from the persona menu',
+        currentLabel: 'persona',
+        currentName: state.activePersona?.name,
+        kind: 'persona',
+        plural: 'personas',
+    });
+    if (!preset) return;
+    if (sign) {
+        if (!state.activeChat) return showToast('Open a chat first');
+        if (preset.id === state.activePersona?.id) return showToast(`${preset.name} is speaking, so is in this chat already`);
+        const inChat = (state.activeChat.scene_persona_ids || []).includes(preset.id);
+        if (inChat !== (sign === '+')) toggleScenePersona(preset);
+        return showToast(`${preset.name} ${sign === '+' ? 'is in' : 'left'} this chat`, 'success');
     }
     selectPersona(preset);
     showToast(`Persona: ${preset.name}`, 'success');
@@ -350,14 +378,14 @@ function availableCharacters() {
 }
 
 async function switchCharacter(args) {
-    const { preset, error, candidates } = matchPresetByName(availableCharacters(), args);
-    if (!preset) {
-        if (candidates.length === 0) return showToast('No characters yet — create or import one first');
-        if (error === 'missing') {
-            return showToast(`Current character: ${state.activeCharacter?.name || 'none'}. Available: ${candidateNames(candidates)}`);
-        }
-        return showToast(`No character matches "${String(args).trim()}". Available: ${candidateNames(candidates)}`);
-    }
+    const preset = resolveTarget(availableCharacters(), args, {
+        empty: 'No characters yet. Create or import one first',
+        currentLabel: 'character',
+        currentName: state.activeCharacter?.name,
+        kind: 'character',
+        plural: 'characters',
+    });
+    if (!preset) return;
     // Re-selecting reloads the chat and would cut off a reply mid-stream.
     if (preset.id === state.activeCharacter?.id) return showToast(`Already chatting with ${preset.name}`);
     await selectCharacter(preset.id);
@@ -375,11 +403,13 @@ function settingsPages() {
  */
 function openSettingsPage(args) {
     const typed = String(args).trim();
-    const { preset: page, candidates } = matchPresetByName(settingsPages(), typed);
-    if (typed && !page) return showToast(`No settings page matches "${typed}". Pages: ${candidates.join(', ')}`);
-    // Opening shows the saved page first, so make this the saved page rather
-    // than let the other one flash past.
-    if (page) state.settingsSection = page.button.dataset.section;
-    if (el.settingsFlyout?.hidden !== false) el.settingsBtn?.click();
-    page?.button.click();
+    const { preset: page, error, candidates } = matchPresetByName(settingsPages(), typed);
+    if (typed && !page) {
+        return showToast(
+            error === 'ambiguous'
+                ? `Multiple settings pages match "${typed}": ${candidates.join(', ')}`
+                : `No settings page matches "${typed}". Pages: ${candidates.join(', ')}`
+        );
+    }
+    openSettingsSection(page?.button.dataset.section ?? null);
 }

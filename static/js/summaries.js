@@ -19,7 +19,6 @@ import { showToast } from './utils.js';
 import { confirmDialog } from './confirm.js';
 
 const STORY_HEADING = 'STORY SO FAR';
-const BONDS_HEADING = 'BONDS';
 const POLL_MS = 2500;
 // While a send or backfill is waiting on a run, check far more often: every
 // tick of POLL_MS was up to 2.5s added to the wait, and a short job's progress never
@@ -42,7 +41,7 @@ function summariesActive(chat = state.activeChat) {
 }
 
 // ── Rendering the summary object to text (for injection into the chat prompt) ──
-// Deliberately NOT a byte-for-byte mirror of summarizer.section_to_text: this render is
+// Deliberately NOT a byte-for-byte mirror of summarizer.summary_to_text: this render is
 // read by the roleplay model, so the story heading spells out that the beats are a
 // timeline rather than an unordered pile of facts. The Python renderer stays bare
 // because it feeds the summary back to the summarizer and is matched by _norm_heading.
@@ -55,19 +54,8 @@ export function activeSummaryText() {
 
 export function summaryToText(obj) {
     const lines = (obj && Array.isArray(obj.lines)) ? obj.lines : [];
-    const story = lines.filter(l => (l.section || 'story') !== 'bonds');
-    const bonds = lines.filter(l => (l.section || 'story') === 'bonds');
-    const out = [];
-    if (story.length) {
-        out.push(STORY_HEADING + STORY_ORDER_NOTE);
-        story.forEach(l => out.push(`- ${l.text}`));
-    }
-    if (bonds.length) {
-        if (out.length) out.push('');
-        out.push(BONDS_HEADING);
-        bonds.forEach(l => out.push(`- ${l.text}`));
-    }
-    return out.join('\n');
+    if (!lines.length) return '';
+    return [STORY_HEADING + STORY_ORDER_NOTE, ...lines.map(l => `- ${l.text}`)].join('\n');
 }
 
 // ── Config helpers ──────────────────────────────────────────────────────────
@@ -283,13 +271,6 @@ export function applySummaryState(st, expectedChatId = st?.id ?? state.activeCha
     if (!st || expectedChatId == null) return;
     if (st.id != null && st.id !== expectedChatId) return;
 
-    // Older server versions could leave progress text behind after a restart
-    // reset a dead worker to idle. It is not a warning and should not be shown
-    // as one in the memory card.
-    if (st.summary_status === 'idle'
-        && /^(Starting|Summarizing)/i.test(st.summary_status_detail || '')) {
-        st = { ...st, summary_status_detail: '' };
-    }
     if (st.summary_status === 'error') {
         failedRuns.set(expectedChatId, st.summary_status_detail || 'Summary update failed.');
     } else if (st.summary_status === 'idle') {
@@ -494,7 +475,7 @@ function memoryGapWarning(reason, excludeLastN) {
     const behind = agedOutUnsummarized(excludeLastN).length;
     const said = reason.replace(/\.$/, '');
     if (!behind) return said;
-    return `${said} — this reply can't see ${behind} older message${behind === 1 ? '' : 's'} `
+    return `${said}, so this reply can't see ${behind} older message${behind === 1 ? '' : 's'} `
         + 'until memory catches up.';
 }
 
@@ -523,7 +504,9 @@ export async function ensureSummaryReadyForSend(signal, {
     // reply goes ahead with the gap named; the background retries carry on, and the
     // first one that succeeds brings the wait back.
     if (!backfill && failedRuns.has(chat.id)) {
-        showToast(memoryGapWarning('Memory is behind: its last update failed', excludeLastN));
+        const behind = agedOutUnsummarized(excludeLastN).length;
+        showToast(`Memory's last update failed, so this reply can't see ${behind} older `
+            + `message${behind === 1 ? '' : 's'}. Cozy tries again after the reply.`);
         return;
     }
     // A refused (self-contradictory) measurement must not stall the send:
@@ -736,13 +719,12 @@ function renderStatus() {
 
     const status = chat.summary_status || 'idle';
     if (status === 'running') {
-        box.className = 'summary-status is-running';
         const spin = document.createElement('span');
         spin.className = 'summary-spinner';
         box.appendChild(spin);
         const failed = failedRuns.get(chat.id);
         box.appendChild(document.createTextNode(' ' + (failed
-            ? `Retrying — the last update failed: ${failed}`
+            ? `Retrying. The last update failed: ${failed}`
             : (chat.summary_status_detail || 'Summarizing…'))));
         return;
     }
@@ -758,9 +740,9 @@ function renderStatus() {
         // "nothing aged out yet" then hid a backlog the next send would stop to fold in.
         const waiting = agedOutUnsummarized().length;
         box.textContent = waiting === 0
-            ? 'No aged-out history yet — the summary fills in as the chat grows.'
+            ? 'No aged-out history yet. The summary fills in as the chat grows.'
             : `${waiting} older message${waiting === 1 ? '' : 's'} not summarized yet`
-                + (summarizerConfigured() ? ' — folded in before your next message.' : '.');
+                + (summarizerConfigured() ? ', folded in before your next message.' : '.');
     } else {
         const count = summarizedCount();
         const toks = estimateTextTokens(summaryToText(chat.summary));
@@ -813,34 +795,28 @@ function renderLines(enabled) {
     if (!lines.length) { box.hidden = true; return; }
     box.hidden = false;
 
-    for (const [section, label] of [['story', 'Story so far'], ['bonds', 'Bonds']]) {
-        const inSection = lines.filter(l => (l.section || 'story') === section);
-        if (!inSection.length) continue;
+    const heading = document.createElement('div');
+    heading.className = 'summary-group-label';
+    heading.textContent = 'Story so far';
+    box.appendChild(heading);
 
-        const heading = document.createElement('div');
-        heading.className = 'summary-group-label';
-        heading.textContent = label;
-        box.appendChild(heading);
+    for (const l of lines) {
+        const row = document.createElement('div');
+        row.className = 'summary-line';
 
-        for (const l of inSection) {
-            const row = document.createElement('div');
-            row.className = 'summary-line';
+        const text = document.createElement('span');
+        text.className = 'summary-line-text';
+        text.textContent = l.text;
+        row.appendChild(text);
 
-            const text = document.createElement('span');
-            text.className = 'summary-line-text';
-            text.textContent = l.text;
-            row.appendChild(text);
-
-            // Bonds span the whole chat, so only story entries can name a range.
-            const range = section === 'story' ? rangeLabel(l) : '';
-            if (range) {
-                const tag = document.createElement('span');
-                tag.className = 'summary-line-range';
-                tag.textContent = range;
-                row.appendChild(tag);
-            }
-            box.appendChild(row);
+        const range = rangeLabel(l);
+        if (range) {
+            const tag = document.createElement('span');
+            tag.className = 'summary-line-range';
+            tag.textContent = range;
+            row.appendChild(tag);
         }
+        box.appendChild(row);
     }
 }
 

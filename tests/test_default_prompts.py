@@ -1,4 +1,4 @@
-"""Tests for the prompt presets Cozy ships in default_prompts/ and seeds."""
+"""Tests for the prompt presets Cozy ships in cozy/bundled/prompts/ and seeds."""
 
 import json
 import os
@@ -6,7 +6,11 @@ import re
 
 from cozy import shared
 from cozy import defaults
-from cozy import schema
+from .helpers import (
+    bundled_prompt_filenames as _bundled_filenames,
+    bundled_prompt_titles as _bundled_titles,
+    read_bundled_prompt as _read_preset,
+)
 
 
 def _active_prompt_name():
@@ -30,17 +34,10 @@ def _prompt_names():
         )
 
 
-from .helpers import (                                        # noqa: E402
-    bundled_prompt_filenames as _bundled_filenames,
-    bundled_prompt_titles as _bundled_titles,
-    read_bundled_prompt as _read_preset,
-)
-
-
 def _seed_custom_bundle(tmp_path, files):
     """Seed from a scratch bundle dir; *files* maps filename to JSON text."""
-    bundle = tmp_path / 'default_prompts'
-    bundle.mkdir()
+    bundle = tmp_path / 'bundled_prompts'
+    bundle.mkdir(exist_ok=True)
     for filename, content in files.items():
         (bundle / filename).write_text(content, encoding='utf-8')
 
@@ -52,11 +49,8 @@ def _seed_custom_bundle(tmp_path, files):
         shared.BUNDLED_PROMPTS_DIR = original_dir
 
 
-def _preset_file(name, content='x', version=None):
-    preset = {'name': name, 'content': content, 'post_history_content': ''}
-    if version is not None:
-        preset['version'] = version
-    return json.dumps(preset)
+def _preset_file(content='x'):
+    return json.dumps({'content': content, 'post_history_content': ''})
 
 
 class TestBundledPresets:
@@ -64,38 +58,26 @@ class TestBundledPresets:
         assert os.path.isdir(shared.BUNDLED_PROMPTS_DIR)
         assert _bundled_filenames()
 
-    def test_bundled_presets_match_the_export_payload_shape(self):
+    def test_bundled_presets_hold_only_the_two_boxes(self):
+        # The name, version included, is the filename; nothing else rides along.
         for filename in _bundled_filenames():
             preset = _read_preset(filename)
-            assert {'name', 'version', 'content', 'post_history_content'} <= set(preset), filename
-            assert set(preset) <= {'name', 'version', 'description', 'content',
-                                   'post_history_content'}, filename
+            assert set(preset) == {'content', 'post_history_content'}, filename
             assert preset['content'].strip(), filename
-            assert preset['post_history_content'].strip(), filename
             # Plain text: Cozy adds the tags and places the card itself.
             text = (preset['content'], preset['post_history_content'])
-            assert defaults.plain_prompt(*text) == (*text, True), filename
-            assert preset['version'].strip(), filename
-            # The picker's badge adds the "v" itself, so a bundled file
-            # carrying one would render "vv2.1".
-            assert re.fullmatch(r'\d+(?:\.\d+)?', preset['version']), filename
-            if 'description' in preset:
-                assert preset['description'].strip(), filename
+            assert defaults.plain_prompt(*text) == text, filename
 
-    def test_preset_name_matches_its_filename(self):
-        # Seeding titles from the filename is what lets a revised preset ship
-        # as a new file. The name inside is what a hand-import uses, so the two
-        # have to agree or the same preset lands under two different titles.
-        for filename in _bundled_filenames():
-            assert _read_preset(filename)['name'] == filename[:-len('.json')]
+    def test_every_bundled_name_carries_a_version(self):
+        # A revision ships as a new file beside the old one's name, which only
+        # works while each name ends in the version it is.
+        for title in _bundled_titles():
+            assert defaults.VERSIONED_NAME_RE.match(title), title
 
     def test_the_bundled_default_is_a_standard_nanobear(self):
         # A fresh install activates the standard NanoBear carrying the greatest
-        # version, so the bundle has to ship one — and the Author variant must
-        # never be the only NanoBear in it.
-        matches = [t for t in _bundled_titles() if defaults.STANDARD_NANOBEAR_RE.match(t)]
-        assert matches
-        assert not any(t.startswith('NanoBear Author') for t in matches)
+        # version, so the bundle has to ship one.
+        assert any(defaults.STANDARD_NANOBEAR_RE.match(t) for t in _bundled_titles())
 
 
 class TestSeeding:
@@ -108,132 +90,71 @@ class TestSeeding:
         defaults.seed_default_prompts()
         assert _prompt_names() == _bundled_titles()
 
-    def test_seeding_stores_each_bundled_description(self):
-        defaults.seed_default_prompts()
-        with shared.get_db() as conn:
-            rows = {
-                r['name']: r['description'] for r in
-                conn.execute('SELECT name, description FROM system_prompts').fetchall()
-            }
-        for filename in _bundled_filenames():
-            preset = _read_preset(filename)
-            assert rows[preset['name']] == preset.get('description', ''), filename
-
-    def test_seeding_stores_each_bundled_version(self):
-        defaults.seed_default_prompts()
-        with shared.get_db() as conn:
-            rows = {
-                r['name']: r['version'] for r in
-                conn.execute('SELECT name, version FROM system_prompts').fetchall()
-            }
-        for filename in _bundled_filenames():
-            preset = _read_preset(filename)
-            assert rows[preset['name']] == preset['version'], filename
-
-    def test_a_preset_file_without_a_version_seeds_blank(self, tmp_path):
-        # _preset_file() writes no version key. A bundle predating the field
-        # still has to seed rather than being skipped as unreadable.
-        _seed_custom_bundle(tmp_path, {'Plain v1.json': _preset_file('Plain v1')})
-        with shared.get_db() as conn:
-            row = conn.execute(
-                "SELECT version FROM system_prompts WHERE name='Plain v1'"
-            ).fetchone()
-        assert row is not None and row['version'] == ''
-
-    def test_a_malformed_version_in_a_bundle_file_seeds_blank(self, tmp_path):
-        # default_prompts/ is a directory anyone can drop a file into, so it is
-        # not validated input. A "v" would otherwise reach the picker's badge
-        # as "vv2.1" and the export filename.
-        _seed_custom_bundle(tmp_path, {
-            'Bad.json': _preset_file('Bad', version='v2.1'),
-            'Worse.json': _preset_file('Worse', version='2.1.3'),
-            'Good.json': _preset_file('Good', version='2.1'),
-        })
-        with shared.get_db() as conn:
-            rows = {
-                r['name']: r['version'] for r in
-                conn.execute('SELECT name, version FROM system_prompts').fetchall()
-            }
-        assert rows == {'Bad': '', 'Worse': '', 'Good': '2.1'}
-
-    def test_every_bundled_preset_carries_a_description(self):
-        # The description is what the Prompt page shows under the picker, so a
-        # bundled preset without one ships a blank line there.
-        filenames = _bundled_filenames()
-        assert filenames, 'no bundled presets found to check'
-        for filename in filenames:
-            assert _read_preset(filename).get('description', '').strip(), filename
-
     def test_fresh_install_starts_on_the_greatest_standard_nanobear(self):
         defaults.seed_default_prompts()
         expected = max(
             (t for t in _bundled_titles() if defaults.STANDARD_NANOBEAR_RE.match(t)),
-            key=lambda t: defaults.version_key(_read_preset(t + '.json')['version']),
+            key=defaults.version_key,
         )
         assert _active_prompt_name() == expected
 
-    def test_an_author_variant_never_becomes_the_default(self, tmp_path):
-        # Zulu sorts last and the Author variant carries the highest version;
-        # neither may take the default from the standard NanoBear.
+    def test_a_variant_never_becomes_the_default(self, tmp_path):
+        # Zulu sorts last and the variants carry the highest version; none may
+        # take the default from the standard NanoBear.
         _seed_custom_bundle(tmp_path, {
-            'NanoBear.json': _preset_file('NanoBear', version='2.1'),
-            'NanoBear Author.json': _preset_file('NanoBear Author', version='9.0'),
-            'Zulu.json': _preset_file('Zulu', version='9.0'),
+            'NanoBear v2.1.json': _preset_file(),
+            'NanoBear Author v9.0.json': _preset_file(),
+            'NanoBear Classic v9.0.json': _preset_file(),
+            'Zulu v9.0.json': _preset_file(),
         })
-        assert _active_prompt_name() == 'NanoBear'
+        assert _active_prompt_name() == 'NanoBear v2.1'
 
-    def test_among_several_standard_nanobears_the_greatest_version_wins(self, tmp_path):
-        # Title order is deliberately the reverse of version order here: the
-        # pick follows the version, and nothing about the filename.
+    def test_a_variant_at_the_same_version_does_not_win_the_tie(self, tmp_path):
+        # "NanoBear Story v4.0" sorts before "NanoBear v4.0" and carries the
+        # same version, so only the name can keep it from being picked.
         _seed_custom_bundle(tmp_path, {
-            'NanoBear Classic.json': _preset_file('NanoBear Classic', version='3.0'),
-            'NanoBear.json': _preset_file('NanoBear', version='2.1'),
-            'NanoBear Author.json': _preset_file('NanoBear Author', version='9.0'),
+            'NanoBear Story v4.0.json': _preset_file(),
+            'NanoBear v4.0.json': _preset_file(),
         })
-        assert _active_prompt_name() == 'NanoBear Classic'
+        assert _active_prompt_name() == 'NanoBear v4.0'
 
     def test_versions_compare_as_numbers_not_text(self, tmp_path):
-        # "2.10" sorts below "2.2" as text. The old greatest-title rule had
-        # exactly that caveat; comparing the halves as integers retires it.
+        # "v2.10" sorts below "v2.2" as a filename, so it is read last-but-one;
+        # comparing the halves as integers still makes it the greatest.
         _seed_custom_bundle(tmp_path, {
-            'NanoBear.json': _preset_file('NanoBear', version='2.2'),
-            'NanoBear Next.json': _preset_file('NanoBear Next', version='2.10'),
+            'NanoBear v2.2.json': _preset_file(),
+            'NanoBear v2.10.json': _preset_file(),
         })
-        assert _active_prompt_name() == 'NanoBear Next'
+        assert _active_prompt_name() == 'NanoBear v2.10'
 
     def test_with_no_standard_nanobear_the_greatest_title_wins(self, tmp_path):
         _seed_custom_bundle(tmp_path, {
-            'Alpha v1.json': _preset_file('Alpha v1'),
-            'Zulu v1.json': _preset_file('Zulu v1'),
+            'Alpha v1.0.json': _preset_file(),
+            'Zulu v1.0.json': _preset_file(),
         })
-        assert _active_prompt_name() == 'Zulu v1'
+        assert _active_prompt_name() == 'Zulu v1.0'
 
-    def test_a_bumped_version_reaches_an_install_that_already_has_the_title(self, tmp_path):
-        # The whole point of versioned identity: bumping the number inside the
-        # bundled file is the entire release, and it lands beside the edition
-        # the user already has rather than being skipped as a known title.
+    def test_a_new_version_reaches_an_install_that_already_has_the_old_one(self, tmp_path):
+        # A release is a file named for the new version, and it lands beside
+        # the edition the user already has rather than replacing it.
         defaults.seed_default_prompts()
         before = _prompt_names()
 
         bumped = {
-            filename: json.dumps({**_read_preset(filename), 'version': '9.9'})
+            re.sub(r' v[\d.]+\.json$', ' v9.9.json', filename): json.dumps(_read_preset(filename))
             for filename in _bundled_filenames()
         }
         _seed_custom_bundle(tmp_path, bumped)
 
-        with shared.get_db() as conn:
-            rows = conn.execute(
-                'SELECT name, version FROM system_prompts ORDER BY id'
-            ).fetchall()
-        # Every bundled title now exists twice: the shipped version and 9.9.
-        assert len(rows) == len(before) * 2
+        after = _prompt_names()
+        assert len(after) == len(before) * 2
         for title in before:
-            versions = {r['version'] for r in rows if r['name'] == title}
-            assert '9.9' in versions and len(versions) == 2, title
+            assert title in after
+            assert re.sub(r' v[\d.]+$', ' v9.9', title) in after, title
 
     def test_an_unbumped_file_changes_nothing_on_restart(self, tmp_path):
-        # Editing content without bumping the version is not a release: the
-        # pair is already present, so the row the user has is left alone.
+        # Editing content without renaming the file is not a release: the
+        # name is already present, so the row the user has is left alone.
         defaults.seed_default_prompts()
         edited = {
             filename: json.dumps({**_read_preset(filename), 'content': 'rewritten'})
@@ -250,22 +171,11 @@ class TestSeeding:
         assert len(contents) == len(_bundled_titles())
 
     def test_a_broken_last_title_falls_back_to_the_one_below_it(self, tmp_path):
-        bundle = tmp_path / 'default_prompts'
-        bundle.mkdir()
-        (bundle / 'Alpha v1.json').write_text(
-            json.dumps({'name': 'Alpha v1', 'content': 'a', 'post_history_content': ''}),
-            encoding='utf-8',
-        )
-        (bundle / 'Zulu v1.json').write_text('{not json', encoding='utf-8')
-
-        original_dir = shared.BUNDLED_PROMPTS_DIR
-        shared.BUNDLED_PROMPTS_DIR = str(bundle)
-        try:
-            defaults.seed_default_prompts()
-        finally:
-            shared.BUNDLED_PROMPTS_DIR = original_dir
-
-        assert _active_prompt_name() == 'Alpha v1'
+        _seed_custom_bundle(tmp_path, {
+            'Alpha v1.0.json': _preset_file('a'),
+            'Zulu v1.0.json': '{not json',
+        })
+        assert _active_prompt_name() == 'Alpha v1.0'
 
     def test_seeding_does_not_duplicate_on_restart(self):
         defaults.seed_default_prompts()
@@ -292,55 +202,45 @@ class TestSeeding:
         with shared.get_db() as conn:
             conn.execute('DELETE FROM system_prompts WHERE name=?', (gone,))
 
-        kept = tmp_path / 'default_prompts'
-        kept.mkdir()
-        for filename in _bundled_filenames():
-            if filename == gone + '.json':
-                continue
-            (kept / filename).write_text(
-                json.dumps(_read_preset(filename)), encoding='utf-8'
-            )
-
-        original_dir = shared.BUNDLED_PROMPTS_DIR
-        shared.BUNDLED_PROMPTS_DIR = str(kept)
-        try:
-            defaults.seed_default_prompts()
-        finally:
-            shared.BUNDLED_PROMPTS_DIR = original_dir
-
+        _seed_custom_bundle(tmp_path, {
+            filename: json.dumps(_read_preset(filename))
+            for filename in _bundled_filenames()
+            if filename != gone + '.json'
+        })
         assert gone not in _prompt_names()
 
     def test_an_edited_preset_is_never_overwritten(self):
         # Editing a bundled preset in place has to survive a restart, or the
         # restore-on-start behaviour would quietly undo the user's work.
+        title = _bundled_titles()[0]
         defaults.seed_default_prompts()
         with shared.get_db() as conn:
             conn.execute(
-                "UPDATE system_prompts SET content='my edit' WHERE name=?",
-                ('NanoBear',),
+                "UPDATE system_prompts SET content='my edit' WHERE name=?", (title,),
             )
 
         defaults.seed_default_prompts()
         with shared.get_db() as conn:
             rows = conn.execute(
-                'SELECT content FROM system_prompts WHERE name=?',
-                ('NanoBear',),
+                'SELECT content FROM system_prompts WHERE name=?', (title,),
             ).fetchall()
         assert [r['content'] for r in rows] == ['my edit']
 
     def test_an_existing_title_is_not_duplicated(self):
         # Someone who imported a preset by hand before upgrading keeps their
         # copy rather than ending up with two rows of the same title.
+        title = _bundled_titles()[0]
         with shared.get_db() as conn:
             conn.execute(
                 'INSERT INTO system_prompts (name, content, post_history_content) '
-                "VALUES ('BigBear - General', 'mine', 'mine')",
+                "VALUES (?, 'mine', 'mine')",
+                (title,),
             )
 
         defaults.seed_default_prompts()
         with shared.get_db() as conn:
             rows = conn.execute(
-                "SELECT content FROM system_prompts WHERE name='BigBear - General'"
+                'SELECT content FROM system_prompts WHERE name=?', (title,)
             ).fetchall()
         assert [r['content'] for r in rows] == ['mine']
 
@@ -361,94 +261,20 @@ class TestSeeding:
 
     def test_a_newly_bundled_preset_reaches_an_existing_install(self, tmp_path):
         defaults.seed_default_prompts()
-        assert 'Later Release v1' not in _prompt_names()
+        assert 'Later Release v1.0' not in _prompt_names()
 
-        later = tmp_path / 'default_prompts'
-        later.mkdir()
-        for filename in _bundled_filenames():
-            (later / filename).write_text(
-                json.dumps(_read_preset(filename)), encoding='utf-8'
-            )
-        (later / 'Later Release v1.json').write_text(
-            json.dumps({'name': 'Later Release v1', 'content': 'new', 'post_history_content': ''}),
-            encoding='utf-8',
-        )
-
-        original_dir = shared.BUNDLED_PROMPTS_DIR
-        shared.BUNDLED_PROMPTS_DIR = str(later)
-        try:
-            defaults.seed_default_prompts()
-        finally:
-            shared.BUNDLED_PROMPTS_DIR = original_dir
-
-        assert _prompt_names() == sorted([*_bundled_titles(), 'Later Release v1'])
+        _seed_custom_bundle(tmp_path, {
+            **{filename: json.dumps(_read_preset(filename)) for filename in _bundled_filenames()},
+            'Later Release v1.0.json': _preset_file('new'),
+        })
+        assert _prompt_names() == sorted([*_bundled_titles(), 'Later Release v1.0'])
 
     def test_a_broken_preset_is_skipped_and_retried(self, tmp_path):
-        broken = tmp_path / 'default_prompts'
-        broken.mkdir()
-        (broken / 'Good v1.json').write_text(
-            json.dumps({'name': 'Good v1', 'content': 'fine', 'post_history_content': ''}),
-            encoding='utf-8',
-        )
-        (broken / 'Broken v1.json').write_text('{not json', encoding='utf-8')
+        _seed_custom_bundle(tmp_path, {
+            'Good v1.0.json': _preset_file('fine'),
+            'Broken v1.0.json': '{not json',
+        })
+        assert _prompt_names() == ['Good v1.0']
 
-        original_dir = shared.BUNDLED_PROMPTS_DIR
-        shared.BUNDLED_PROMPTS_DIR = str(broken)
-        try:
-            defaults.seed_default_prompts()
-            assert _prompt_names() == ['Good v1']
-
-            (broken / 'Broken v1.json').write_text(
-                json.dumps({'name': 'Broken v1', 'content': 'fixed', 'post_history_content': ''}),
-                encoding='utf-8',
-            )
-            defaults.seed_default_prompts()
-        finally:
-            shared.BUNDLED_PROMPTS_DIR = original_dir
-
-        assert _prompt_names() == ['Broken v1', 'Good v1']
-
-
-class TestUpgradeFromTheSeededFlag:
-    def test_the_retired_flag_is_deleted(self):
-        with shared.get_db() as conn:
-            conn.execute(
-                "INSERT INTO settings (key, value) VALUES ('default_prompts_seeded', '1') "
-                "ON CONFLICT(key) DO UPDATE SET value='1'"
-            )
-            conn.execute(
-                'DELETE FROM schema_migrations WHERE name=?',
-                ('delete_default_prompts_seeded',),
-            )
-
-        schema.init_db()
-
-        with shared.get_db() as conn:
-            flag = conn.execute(
-                "SELECT 1 FROM settings WHERE key='default_prompts_seeded'"
-            ).fetchone()
-        assert flag is None
-
-    def test_the_new_nanobear_reaches_an_install_that_already_seeded(self):
-        # The old bundle had a plain "NanoBear" inserted by init_db(). The
-        # versioned titles are new files, so an upgrade is owed them and the
-        # prompt the user is already on is left exactly as it was.
-        with shared.get_db() as conn:
-            conn.execute(
-                "INSERT INTO settings (key, value) VALUES ('default_prompts_seeded', '1') "
-                "ON CONFLICT(key) DO UPDATE SET value='1'"
-            )
-            conn.execute(
-                'INSERT INTO system_prompts (name, content, post_history_content) '
-                "VALUES ('NanoBear', 'the old stock prompt', '')",
-            )
-
-        schema.init_db()
-        defaults.seed_default_prompts()
-
-        assert _prompt_names() == sorted([*_bundled_titles(), 'NanoBear'])
-        with shared.get_db() as conn:
-            old = conn.execute(
-                "SELECT content FROM system_prompts WHERE name='NanoBear'"
-            ).fetchone()
-        assert old['content'] == 'the old stock prompt'
+        _seed_custom_bundle(tmp_path, {'Broken v1.0.json': _preset_file('fixed')})
+        assert _prompt_names() == ['Broken v1.0', 'Good v1.0']

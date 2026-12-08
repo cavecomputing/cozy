@@ -16,12 +16,19 @@
 let idCounter = 0;
 let closeOpenSelect = null;  // close() of the currently-open custom select, if any
 
+/** Close whichever custom select is open. Returns true when one was. */
+export function closeOpenSelectMenu() {
+    if (!closeOpenSelect) return false;
+    closeOpenSelect({ focusTrigger: true });
+    return true;
+}
+
 /** Enhance every native `.settings-select` on the page (idempotent). */
 export function enhanceSettingsSelects() {
     document.querySelectorAll('select.settings-select').forEach(enhanceSelect);
 }
 
-export function enhanceSelect(select) {
+function enhanceSelect(select) {
     if (!select || select.dataset.cozyEnhanced) return;
     select.dataset.cozyEnhanced = 'true';
 
@@ -51,6 +58,9 @@ export function enhanceSelect(select) {
     trigger.setAttribute('aria-controls', menuId);
     if (label) trigger.setAttribute('aria-labelledby', `${label.id} ${trigger.id}`);
     else if (ariaLabel) trigger.setAttribute('aria-label', ariaLabel);
+    // A tap on the label opens this picker, not the hidden native select,
+    // which a phone would open as its own list.
+    if (label) label.htmlFor = trigger.id;
     const valueSpan = document.createElement('span');
     valueSpan.className = 'cozy-select-value';
     trigger.appendChild(valueSpan);
@@ -133,8 +143,13 @@ export function enhanceSelect(select) {
     }
 
     // ── Open / close / select ──────────────────────────────────────────────
+    // Whether the trigger showed its focus ring when the list opened, as it
+    // does after a key and not a click. Safari rings a button given focus in
+    // code even after a click, so focus goes back with a ring only then.
+    let ringOnReturn = false;
     function open() {
         if (isOpen()) return;
+        ringOnReturn = trigger.matches(':focus-visible');
         if (closeOpenSelect && closeOpenSelect !== close) closeOpenSelect();  // close any other open select
         render();
         menu.hidden = false;
@@ -142,11 +157,14 @@ export function enhanceSelect(select) {
         closeOpenSelect = close;
         const selIdx = items.findIndex(it => it.value === select.value);
         setActive(items.length ? Math.max(selIdx, 0) : -1);
+        // A list that opens past the foot of what scrolls it, as in the
+        // phone's Memory sheet, is brought into view whole.
+        menu.scrollIntoView({ block: 'nearest' });
     }
 
     function close({ focusTrigger = false } = {}) {
         if (!isOpen()) {
-            if (focusTrigger) trigger.focus();
+            if (focusTrigger) trigger.focus({ focusVisible: ringOnReturn });
             return;
         }
         menu.hidden = true;
@@ -154,7 +172,7 @@ export function enhanceSelect(select) {
         trigger.removeAttribute('aria-activedescendant');
         items.forEach(it => it.li.classList.remove('active'));
         if (closeOpenSelect === close) closeOpenSelect = null;
-        if (focusTrigger) trigger.focus();
+        if (focusTrigger) trigger.focus({ focusVisible: ringOnReturn });
     }
 
     function commit(value, { keepFocus = true } = {}) {
@@ -219,6 +237,11 @@ export function enhanceSelect(select) {
         if (!li || li.classList.contains('disabled')) return;
         e.preventDefault();
         commit(li.dataset.value);
+    });
+    // On the phone the menu is a sheet over a dimmed page, and the dimmed part
+    // is the menu itself: a tap there closes it.
+    menu.addEventListener('click', e => {
+        if (e.target === menu) close();
     });
     menu.addEventListener('mousemove', e => {
         const li = e.target.closest('.cozy-select-option');

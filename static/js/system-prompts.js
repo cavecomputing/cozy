@@ -2,10 +2,10 @@ import { state, el } from './state.js';
 import { API } from './api.js';
 import { saveLLMSettings } from './llm-settings.js';
 import { cardPrompt } from './context-budget.js';
-import { downloadUrl, sanitize, showToast, flashSettingsSavedTick } from './utils.js';
+import { downloadText, sanitize, showToast, flashSettingsSavedTick } from './utils.js';
 import { confirmDialog, promptDialog } from './confirm.js';
 import { previewChatPayload, previewRenderedPrompts } from './request-builder.js';
-import { newestPreset } from './preset-match.js';
+import { newestPreset, splitVersion } from './preset-match.js';
 
 // ═══════════════════════════════════════════════════════════════════════════
 // PROMPT PRESETS
@@ -13,20 +13,14 @@ import { newestPreset } from './preset-match.js';
 // A preset is two boxes of plain text, System and Post-History. The layout
 // they are sent in belongs to context-analysis.js.
 
-// Standard house prompt ("NanoBear"); an "Author" second word ("NanoBear
-// Author") is a variant, never the default. Mirrors STANDARD_NANOBEAR_RE in
-// cozy/defaults.py.
-const STANDARD_NANOBEAR_RE = /^NanoBear(?!\s+Author\b)/;
-
-// A version is a plain number, optionally with one decimal part: "2", "2.1".
-// Mirrors VERSION_RE in cozy/routes/settings.py. The "v" belongs to the badge,
-// never to the stored value, or the two would stack up as "vv2.1".
-const VERSION_RE = /^\d+(?:\.\d+)?$/;
+// The standard house prompt, "NanoBear" and "NanoBear v4.0". Any other word
+// after NanoBear ("NanoBear Story v4.0") makes a variant, never the default.
+// Mirrors STANDARD_NANOBEAR_RE in cozy/defaults.py.
+const STANDARD_NANOBEAR_RE = /^NanoBear(?: v\d+\.\d+)?$/;
 
 function defaultPromptId() {
-    // The greatest version among standard NanoBears, mirroring what
-    // seed_default_prompts() activates on a fresh install. Picking by name
-    // would be arbitrary now that every edition shares one.
+    // The standard NanoBear whose name carries the greatest version, mirroring
+    // what seed_default_prompts() activates on a fresh install.
     const matches = state.systemPrompts.filter(p => STANDARD_NANOBEAR_RE.test(p.name || ''));
     return (matches.length ? newestPreset(matches) : state.systemPrompts[0]).id;
 }
@@ -38,76 +32,45 @@ function activePrompt() {
 export function syncActivePromptFromEditors() {
     const p = activePrompt();
     if (!p) return null;
-    if (el.syspromptDescription) p.description = el.syspromptDescription.value;
-    p.version = readVersionEditor(p.version || '');
     if (el.syspromptContent) p.content = el.syspromptContent.value;
     if (el.postHistoryContent) p.post_history_content = el.postHistoryContent.value;
-    decorateOption(p);
     return p;
 }
 
 /**
- * The version box's value, flagged when it doesn't parse. Half-typed is
- * normal — "2." on the way to "2.1" — so an invalid box keeps the last value
- * that saved rather than sending the route something it would reject.
- */
-function readVersionEditor(current) {
-    if (!el.syspromptVersion) return current;
-    const typed = el.syspromptVersion.value.trim();
-    const valid = typed === '' || VERSION_RE.test(typed);
-    el.syspromptVersion.setAttribute('aria-invalid', String(!valid));
-    return valid ? typed : current;
-}
-
-/** On blur, put a half-typed version back to the value that actually saved. */
-export function normalizeVersionEditor() {
-    if (!el.syspromptVersion) return;
-    el.syspromptVersion.value = activePrompt()?.version || '';
-    el.syspromptVersion.setAttribute('aria-invalid', 'false');
-}
-
-/**
- * Put the name and version on an <option> as the parts the themed dropdown
- * renders — `label` plain, `badge` as a pill. The option's own text stays the
- * full "name — vX" so the native select, typeahead and screen readers read it
- * whole. A prompt with no version gets the name alone, no empty pill.
+ * Put the name on an <option> as the parts the themed dropdown renders: the
+ * name before its trailing " v<version>" as `label`, plain, and the version as
+ * a `badge` pill. The option's own text stays the whole name, so the native
+ * select, typeahead and screen readers read it as saved. A name with no
+ * version gets no pill.
  */
 function decorateOption(prompt) {
     const opt = el.syspromptSelect?.querySelector(`option[value="${prompt.id}"]`);
     if (!opt) return;
-    const version = (prompt.version || '').trim();
-    opt.dataset.label = prompt.name;
+    const [title, version] = splitVersion(prompt.name);
+    opt.dataset.label = title;
     opt.dataset.badge = version ? `v${version}` : '';
-    opt.textContent = version ? `${prompt.name} — v${version}` : prompt.name;
+    opt.textContent = prompt.name;
 }
 
 function setEditorValues(prompt) {
-    if (el.syspromptDescription) el.syspromptDescription.value = prompt ? (prompt.description || '') : '';
-    if (el.syspromptVersion) {
-        el.syspromptVersion.value = prompt ? (prompt.version || '') : '';
-        el.syspromptVersion.setAttribute('aria-invalid', 'false');
-    }
     if (el.syspromptContent) el.syspromptContent.value = prompt ? prompt.content : '';
     if (el.postHistoryContent) {
         el.postHistoryContent.value = prompt ? (prompt.post_history_content || '') : '';
     }
 }
 
-async function savePromptFields({ showSuccess = false } = {}) {
+export async function savePromptFields() {
     if (!state.activeSystemPromptId) return;
     const p = syncActivePromptFromEditors();
     if (!p) return;
     try {
         await API.updateSystemPrompt(state.activeSystemPromptId, {
-            description: p.description || '',
-            version: p.version || '',
             content: p.content || '',
             post_history_content: p.post_history_content || '',
         });
         flashSettingsSavedTick();
-        if (showSuccess) showToast('Prompt saved', 'success');
     } catch (e) {
-        if (showSuccess) showToast('Failed to save prompt');
         console.warn('Failed to update prompt:', e);
     }
 }
@@ -147,14 +110,14 @@ export async function loadSystemPrompts(existingSettings = null) {
     } catch (e) { console.warn('Failed to load system prompts:', e); }
 }
 
-export async function selectSystemPrompt(id) {
+export function selectSystemPrompt(id) {
     state.activeSystemPromptId = Number(id);
     saveLLMSettings({ active_system_prompt: String(id) });
     setEditorValues(activePrompt());
 }
 
 export async function createSystemPrompt() {
-    const name = await promptDialog({ title: 'New prompt', confirmLabel: 'Create' });
+    const name = await promptDialog({ title: 'New prompt', version: '', confirmLabel: 'Create' });
     if (!name || !name.trim()) return;
     // A new prompt starts as a copy of the selected one, editors included, so
     // a prompt you have been working on can be forked without retyping it.
@@ -162,12 +125,7 @@ export async function createSystemPrompt() {
     try {
         const created = await API.createSystemPrompt({
             name: name.trim(),
-            // The version is deliberately not copied: it belongs to the
-            // release the fork came from, not to the prompt you are now
-            // writing, and carrying it over would claim a number someone
-            // else's updates own.
             ...(source ? {
-                description: source.description || '',
                 content: source.content || '',
                 post_history_content: source.post_history_content || '',
             } : {}),
@@ -177,7 +135,7 @@ export async function createSystemPrompt() {
         if (el.syspromptSelect) el.syspromptSelect.value = created.id;
         showToast('Prompt created', 'success');
     } catch (e) {
-        showToast('Failed to create prompt: ' + e.message);
+        showToast('Could not create prompt: ' + e.message);
         console.warn('Failed to create system prompt:', e);
     }
 }
@@ -185,8 +143,9 @@ export async function createSystemPrompt() {
 export async function renameSystemPrompt() {
     if (!state.activeSystemPromptId) return;
     const active = activePrompt();
+    const [title, version] = splitVersion(active?.name || '');
     const name = await promptDialog({
-        title: 'Rename prompt', value: active?.name || '', confirmLabel: 'Rename',
+        title: 'Rename prompt', value: title, version, confirmLabel: 'Rename',
     });
     if (!name || !name.trim() || name.trim() === active?.name) return;
     try {
@@ -194,7 +153,7 @@ export async function renameSystemPrompt() {
         await loadSystemPrompts();
         showToast('Prompt renamed', 'success');
     } catch (e) {
-        showToast('Failed to rename prompt: ' + e.message);
+        showToast('Could not rename prompt: ' + e.message);
         console.warn('Failed to rename system prompt:', e);
     }
 }
@@ -209,13 +168,9 @@ export async function deleteSystemPrompt() {
         await loadSystemPrompts();
         showToast('Prompt deleted', 'success');
     } catch (e) {
-        showToast('Failed to delete prompt: ' + e.message);
+        showToast('Could not delete prompt: ' + e.message);
         console.warn('Failed to delete system prompt:', e);
     }
-}
-
-export async function updateSystemPromptContent() {
-    await savePromptFields();
 }
 
 // ── Import / export ───────────────────────────────────────────────────────
@@ -231,11 +186,11 @@ export async function handleSystemPromptImportFile(e) {
     try {
         const created = await API.importSystemPrompt(file);
         await loadSystemPrompts();
-        await selectSystemPrompt(created.id);
+        selectSystemPrompt(created.id);
         if (el.syspromptSelect) el.syspromptSelect.value = created.id;
         showToast('Prompt imported', 'success');
     } catch (err) {
-        showToast('Import failed: ' + err.message);
+        showToast('Could not import: ' + err.message);
     }
 }
 
@@ -263,17 +218,15 @@ export function previewSystemPrompt() {
 export function exportPreviewPayload() {
     const shown = (el.promptPreviewContent?.textContent || '').trim();
     const text = shown || JSON.stringify(previewChatPayload(), null, 2);
-    const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
-    downloadUrl(url, 'request-preview.json');
-    URL.revokeObjectURL(url);
+    downloadText(text, 'request-preview.json', 'application/json');
 }
 
-// ── Filled-in preview flyout ───────────────────────────────────────────────
+// ── Prompt preview ─────────────────────────────────────────────────────────
 // The two boxes in the layout Cozy sends them in, as the request builder's own
-// analysis pass rendered them — nothing is resolved a second time here. Scoped
+// analysis pass rendered them; nothing is resolved a second time here. Scoped
 // to the layout on purpose: the [Start] alternation shim assembly may add has
 // no counterpart in the editor, and belongs to the whole-request preview behind
-// the eye icon. Compiled on open, discarded on close.
+// the API page's eye.
 
 // Run over already-escaped text, so a literal tag in the prompt reads as one.
 const RENDERED_TAG = /&lt;\/?[A-Za-z][\w.:-]*(?:\s[^&]*?)?&gt;/g;
@@ -285,7 +238,7 @@ function prettifyPrompt(text) {
 
 function renderedBlock(title, caption, text, emptyNote) {
     const body = text
-        ? `<pre class="prompt-rendered-text">${prettifyPrompt(text)}</pre>`
+        ? `<pre class="prompt-preview-content">${prettifyPrompt(text)}</pre>`
         : `<p class="prompt-rendered-empty">${emptyNote}</p>`;
     return `<section class="prompt-rendered-block">
         <h5 class="prompt-rendered-block-title">${title}<span>${caption}</span></h5>
@@ -293,32 +246,22 @@ function renderedBlock(title, caption, text, emptyNote) {
     </section>`;
 }
 
-export function openRenderedPrompts() {
-    if (!el.promptRenderedFlyout || !el.promptRenderedBody) return;
+export function previewFilledPrompt() {
     syncActivePromptFromEditors();
-
     const { system, postHistory } = previewRenderedPrompts();
-
     el.promptRenderedBody.innerHTML =
         renderedBlock('System', 'sent before the chat', system,
-            'Nothing — the System box and every part after it are empty.')
+            'Nothing. The System box and every part after it are empty.')
         + renderedBlock('Post-History', 'sent after the chat', postHistory,
-            'Nothing — the Post-History box is empty.');
-    el.promptRenderedBody.scrollTop = 0;
-    el.promptRenderedFlyout.hidden = false;
-    el.promptRenderedBtn?.setAttribute('aria-expanded', 'true');
+            'Nothing. The Post-History box is empty.');
 }
 
-export function closeRenderedPrompts() {
-    if (!el.promptRenderedFlyout || el.promptRenderedFlyout.hidden) return;
-    el.promptRenderedFlyout.hidden = true;
-    if (el.promptRenderedBody) el.promptRenderedBody.innerHTML = '';
-    el.promptRenderedBtn?.setAttribute('aria-expanded', 'false');
-}
-
-export function toggleRenderedPrompts() {
-    if (el.promptRenderedFlyout?.hidden) openRenderedPrompts();
-    else closeRenderedPrompts();
+/** Download both boxes as the preview shows them, as plain text. */
+export function exportFilledPrompt() {
+    const { system, postHistory } = previewRenderedPrompts();
+    const text = `System, sent before the chat:\n\n${system || '(empty)'}\n\n`
+        + `Post-History, sent after the chat:\n\n${postHistory || '(empty)'}\n`;
+    downloadText(text, 'prompt-preview.txt', 'text/plain');
 }
 
 export function switchPromptBuilderMode(mode) {

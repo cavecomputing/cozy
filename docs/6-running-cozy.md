@@ -268,7 +268,6 @@ Docker uses the same folder.
 | `themes/` | Themes you added. See [Themes](3-user-themes.md). |
 | `thumbs/` | Small copies of pictures, made by Cozy to load faster. You can delete this folder at any time, also while Cozy is running. Cozy makes the copies again. |
 | `cozy_chat.before-update.db` | A copy of the database from just before the last update that changed it. See [Go back after an update](#go-back-after-an-update). |
-| `old-prompt-templates.json` | Exists only if an update converted a prompt template you had written into the two text boxes in **Settings → Prompt**. It holds your original templates, unchanged. Open it in any text editor. Delete it when you no longer want them. |
 
 **Settings → About → Storage** shows how much space each of these uses.
 **Your data** is the total of everything a backup includes. The thumbnail
@@ -309,7 +308,8 @@ The quickest backup is the one inside Cozy. You do not need to stop Cozy.
 ### Download a backup
 
 1. Open **Settings → About**.
-2. In the **Storage** card, click **Backup**, then **Download backup…**.
+2. In the **Storage** card, click **Backup** (the download icon at the right
+   of its title), then **Download backup…**.
 
 Your browser downloads one file named `cozy-backup-<date>.zip`. It contains
 the whole data folder except the thumbnail cache.
@@ -326,7 +326,8 @@ contents of the backup: chats, characters, personas, themes, settings and API
 keys. This cannot be undone.
 
 1. Open **Settings → About**.
-2. In the **Storage** card, click **Backup**, then **Restore from backup…**.
+2. In the **Storage** card, click **Backup** (the download icon at the right
+   of its title), then **Restore from backup…**.
 3. Choose the `.zip` file.
 4. Cozy asks you to confirm. Click **Replace everything**.
 
@@ -337,6 +338,9 @@ What Cozy checks, and what it does not:
 
 - **A backup from an older version of Cozy works.** Cozy updates its database
   during the restore, the same way it does when it starts after an update.
+  The one exception is a backup made before database version 21. Cozy refuses
+  it and changes nothing. See
+  [The database is too old](7-troubleshooting.md#the-database-is-too-old).
 - **A backup from a newer version of Cozy is refused.** Update Cozy first.
 - **The disk needs room for both.** Cozy deletes the old data only after the
   whole backup is in place. If there is not enough free space, Cozy refuses
@@ -345,8 +349,8 @@ What Cozy checks, and what it does not:
   is stopped in the middle of a restore, the old data is in a folder whose
   name starts with `.restore-`, inside the data folder.
 - **Only restore backups you made yourself.** Cozy checks that the file is a
-  Cozy backup and that its database opens. It does not check the contents any
-  further.
+  Cozy backup, that its database opens, and that the database names no file
+  outside the data folder. It does not check the contents any further.
 
 ### Back up by hand
 
@@ -367,6 +371,11 @@ more files next to it, `cozy_chat.db-wal` and `cozy_chat.db-shm`.
 Keep `data-old/` until you have seen that the restored copy works.
 
 ## Update Cozy
+
+**Settings → About** shows the version you run. A release reads like
+`v1.0.0`, and links to its notes on GitHub. The `main` branch only ever holds
+releases. Any other build, such as one from the `dev` branch, reads like
+`v1.0.0+dev.abc1234`: the last release, then the commit it was built from.
 
 1. Stop Cozy. Docker: `docker compose down`. Python:
    press `Ctrl+C` in the terminal that runs Cozy.
@@ -390,7 +399,9 @@ Keep `data-old/` until you have seen that the restored copy works.
    ```
 
 When Cozy starts, it updates its database by itself. You do not run anything
-else.
+else. The one exception is a database older than version 21. Cozy does not
+start on it. See
+[The database is too old](7-troubleshooting.md#the-database-is-too-old).
 
 A Cozy page that was left open, and the app installed on a phone, load the new
 version by themselves the next time you return to them.

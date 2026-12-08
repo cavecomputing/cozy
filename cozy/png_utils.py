@@ -135,7 +135,7 @@ def extract_png_chara(file_bytes: bytes):
                 val = val_bytes.decode('utf-8')
                 if key.lower() == 'chara':          # case-insensitive match
                     return _decode_card(val)
-            except (ValueError, zlib.error):
+            except (ValueError, IndexError, zlib.error):
                 pass
 
         pos += 12 + chunk_len

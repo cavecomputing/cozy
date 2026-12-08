@@ -7,10 +7,12 @@ Each time you send a message, Cozy sends the AI these parts, in this order:
 
 1. Your **System** text, from **Settings → Prompt**.
 2. The character: its description and personality, then its example messages.
-3. Your persona's description.
+3. Your persona's description. With more than one persona in the chat, each
+   one's description under its name.
 4. The lorebook entries this chat brought up, then the character's scenario.
 5. The chat's Author's Note, then its Auto Summary.
-6. The chat messages, oldest first.
+6. The chat messages, oldest first. With more than one persona in the chat,
+   each of your messages starts with the name of the persona who sent it.
 7. Your **Post-History** text, from **Settings → Prompt**.
 
 Cozy wraps each part in a labeled tag, so the AI can tell the parts apart. A
@@ -35,20 +37,22 @@ Go to the part you need:
 The prompt is the set of instructions the AI gets with every message. You
 write two pieces of text. Cozy adds the other parts in the list above.
 
-Open **Settings → Prompt**. The editor has two tabs:
+Open **Settings → Prompt**. The **Instructions** section holds two texts, and
+the **System** / **Post-History** switch beside its title picks which one you see:
 
-| Tab | When it is sent | What to write in it |
+| Text | When it is sent | What to write in it |
 |---|---|---|
 | **System** | First, before everything else. | How the AI should tell the story. |
 | **Post-History** | Last, after the chat, just before each reply. | A short reminder. It is the last thing the AI reads before it writes. |
 
-Cozy comes with two ready-made presets, **NanoBear** and **NanoBear Author**.
+Cozy comes with two ready-made presets, **NanoBear** and **NanoBear Story**.
 A fresh install uses **NanoBear**.
 
 ### See what will be sent
 
-- The **?** button at the top of the Prompt page shows the whole layout.
-- **Preview**, on the editor, shows both of your texts in their tags.
+- The **Help** button at the top of the Prompt page (**?** on a phone) shows the whole layout.
+- The eye button at the top of the Prompt page shows both of your texts in
+  their tags, filled in for the open chat.
 - The eye button at the top of **Settings → API** shows exactly what will be
   sent for the open chat.
 
@@ -57,18 +61,37 @@ A fresh install uses **NanoBear**.
 A preset is one saved pair of System and Post-History text. The picker at the
 top of the Prompt page switches between them.
 
-| Button | What it does |
-|---|---|
-| **New** | Makes a copy of the selected preset, for you to edit. |
-| **Rename** | Renames the selected preset. |
-| **Delete** | Deletes the selected preset. |
-| **Import/export** | Loads a preset from a file, or saves the selected one to a file. |
+The buttons beside the picker show only an icon on a computer. Point at one to
+see its name.
 
-The pill next to a preset's name, such as **v3.0**, is its version. An update
-to Cozy can add a newer version of a bundled preset. The older version stays,
-so both are in the list.
+| Button | Icon | What it does |
+|---|---|---|
+| **New** | + | Makes a copy of the selected preset, for you to edit. |
+| **Rename** | Pencil | Renames the selected preset. |
+| **Delete** | Bin | Deletes the selected preset. |
+| **Import/export** | Two arrows | Loads a preset from a file, or saves the selected one to a file. |
 
-Do not rename or delete **NanoBear** or **NanoBear Author**. Cozy puts the
+Cozy comes with two presets:
+
+- **NanoBear** is the default. It is ordinary roleplay: you play your persona
+  and the AI plays the character and everyone else, in replies of about 150 to
+  250 words.
+- **NanoBear Story** is for reading a story you are not in. The AI treats your
+  message as stage directions and writes the story.
+
+Both have an empty Post-History text.
+
+A preset can have a version, such as **v4.0**, which the picker shows as a
+pill after the name. **New** and **Rename** ask for it in the **Version** box
+beside the name. A version is two numbers with a dot between them, such as
+`1.0` or `2.10`, and nothing else; leave the box empty for no version.
+
+Cozy keeps the version on the end of the name, as in `NanoBear v4.0`, so
+typing ` v4.0` at the end of a name does the same. Two presets cannot have the
+same name, so two versions of one preset sit side by side in the list. An update to Cozy can add a newer version of a bundled
+preset, and the older version stays.
+
+Do not rename or delete **NanoBear** or **NanoBear Story**. Cozy puts the
 bundled presets back each time it starts. To make your own version, click
 **New** and edit the copy.
 
@@ -82,7 +105,7 @@ editor. Then, while you chat with a character whose card has its own text:
 
 - The card's system prompt replaces your **System** text.
 - The card's post-history instructions replace your **Post-History** text.
-- The tab shows the card's text, so you can see what is being sent. You cannot
+- The editor shows the card's text, so you can see what is being sent. You cannot
   edit it there.
 
 Your own text is not changed, and it is still used for every other character.
@@ -94,7 +117,7 @@ A placeholder is a short code that Cozy replaces before the text is sent.
 | You write | Cozy sends |
 |---|---|
 | `{{char}}` | The character's name. |
-| `{{user}}` | Your persona's name. |
+| `{{user}}` | Your persona's name. In a persona's own description, that persona's name. |
 | `{{time}}` | The current time on your device. |
 | `{{date}}` | The current date on your device. |
 | `{{random:a,b,c}}` | One of the options, picked again each time. |
@@ -137,10 +160,12 @@ Each chat uses one lorebook at a time, or none.
 ### Make a lorebook
 
 1. Open **Settings → Lorebooks**.
-2. Click **New**. To load a SillyTavern lorebook file instead, click
-   **Import** and choose a `.json` file.
+2. Click **New**, the **+** beside the lorebook picker. To load a SillyTavern
+   lorebook file instead, click **Import**, the arrow out of a tray, and
+   choose a `.json` file.
 3. Type a **Name**.
-4. Click **Add entry**. A new entry appears at the top of the list.
+4. Click **Add entry**, the **+** beside the Entries title. A new entry appears at
+   the top of the list.
 5. In the entry's first box, the one that reads `key1, key2`, type the
    keywords with commas between them. For example: `tavern, barkeep, ale`.
 6. In the large box under it, type the fact. This is the only part of an
@@ -194,7 +219,7 @@ if it has one.
 - **Embedded:** saved inside one character's card file. It travels with the
   card when you export or share it.
 
-The **?** button at the top of the Lorebooks page shows this help inside Cozy.
+The **Help** button at the top of the Lorebooks page (**?** on a phone) shows this help inside Cozy.
 
 ## The context meter
 
@@ -261,9 +286,9 @@ While Auto Summary is on, the **Auto Summary** part of the memory panel shows:
   largest size it may have. The sign ≈ means the numbers are estimates.
 - **Story so far.** A list of entries, oldest first. Each entry is a few
   sentences about one stretch of the chat. The label at the end of an entry,
-  such as "messages 1–12", says which messages it covers.
-- **Bonds.** One entry for each relationship in the story, saying how that
-  relationship stands now.
+  such as "messages 1–12", says which messages it covers. An entry also
+  notes how the characters' feelings toward each other changed in that
+  stretch.
 
 You cannot edit the summary. To write something the AI must always know, use
 the [Author's Note](#authors-note).
@@ -321,8 +346,10 @@ Resetting does not change your chat messages.
 A failed update never stops you from chatting.
 
 - Each batch is tried twice. The status line says "retrying" during the
-  second try. If the second try also fails, the run stops and the panel shows
-  the error. The batches that were already finished are kept.
+  second try. If the first answer was cut off, the second try allows it four
+  times as many tokens, and at least 16,384. If the second try also fails, the
+  run stops and the panel shows the error. The batches that were already
+  finished are kept.
 - Your message is still sent and you still get a reply. A warning says how
   many older messages that reply cannot see. Those messages are not lost. They
   are still in the chat, and the next update that succeeds summarizes them.
@@ -352,23 +379,17 @@ entries that are already there are not rewritten. If the summarizer writes an
 entry that is too long, Cozy asks it once more. If the second answer is still
 too long, Cozy keeps the part that fits and says so in the status line.
 
-**Bonds.** A relationship is kept as one entry of at most about 200 tokens.
-When the relationship changes, that entry is rewritten. No second entry is
-added.
-
 **The size limit.** The summary may use at most 10% of **Max context
-tokens**. When it is full, the oldest **Story so far** entries are deleted to
-make room for new ones. An entry is never shortened to make it fit, with one
-exception: the last entry left in a section is cut short, and ends in "…". If
-the **Bonds** no longer fit, the relationship that was added most recently is
-deleted first.
+tokens**. When it is full, the oldest entries are deleted to make room for
+new ones. An entry is never shortened to make it fit, with one exception: when
+only one entry is left and it is still too long, it is cut short, and ends in
+"…".
 
 So the summary remembers the recent past, not the whole chat. For anything the
 AI must always know, use the [Author's Note](#authors-note). It is sent word
 for word with every message and is never deleted.
 
-To change the 10%: turn on **Show advanced configuration** in **Settings →
-General**. A **Behavior** card with **Size cap** then appears in **Settings →
+To change the 10%, set **Size cap** in the **Behavior** card in **Settings →
 Summaries**.
 
 **While an update is running.** If you send a message while a summary update
@@ -377,10 +398,11 @@ the reply can see the summary of the messages that no longer fit.
 
 **Models that think before they answer.** Each summary request may use as many
 tokens as **Max response tokens** in **Settings → API**. A thinking model
-spends part of that on thinking before it writes the summary. If **Max
-response tokens** is low, the summary is cut off and the run fails. Raise
-**Max response tokens**, or choose a model that does not think as the
-summarizer model.
+spends part of that on thinking before it writes the summary. If the summary
+is cut off, Cozy asks again at once and allows four times as many tokens, and
+at least 16,384. Only when that answer is cut off too does the run fail. Then
+choose a model that does not think as the summarizer model, or raise **Max
+response tokens**.
 
 ### Branches
 
@@ -390,9 +412,7 @@ made from, and Auto Summary stays on in it.
 - If you branch at a reply that is newer than everything in the summary, the
   branch gets the whole summary.
 - If you branch at a reply that the summary already covers, the branch gets
-  only the **Story so far** entries for the messages before that reply. It
-  gets no **Bonds**, because a **Bonds** entry may describe things that
-  happened after that reply.
+  only the entries for the messages before that reply.
 
 ### Limits
 

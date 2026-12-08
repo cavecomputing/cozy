@@ -28,6 +28,7 @@ The other sections use these names for the parts of the screen.
 | Sidebar | The left column. On a phone it is hidden until you swipe right. | Your characters. Click one to open your latest chat with it. |
 | Persona card | The bottom of the sidebar, showing your persona's name. | Click it to switch persona or to edit one. |
 | **Settings** button | Under the persona card. | Opens Settings. |
+| Sidebar button | Beside **Settings**, a box with a bar down its left side. On a computer only. | Hides the sidebar, so the chat has the whole window. While the sidebar is hidden, the same button sits at the left end of the chat box, and clicking it brings the sidebar back. |
 | Chat | The large area. | The messages. Yours are in a box on the right. The character's are plain text on the left. |
 | Context meter | The thin colored bar above the chat box. | Shows how full the AI's memory is. See [The context meter](4-prompts-and-memory.md#the-context-meter). |
 | Chat box | The bottom of the screen. | Where you type. |
@@ -58,6 +59,10 @@ the reply and saves it to the chat. You do not need to keep the page open:
 - You can lock your phone, switch to another chat, or close the page. The
   reply is in the chat when you come back. If it is still being written, you
   see it continue from where it has got to.
+- When [Auto Summaries](4-prompts-and-memory.md#auto-summaries) is updating the chat's memory as you send, the reply
+  waits for that update, and the page does the waiting. Locking your phone
+  pauses it until you come back. If the page was closed meanwhile, your
+  message is back in the chat box, not sent.
 - A second device that opens the same chat sees the same reply arrive.
 - In a browser, the tab shows the open character's name. A dot in front of the
   name means a reply finished while you were on another tab.
@@ -78,8 +83,8 @@ A swipe is another version of the same reply. Each reply can have many swipes.
 You choose which one is shown, and the one shown is the one the AI sees as the
 story from then on.
 
-Point at a reply to see its buttons, at the top right of the message. On a
-phone the buttons are under the message.
+A reply's buttons are under its last line. The newest reply always shows them;
+point at an older one to see its own. On a phone, press and hold an older reply.
 
 - **To ask for a new version:** on the newest reply, click the right arrow
   (**→**). The new version is added as a new swipe, and the old ones are kept.
@@ -95,8 +100,8 @@ you cannot generate a new one.
 
 ## Edit, copy or delete a message
 
-Point at a message to see its buttons. On a phone they are under the message.
-They work on your own messages and on the character's.
+Point at a message to see its buttons, under its last line. On a phone, press
+and hold the message. They work on your own messages and on the character's.
 
 | Button | What it does |
 |---|---|
@@ -104,9 +109,18 @@ They work on your own messages and on the character's.
 | **Edit** | Lets you change the text in place. Press **Enter** or click the check mark to save. Press **Esc** or click the **✕** to cancel. On a phone, use the two buttons. |
 | **Fork** | Only on the character's replies. See [Branch a chat](#branch-a-chat). |
 | **Delete** | Deletes this one message, after asking. If the message has swipes, all of them are deleted. Messages before and after it stay. Hold **Shift** while you click to skip the question. |
+| **Back to start** (**↑**) | Only on a message taller than the screen. Scrolls up to where the message starts. On a reply it sits at the right end of the row, and on your own message at the left end. |
 
 Editing a reply changes what the AI sees from then on. Deleting cannot be
 undone.
+
+The row also shows the message's size in tokens. On a reply this is the count
+the model's API reported, thinking included, so it is the number that **Max
+response tokens** in **Settings → API** has to leave room for. Your own
+messages, greetings, imported chats, replies stopped early, edited replies, and
+replies from providers that report no count show Cozy's estimate instead,
+marked **≈**, such as **≈ 21 tokens**. On a phone the row shows the number
+alone, such as **≈ 21**, to keep the row on one line.
 
 ## Branch a chat
 
@@ -175,11 +189,12 @@ start of a name is enough when only one name fits. For example, `/pe` **Tab**
 | `/export` | Saves the open chat to a file. |
 | `/jump` | Scrolls to the **Context window** line, which marks the oldest message the AI still sees. See [The context meter](4-prompts-and-memory.md#the-context-meter). |
 | `/meter` | Hides or shows the context meter. |
+| `/sidebar` | Hides or shows the sidebar on a computer, as the sidebar button does. |
 | `/context <tokens>` | Sets **Max context tokens**. `/context 16k` means 16384. With no number, it shows the current value. |
 | `/auto-summary on` or `off` | Turns Auto Summary on or off for the open chat. With neither word, it switches it. |
-| `/prompt <name>` | Switches the prompt preset. If two versions have that name, it picks the newer one. `/prompt NanoBear 2.1` picks an exact version. |
+| `/prompt <name>` | Switches the prompt preset. Typed without its version, the name picks the newest version: `/prompt NanoBear` picks the newest **NanoBear**, and `/prompt NanoBear v4.0` picks that one. |
 | `/api <name>` | Switches the API preset. |
-| `/persona <name>` | Switches your persona. |
+| `/persona <name>` | Switches your persona. `/persona +<name>` brings another persona into the chat beside you, and `/persona -<name>` takes them out. See [Set up your persona](1-getting-started.md#4-set-up-your-persona). |
 | `/char <name>` | Opens your latest chat with that character. |
 | `/settings` | Opens Settings. `/settings api` opens one page of it. |
 
@@ -195,6 +210,7 @@ These work on a computer.
 | **Enter** | Chat box | Sends the message. |
 | **Shift+Enter** | Chat box | Starts a new line. |
 | **↑** | Chat box, empty | Opens your last message for editing. |
+| **↓** | Chat box, empty | Opens the last reply for editing. |
 | **←** and **→** | Chat box, empty | Move through the swipes of the newest reply. **→** on the last swipe asks for a new one. If your own message is the newest, **→** asks for a reply. |
 | **/** | Anywhere outside a text box | Puts the cursor in the chat box. The slash is not typed. |
 | **Enter** | While editing a message | Saves the edit. |
@@ -210,11 +226,25 @@ Cozy works the same on a phone, with these differences:
   right on the chat. Start the swipe a finger's width in from the left edge,
   because the very edge of the screen belongs to the phone's own Back gesture.
   Swipe the sidebar left to close it.
-- **A message's buttons are under the message**, and are always shown.
+- **Press and hold a message to see its buttons.** The newest reply always
+  shows its own, under its last line.
 - **The chats panel and the memory panel open from the bottom.** Pull one down
   by the handle at its top to close it.
-- **Settings opens as a list.** Tap a section to open its page. Tap the back
-  arrow to return to the list. **Back to chat** is at the bottom of the list.
+- **Settings opens as a list.** Beside each page's name is what it is set to
+  now: the theme, the model, the prompt and how many lorebooks you have. Tap a
+  page to open it, and tap the back arrow at the top left to return to the
+  list. On the list, the same arrow goes back to the chat.
+- **Help sits behind a ? at the top right** on the API, Prompt, Lorebooks and
+  Summaries pages (the same guide as the **Help** button on a computer). Settings
+  leaves out the short notes under About's sections; a setting whose value can't
+  be saved still shows what it needs.
+- **A picker in Settings opens from the bottom of the screen**, and so do the
+  **Import/export** and **Backup** menus. Tap a choice to pick it, or tap the
+  dimmed part above the choices to close it without changing anything.
+- **Long text in Settings opens full screen** when you tap it: a prompt, the
+  extra request parameters and a lorebook entry's text. Tap **Done** at the
+  top right to close it. **Done** only closes it: a prompt and the extra
+  parameters save as you type, and a lorebook still needs its **Save**.
 - **The system's Back closes what is open.** That is the swipe from the screen
   edge on an iPhone, and the back gesture or button on Android. It closes the
   sidebar, Settings, a panel or a question Cozy is asking. It does not leave

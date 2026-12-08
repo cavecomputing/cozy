@@ -34,6 +34,17 @@ def _solid_png(size, color):
 # ── Create endpoint validation ────────────────────────────────────────────
 
 class TestCreate:
+    def test_create_takes_as_much_text_as_an_edit_does(self, client):
+        """The card is a form field, which Flask capped at 500 kB, so a card
+        that could be saved as an edit was refused as a new character."""
+        r = client.post('/api/characters', data={
+            'data': json.dumps({'name': 'Long', 'description': 'x' * 600_000}),
+            'image': (BytesIO(make_minimal_png()), 'avatar.png', 'image/png'),
+        }, content_type='multipart/form-data')
+
+        assert r.status_code == 201
+        assert len(client.get(f"/api/characters/{r.get_json()['id']}").get_json()['description']) == 600_000
+
     def test_create_invalid_form_json_rejected(self, client):
         r = client.post('/api/characters', data={
             'data': '{not json',
@@ -98,6 +109,20 @@ class TestCreateWithoutImage:
         updated = r.get_json()
         assert updated['avatar_url'].startswith(f'/characters/{char["filename"]}?v=')
         assert updated['description'] == 'No picture yet.'
+
+    def test_a_picture_over_the_pixel_cap_is_refused(self, client):
+        char = self._create(client).get_json()
+        # 8100 x 8100 is just over the 64 megapixels shared.MAX_IMAGE_PIXELS
+        # allows; one bit a pixel keeps the test's own copy small. A GIF,
+        # because a PNG is stored as it is and only decoded for its thumbnail.
+        huge = BytesIO()
+        Image.new('1', (8100, 8100)).save(huge, format='GIF')
+        huge.seek(0)
+        r = client.post(f'/api/characters/{char["id"]}/avatar', data={
+            'avatar': (huge, 'huge.gif', 'image/gif'),
+        }, content_type='multipart/form-data')
+        assert r.status_code == 400
+        assert r.get_json()['error'] == characters_module.UNREADABLE_IMAGE
 
     def test_a_card_created_with_a_picture_reports_it(self, client):
         r = self._create(client, image=(BytesIO(_solid_png((64, 64), (0, 128, 255))), 'a.png', 'image/png'))
@@ -388,6 +413,20 @@ class TestExport:
         cd = r.headers.get('Content-Disposition', '')
         assert 'TestChar' in cd
 
+    @pytest.mark.parametrize('name, plain, starred', [
+        ('Élodie', 'lodie', '%C3%89lodie'),
+        ('アスナ', 'download', '%E3%82%A2%E3%82%B9%E3%83%8A'),
+        ('Zoe\u0308: "x"/y', 'Zoe xy', 'Zoe%CC%88%20xy'),   # the accent as a mark of its own
+    ])
+    @pytest.mark.parametrize('fmt', ['json', 'png'])
+    def test_export_keeps_letters_ascii_lacks(self, client, sample_character, name, plain, starred, fmt):
+        """The name was cut down to ASCII, so Élodie came out as lodie.json
+        and a name in another script as character.json."""
+        client.put(f'/api/characters/{sample_character["id"]}', json={'name': name})
+        r = client.get(f'/api/characters/{sample_character["id"]}/export?fmt={fmt}')
+        assert r.headers['Content-Disposition'] == \
+            f'attachment; filename="{plain}.{fmt}"; filename*=UTF-8\'\'{starred}.{fmt}'
+
     def test_export_png_round_trips(self, client, sample_character):
         r = client.get(f'/api/characters/{sample_character["id"]}/export?fmt=png')
         assert r.status_code == 200
@@ -545,6 +584,62 @@ class TestMalformedUploads:
         assert r.status_code == 201
         assert r.get_json()['name'] == shown
         assert [c['name'] for c in client.get('/api/characters').get_json()] == [shown]
+        # The download is named from the card too, as the card holds it.
+        assert client.get(f"/api/characters/{r.get_json()['id']}/export").status_code == 200
+
+    def test_import_rejects_a_truncated_itxt_chunk_cleanly(self, client):
+        """A corrupt PNG with an iTXt chunk cut right after the keyword NUL
+        used to raise IndexError (500) instead of returning 400."""
+        import struct
+        import zlib
+        png = make_minimal_png()
+        chunk_data = b'chara\x00'
+        itxt = (struct.pack('>I', len(chunk_data)) + b'iTXt' + chunk_data
+                + struct.pack('>I', zlib.crc32(b'iTXt' + chunk_data) & 0xFFFFFFFF))
+        # Splice right before IEND (the last 12 bytes).
+        bad_png = png[:-12] + itxt + png[-12:]
+        r = client.post('/api/characters/import', data={
+            'file': (BytesIO(bad_png), 'bad.png', 'image/png'),
+        }, content_type='multipart/form-data')
+        assert r.status_code == 400
+
+    def test_numeric_character_name_is_text_in_chat_export_and_summaries(self, client):
+        """Numeric card names are accepted on import; chat export and Auto
+        Summaries must see them as strings too (re.sub failed with TypeError)."""
+        from cozy.routes.summaries import _speaker_names
+        card = v2_card(name='Placeholder')
+        card['data']['name'] = 42
+        char = client.post('/api/characters/import', data={
+            'file': (BytesIO(_png_with_card(card)), 'num.png'),
+        }, content_type='multipart/form-data').get_json()
+        chat = client.post(f'/api/characters/{char["id"]}/chats', json={}).get_json()
+        exported = json.loads(client.get(f'/api/chats/{chat["id"]}/export').data.decode().splitlines()[0])
+        assert exported['character_name'] == '42'
+        with shared.get_db() as conn:
+            row = conn.execute('SELECT character_id, persona_id FROM chats WHERE id=?', (chat['id'],)).fetchone()
+            assert _speaker_names(conn, row)[0] == '42'
+
+    def test_dict_keyed_embedded_lorebook_activates_on_new_chat(self, client):
+        """SillyTavern cards store character_book.entries as a dict keyed by
+        numeric strings; creating a chat must still detect and enable it."""
+        card = v2_card(name='LoreHolder')
+        card['data']['character_book'] = {
+            'name': 'World',
+            'entries': {'0': {'key': ['castle'], 'content': 'A stone keep.'}},
+        }
+        char = client.post('/api/characters/import', data={
+            'file': (BytesIO(_png_with_card(card)), 'lore.png'),
+        }, content_type='multipart/form-data').get_json()
+        chat = client.post(f'/api/characters/{char["id"]}/chats', json={}).get_json()
+        assert chat['active_lorebook_embedded'] is True
+
+    def test_import_takes_a_card_whose_name_is_longer_than_a_file_name(self, client):
+        r = client.post('/api/characters/import', data={
+            'file': (BytesIO(_png_with_card(v2_card(name='N' * 400))), 'long.png'),
+        }, content_type='multipart/form-data')
+        assert r.status_code == 201
+        assert r.get_json()['name'] == 'N' * 400
+        assert os.listdir(shared.CHARACTERS_DIR) == ['N' * 100 + '.png']
 
     def test_fields_of_the_wrong_type_reach_the_page_as_the_right_one(self, client):
         """A hand-written card can hold a null description or tags as one
@@ -610,6 +705,7 @@ class TestInterruptedSave:
                 f.write = write_half
             return f
 
+        monkeypatch.setattr(shared, 'open', open_then_fail, raising=False)
         monkeypatch.setattr(card_store, 'open', open_then_fail, raising=False)
         monkeypatch.setattr(characters_module, 'open', open_then_fail, raising=False)
 
@@ -1036,22 +1132,29 @@ class TestLastUsedAt:
         assert self._last_used_at(client, char_id) == '2026-01-04 07:00:00'
 
 
-class TestRetiredCharacterOrganization:
-    def test_character_responses_omit_retired_fields(self, client, sample_character):
-        character = client.get(f'/api/characters/{sample_character["id"]}').get_json()
-        assert 'archived_at' not in character
-        assert 'collections' not in character
+class TestAtomicWrite:
+    def test_concurrent_writes_to_one_file_never_collide(self, tmp_path):
+        """Every write used to share one sibling, path + '.tmp', so two saves of
+        the same card could truncate or rename away each other's bytes."""
+        import threading
+        folder = tmp_path / 'atomic'
+        folder.mkdir()
+        target = str(folder / 'card.png')
+        payloads = [bytes([i]) * 200_000 for i in range(8)]
+        errors = []
 
-        listing = client.get('/api/characters?archived=1&include_archived=1').get_json()
-        assert [item['id'] for item in listing] == [sample_character['id']]
+        def write(data):
+            try:
+                shared.write_file_atomic(target, data)
+            except Exception as e:      # noqa: BLE001 - the test reports any failure
+                errors.append(e)
 
-    def test_retired_character_routes_are_gone(self, client, sample_character):
-        char_id = sample_character['id']
-        assert client.post(f'/api/characters/{char_id}/duplicate').status_code == 404
-        assert client.get('/api/character-collections').status_code == 404
-        assert client.post('/api/character-collections', json={'name': 'Old'}).status_code == 404
-        assert client.put('/api/character-collections/1', json={'name': 'Old'}).status_code == 404
-        assert client.delete('/api/character-collections/1').status_code == 404
-        membership = f'/api/character-collections/1/characters/{char_id}'
-        assert client.post(membership).status_code == 404
-        assert client.delete(membership).status_code == 404
+        threads = [threading.Thread(target=write, args=(p,)) for p in payloads]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join()
+        assert errors == []
+        with open(target, 'rb') as f:
+            assert f.read() in payloads
+        assert os.listdir(folder) == ['card.png']

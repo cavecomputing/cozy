@@ -103,7 +103,6 @@ def test_without_a_password_nothing_changes(client):
     page = client.get('/')
     assert page.status_code == 200
     assert b'Sign out' not in page.data and b'pageshow' not in page.data
-    assert 'Content-Security-Policy' not in page.headers
     assert client.get('/api/settings').status_code == 200
     assert client.get('/login').status_code == 404
     assert 'session' not in page.headers.get('Set-Cookie', '')
@@ -398,10 +397,14 @@ def test_back_after_sign_out_asks_the_server(signed_in):
     assert b"addEventListener('pageshow'" in signed_in.get('/').data
 
 
-def test_no_page_can_be_framed(anon, signed_in):
-    for client, path in ((anon, '/login'), (anon, '/'), (anon, '/api/chats'), (anon, '/static/css/style.css'),
+def test_no_page_can_be_framed_or_sniffed(client, anon, signed_in):
+    # With a password or without one: `client` is the app that has none.
+    for asking, path in ((client, '/'), (client, '/api/settings'), (client, '/static/css/style.css'),
+                         (anon, '/login'), (anon, '/'), (anon, '/api/chats'), (anon, '/static/css/style.css'),
                          (signed_in, '/'), (signed_in, '/api/settings')):
-        assert client.get(path).headers['Content-Security-Policy'] == "frame-ancestors 'none'", path
+        headers = asking.get(path).headers
+        assert headers['Content-Security-Policy'] == "frame-ancestors 'none'", path
+        assert headers['X-Content-Type-Options'] == 'nosniff', path
 
 
 def test_api_replies_stay_out_of_the_browser_cache(anon, signed_in):
@@ -513,6 +516,17 @@ def test_the_secret_never_leaves(signed_in):
     backup = zipfile.ZipFile(io.BytesIO(signed_in.get('/api/backup').data))
     for name in backup.namelist():
         assert secret.encode() not in backup.read(name), name
+
+
+def test_the_secret_is_not_in_a_page_the_settings_outgrew(signed_in):
+    secret = stored_secret().encode()
+    # Long values split the page the secret's row is on. SQLite moves the row
+    # and leaves its old bytes behind, in a page that deleting the row never
+    # touches.
+    for key, length in (('extra_request_params', 6000), ('api_endpoint', 2500)):
+        assert signed_in.put('/api/settings', json={key: 'y' * length}).status_code == 200
+    backup = zipfile.ZipFile(io.BytesIO(signed_in.get('/api/backup').data))
+    assert secret not in backup.read(os.path.basename(shared.DATABASE))
 
 
 def test_restore_keeps_devices_signed_in(monkeypatch, signed_in):

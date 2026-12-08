@@ -27,7 +27,7 @@ BLUE = 109
 
 
 def banner(addresses, color, wordmark=WORDMARK):
-    """The wordmark, then the build, where to open Cozy, the data directory and
+    """The wordmark, then the version, where to open Cozy, the data directory and
     whether a password is set. Without *color* it is plain text."""
     def paint(code, text):
         return f'\033[38;5;{code}m{text}\033[0m' if color else text
@@ -35,7 +35,7 @@ def banner(addresses, color, wordmark=WORDMARK):
     art = [paint(shade, row) for shade, row in zip(SHADES, wordmark)]
     art[-1] += '   ' + paint(GREY, 'a cozy roleplay frontend')
     facts = [
-        ('build', shared.BUILD_INFO.display),
+        ('version', shared.BUILD_INFO.display),
         *((('open' if i == 0 else ''), paint(BLUE, address))
           for i, address in enumerate(addresses)),
         ('data', os.path.abspath(shared.DATA_DIR)),

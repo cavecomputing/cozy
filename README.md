@@ -1,29 +1,13 @@
-> [!CAUTION]
-> **Do not use the `main` branch right now.** It is out of date. New work goes to
-> the `dev` branch, which has changed a lot since `main` was last updated.
-> Please wait for the v2 release before you install or update Cozy.
-
 <p align="center">
   <img src="static/favicon.svg" alt="Cozy" width="128">
 </p>
 
 <p align="center">
-  A cozy app for AI roleplay with a little Discord inspiration ✨
+  AI roleplay with some Discord inspiration ✨
 </p>
 
 
-Cozy is a chat app for AI roleplay. You talk to characters, ones you make or
-ones you download from the usual character-sharing sites, and Cozy handles the
-rest: remembering who they are, keeping long chats from running out of room, and
-making the whole thing look nice while you do it.
-
-**Cozy is not the AI.** It's the app you chat *in*. It doesn't include an AI model,
-download one, or do any of the thinking itself. You point it at an AI service
-you already have: a paid one online (OpenRouter and similar), or one running on
-your own computer (llama.cpp, Ollama, KoboldCpp, LM Studio). Almost all of them
-work, because almost all of them speak the same "OpenAI-style" language Cozy
-expects. Anthropic's Claude API works too: Cozy recognizes its address and
-switches to Claude's own format by itself.
+Cozy is an AI roleplay app that tries to stay out of your way. Talking to characters is easy, importing and making characters is easy, configuring things is easy. Easy, cozy, and simple. Any OpenAI-compatible API is supported as well as the Anthropic API. 
 
 <p align="center">
   <img src="assets/5.png" alt="Chat view on desktop" width="49%">
@@ -31,9 +15,9 @@ switches to Claude's own format by itself.
 </p>
 
 > [!IMPORTANT]
-> Cozy is feature complete, not stable. The set of features is settled for now,
-> but the code still changes: fixes, polish, and tweaks to how things work. Back
-> up your data before updating. Downgrading to an older version is not supported.
+> Cozy is fairly unstable, feature wise.
+> Back up your data before running updates.
+> Downgrading to older versions is not supported.
 
 ## What Cozy does
 
@@ -51,8 +35,9 @@ switches to Claude's own format by itself.
 - **A context meter.** A bar above the chat box shows what fills the model's
   context: prompt, character, lorebook, summary and messages.
 - **Personas and prompt presets.** Keep several of each, and switch between
-  them with a [slash command](docs/2-using-cozy.md#slash-commands).
-- **Themes.** Six are built in, and [one CSS file](docs/3-user-themes.md) adds
+  them with a [slash command](docs/2-using-cozy.md#slash-commands). Bring more
+  than one persona into a chat when you play several characters at once.
+- **Themes.** Eight are built in, and [one CSS file](docs/3-user-themes.md) adds
   your own.
 - **Phone friendly.** The same app works on a phone and can be added to the
   Home Screen.
@@ -84,10 +69,14 @@ And if you would like some more details on character cards, personas, etc., chec
 
 ## First-start configuration
 
+A new install opens on a setup page that connects your AI server, asks your
+name, and lets you pick a first character. If you skipped it, or want to
+change something later, these are the same steps in Settings:
+
 1. Connect to Cozy.
 2. Open `Settings` in the bottom left.
 3. Navigate to `API`.
-4. Optionally, click `Save as preset` and type a name to keep these settings as a preset.
+4. Optionally, click `Save as preset` (the `+` on the Connection bar) and type a name to keep these settings as a preset.
 5. Under `Connection` enter the base `Endpoint` URL for your LLM server.
    Some common ones:
 
@@ -113,7 +102,7 @@ The server must provide an OpenAI-style streaming `/chat/completions` endpoint, 
 Anthropic's Claude API, which Cozy detects from the address.
 Model listing and advanced sampler support vary by server so verify the settings beforehand.
 
-Don't forget to also change the default persona: click **User** at the bottom of the sidebar, then the pencil beside it.
+Don't forget to also change the default persona: click **User** at the bottom of the sidebar, then the **⋯** beside it and **Edit**.
 Otherwise the AI is going to assume your name is literally "User".
 
 ## Updating
@@ -194,6 +183,10 @@ Redistributions and derivative works must preserve the attribution in
   She is an ordinary character card in Cozy like any other: edit or delete her and
   she stays gone.
 
+- **Pyrxpia** ([Pyrxpia](https://github.com/Pyrxpia) on GitHub) made the
+  [Sola](https://pyrxpia.github.io/sola-hub/) preset, which was the starting point for
+  the NanoBear Story preset that comes with Cozy.
+
 - **Marinara** ([SpicyMarinara](https://github.com/SpicyMarinara) on GitHub) helped me
   with the original LittleBear preset I wrote for SillyTavern a long time ago. None of
   that preset ships here (the Bear naming is all that carried over), but it's where I
@@ -201,7 +194,7 @@ Redistributions and derivative works must preserve the attribution in
 
 ---
 
-Howdy! This whole app is "vibe coded slop". If that bothers you...🤷   
-Cozy is feature complete, which isn't the same as stable. What it can do is pretty much set in stone (for now), so I'm not planning to add more, but the code will keep changing: bug fixes, polish, and changes to how existing things work. I'm still trying to avoid breaking changes and ship proper migrations to keep things stableish. If you try to check out an old version to use, do not expect it will then migrate to a newer version. It'll probably just die. This really only started as a project to see how far I could actually take a coding harness but then it completely replaced SillyTavern for my use. Maybe other people will like it?
+Howdy! This app is "vibe coded slop" with my occasional personal touches. If that bothers you...🤷   
+Cozy is somewhat feature complete, which isn't the same as stable. What it can do is pretty much set in stone (for now), but the code will keep changing: bug fixes, polish, and changes to how existing things work. If you try to check out an old version to use, do not expect it will then migrate to a newer version. It'll probably just die. This really only started as a project to see how far I could actually take a coding harness but then it completely replaced SillyTavern for my use. Maybe other people will like it?
 
-As an aside, I personally put a lot of weight in *ideas*. As such, I would super appreciate if you linked to this repo if you decide to fork this or use ideas from it. Other than that, go nuts and make cool things ❤️
+As an aside, I would super appreciate if you linked to this repo if you decide to use ideas from it. Other than that, go nuts and make cool things ❤️

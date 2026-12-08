@@ -1,10 +1,12 @@
 import { state, el, icons } from './state.js';
 import { API } from './api.js';
 import { confirmDialog } from './confirm.js';
-import { applyAvatar, AVATAR, compareCharacters, recentCharacters, parseDbStamp, timeAgo, showToast, updateComposerState, showEmptyState, savePrefs, closeMobileSidebar, MOBILE_SHELL_QUERY, updateTabTitle } from './utils.js';
+import { applyAvatar, AVATAR, compareCharacters, recentCharacters, parseDbStamp, timeAgo, showToast, updateComposerState, showEmptyState, savePrefs, closeMobileSidebar, closeRowMenu, toggleRowMenu, updateTabTitle } from './utils.js';
 import { loadChats, renderChats } from './chats.js';
+import { renderPersonaList, updateUserProfile } from './personas.js';
 import { renderMessages, flushEdit } from './messages.js';
 import { forgetCharacterLorebook } from './lorebooks.js';
+import { renderSetupCharacters } from './setup.js';
 
 // ═══════════════════════════════════════════════════════════════════════════
 // SIDEBAR — CHARACTER LIST
@@ -43,7 +45,6 @@ export function renderCharList() {
     listed.forEach(char => {
         if (char === firstArchived) {
             const toggle = document.createElement('li');
-            toggle.className = 'char-archived-toggle';
             toggle.innerHTML = `
                 <button type="button" class="char-archived-btn section-label" aria-expanded="${archivedOpen}">
                     ${icons.CHEVRIGHT}<span>Archived (${listed.filter(c => c.archived).length})</span>
@@ -54,6 +55,7 @@ export function renderCharList() {
         if (char.archived && !archivedOpen) return;
         el.charList.appendChild(charRow(char));
     });
+    renderSetupCharacters();
 }
 
 /** One character's row, in Recent or the list: avatar, name, a star if pinned,
@@ -109,7 +111,7 @@ export function toggleRecentMenu(open = el.recentChars.hidden, fromKeyboard = fa
     el.recentBtn.setAttribute('aria-expanded', String(open));
     // By pointer, focus goes to the clock, so Escape is caught in the sidebar
     // on Safari too, which doesn't focus a clicked button.
-    if (open) (fromKeyboard ? el.recentList.querySelector('.char-select-btn') : el.recentBtn)?.focus({ preventScroll: true });
+    if (open) (fromKeyboard ? el.recentList.querySelector('.char-select-btn') : el.recentBtn)?.focus({ preventScroll: true, focusVisible: fromKeyboard });
 }
 
 /** Move Recent's "5 minutes ago" on, in place, so a focused row keeps focus. */
@@ -128,63 +130,36 @@ export function noteChatActivity(charId, stamp) {
 
 /** Close the row menu. Returns true when it was open, so Escape knows to stop. */
 export function closeCharMenu() {
-    if (el.charRowMenu.hidden) return false;
-    el.charRowMenu.hidden = true;
-    const trigger = el.sidebar.querySelector('.char-menu-btn[aria-expanded="true"]');
-    trigger?.setAttribute('aria-expanded', 'false');
-    // A menu opened by pointer let go of the ⋯ it focused, or the focused row
-    // would keep showing it after the pointer leaves.
-    if (!el.charRowMenu.dataset.keyboard && document.activeElement === trigger) trigger.blur();
-    return true;
+    return closeRowMenu(el.charRowMenu, el.sidebar, '.char-menu-btn');
 }
 
 /** Open the row menu for `char` beside its ⋯ button, or close it when that
  *  row's menu is the one already showing. `fromKeyboard` puts focus on the
  *  first item, the way a menu button opened with Enter or Space should. */
 export function toggleCharMenu(trigger, char, fromKeyboard = false) {
-    const menu = el.charRowMenu;
-    const sameRow = !menu.hidden && menu.dataset.charId === String(char.id);
-    closeCharMenu();
-    if (sameRow) return;
-
-    // A card whose file is missing has nothing to edit.
-    menu.querySelectorAll('[data-row-edit]').forEach(li => { li.hidden = !!char.missing; });
-    // Pinning only orders the unarchived list, as the star did.
-    menu.querySelector('[data-row-pin]').hidden = !!(char.missing || char.archived);
-    menu.querySelector('[data-action="pin"] span').textContent = char.pinned ? 'Unpin' : 'Pin';
-    menu.querySelector('[data-action="archive"] span').textContent = char.archived ? 'Unarchive' : 'Archive';
-    menu.dataset.charId = char.id;
-    menu.dataset.keyboard = fromKeyboard ? '1' : '';
-    menu.hidden = false;
-    trigger.setAttribute('aria-expanded', 'true');
-    // By pointer, focus stays on the ⋯: Safari doesn't focus a clicked button,
-    // and Escape is only caught while focus is inside the sidebar. No scroll
-    // either way: a scroll closes the menu.
-    const focusTarget = fromKeyboard ? menu.querySelector('li:not([hidden]) > button') : trigger;
-    focusTarget.focus({ preventScroll: true });
-
-    // Coordinates are the sidebar's: the menu is its child.
-    const box = el.sidebar.getBoundingClientRect();
-    const at = trigger.getBoundingClientRect();
-    const height = menu.offsetHeight;
-    if (window.matchMedia(MOBILE_SHELL_QUERY).matches) {
-        // The drawer clips anything past its edge, so the menu drops under the
-        // ⋯ with right edges aligned, or sits above it when there's no room.
-        const fitsBelow = at.bottom + 4 + height <= box.bottom;
-        menu.style.top = `${(fitsBelow ? at.bottom + 4 : at.top - 4 - height) - box.top}px`;
-        menu.style.left = 'auto';
-        menu.style.right = `${box.right - at.right}px`;
-        menu.style.transformOrigin = fitsBelow ? 'top right' : 'bottom right';
-    } else {
-        // Out past the sidebar's right edge, level with the row, the way the
-        // persona switcher flies out: it opens toward the pointer instead of
-        // back across the list, and leaves the row it acts on in view.
-        const row = trigger.closest('.char-item').getBoundingClientRect();
-        menu.style.top = `${Math.min(row.top, box.bottom - height) - box.top}px`;
-        menu.style.left = `${box.width + 6}px`;
-        menu.style.right = 'auto';
-        menu.style.transformOrigin = 'top left';
-    }
+    toggleRowMenu({
+        menu: el.charRowMenu,
+        scope: el.sidebar,
+        triggerSelector: '.char-menu-btn',
+        trigger,
+        idKey: 'charId',
+        id: char.id,
+        fromKeyboard,
+        container: el.sidebar,
+        prepare: menu => {
+            // A card whose file is missing has nothing to edit.
+            menu.querySelectorAll('[data-row-edit]').forEach(li => { li.hidden = !!char.missing; });
+            // Pinning only orders the unarchived list, as the star did.
+            menu.querySelector('[data-row-pin]').hidden = !!(char.missing || char.archived);
+            menu.querySelector('[data-action="pin"] span').textContent = char.pinned ? 'Unpin' : 'Pin';
+            menu.querySelector('[data-action="archive"] span').textContent = char.archived ? 'Unarchive' : 'Archive';
+        },
+        // Out past the sidebar's right edge, level with the row.
+        desktopAnchor: (box, _at, height) => ({
+            top: Math.min(trigger.closest('.char-item').getBoundingClientRect().top, box.bottom - height) - box.top,
+            left: box.width + 6,
+        }),
+    });
 }
 
 /** Fold the Archived section open or shut, keeping focus on its toggle. */
@@ -221,6 +196,8 @@ function clearActiveCharacterState() {
     updateComposerState();
     renderChats();
     renderMessages();
+    updateUserProfile();
+    renderPersonaList();
 }
 
 export async function loadCharacters() {
@@ -243,7 +220,7 @@ export async function loadCharacters() {
         el.charList.querySelector('.char-item.active')?.scrollIntoView({ block: 'center' });
     } catch (err) {
         console.error('Could not load characters:', err);
-        showToast('Failed to load characters: ' + err.message);
+        showToast('Could not load characters: ' + err.message);
     }
 }
 

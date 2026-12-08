@@ -91,6 +91,23 @@ def test_a_reply_is_saved_though_the_page_never_reads_it(client, sample_chat, mo
     assert message['role'] == 'character'
 
 
+def test_an_emoji_split_between_two_chunks_is_saved_as_one_character(client, sample_chat, model):
+    # As a server that escapes its JSON sends one: "\ud83d" in a chunk, "\ude00" in the next.
+    model(said('Hi \ud83d'), said('\ude00 there'), '[DONE]')
+    stream = events(client.post(f'/api/llm/chat?chat_id={sample_chat["id"]}', json=PAYLOAD))
+    assert stream[-1]['saved']['content'] == 'Hi \U0001f600 there'
+    assert texts(client, sample_chat) == ['Hi \U0001f600 there']
+
+
+def test_half_an_emoji_at_the_end_of_a_reply_does_not_stop_it_being_saved(client, sample_chat, model):
+    model(said('Cut off \ud83d'), '[DONE]')
+    stream = events(client.post(f'/api/llm/chat?chat_id={sample_chat["id"]}', json=PAYLOAD))
+    assert stream[-1]['saved']['content'] == 'Cut off \ufffd'
+    # The chat is free for its next reply.
+    model(said('Next'), '[DONE]')
+    assert client.post(f'/api/llm/chat?chat_id={sample_chat["id"]}', json=PAYLOAD).status_code == 200
+
+
 def test_a_page_that_comes_back_reads_the_reply_from_its_first_word(client, sample_chat, model):
     upstream = model(thought('Hmm.'), said('Hel'), HOLD, said('lo'), '[DONE]')
     url = f'/api/llm/chat?chat_id={sample_chat["id"]}'
@@ -108,6 +125,23 @@ def test_a_page_that_comes_back_reads_the_reply_from_its_first_word(client, samp
     assert done == '[DONE]'
     assert saved['saved']['content'] == '<think>Hmm.</think>Hello'
     assert saved['saved']['id'] == client.get(f'/api/chats/{sample_chat["id"]}/messages').get_json()[0]['id']
+
+
+def test_a_page_that_comes_back_before_the_first_word_hears_at_once(client, sample_chat, model):
+    """The headers go with the first chunk of the body, and until they arrive
+    the page has no reply to draw and offers Send, which is refused."""
+    upstream = model(HOLD, said('Hello'), '[DONE]')
+    url = f'/api/llm/chat?chat_id={sample_chat["id"]}'
+    client.post(url, json=PAYLOAD).close()
+
+    stream = client.get(url).response
+    first = []
+    reader = threading.Thread(target=lambda: first.append(next(stream)), daemon=True)
+    reader.start()
+    reader.join(1)
+    assert first == [b': following\n\n']
+    upstream.release.set()
+    assert b'"saved"' in b''.join(stream)
 
 
 def test_the_chat_says_when_no_reply_is_running_and_when_one_just_ended(client, sample_chat, model):
@@ -243,6 +277,39 @@ def test_a_new_swipe_is_saved_to_its_message_and_put_on_show(client, sample_chat
     assert row['swipe_index'] == 1
 
 
+def test_a_reply_keeps_the_token_count_its_api_reported(client, sample_chat, model):
+    """The last chunk of a stream asked for usage has no choices, only the
+    count, and that count includes the reasoning."""
+    chat_id = sample_chat['id']
+    usage = {'choices': [], 'usage': {'prompt_tokens': 40, 'completion_tokens': 57,
+                                      'completion_tokens_details': {'reasoning_tokens': 50}}}
+    model(thought('Hmm.'), said('Hello'), usage, '[DONE]')
+    saved = events(client.post(f'/api/llm/chat?chat_id={chat_id}', json=PAYLOAD))[-1]['saved']
+    assert saved['output_tokens'] == 57
+    [row] = client.get(f'/api/chats/{chat_id}/messages').get_json()
+    # One swipe the page stands the content in for, so the count rides on the message.
+    assert 'swipes' not in row and row['output_tokens'] == 57
+
+    model(said('Again'), usage | {'usage': {'completion_tokens': 9}}, '[DONE]')
+    swipe = events(client.post(f'/api/llm/chat?chat_id={chat_id}&message_id={row["id"]}',
+                               json=PAYLOAD))[-1]['saved']
+    assert swipe['output_tokens'] == 9
+    [row] = client.get(f'/api/chats/{chat_id}/messages').get_json()
+    assert [s['output_tokens'] for s in row['swipes']] == [57, 9]
+
+    # Rewritten, the text is no longer the model's, so neither is the count.
+    client.put(f'/api/messages/{row["id"]}', json={'swipe_index': 1, 'content': 'Mine now'})
+    [row] = client.get(f'/api/chats/{chat_id}/messages').get_json()
+    assert [s['output_tokens'] for s in row['swipes']] == [57, None]
+
+
+def test_a_reply_without_a_reported_count_has_none(client, sample_chat, model):
+    model(said('Hello'), '[DONE]')
+    saved = events(client.post(f'/api/llm/chat?chat_id={sample_chat["id"]}', json=PAYLOAD))[-1]['saved']
+    [row] = client.get(f'/api/chats/{sample_chat["id"]}/messages').get_json()
+    assert 'output_tokens' not in saved and 'output_tokens' not in row
+
+
 def test_the_reply_has_to_name_a_chat_and_a_message_in_it(client, sample_chat, sample_character, model):
     model(said('Hello'), '[DONE]')
     assert client.post('/api/llm/chat', json=PAYLOAD).status_code == 400
@@ -278,6 +345,7 @@ def test_a_listener_with_nothing_to_hear_is_sent_a_comment_line(client, sample_c
     upstream = model(HOLD, said('Hello'), '[DONE]')
     stream = client.post(f'/api/llm/chat?chat_id={sample_chat["id"]}', json=PAYLOAD).response
 
+    assert next(stream) == b': following\n\n'
     assert next(stream) == b': waiting\n\n'
     upstream.release.set()
     assert b'"saved"' in b''.join(stream)
@@ -303,3 +371,40 @@ def test_a_stopped_reply_closes_the_block_the_model_left_open_in_its_text(client
     reading.get_data()
     assert texts(client, sample_chat) == ['<think>second thoughts</think>An answer.']
     upstream.release.set()
+
+
+def test_the_message_sent_is_saved_with_its_reply_and_named_first(client, sample_chat, sample_persona, model):
+    upstream = model(HOLD, said('Hi back'), '[DONE]')
+    sent = {'content': ' Hello ', 'persona_id': sample_persona['id']}
+    # Gone the moment the request is out, as a phone locked straight after Send.
+    client.post(f'/api/llm/chat?chat_id={sample_chat["id"]}', json={**PAYLOAD, 'user_message': sent}).close()
+    rows = client.get(f'/api/chats/{sample_chat["id"]}/messages').get_json()
+    assert [(r['role'], r['content'], r['persona_id']) for r in rows] == [('user', 'Hello', sample_persona['id'])]
+
+    following = client.get(f'/api/llm/chat?chat_id={sample_chat["id"]}')
+    upstream.release.set()
+    stream = events(following)
+    assert stream[0] == {'sent': rows[0]}
+    assert texts(client, sample_chat) == ['Hello', 'Hi back']
+
+
+def test_a_message_sent_into_a_busy_chat_is_not_saved(client, sample_chat, model):
+    upstream = model(HOLD, said('first'), '[DONE]')
+    client.post(f'/api/llm/chat?chat_id={sample_chat["id"]}', json=PAYLOAD).close()
+    refused = client.post(f'/api/llm/chat?chat_id={sample_chat["id"]}',
+                          json={**PAYLOAD, 'user_message': {'content': 'too soon'}})
+    assert refused.status_code == 409
+    assert client.post(f'/api/llm/chat?chat_id={sample_chat["id"]}',
+                       json={**PAYLOAD, 'user_message': {'content': '  '}}).status_code == 400
+    upstream.release.set()
+    wait_for(lambda: texts(client, sample_chat) == ['first'])
+
+
+def test_the_message_sent_is_not_passed_to_the_model(client, sample_chat, monkeypatch, model):
+    upstream = model('[DONE]')
+    asked = {}
+    monkeypatch.setattr(llm.http_requests, 'post', lambda url, json, **kwargs: asked.update(json) or upstream)
+    client.post(f'/api/llm/chat?chat_id={sample_chat["id"]}',
+                json={**PAYLOAD, 'user_message': {'content': 'hi'}}).close()
+    wait_for(lambda: asked)
+    assert 'user_message' not in asked
