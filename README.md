@@ -189,7 +189,8 @@ Redistributions and derivative works must preserve the attribution in
 
 ---
 
-Howdy! This app is "vibe coded slop" with my occasional personal touches. If that bothers you...don't use it I guess 🤷   
-Cozy is mostly feature complete, which isn't the same as stable. What it can do is pretty much set in stone (for now), but the code will keep changing: bug fixes, polish, and changes to how existing things work. If you try to check out an old version to use, do not expect it will then migrate to a newer version. It'll probably just die. This really only started as a project to see how far I could actually take a coding harness but then it completely replaced SillyTavern for my use. Maybe other people will like it?
+Howdy! This app is "vibe coded slop" with my occasional personal touches. If that bothers you...don't use it I guess 🤷
+
+Cozy is mostly feature complete. I may add additional features later, but for now, I like where the project is. If you try to check out an old version to use, do not expect it will then migrate to a newer version. It'll probably just die.
 
 As an aside, I would super appreciate if you linked to this repo if you decide to use ideas from it. Other than that, go nuts and make cool things ❤️
