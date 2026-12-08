@@ -28,11 +28,18 @@ Versions follow Semantic Versioning (`MAJOR.MINOR.PATCH`), starting at `1.0.0`. 
    `git fetch origin && git checkout -B main origin/main && git merge --no-ff origin/dev -m "Release v<version>" && git push origin main`.
    A merge rather than a fast-forward, because `main` can hold docs commits that `dev` lacks under
    their own hashes (below), and Git refuses to fast-forward over those.
-3. Nothing by hand after that. The push changes the version on `main`, which makes
+3. No tag or release made by hand. The push changes the version on `main`, which makes
    [release.yml](.github/workflows/release.yml) tag the merge commit `v<version>` and publish its
    GitHub release. The workflow fails on a version that isn't Semantic Versioning or was released
    already, and publishes one with a prerelease part, such as `2.0.0-rc.1`, marked as a prerelease.
    Nothing else bumps the version.
+4. The release notes, which are written by hand. The workflow asks GitHub to generate them from
+   merged pull requests, and this repository has none to build them from. Once the release exists,
+   put the notes on it (`gh release edit v<version> --notes-file <file>`): what changed for a user
+   since the last release, then how to update and what the update does to their data, such as a
+   database migration or a new bundled preset. The
+   [v1.0.0 release](https://github.com/cavecomputing/cozy/releases/tag/v1.0.0) is the pattern.
+   Report the release's link with the rest.
 
 **Docs are the one exception.** A commit that changes only text for readers, such as
 [README.md](README.md), [docs/](docs/) or this file, may also go to `main` between releases, as long
