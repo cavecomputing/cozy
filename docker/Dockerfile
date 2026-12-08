@@ -4,8 +4,8 @@ WORKDIR /source
 
 COPY . .
 
-# Capture only the commit ref exposed by .dockerignore, then discard the Git
-# metadata so neither it nor the repository history reaches the runtime image.
+# Capture only the commit and branch exposed by .dockerignore, then discard the
+# Git metadata so neither it nor the repository history reaches the runtime image.
 RUN python cozy/build_info.py > .cozy-commit \
  && rm -rf .git
 

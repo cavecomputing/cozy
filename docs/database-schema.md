@@ -402,8 +402,9 @@ registry is empty. The highest row in a database's `schema_migrations` table
 is the schema that database is at. Both are currently 23.
 
 Two other numbers are not the database version: the `version` in
-`pyproject.toml` is the release number, and the build string on the About
-page names a Git commit.
+`pyproject.toml` is the release number, and the version on the About page
+is that release number, followed by the Git commit on a build that is not
+the release itself.
 
 A backup carries the database version. `GET /api/backup` zips the data
 directory with a `cozy-backup.json` file that names it.

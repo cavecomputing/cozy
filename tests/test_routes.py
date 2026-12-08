@@ -2075,7 +2075,7 @@ class TestBuildAssets:
     def test_committed_build_is_kept_for_a_year(self, client, monkeypatch):
         # The URL changes with the build, so what it serves never does.
         monkeypatch.setattr(shared, 'BUILD_INFO', BuildInfo(COMMIT))
-        r = client.get(f'/assets/{COMMIT[:12]}/js/main.js')
+        r = client.get(f'/assets/{shared.BUILD_INFO.display}/js/main.js')
         assert r.headers['Cache-Control'] == 'private, max-age=31536000, immutable'
 
     @pytest.mark.parametrize('info', [BuildInfo(COMMIT, dirty=True), BuildInfo()])

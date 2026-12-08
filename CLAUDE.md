@@ -393,10 +393,13 @@ script and `applyTheme()` both use it, because two spellings of it would fetch t
   checking it too. A user-visible
   feature also means checking the README feature list and the matching `docs/` page.
 
-The About page's build string comes from the current Git commit via
-[cozy/build_info.py](cozy/build_info.py) (checkouts read `.git`, Docker embeds `.cozy-commit`). It
-names the exact build, while the release number in `pyproject.toml` (see Git workflow) names the
-release.
+The build label on the About page, in the startup banner and in the asset URLs comes from
+[cozy/build_info.py](cozy/build_info.py) (checkouts read `.git`, Docker embeds the commit and branch
+in `.cozy-commit`). A clean checkout of `main` is a release, since `main` holds nothing else, and
+is labelled with the release number in `pyproject.toml` alone: `v1.0.0`, linked to its GitHub
+release. Any other commit, dev above all, is that number plus the commit, `v1.0.0+dev.abc1234`
+(`.dirty` on the end with uncommitted changes), linked to the commit. A copy with no Git at all,
+such as a release's source archive, can only be the release it names.
 
 Every response carries that label as `X-Cozy-Build`, and the page carries the one it was rendered
 with (`data-build`). A page that comes back to the front and finds the two differ reloads itself,

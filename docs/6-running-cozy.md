@@ -372,6 +372,11 @@ Keep `data-old/` until you have seen that the restored copy works.
 
 ## Update Cozy
 
+**Settings → About** shows the version you run. A release reads like
+`v1.0.0`, and links to its notes on GitHub. The `main` branch only ever holds
+releases. Any other build, such as one from the `dev` branch, reads like
+`v1.0.0+dev.abc1234`: the last release, then the commit it was built from.
+
 1. Stop Cozy. Docker: `docker compose down`. Python:
    press `Ctrl+C` in the terminal that runs Cozy.
 2. [Back up your data](#back-up-and-restore). An older version of Cozy cannot
