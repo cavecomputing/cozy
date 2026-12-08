@@ -500,7 +500,7 @@ function bindSwipeToOpen() {
         drag = { id: e.pointerId, x: e.clientX, y: e.clientY, at: e.timeStamp, dist: 0, live: false };
     });
 
-    main.addEventListener('pointermove', e => {
+    el.mainContent.addEventListener('pointermove', e => {
         if (e.pointerId !== drag?.id) return;
         const dist = e.clientX - drag.x;
         if (!drag.live) {
@@ -523,7 +523,7 @@ function bindSwipeToOpen() {
     // drawer sprang back shut. touch-action can't say this, since it is read
     // when the touch starts, so it takes a touchmove listener that isn't
     // passive.
-    main.addEventListener('touchmove', e => {
+    el.mainContent.addEventListener('touchmove', e => {
         if (drag?.live && e.cancelable) e.preventDefault();
     }, { passive: false });
 
@@ -537,8 +537,8 @@ function bindSwipeToOpen() {
         settleDrag(panel, backdrop, open ? 'translateX(0)' : offset(0), open ? 1 : 0,
             () => open ? openMobileSidebar() : closeMobileSidebar({ restoreFocus: false }));
     };
-    main.addEventListener('pointerup', release);
-    main.addEventListener('pointercancel', release);
+    el.mainContent.addEventListener('pointerup', release);
+    el.mainContent.addEventListener('pointercancel', release);
 }
 
 function bindSwipeToClose() {
