@@ -1,6 +1,7 @@
 # CLAUDE.md
 
 This file provides guidance to Claude Code (claude.ai/code) and any other agent harness when working with code in this repository.
+
 ## Git workflow
 
 The repository is **public and has users**, and `main` is what they run, so **`main` always
@@ -30,7 +31,8 @@ Versions follow Semantic Versioning (`MAJOR.MINOR.PATCH`), starting at `1.0.0`. 
 3. Nothing by hand after that. The push changes the version on `main`, which makes
    [release.yml](.github/workflows/release.yml) tag the merge commit `v<version>` and publish its
    GitHub release. The workflow fails on a version that isn't Semantic Versioning or was released
-   already. Nothing else bumps the version.
+   already, and publishes one with a prerelease part, such as `2.0.0-rc.1`, marked as a prerelease.
+   Nothing else bumps the version.
 
 **Docs are the one exception.** A commit that changes only text for readers, such as
 [README.md](README.md), [docs/](docs/) or this file, may also go to `main` between releases, as long
@@ -121,7 +123,7 @@ Match the effort to the change; a public repo makes a broken release everyone's 
 not make every edit worth a full boot-and-click cycle.
 
 Run the tests that cover what was touched, and the full suite before every
-commit. `uv run pytest` is fast, so when in doubt run all of it. If a change is in a module with
+commit. `uv run pytest` takes about a minute, so when in doubt run all of it. If a change is in a module with
 node-backed tests, confirm they actually ran rather than skipped (see Testing gotchas).
 
 **Booting the dev server is not required after every change.** Start it when the change can only be
@@ -144,7 +146,7 @@ follows is the map, plus the rules the code cannot tell you on its own.
 | [cozy/defaults.py](cozy/defaults.py) | The two seeders, and `plain_prompt()`, which turns an imported template from the old editor into plain text. |
 | [cozy/card_store.py](cozy/card_store.py) | Character-card reads/writes — the layer routes actually call. [cozy/png_utils.py](cozy/png_utils.py) is the raw tEXt-chunk reader beneath it. |
 | [cozy/thumbs.py](cozy/thumbs.py) | `/thumbs/...` WebP avatars, keyed by image content. Pure cache, safe to delete wholesale. |
-| [cozy/summarizer.py](cozy/summarizer.py) | Auto Summaries logic. **Keep it free of Flask, DB and network** so `cozy/routes/chats.py` and `cozy/routes/summaries.py` can both import it. |
+| [cozy/summarizer.py](cozy/summarizer.py) | Auto Summaries logic. **Keep it free of Flask, DB and network** so any route module can import it. |
 | [templates/index.html](templates/index.html) | The entire SPA. JS modules in [static/js/](static/js/), entry [main.js](static/js/main.js). |
 | [static/css/](static/css/) | [style.css](static/css/style.css) is every width; [mobile.css](static/css/mobile.css) is the phone layer on top of it, loaded only by the media query on its `<link>` (the same query as `MOBILE_SHELL_QUERY` in [utils.js](static/js/utils.js)). A phone-only change goes in mobile.css and leaves desktop rules alone. |
 
@@ -335,7 +337,7 @@ sees, and the meter, the context separator, the summary check and the request al
 back the analysis it already has when a call's inputs equal the last call's, so those four share
 one. That is only safe because `contextInputs()` in
 [context-budget.js](static/js/context-budget.js) is the **single place the analysis reads the app
-from**: context-analysis.js does not import `state.js`, and a test fails if it starts to. Anything
+from**: context-analysis.js never imports `state.js` itself, and a test fails if it starts to. Anything
 new the analysis needs goes into `contextInputs()`, where the comparison sees it — read around it
 and a changed chat is answered with a stale context, with nothing on screen to show it. The result
 is frozen because its callers share it, and it is dropped when the browser next takes a turn,
@@ -382,7 +384,8 @@ script and `applyTheme()` both use it, because two spellings of it would fetch t
 - **Acknowledgements** appear in the `## Acknowledgements`
   section of [README.md](README.md) *and* on the About page (`data-section="about"` in
   [templates/index.html](templates/index.html)); the wording is meant to match, so changing an
-  attribution means changing both. The requirement itself lives in [NOTICE](NOTICE).
+  attribution means changing both. [NOTICE](NOTICE) is not a third copy: it is Cozy's own
+  attribution under the Apache license and names none of them.
 - **[docs/](docs/)** is a hand-maintained user manual, so it goes stale silently. Its seven
   guides are numbered in the order a user needs them and each ends by linking the next, so a new
   subject goes into the guide it belongs to rather than onto a page of its own.
@@ -417,4 +420,4 @@ When creating a character in tests, use `make_minimal_png()` from [cozy/png_util
 
 Eighteen test files exercise frontend modules by shelling out to `node`: `test_request_builder.py`, `test_rp_dialogue.py`, and the sixteen `test_*_frontend.py` files. Every one of them **skips** (not fails) when `node` isn't on PATH, so a green run on a machine without Node is covering none of that JS — check for skips before trusting a pass.
 
-That testability is why [rp-dialogue.js](static/js/rp-dialogue.js) exists as a separate module at all. Frontend logic that needs coverage has to be importable under bare `node`: no `./state.js`, no DOM, and no page globals such as `marked` (a classic script from [static/vendor/](static/vendor/), not a module). Put new pure logic in its own module and keep the DOM wiring in the caller.
+That testability is why [rp-dialogue.js](static/js/rp-dialogue.js) exists as a separate module at all. Frontend logic that needs coverage has to be importable under bare `node`, where there is no DOM and no page global such as `marked` (a classic script from [static/vendor/](static/vendor/), not a module): a module must not reach for either while it is being imported. [state.js](static/js/state.js) is safe to import, since `el` stays empty until `initElements()` runs, and a test that calls a function needing `document` or `marked` sets a stand-in on `globalThis` first. Put new pure logic in its own module and keep the DOM wiring in the caller.
