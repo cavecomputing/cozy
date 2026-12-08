@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cozy</title>
+<link rel="icon" href="assets/logo.svg">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;700;800&display=swap">
+<script>
+// Pick the theme before the first paint: the visitor's saved choice, else dark.
+try {
+  document.documentElement.dataset.theme = localStorage.getItem('cozy-site-theme') || 'dark';
+} catch (e) { document.documentElement.dataset.theme = 'dark'; }
+</script>
+<style>
+/* The Cozy and Cozy Light theme colours. */
+:root, [data-theme=dark] {
+  --page: #141c28; --heading: #fdf5ec; --muted: #a0aabb; --pill: #232e3c; --pill-text: #e9e2d9;
+  --primary: #fdf5ec; --primary-text: #0a141f; --edge: transparent;
+}
+[data-theme=light] {
+  --page: #fdf5ec; --heading: #17121b; --muted: #5f5766; --pill: #f3e8dc; --pill-text: #17121b;
+  --primary: #17121b; --primary-text: #fdf5ec; --edge: #e3d7ca;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--heading); font: 19px/1.6 "Nunito", ui-rounded, system-ui, sans-serif; text-align: center; }
+a { color: inherit; text-decoration: none; }
+
+.theme { position: absolute; top: 20px; right: 20px; width: 44px; height: 44px; border: 0; border-radius: 999px; background: var(--pill); color: var(--pill-text); display: grid; place-items: center; cursor: pointer; }
+.theme svg { width: 20px; height: 20px; }
+[data-theme=dark] .moon, [data-theme=light] .sun { display: none; }
+
+main { padding: 104px 24px 0; }
+.mark { width: 80px; }
+h1 { font-weight: 800; font-size: 54px; line-height: 1.05; letter-spacing: -0.025em; margin: 24px 0 14px; }
+p { color: var(--muted); margin: 0 auto; max-width: 28em; }
+.btns { display: flex; gap: 12px; justify-content: center; margin-top: 32px; }
+.btns a { height: 50px; padding: 0 26px; border-radius: 999px; display: inline-flex; align-items: center; font-weight: 700; background: var(--pill); color: var(--pill-text); }
+.btns a:first-child { background: var(--primary); color: var(--primary-text); }
+
+/* Four pictures of the app: the one shown matches the theme and the screen.
+   The hidden ones are lazy, so the browser never fetches them. */
+.shot { display: none; margin: 84px auto 0; }
+.shot.desk { width: min(1060px, 94%); border-radius: 22px; box-shadow: 0 0 0 1px var(--edge); }
+.shot.phone { width: 84%; max-width: 360px; border-radius: 32px; box-shadow: 0 0 0 1px var(--edge); margin-top: 56px; }
+@media (min-width: 721px) {
+  [data-theme=dark] .shot.desk.dark, [data-theme=light] .shot.desk.light { display: block; }
+}
+@media (max-width: 720px) {
+  [data-theme=dark] .shot.phone.dark, [data-theme=light] .shot.phone.light { display: block; }
+}
+
+/* The character in the screenshot is someone else's work, so it is credited under it. */
+.credit { margin-top: 18px; font-size: 14px; max-width: 46em; text-wrap: balance; }
+.credit a { color: var(--heading); text-decoration: underline; text-underline-offset: 2px; }
+
+/* Quick install: what you need, four commands, where to go next. */
+.install { max-width: 620px; margin: 96px auto 0; text-align: left; }
+.install h2 { font-weight: 800; font-size: 32px; letter-spacing: -0.02em; margin: 0 0 8px; text-align: center; }
+.install > p { text-align: center; }
+.steps { position: relative; margin: 28px 0 0; background: var(--pill); border-radius: 18px; padding: 22px 24px; font: 15px/1.9 ui-monospace, "SF Mono", Menlo, Consolas, monospace; color: var(--pill-text); white-space: pre; overflow-x: auto; }
+.copy { position: absolute; top: 14px; right: 14px; height: 36px; padding: 0 14px; border: 0; border-radius: 999px; background: var(--primary); color: var(--primary-text); font: 700 14px "Nunito", system-ui, sans-serif; cursor: pointer; }
+.install .then { margin-top: 18px; font-size: 17px; text-align: center; }
+.install .then a { color: var(--heading); font-weight: 700; }
+footer { padding: 64px 24px 48px; color: var(--muted); font-size: 15px; }
+footer a { color: var(--heading); font-weight: 700; }
+
+@media (max-width: 720px) {
+  main { padding: 72px 16px 0; }
+  h1 { font-size: 40px; }
+  .install { margin-top: 64px; }
+  .install h2 { font-size: 28px; }
+  .steps { font-size: 10.5px; padding: 58px 14px 18px; }
+  .copy { top: 10px; right: 10px; }
+}
+</style>
+</head>
+<body>
+<button class="theme" type="button" aria-label="Switch between light and dark">
+  <svg class="sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+  <svg class="moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+</button>
+<main>
+  <img class="mark" src="assets/logo.svg" alt="Cozy">
+  <h1>Cozy.</h1>
+  <p>An open-source AI roleplay app. Local, cozy, and easy to use.</p>
+  <div class="btns"><a href="#install">Install</a><a href="https://github.com/cavecomputing/cozy">GitHub</a></div>
+  <img class="shot desk dark" src="assets/desk-dark.webp" alt="Cozy on a desktop" loading="lazy">
+  <img class="shot desk light" src="assets/desk-light.webp" alt="Cozy on a desktop, light theme" loading="lazy">
+  <img class="shot phone dark" src="assets/phone-dark.webp" alt="Cozy on a phone" loading="lazy">
+  <img class="shot phone light" src="assets/phone-light.webp" alt="Cozy on a phone, light theme" loading="lazy">
+  <p class="credit">Sasha, the character shown here, was created by Chunchunmaru and is used with their permission. <a href="https://chub.ai/characters/Chunchunmaru/sasha-your-new-innocent-warden-756ba28f7556">See the original card</a>.</p>
+  <section class="install" id="install">
+    <h2>Install</h2>
+    <p>You need <a href="https://git-scm.com" style="color:var(--heading)">Git</a> and <a href="https://docs.astral.sh/uv/" style="color:var(--heading)">uv</a>. Then run:</p>
+    <div class="steps"><button class="copy" type="button">Copy</button>git clone https://github.com/cavecomputing/cozy.git
+cd cozy
+uv sync
+uv run app.py</div>
+    <p class="then">Open <b>localhost:5000</b> and Cozy walks you through the rest.<br>Docker or a server? See <a href="https://github.com/cavecomputing/cozy/blob/main/docs/6-running-cozy.md">Running Cozy</a>.</p>
+  </section>
+</main>
+<footer>A <a href="https://github.com/cavecomputing">cavecomputing</a> project</footer>
+<script>
+document.querySelector('.copy').addEventListener('click', e => {
+  const commands = e.target.parentElement.textContent.replace('Copy', '').trim();
+  navigator.clipboard?.writeText(commands).then(() => { e.target.textContent = 'Copied'; }, () => {});
+});
+document.querySelector('.theme').addEventListener('click', () => {
+  const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+  document.documentElement.dataset.theme = next;
+  try { localStorage.setItem('cozy-site-theme', next); } catch (e) { /* private mode */ }
+});
+</script>
+</body>
+</html>
