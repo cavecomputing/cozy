@@ -47,9 +47,9 @@ export function renderPersonaList() {
             badge.innerHTML = `${icons.STAR}<span>Default</span>`;
             info.appendChild(badge);
         }
-        // A button, so that a touch on the name is the name's own: a browser
-        // hands a touch that lands beside a button to that button, and the
-        // version line sits right under the name.
+        // A button, so that the keyboard reaches the row, and a touch on the
+        // name is the name's own: a browser hands a touch that lands beside
+        // a button to that button, and the version line sits right under.
         const name = document.createElement('button');
         name.type = 'button';
         name.className = 'persona-name';
@@ -72,7 +72,11 @@ export function renderPersonaList() {
                     : [...state.openFamilies, p.family_id];
                 savePrefs();
                 renderPersonaList();
-                el.personaList.querySelector(`[data-family-id="${p.family_id}"]`).scrollIntoView({ block: 'nearest' });
+                const redrawn = el.personaList.querySelector(`[data-family-id="${p.family_id}"]`);
+                redrawn.scrollIntoView({ block: 'nearest' });
+                // The button pressed went with the old rows. Its successor has
+                // the focus, so Enter again closes what Enter opened.
+                redrawn.querySelector('.persona-versions-btn').focus({ preventScroll: true, focusVisible: e.detail === 0 });
             });
             info.appendChild(toggle);
         } else if (p.tagline) {
@@ -99,7 +103,8 @@ export function renderPersonaList() {
                 if (yours) row.insertAdjacentHTML('beforeend', '<span class="persona-version-radio"></span>');
                 const text = document.createElement('div');
                 text.className = 'persona-info';
-                const label = document.createElement('span');
+                const label = document.createElement('button');
+                label.type = 'button';
                 label.className = 'persona-version-name';
                 label.textContent = v.version_name;
                 const about = document.createElement('span');

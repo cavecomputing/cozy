@@ -1809,13 +1809,6 @@ input[type="checkbox"]:checked::after {
     padding-block: 0.3rem;
 }
 
-.persona-version-name {
-    font-size: var(--text-lg);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-
 /* The speaker's versions are a choice of one, so each has a radio's ring,
    and the one speaking a step darker fill inside the persona's own. */
 .persona-version-radio {
@@ -1982,18 +1975,37 @@ input[type="checkbox"]:checked::after {
     color: var(--fg-accent);
 }
 
-.persona-name {
+/* A persona's name and a version's are each the button of their row. */
+.persona-name,
+.persona-version-name {
     padding: 0;
     border: 0;
     background: none;
     font: inherit;
-    font-size: var(--text-xl);
     color: inherit;
     text-align: left;
     cursor: pointer;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+}
+
+.persona-name {
+    font-size: var(--text-xl);
+}
+
+.persona-version-name {
+    font-size: var(--text-lg);
+}
+
+/* So the ring of a name reached by keyboard goes round the row. */
+:is(.persona-name, .persona-version-name):focus-visible {
+    outline: none;
+}
+
+:is(.persona-option, .persona-version):has(:is(.persona-name, .persona-version-name):focus-visible) {
+    outline: 2px solid var(--fg-accent);
+    outline-offset: -2px;
 }
 
 .persona-tagline {
