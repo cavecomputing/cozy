@@ -619,6 +619,7 @@ export function savePrefs() {
         activeCharId:     state.activeCharacter?.id ?? null,
         activeChatId:     state.activeChat?.id ?? null,
         activePersonaId:  state.activePersona?.id ?? null,
+        openFamilies:     state.openFamilies,
         settingsSection:  state.settingsSection,
         sidebarHidden:    document.documentElement.classList.contains('sidebar-hidden'),
     }));

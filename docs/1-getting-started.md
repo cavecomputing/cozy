@@ -271,6 +271,41 @@ write. The others stay in the chat until you click their circle again. The
 bottom of the sidebar names them under your name, and a new chat starts with
 only you.
 
+### Keep several versions of one persona
+
+A persona can have several versions, for example one for each kind of story
+you play it in. The versions share the persona's name and picture. Each has
+its own version name, tagline and description, and the AI gets the description
+of the version you are using.
+
+1. Click your name at the bottom of the sidebar.
+2. Click the **⋯** on a persona's row, then **Duplicate as a version**.
+3. Type a name for the version in **Version**, such as `Fantasy`, and change
+   the tagline and description.
+4. Click **Save version**.
+
+The persona's row now shows the version's name before its tagline, such as
+**Fantasy · Knight of the Vell marches**. Click that line to open the list of
+its versions, and click it again to close the list. Cozy remembers which lists
+you left open.
+
+- **To speak as a version**, click it in the list. A chat remembers the
+  version it was last spoken in, and a new chat starts as the one you were
+  just using.
+- **To bring a version of another persona into the chat**, click the circle
+  at the end of that version's row. A chat holds one version of each persona,
+  so a second circle replaces the first.
+- **To change or remove a version**, click the **⋯** on its row, then **Edit
+  version** or **Delete version**. The first version is named **Original**
+  until you rename it. Changing **Name** or the picture changes them for every
+  version.
+- **To add an empty version**, click **New version** at the end of the list.
+- **To copy a persona into a separate persona**, click the **⋯** on its row,
+  then **Duplicate as a new persona**. The copy starts with the same picture,
+  tagline and description, and shares nothing with the original afterwards.
+
+With one version left, the row goes back to showing only its tagline.
+
 ## Start chatting
 
 1. Click a character in the sidebar.

@@ -385,3 +385,94 @@ class TestDeletedPersonaName:
         fork = client.post(f'/api/chats/{sample_chat["id"]}/fork?message_id={msg["id"]}').get_json()
         listed = client.get(f'/api/chats/{fork["id"]}/messages').get_json()
         assert listed[0]['persona_name'] == 'TestUser'
+
+
+class TestPersonaVersions:
+    """A version is a persona row of its own that shares its family's name and
+    picture, so a chat, a scene and a message name a version by its id."""
+
+    def _version(self, client, of, **fields):
+        r = client.post('/api/personas', json={
+            'name': of['name'], 'version_of': of['id'], 'version_name': 'Fantasy', **fields,
+        })
+        assert r.status_code == 201
+        return r.get_json()
+
+    def _get(self, client, persona_id):
+        return next(p for p in client.get('/api/personas').get_json() if p['id'] == persona_id)
+
+    def _upload(self, client, persona_id, name='a.png'):
+        return client.post(
+            f'/api/personas/{persona_id}/avatar',
+            data={'avatar': (BytesIO(make_minimal_png()), name, 'image/png')},
+            content_type='multipart/form-data',
+        ).get_json()
+
+    def test_a_persona_alone_is_its_own_family(self, client, sample_persona):
+        assert sample_persona['family_id'] == sample_persona['id']
+        assert sample_persona['version_name'] == ''
+
+    def test_a_version_joins_the_family_and_names_the_original(self, client, sample_persona):
+        version = self._version(client, sample_persona, tagline='Knight', description='In armour.')
+        assert version['family_id'] == sample_persona['id']
+        assert version['version_name'] == 'Fantasy'
+        assert (version['tagline'], version['description']) == ('Knight', 'In armour.')
+        assert self._get(client, sample_persona['id'])['version_name'] == 'Original'
+
+    def test_a_version_of_a_version_joins_the_same_family(self, client, sample_persona):
+        first = self._version(client, sample_persona)
+        second = self._version(client, first, version_name='Sci-fi')
+        assert second['family_id'] == sample_persona['id']
+        # Only an original that had no name of its own is given one.
+        assert self._get(client, first['id'])['version_name'] == 'Fantasy'
+
+    def test_a_version_needs_a_name_and_a_persona_that_exists(self, client, sample_persona):
+        r = client.post('/api/personas', json={'name': 'TestUser', 'version_of': sample_persona['id']})
+        assert r.status_code == 400
+        r = client.post('/api/personas', json={'name': 'X', 'version_of': 99999, 'version_name': 'A'})
+        assert r.status_code == 404
+        assert self._get(client, sample_persona['id'])['version_name'] == ''
+
+    def test_renaming_one_version_renames_them_all(self, client, sample_persona):
+        version = self._version(client, sample_persona)
+        other = client.post('/api/personas', json={'name': 'Bystander'}).get_json()
+        client.put(f'/api/personas/{version["id"]}', json={'name': 'Renamed', 'version_name': 'High fantasy'})
+        assert self._get(client, sample_persona['id'])['name'] == 'Renamed'
+        assert self._get(client, version['id'])['version_name'] == 'High fantasy'
+        assert self._get(client, sample_persona['id'])['version_name'] == 'Original'
+        assert self._get(client, other['id'])['name'] == 'Bystander'
+
+    def test_an_empty_version_name_keeps_the_old_one(self, client, sample_persona):
+        version = self._version(client, sample_persona)
+        client.put(f'/api/personas/{version["id"]}', json={'version_name': '  '})
+        assert self._get(client, version['id'])['version_name'] == 'Fantasy'
+
+    def test_versions_share_one_picture(self, client, sample_persona):
+        self._upload(client, sample_persona['id'])
+        version = self._version(client, sample_persona)
+        assert version['avatar_url'].split('?')[0] == f'/personas/{sample_persona["id"]}.png'
+        # A new picture given to any version is every version's.
+        self._upload(client, version['id'], 'b.jpg')
+        assert os.listdir(shared.PERSONAS_DIR) == [f'{sample_persona["id"]}.jpg']
+        assert self._get(client, sample_persona['id'])['avatar_url'].split('?')[0].endswith('.jpg')
+
+    def test_deleting_a_version_keeps_the_picture_the_others_show(self, client, sample_persona):
+        self._upload(client, sample_persona['id'])
+        version = self._version(client, sample_persona)
+        # Even the original can go: the rest are still one family.
+        client.delete(f'/api/personas/{sample_persona["id"]}')
+        assert len(os.listdir(shared.PERSONAS_DIR)) == 1
+        third = self._version(client, version, version_name='Sci-fi')
+        assert third['family_id'] == version['family_id'] == sample_persona['id']
+        client.delete(f'/api/personas/{version["id"]}')
+        client.delete(f'/api/personas/{third["id"]}')
+        assert os.listdir(shared.PERSONAS_DIR) == []
+
+    def test_an_older_database_gains_the_columns(self, client):
+        from cozy.schema import init_db
+        with shared.get_db() as conn:
+            conn.execute('ALTER TABLE personas DROP COLUMN family_id')
+            conn.execute('ALTER TABLE personas DROP COLUMN version_name')
+        init_db()
+        default = next(p for p in client.get('/api/personas').get_json() if p['is_default'])
+        assert (default['family_id'], default['version_name']) == (default['id'], '')

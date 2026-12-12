@@ -8,6 +8,7 @@ import { matchPresetByName } from './preset-match.js';
 import { activatePreset, flushLLMSettingsSave } from './llm-settings.js';
 import { selectSystemPrompt } from './system-prompts.js';
 import { selectPersona, toggleScenePersona } from './personas.js';
+import { personaTargets } from './persona-families.js';
 import { selectCharacter } from './characters.js';
 import { summarizerConfigured } from './summaries.js';
 
@@ -32,7 +33,7 @@ const COMMANDS = [
 const NAME_SOURCES = {
     '/prompt':  { list: () => state.systemPrompts, run: switchPromptPreset, description: 'Switch prompt preset' },
     '/api':     { list: () => state.apiPresets, run: switchApiPreset, description: 'Switch API preset' },
-    '/persona': { list: () => state.personas, run: switchPersona, description: 'Switch persona' },
+    '/persona': { list: personaTargetsFor, run: switchPersona, description: 'Switch persona' },
     '/char':    { list: availableCharacters, run: switchCharacter, description: 'Switch character' },
     '/auto-summary': { list: () => [{ name: 'on' }, { name: 'off' }], run: setAutoSummary, description: 'Auto summaries for this chat' },
     '/settings': { list: settingsPages, run: openSettingsPage, description: 'Open settings' },
@@ -98,7 +99,7 @@ function presetSuggestions(value) {
     const partial = typed.slice(sign.length).toLowerCase();
     // A name is itself a valid query, version and all, so each edition of a
     // prompt gets its own row that selects that edition.
-    return source.list()
+    return source.list(partial)
         .map(p => p?.name)
         .filter(name => typeof name === 'string' && name.toLowerCase().startsWith(partial))
         .slice(0, 8)
@@ -349,27 +350,33 @@ async function switchApiPreset(args) {
     }
 }
 
+/** The names /persona takes once `typed` is typed: personas, and the versions of one that has several. */
+function personaTargetsFor(typed) {
+    return personaTargets(state.personas, state.activePersona?.id, state.activeChat?.scene_persona_ids, typed);
+}
+
 function switchPersona(args) {
     // "+Nell" brings a persona into the chat beside you, "-Nell" takes them out.
     const sign = /^\s*([+-])/.exec(args || '')?.[1];
     const query = sign ? args.trim().slice(1) : args;
-    const preset = resolveTarget(state.personas, query, {
+    const target = resolveTarget(personaTargetsFor(query), query, {
         empty: 'No personas yet. Create one from the persona menu',
         currentLabel: 'persona',
         currentName: state.activePersona?.name,
         kind: 'persona',
         plural: 'personas',
     });
-    if (!preset) return;
+    if (!target) return;
+    const { name, persona } = target;
     if (sign) {
         if (!state.activeChat) return showToast('Open a chat first');
-        if (preset.id === state.activePersona?.id) return showToast(`${preset.name} is speaking, so is in this chat already`);
-        const inChat = (state.activeChat.scene_persona_ids || []).includes(preset.id);
-        if (inChat !== (sign === '+')) toggleScenePersona(preset);
-        return showToast(`${preset.name} ${sign === '+' ? 'is in' : 'left'} this chat`, 'success');
+        if (persona.family_id === state.activePersona?.family_id) return showToast(`${persona.name} is speaking, so is in this chat already`);
+        const inChat = (state.activeChat.scene_persona_ids || []).includes(persona.id);
+        if (inChat !== (sign === '+')) toggleScenePersona(persona);
+        return showToast(`${name} ${sign === '+' ? 'is in' : 'left'} this chat`, 'success');
     }
-    selectPersona(preset);
-    showToast(`Persona: ${preset.name}`, 'success');
+    selectPersona(persona);
+    showToast(`Persona: ${name}`, 'success');
 }
 
 /** Cards whose PNG has gone missing can't be opened, so they are never offered. */

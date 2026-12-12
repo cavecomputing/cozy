@@ -218,6 +218,8 @@ def init_db():
                 description TEXT    DEFAULT '',
                 avatar_path TEXT    DEFAULT NULL,
                 is_default  INTEGER DEFAULT 0,
+                family_id   INTEGER DEFAULT NULL,
+                version_name TEXT NOT NULL DEFAULT '',
                 created_at  DATETIME DEFAULT CURRENT_TIMESTAMP,
                 updated_at  DATETIME DEFAULT CURRENT_TIMESTAMP
             );
@@ -281,6 +283,11 @@ def init_db():
         chat_columns = {row[1] for row in conn.execute('PRAGMA table_info(chats)')}
         if 'scene_persona_ids' not in chat_columns:
             conn.execute("ALTER TABLE chats ADD COLUMN scene_persona_ids TEXT NOT NULL DEFAULT '[]'")
+        persona_columns = {row[1] for row in conn.execute('PRAGMA table_info(personas)')}
+        if 'family_id' not in persona_columns:
+            conn.execute('ALTER TABLE personas ADD COLUMN family_id INTEGER DEFAULT NULL')
+        if 'version_name' not in persona_columns:
+            conn.execute("ALTER TABLE personas ADD COLUMN version_name TEXT NOT NULL DEFAULT ''")
 
         # A server restart kills any in-flight summary thread; clear stale state so
         # a chat isn't stuck showing "running" forever. Partial progress is safe:

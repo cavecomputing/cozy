@@ -10,8 +10,15 @@ from cozy.shared import avatar_upload, get_db, json_body, not_found, text_field
 personas_bp = Blueprint('personas', __name__)
 
 
+def family_of(row):
+    """The id a persona's versions share. One that never had a version has no
+    `family_id`, and its own id stands in."""
+    return row['family_id'] or row['id']
+
+
 def persona_to_dict(row):
     d = dict(row)
+    d['family_id'] = family_of(row)
     avatar_path = d.get('avatar_path')
     stamp = (d.get('updated_at') or '').replace(' ', 'T').replace(':', '')
     d['avatar_url'] = f'/personas/{avatar_path}?v={stamp}' if avatar_path else None
@@ -34,11 +41,38 @@ def create_persona():
     tagline = text_field(data, 'tagline')
     description = text_field(data, 'description')
     with get_db() as conn:
+        # `version_of`: any persona this one is another version of. A version
+        # is a persona of its own (its chats and messages name it by id) that
+        # shares the family's name and picture.
+        family = avatar_path = None
+        version_name = ''
+        if data.get('version_of') is not None:
+            original = conn.execute('SELECT * FROM personas WHERE id=?', (data['version_of'],)).fetchone()
+            if not original:
+                return not_found('Persona')
+            version_name = text_field(data, 'version_name')
+            if not version_name:
+                return jsonify({'error': 'version_name is required'}), 400
+            family, avatar_path = family_of(original), original['avatar_path']
+            # The one it is a version of was the only one until now, so it
+            # needed no name of its own.
+            conn.execute("UPDATE personas SET version_name='Original' WHERE id=? AND version_name=''",
+                         (original['id'],))
         cur = conn.execute(
-            'INSERT INTO personas (name, tagline, description) VALUES (?,?,?)', (name, tagline, description)
+            'INSERT INTO personas (name, tagline, description, family_id, version_name, avatar_path)'
+            ' VALUES (?,?,?,?,?,?)',
+            (name, tagline, description, family, version_name, avatar_path)
         )
+        if family:
+            _rename_family(conn, family, name)
         row = conn.execute('SELECT * FROM personas WHERE id=?', (cur.lastrowid,)).fetchone()
         return jsonify(persona_to_dict(row)), 201
+
+
+def _rename_family(conn, family, name):
+    """Every version of a persona carries the one name."""
+    conn.execute('UPDATE personas SET name=?, updated_at=CURRENT_TIMESTAMP WHERE ? IN (id, family_id) AND name!=?',
+                 (name, family, name))
 
 
 @personas_bp.route('/api/personas/<int:persona_id>', methods=['PUT'])
@@ -52,9 +86,11 @@ def update_persona(persona_id):
         # Fall back only when the key is absent — an explicit '' clears the field
         tagline = text_field(data, 'tagline') if 'tagline' in data else row['tagline']
         description = text_field(data, 'description') if 'description' in data else row['description']
+        version_name = text_field(data, 'version_name') or row['version_name']
+        _rename_family(conn, family_of(row), name)
         conn.execute(
-            'UPDATE personas SET name=?, tagline=?, description=?, updated_at=CURRENT_TIMESTAMP WHERE id=?',
-            (name, tagline, description, persona_id)
+            'UPDATE personas SET tagline=?, description=?, version_name=?, updated_at=CURRENT_TIMESTAMP WHERE id=?',
+            (tagline, description, version_name, persona_id)
         )
         row = conn.execute('SELECT * FROM personas WHERE id=?', (persona_id,)).fetchone()
         return jsonify(persona_to_dict(row))
@@ -68,7 +104,11 @@ def delete_persona(persona_id):
             return not_found('Persona')
         if row['is_default']:
             return jsonify({'error': 'Cannot delete the default persona'}), 400
-        if row['avatar_path']:
+        # Its other versions go on showing the picture they share.
+        shared_picture = conn.execute(
+            'SELECT 1 FROM personas WHERE avatar_path=? AND id!=?', (row['avatar_path'], persona_id)
+        ).fetchone()
+        if row['avatar_path'] and not shared_picture:
             avatar_file = os.path.join(shared.PERSONAS_DIR, row['avatar_path'])
             try:
                 os.remove(avatar_file)
@@ -95,14 +135,16 @@ def upload_persona_avatar(persona_id):
         # The new picture lands whole before the old one goes. The old one used
         # to be deleted first, so a save that failed (a full disk) left the
         # persona with no picture at all.
+        # One file for the whole family, named for it.
+        family = family_of(row)
         old_filename = row['avatar_path']
-        filename = f"{persona_id}.{ext}"
+        filename = f"{family}.{ext}"
         target = os.path.join(shared.PERSONAS_DIR, filename)
         shared.write_file_atomic(target, file.read())
         try:
             conn.execute(
-                'UPDATE personas SET avatar_path=?, updated_at=CURRENT_TIMESTAMP WHERE id=?',
-                (filename, persona_id)
+                'UPDATE personas SET avatar_path=?, updated_at=CURRENT_TIMESTAMP WHERE ? IN (id, family_id)',
+                (filename, family)
             )
             row = conn.execute('SELECT * FROM personas WHERE id=?', (persona_id,)).fetchone()
             conn.commit()

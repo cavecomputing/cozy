@@ -249,14 +249,15 @@ input[type="checkbox"]:checked::after { transform: translateX(18px); }
     margin-right: var(--space-1);
 }
 
-/* A persona row keeps the height its words need, as on a computer: the list
-   is a flex column that scrolls, and a row allowed to shrink was squeezed to
-   the 48px above, pushing the default persona's badge and tagline out past
-   the selected fill. Its 44px ⋯ reaches through the row's padding rather
-   than adding to it, so a one-line-and-tagline row stays 48px. */
-.persona-option {
-    flex: none;
+/* A persona row's 44px ⋯ reaches through the row's padding rather than
+   adding to it, so a one-line-and-tagline row stays 48px. */
+.persona-option,
+.persona-version {
     padding-right: var(--space-1);
+}
+
+.persona-version {
+    min-height: var(--mobile-tap-target);
 }
 
 .persona-actions {
@@ -351,7 +352,7 @@ input[type="checkbox"]:checked::after { transform: translateX(18px); }
 }
 
 #persona-dropup:has(#persona-inline-form:not([hidden])) > .panel-header,
-#persona-dropup:has(#persona-inline-form:not([hidden])) .persona-option {
+#persona-dropup:has(#persona-inline-form:not([hidden])) .persona-family {
     display: none;
 }
 

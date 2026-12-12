@@ -84,6 +84,7 @@ function loadPrefs() {
         state._savedActiveId   = p.activeCharId     || null;
         state._savedChatId     = p.activeChatId     || null;
         state._savedPersonaId  = p.activePersonaId  || null;
+        state.openFamilies     = p.openFamilies     || [];
         state.settingsSection  = p.settingsSection  || 'general';
     } catch { /* ignore */ }
 }
@@ -1720,11 +1721,15 @@ function bindPersonaHandlers() {
     el.personaRowMenu.addEventListener('click', e => {
         const action = e.target.closest('[data-action]')?.dataset.action;
         if (!action) return;
-        const persona = state.personas.find(p => p.id === Number(el.personaRowMenu.dataset.personaId));
+        // "v" and an id is the row of one version, an id alone the persona's own.
+        const key = el.personaRowMenu.dataset.personaId;
+        const persona = state.personas.find(p => p.id === Number(key.replace('v', '')));
         closePersonaMenu();
         if (!persona) return;
         if (action === 'edit') showPersonaForm(persona);
-        else deletePersona(persona);
+        else if (action === 'version') showPersonaForm(null, { versionOf: persona, copyOf: persona });
+        else if (action === 'copy') showPersonaForm(null, { copyOf: persona });
+        else deletePersona(persona, key.startsWith('v'));
     });
     document.addEventListener('click', e => {
         if (!e.target.closest('#persona-row-menu, .persona-menu-btn')) closePersonaMenu();

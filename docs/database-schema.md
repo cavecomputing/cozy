@@ -213,14 +213,22 @@ CREATE TABLE message_swipes (
 The user's side of the story. Avatars are files in `data/personas/`; only the
 path lives here.
 
+A persona can have several versions. Each version is a row of its own, so a
+chat, a scene and a message name a version by its `id`. The rows of one
+persona share a `family_id`, a `name` and an `avatar_path`, and the routes in
+`cozy/routes/personas.py` keep the name and the picture the same on all of
+them.
+
 | Column | Type | Default | Notes |
 |---|---|---|---|
 | `id` | INTEGER | none | Primary key, autoincrement. |
 | `name` | TEXT | none | NOT NULL. Substituted for `{{user}}`. |
 | `tagline` | TEXT | `''` | Short line under the name in the sidebar. |
 | `description` | TEXT | `''` | Sent with each request as the persona block. |
-| `avatar_path` | TEXT | `NULL` | Filename under `data/personas/`. |
+| `avatar_path` | TEXT | `NULL` | Filename under `data/personas/`, named for the family. The versions of one persona hold the same one. |
 | `is_default` | INTEGER | `0` | `1` on the seeded "User" persona. |
+| `family_id` | INTEGER | `NULL` | The id that the versions of one persona share: the `id` of the row the first version was made from. `NULL` on a persona that has never had a second version, where its own `id` stands in. No declared FK, and it stays as it is when that first row is deleted. |
+| `version_name` | TEXT | `''` | This version's name, such as `Fantasy`. Empty on a persona that has never had a second version. Making the second one names the first `Original`. |
 | `created_at` | DATETIME | `CURRENT_TIMESTAMP` | Creation. |
 | `updated_at` | DATETIME | `CURRENT_TIMESTAMP` | Last edit; also the avatar cache key. |
 
@@ -232,6 +240,8 @@ CREATE TABLE personas (
     description TEXT    DEFAULT '',
     avatar_path TEXT    DEFAULT NULL,
     is_default  INTEGER DEFAULT 0,
+    family_id   INTEGER DEFAULT NULL,
+    version_name TEXT NOT NULL DEFAULT '',
     created_at  DATETIME DEFAULT CURRENT_TIMESTAMP,
     updated_at  DATETIME DEFAULT CURRENT_TIMESTAMP
 )

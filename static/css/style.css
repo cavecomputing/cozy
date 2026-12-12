@@ -1243,7 +1243,7 @@ input[type="checkbox"]:checked::after {
    chat and persona rows' ⋯ menus work the same way. */
 .char-item:not(.active):has(.char-menu-btn[aria-expanded="true"]),
 .chat-item:not(.active):has(.chat-menu-btn[aria-expanded="true"]),
-.persona-option:not(.active):has(.persona-menu-btn[aria-expanded="true"]) {
+:is(.persona-option, .persona-version):not(.active):has(.persona-menu-btn[aria-expanded="true"]) {
     background-color: var(--surface-quiet);
     color: var(--fg);
 }
@@ -1776,7 +1776,10 @@ input[type="checkbox"]:checked::after {
                                 #000 calc(100% - var(--list-fade)), transparent);
 }
 
-.persona-option {
+/* A persona's row, and under it the row of each of its versions while they
+   are open. */
+.persona-option,
+.persona-version {
     display: flex;
     align-items: center;
     gap: 0.6rem;
@@ -1788,9 +1791,65 @@ input[type="checkbox"]:checked::after {
 }
 
 @media (hover: hover) {
-    .persona-option:hover {
+    :is(.persona-option, .persona-version):not(.active):hover {
         background-color: var(--surface-quiet);
     }
+}
+
+/* The versions start under the persona's name, a line of their own each:
+   a version's name over its tagline. */
+.persona-versions {
+    display: flex;
+    flex-direction: column;
+    gap: 0.1rem;
+    padding: 0 0 0.25rem calc(28px + 0.6rem);
+}
+
+.persona-version {
+    padding-block: 0.3rem;
+}
+
+.persona-version-name {
+    font-size: var(--text-lg);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* The speaker's versions are a choice of one, so each has a radio's ring,
+   and the one speaking a step darker fill inside the persona's own. */
+.persona-version-radio {
+    flex: none;
+    width: 14px;
+    height: 14px;
+    border: 1.5px solid var(--fg-quiet);
+    border-radius: 50%;
+}
+
+.persona-version.active {
+    background-color: color-mix(in srgb, currentColor 12%, transparent);
+}
+
+.persona-version.active .persona-version-name {
+    font-weight: 600;
+}
+
+.persona-version.active .persona-version-radio {
+    border-color: var(--accent-color);
+    background: radial-gradient(circle, var(--accent-color) 0 3.5px, transparent 4px);
+}
+
+/* "New version" ends the list, its + where the radios are. */
+.persona-version-add {
+    width: 100%;
+    font-family: inherit;
+    font-size: var(--text-lg);
+}
+
+.persona-version-add svg {
+    flex: none;
+    width: 14px;
+    height: 14px;
 }
 
 /* "New persona" spans the menu, laid out as a persona row. */
@@ -1924,7 +1983,14 @@ input[type="checkbox"]:checked::after {
 }
 
 .persona-name {
+    padding: 0;
+    border: 0;
+    background: none;
+    font: inherit;
     font-size: var(--text-xl);
+    color: inherit;
+    text-align: left;
+    cursor: pointer;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -1936,6 +2002,52 @@ input[type="checkbox"]:checked::after {
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+}
+
+/* For a persona with several versions the line is a button: it names the
+   version the row stands for, and opens the rest under the row. A touch or
+   a click lands on it from a little above the words down to the row's edge. */
+.persona-versions-btn {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    align-self: flex-start;
+    max-width: 100%;
+    padding: 0;
+    border: 0;
+    background: none;
+    font-family: inherit;
+    cursor: pointer;
+    overflow: visible;
+}
+
+.persona-versions-btn::after {
+    content: '';
+    position: absolute;
+    inset: -0.2rem -0.5rem -0.45rem -0.3rem;
+}
+
+.persona-versions-btn span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.persona-versions-btn svg {
+    flex: none;
+    width: 12px;
+    height: 12px;
+    transition: transform var(--motion-base);
+}
+
+.persona-versions-btn[aria-expanded="true"] svg {
+    transform: rotate(180deg);
+}
+
+@media (hover: hover) {
+    .persona-versions-btn:hover {
+        color: var(--fg);
+    }
 }
 
 .persona-actions {
@@ -1994,6 +2106,11 @@ input[type="checkbox"]:checked::after {
     cursor: default;
 }
 
+/* The tick's space on the rows of the speaker's versions, which have none. */
+.persona-scene-gap {
+    visibility: hidden;
+}
+
 @media (hover: hover) {
     .persona-scene-tick:not(:disabled):hover {
         border-color: var(--accent-color);
@@ -2001,7 +2118,12 @@ input[type="checkbox"]:checked::after {
 }
 
 /* Selected as the active chat row is: the selected fill and a bold accent name. */
-.persona-option.active {
+/* The one speaking is filled as a whole, its open versions inside the fill. */
+.persona-family {
+    border-radius: var(--radius-control);
+}
+
+.persona-family.active {
     background-color: var(--surface-selected);
     color: var(--fg-accent);
 }

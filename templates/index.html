@@ -195,6 +195,14 @@
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"></path></svg>
                 <span>Edit</span>
             </button></li>
+            <li><button type="button" data-action="version" role="menuitem">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+                <span>Duplicate as a version</span>
+            </button></li>
+            <li><button type="button" data-action="copy" role="menuitem">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+                <span>Duplicate as a new persona</span>
+            </button></li>
             <li class="export-menu-sep" role="separator" data-row-delete></li>
             <li data-row-delete><button type="button" data-action="delete" class="char-row-menu-danger" role="menuitem">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
@@ -230,6 +238,8 @@
                             <input type="file" id="pf-avatar-input" accept="image/*" hidden>
                         </label>
                         <input type="text" id="pf-name" class="form-input" placeholder="Name">
+                        <!-- For a persona with several versions: this one's own name. -->
+                        <input type="text" id="pf-version" class="form-input" placeholder="Version" hidden>
                     </div>
                     <label class="pf-label" for="pf-tagline">Tagline</label>
                     <input type="text" id="pf-tagline" class="form-input" placeholder="Tagline (shown below name)">

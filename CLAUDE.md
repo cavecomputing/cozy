@@ -247,7 +247,7 @@ A seeded prompt is a copy of a file that outranks it.
 On 2026-11-14 the owner had the 21 migrations and every column upgrade removed, since theirs was
 the only install. `BASELINE_VERSION` (21) is what a new database is created at and the oldest one
 `init_db()` opens: on an older one it raises, before touching it, and names `LAST_UPGRADING_COMMIT`,
-the last build that can still upgrade it. The column upgrades are `message_swipes.output_tokens` and `chats.scene_persona_ids`; `MIGRATIONS` holds
+the last build that can still upgrade it. The column upgrades are `message_swipes.output_tokens`, `chats.scene_persona_ids`, and `personas.family_id` and `version_name`; `MIGRATIONS` holds
 22 and 23, and the next migration is 24.
 
 ### The database version, and backups
@@ -462,6 +462,6 @@ That fixture patches attributes **on the `cozy.shared` module object**, which is
 
 When creating a character in tests, use `make_minimal_png()` from [cozy/png_utils.py](cozy/png_utils.py) — anything smaller is rejected by Pillow.
 
-Eighteen test files exercise frontend modules by shelling out to `node`: `test_request_builder.py`, `test_rp_dialogue.py`, and the sixteen `test_*_frontend.py` files. Every one of them **skips** (not fails) when `node` isn't on PATH, so a green run on a machine without Node is covering none of that JS — check for skips before trusting a pass.
+Nineteen test files exercise frontend modules by shelling out to `node`: `test_request_builder.py`, `test_rp_dialogue.py`, and the seventeen `test_*_frontend.py` files. Every one of them **skips** (not fails) when `node` isn't on PATH, so a green run on a machine without Node is covering none of that JS — check for skips before trusting a pass.
 
 That testability is why [rp-dialogue.js](static/js/rp-dialogue.js) exists as a separate module at all. Frontend logic that needs coverage has to be importable under bare `node`, where there is no DOM and no page global such as `marked` (a classic script from [static/vendor/](static/vendor/), not a module): a module must not reach for either while it is being imported. [state.js](static/js/state.js) is safe to import, since `el` stays empty until `initElements()` runs, and a test that calls a function needing `document` or `marked` sets a stand-in on `globalThis` first. Put new pure logic in its own module and keep the DOM wiring in the caller.
