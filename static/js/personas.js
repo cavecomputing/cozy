@@ -363,7 +363,8 @@ export function showPersonaForm(editPersona = null) {
             }
         }
         try {
-            await showSavedPersona(persona.id);
+            // An edit leaves whoever is speaking speaking. A new persona speaks at once.
+            await showSavedPersona(editPersona ? state.activePersona?.id : persona.id);
         } catch (err) { console.error(err); showToast(err.message || 'Could not reload personas', 'error'); }
         saveBtnEl.disabled = false;
         cleanup();
