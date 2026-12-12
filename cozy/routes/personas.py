@@ -46,8 +46,12 @@ def create_persona():
         # shares the family's name and picture.
         family = avatar_path = None
         version_name = ''
-        if data.get('version_of') is not None:
-            original = conn.execute('SELECT * FROM personas WHERE id=?', (data['version_of'],)).fetchone()
+        version_of = data.get('version_of')
+        if version_of is not None:
+            # Matched here rather than bound into a query, where a list or a
+            # number too large for SQLite raises instead of finding nothing.
+            original = type(version_of) is int and next(
+                (p for p in conn.execute('SELECT * FROM personas') if p['id'] == version_of), None)
             if not original:
                 return not_found('Persona')
             version_name = text_field(data, 'version_name')

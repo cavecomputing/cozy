@@ -426,6 +426,11 @@ class TestPersonaVersions:
         # Only an original that had no name of its own is given one.
         assert self._get(client, first['id'])['version_name'] == 'Fantasy'
 
+    def test_a_version_of_what_is_no_persona_id_is_not_found(self, client, sample_persona):
+        for no_id in ('abc', [sample_persona['id']], True, str(sample_persona['id']), 10 ** 30):
+            r = client.post('/api/personas', json={'name': 'TestUser', 'version_of': no_id, 'version_name': 'Fantasy'})
+            assert r.status_code == 404
+
     def test_a_version_needs_a_name_and_a_persona_that_exists(self, client, sample_persona):
         r = client.post('/api/personas', json={'name': 'TestUser', 'version_of': sample_persona['id']})
         assert r.status_code == 400
