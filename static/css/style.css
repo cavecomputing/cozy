@@ -4680,8 +4680,9 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     min-height: 36px;
 }
 
-/* Each page's current choice, beside its name in the phone's list. */
-.settings-nav-value { display: none; }
+/* Each page's current choice, beside its name in the phone's list, and the
+   logo and name that make About the card at that list's head. */
+:is(.settings-nav-value, .settings-nav-logo, .settings-nav-head) { display: none; }
 
 .settings-nav-item svg {
     flex-shrink: 0;

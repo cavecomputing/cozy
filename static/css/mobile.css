@@ -959,7 +959,9 @@ body:not(.mobile-drawer-open) #main-content > header {
    instead, so the desktop's close X, logo and menu foot are left out. */
 :is(#settings-close-btn, .settings-brand, .settings-nav-foot) { display: none; }
 
-/* The list is one group: each page's icon, name and current value. */
+/* The list is four groups of cells, each page's icon, name and current
+   value: Cozy's own card, General, what is sent (API, Prompt) and what is
+   added to it (Lorebooks, Summaries). */
 .settings-nav-item {
     gap: 0.875rem;
     min-height: 54px;
@@ -971,14 +973,45 @@ body:not(.mobile-drawer-open) #main-content > header {
     border-image: var(--cell-rule);
 }
 
-.settings-nav-item:nth-child(1 of :not([hidden])) {
+/* A group's first cell has no line over it and rounds the group's top. */
+.settings-nav-item:is([data-section="about"], [data-section="general"], [data-section="api"], [data-section="lorebooks"]) {
     border-top: 0;
-    border-radius: var(--radius) var(--radius) 0 0;
+    border-top-left-radius: var(--radius);
+    border-top-right-radius: var(--radius);
 }
 
-.settings-nav-item:nth-last-child(1 of :not([hidden])) {
+/* Its last rounds the foot and keeps the next group at a distance. */
+.settings-nav-item:is([data-section="about"], [data-section="general"], [data-section="prompt"], [data-section="summaries"]) {
+    margin-bottom: 1.375rem;
     border-bottom-left-radius: var(--radius);
     border-bottom-right-radius: var(--radius);
+}
+
+/* About heads the list, as an account card heads other apps' settings: the
+   logo, Cozy, and under it the version and what the page holds, in place of
+   the icon and name it has in the desktop's menu. */
+.settings-nav-item[data-section="about"] {
+    order: -1;
+    min-height: 76px;
+}
+
+.settings-nav-item[data-section="about"] > :is(svg, span:first-of-type) { display: none; }
+
+.settings-nav-logo { display: block; }
+
+.settings-nav-head {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    font-size: 1.125rem;
+    font-weight: 600;
+    line-height: 1.25;
+}
+
+.settings-nav-head small {
+    font-size: 0.9375rem;
+    font-weight: 400;
+    color: var(--fg-quiet);
 }
 
 .settings-nav-item svg {
