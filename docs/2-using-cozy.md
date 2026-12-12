@@ -230,10 +230,12 @@ Cozy works the same on a phone, with these differences:
   shows its own, under its last line.
 - **The chats panel and the memory panel open from the bottom.** Pull one down
   by the handle at its top to close it.
-- **Settings opens as a list.** Beside each page's name is what it is set to
-  now: the theme, the model, the prompt and how many lorebooks you have. Tap a
-  page to open it, and tap the back arrow at the top left to return to the
-  list. On the list, the same arrow goes back to the chat.
+- **Settings opens as a list.** The card at the top, with the logo, **Cozy**
+  and the version, opens the **About** page. Under it are the other pages.
+  Beside each page's name is what it is set to now: the theme, the model, the
+  prompt and how many lorebooks you have. Tap a page to open it, and tap the
+  round back arrow at the top left to return to the list. On the list, the
+  same arrow goes back to the chat.
 - **Help sits behind a ? at the top right** on the API, Prompt, Lorebooks and
   Summaries pages (the same guide as the **Help** button on a computer). Settings
   leaves out the short notes under About's sections; a setting whose value can't

@@ -4692,8 +4692,9 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     min-height: 36px;
 }
 
-/* Each page's current choice, beside its name in the phone's list. */
-.settings-nav-value { display: none; }
+/* Each page's current choice, beside its name in the phone's list, and the
+   logo and name that make About the card at that list's head. */
+:is(.settings-nav-value, .settings-nav-logo, .settings-nav-head) { display: none; }
 
 .settings-nav-item svg {
     flex-shrink: 0;
@@ -4757,7 +4758,6 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
         grid-template-columns: var(--settings-nav-width) minmax(0, 1fr);
         grid-template-rows: auto minmax(0, 1fr) auto;
     }
-    .settings-modal > .panel-divider { display: none; }
     :is(.settings-body, .settings-shell) { display: contents; }
     .settings-modal > .modal-header {
         grid-area: 1 / 1;

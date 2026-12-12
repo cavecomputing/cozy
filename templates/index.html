@@ -291,7 +291,6 @@
                     <!-- On a phone, while a long text is open full screen, Done closes it. -->
                     <button id="settings-editor-done" class="icon-btn" type="button">Done</button>
                 </div>
-                <div class="panel-divider"></div>
                 <div class="modal-body settings-body">
                     <div class="settings-shell" id="settings-shell">
                         <nav class="settings-nav" id="settings-nav" role="tablist" aria-label="Settings sections">
@@ -319,9 +318,12 @@
                                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5a3 3 0 1 0-5.997.125 4 4 0 0 0-2.526 5.77 4 4 0 0 0 .556 6.588A4 4 0 1 0 12 18Z"></path><path d="M12 5a3 3 0 1 1 5.997.125 4 4 0 0 1 2.526 5.77 4 4 0 0 1-.556 6.588A4 4 0 1 1 12 18Z"></path></svg>
                                 <span>Summaries</span>
                             </button>
+                            <!-- On a phone About is the card at the head of the list: the logo, the name and the version (mobile.css). -->
                             <button class="settings-nav-item" data-section="about" role="tab" aria-selected="false">
                                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
+                                <img class="settings-nav-logo" src="{{ url_for('static', filename='favicon.svg') }}" alt="" width="46" height="46">
                                 <span>About</span>
+                                <span class="settings-nav-head">Cozy<small>v{{ build_info.version }}{% if not build_info.release %}+dev{% endif %} · About and backups</small></span>
                             </button>
                         </nav>
                         <!-- The menu's foot: where Cozy lives -->
