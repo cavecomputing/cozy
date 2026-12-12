@@ -568,6 +568,11 @@ function bindSwipeToClose() {
  * screen around and held the gestures after it until it settled, so the
  * chat would not scroll. Refusing the touch itself holds wherever the
  * browser would have sent it, which a style can't promise.
+ *
+ * A finger shifts a little even in a tap, and that much is left alone: an
+ * iPhone sends no click for a tap whose movement was refused. A button with
+ * nowhere to scroll went dead to every tap that was not perfectly still:
+ * Send, or Save and Cancel under an edit at the end of the chat.
  */
 function bindPageScrollLock() {
     const POPUPS = '#sheet-backdrop, #mobile-backdrop, .chat-flyout, .dropup-content, .confirm-overlay,'
@@ -586,7 +591,7 @@ function bindPageScrollLock() {
             || e.target.matches('textarea, input:not([type="checkbox"])')
             || window.visualViewport?.scale > 1) return;
         const dx = e.touches[0].clientX - startX, dy = e.touches[0].clientY - startY;
-        if (Math.abs(dx) > Math.abs(dy)) return;
+        if (Math.hypot(dx, dy) < DRAG_SLOP_PX || Math.abs(dx) > Math.abs(dy)) return;
         const end = popup ? popup.parentElement : document.documentElement;
         for (let box = e.target; box && box !== end; box = box.parentElement) {
             const room = box.scrollHeight - box.clientHeight;
