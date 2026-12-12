@@ -4745,7 +4745,6 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
         grid-template-columns: var(--settings-nav-width) minmax(0, 1fr);
         grid-template-rows: auto minmax(0, 1fr) auto;
     }
-    .settings-modal > .panel-divider { display: none; }
     :is(.settings-body, .settings-shell) { display: contents; }
     .settings-modal > .modal-header {
         grid-area: 1 / 1;

@@ -1018,11 +1018,6 @@ body:not(.mobile-drawer-open) #main-content > header {
     font-weight: 400;
 }
 
-.settings-nav-item svg,
-.settings-shell:not(.in-detail) .settings-nav-item.active svg {
-    color: var(--accent-alt, var(--status-success));
-}
-
 @media (hover: hover) {
     .settings-shell:not(.in-detail) .settings-nav-item.active:hover {
         background-color: var(--surface-quiet);
@@ -1037,6 +1032,26 @@ body:not(.mobile-drawer-open) #main-content > header {
     width: 100%;
     max-width: 100%;
     height: var(--settings-viewport-height, 100dvh);
+    /* The cells: the theme's well colour, the darkest surface of a dark theme
+       and the lightest of a light one, with a little white in it. That is a
+       quiet step up from a dark well and next to none from a near-white one. */
+    --surface-card: color-mix(in srgb, var(--surface-sunken) 94%, white);
+    --line-soft: var(--line-faint);
+    --settings-ground-mix: color-mix(in srgb, var(--surface-sunken) 35%, var(--surface-raised));
+}
+
+/* The page is a deeper ground than its cells in a dark theme and a light one
+   alike, from the colours every theme has: the darker of the well and a mix
+   of it with the chat's card colour. `darken` picks between the two layers,
+   so the ground is the well itself in a dark theme, under cells a step
+   lighter, and the mix in a light one, under cells in the well's near-white.
+   The Saved line at the foot and a long text open full screen are the same
+   ground. */
+.settings-modal,
+.settings-footer,
+:is(.prompt-section-right > .form-textarea, #settings-extra-params, .lorebook-entry-content):focus {
+    background: linear-gradient(var(--settings-ground-mix), var(--settings-ground-mix)) var(--surface-sunken);
+    background-blend-mode: darken;
 }
 
 /* The top bar names the page, or Settings on the list, centred between the
@@ -1057,7 +1072,7 @@ body:not(.mobile-drawer-open) #main-content > header {
 
 /* The top bar shows the page's title and its help button instead, and the
    descriptions go, as every hint on the phone does. */
-.settings-page-header { position: static; display: block; padding: 0 var(--space-5); }
+.settings-page-header { position: static; display: block; padding: 0 var(--space-5); background: none; }
 
 :is(.settings-page-header h3, .settings-page-header [data-help]) { display: none; }
 
@@ -1112,11 +1127,13 @@ body:not(.mobile-drawer-open) #main-content > header {
     grid-column: 1;
     width: 18px;
     height: 18px;
+    color: var(--fg-quiet);
 }
 
 .settings-card-header h4 {
     grid-column: 2;
     font-size: var(--text-3xl);
+    color: var(--fg-quiet);
 }
 
 :is(.sampler-toolbar, #settings-lorebook-add-entry, #about-backup-dropdown) { grid-column: 3; }
@@ -1510,7 +1527,6 @@ body:not(.mobile-drawer-open) #main-content > header {
     height: auto;
     margin: 0;
     padding: var(--space-5);
-    background-color: var(--bg-color);
     border: 0;
     border-radius: 0;
     box-shadow: none;
