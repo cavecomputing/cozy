@@ -948,9 +948,11 @@ body:not(.mobile-drawer-open) #main-content > header {
    the chat, so the list has no way back at its foot. */
 .settings-shell { position: relative; overflow: hidden; }
 
+/* The list's hairlines start at the names, past the icons. */
 .settings-nav {
     padding: var(--space-5);
     gap: 0;
+    --cell-rule-start: 3.25rem;
 }
 
 /* The phone goes back with the arrow at the top left and titles the page there
@@ -959,12 +961,14 @@ body:not(.mobile-drawer-open) #main-content > header {
 
 /* The list is one group: each page's icon, name and current value. */
 .settings-nav-item {
-    min-height: 48px;
-    padding: 0 var(--space-4);
+    gap: 0.875rem;
+    min-height: 54px;
+    padding: 0 var(--space-5);
     font-size: var(--text-3xl);
     border-radius: 0;
     background-color: var(--surface-card);
     border-top: 1px solid var(--line-soft);
+    border-image: var(--cell-rule);
 }
 
 .settings-nav-item:nth-child(1 of :not([hidden])) {
@@ -978,8 +982,8 @@ body:not(.mobile-drawer-open) #main-content > header {
 }
 
 .settings-nav-item svg {
-    width: 20px;
-    height: 20px;
+    width: 22px;
+    height: 22px;
 }
 
 .settings-nav-item > span:first-of-type { flex: 1; }
@@ -993,12 +997,18 @@ body:not(.mobile-drawer-open) #main-content > header {
     color: var(--fg-quiet);
 }
 
-.settings-nav-item::after {
-    content: '›';
-    margin-left: var(--space-2);
-    opacity: 0.5;
-    font-size: var(--text-3xl);
+/* A row that opens something ends in a thin chevron. */
+:is(.settings-nav-item, .about-link)::after {
+    content: '';
+    flex: none;
+    width: 8px;
+    height: 14px;
+    background-color: currentColor;
+    opacity: 0.4;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 14'%3E%3Cpath d='M1 1l6 6-6 6' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
 }
+
+.settings-nav-item::after { margin-left: var(--space-3); }
 
 /* List view (default on mobile open) — hide pane */
 .settings-shell:not(.in-detail) .settings-pane { display: none; }
@@ -1037,6 +1047,10 @@ body:not(.mobile-drawer-open) #main-content > header {
        quiet step up from a dark well and next to none from a near-white one. */
     --surface-card: color-mix(in srgb, var(--surface-sunken) 94%, white);
     --line-soft: var(--line-faint);
+    /* Every cell here rounds by the one radius and sets its text in the one
+       size, so the phone's settings name their own for both. */
+    --radius: 18px;
+    --text-3xl: 1.0625rem;
     --settings-ground-mix: color-mix(in srgb, var(--surface-sunken) 35%, var(--surface-raised));
 }
 
@@ -1054,10 +1068,46 @@ body:not(.mobile-drawer-open) #main-content > header {
     background-blend-mode: darken;
 }
 
+/* A cell is ruled from the one above it by a hairline that starts where its
+   text does and stops as far short of its other end: the cell's top edge,
+   painted only between the two. The list and About's links start theirs past
+   their icons, so the line is made where that is said as well as for the
+   pages. */
+:is(.settings-modal, .settings-nav, .about-link-grid) {
+    --cell-rule: linear-gradient(to right, transparent var(--cell-rule-start, 1rem), var(--line-soft) 0 calc(100% - 1rem), transparent 0) 1 0 0;
+}
+
+.settings-modal > .modal-header { padding: 0.625rem var(--space-5) var(--space-2); }
+
+/* The way back and the page's help are round buttons, filled and ringed with
+   a faint wash of the text colour, their tap target reaching past the ring. */
+:is(#settings-back-btn, #settings-page-help) {
+    position: relative;
+    min-width: 40px;
+    min-height: 40px;
+    padding: 0;
+    color: var(--fg);
+    background-color: var(--surface-tint);
+    border: 1px solid var(--line-faint);
+    border-radius: 50%;
+}
+
+:is(#settings-back-btn, #settings-page-help)::after {
+    content: '';
+    position: absolute;
+    inset: -3px;
+}
+
+:is(#settings-back-btn, #settings-page-help) svg {
+    width: 20px;
+    height: 20px;
+}
+
 /* The top bar names the page, or Settings on the list, centred between the
    back arrow and the page's help, or the room the help would take. */
 #settings-title {
-    font-size: var(--text-4xl);
+    font-family: var(--font-sans);
+    font-size: 1.125rem;
     font-weight: 700;
     line-height: 1.2;
     text-transform: none;
@@ -1067,7 +1117,7 @@ body:not(.mobile-drawer-open) #main-content > header {
 }
 
 #settings-title:has(+ #settings-page-help[hidden]) {
-    padding-right: 44px;
+    padding-right: 40px;
 }
 
 /* The top bar shows the page's title and its help button instead, and the
@@ -1125,14 +1175,16 @@ body:not(.mobile-drawer-open) #main-content > header {
 
 .settings-card-icon {
     grid-column: 1;
-    width: 18px;
-    height: 18px;
+    width: 15px;
+    height: 15px;
     color: var(--fg-quiet);
 }
 
 .settings-card-header h4 {
     grid-column: 2;
-    font-size: var(--text-3xl);
+    font-family: var(--font-sans);
+    font-size: 0.875rem;
+    font-weight: 600;
     color: var(--fg-quiet);
 }
 
@@ -1143,7 +1195,7 @@ body:not(.mobile-drawer-open) #main-content > header {
 .settings-card-header > .lorebook-entry-search {
     grid-row: 2;
     margin-bottom: var(--space-4);
-    padding-inline: var(--space-4);
+    padding-inline: var(--space-5);
     background-color: var(--surface-card);
     border: 0;
     border-radius: var(--radius);
@@ -1162,10 +1214,11 @@ body:not(.mobile-drawer-open) #main-content > header {
    above it, with a group's first and last cells rounding its corners and
    the last one keeping the next group at a distance. */
 .settings-pane .settings-row {
-    min-height: 48px;
-    padding: var(--space-2) var(--space-4);
+    min-height: 54px;
+    padding: var(--space-3) var(--space-5);
     background-color: var(--surface-card);
     border-top: 1px solid var(--line-soft);
+    border-image: var(--cell-rule);
 }
 
 /* A sampler with several settings (Dynamic temperature, DRY…) is a subhead
@@ -1179,7 +1232,7 @@ body:not(.mobile-drawer-open) #main-content > header {
 
 .settings-pane .settings-row:not(.sampler-group > *):nth-last-child(1 of :is(.settings-row, .sampler-group):not([hidden])),
 .sampler-group:nth-last-child(1 of :is(.settings-row, .sampler-group):not([hidden])) {
-    margin-bottom: var(--space-5);
+    margin-bottom: var(--space-6);
 }
 
 .settings-pane .settings-row:not(.sampler-group > *):nth-last-child(1 of :is(.settings-row, .sampler-group):not([hidden])),
@@ -1189,9 +1242,11 @@ body:not(.mobile-drawer-open) #main-content > header {
 }
 
 .sampler-group-header {
-    padding: var(--space-3) var(--space-4) 0;
+    padding: var(--space-3) var(--space-5) 0;
     background-color: var(--surface-card);
     border-top: 1px solid var(--line-soft);
+    border-image: var(--cell-rule);
+    font-family: var(--font-sans);
     font-size: var(--text-md);
     color: var(--fg-quiet);
 }
@@ -1204,7 +1259,7 @@ body:not(.mobile-drawer-open) #main-content > header {
    it does not cut its group in two. Its action is a few words of small
    type, so the tap target reaches past them. */
 .settings-warning {
-    padding: 0 var(--space-4) var(--space-3);
+    padding: 0 var(--space-5) var(--space-3);
     background-color: var(--surface-card);
     font-size: var(--text-md);
 }
@@ -1224,6 +1279,7 @@ body:not(.mobile-drawer-open) #main-content > header {
     border-color: transparent;
     box-shadow: none;
     padding-left: 0;
+    font-size: var(--text-3xl);
     color: var(--fg-quiet);
 }
 
@@ -1251,15 +1307,12 @@ body:not(.mobile-drawer-open) #main-content > header {
 /* A picker or a number is at the end of its label's line at every phone
    width, a phone on its side included, which is wider than the card width
    the desktop rule goes by. The number is as wide as its longest value,
-   which leaves "Max response tokens" one line on the narrowest phone. */
+   which leaves "Max response tokens" one line from 332px of screen up. */
 .settings-pane .settings-row.settings-row--field:has(> :is(.cozy-select, .form-input[type="number"])) {
     grid-template-columns: minmax(0, 1fr) auto;
 }
 
 .settings-pane .settings-row--field > .form-input[type="number"] { width: 5rem; }
-
-/* A number in a cell is a technical value, in mono. */
-.settings-pane .form-input[type="number"] { font-family: var(--font-mono); }
 
 .settings-row > .cozy-select { flex-basis: 150px; }
 
@@ -1312,10 +1365,11 @@ body:not(.mobile-drawer-open) #main-content > header {
    draws its chevron at the end of that, on the line the cells' icons end on. */
 :is(.preset-select-row, .prompt-select-row) > .cozy-select > .cozy-select-trigger {
     gap: var(--space-4);
-    min-height: 48px;
-    padding-left: var(--space-4);
-    padding-right: calc(var(--space-4) + var(--space-5));
-    background-position: right var(--space-4) center;
+    min-height: 54px;
+    padding-left: var(--space-5);
+    padding-right: calc(var(--space-5) + var(--space-5));
+    font-size: var(--text-3xl);
+    background-position: right var(--space-5) center;
     background-color: transparent;
     border: 0;
     box-shadow: none;
@@ -1353,6 +1407,7 @@ body:not(.mobile-drawer-open) #main-content > header {
     background-color: var(--surface-card);
     border: 0;
     border-top: 1px solid var(--line-soft);
+    border-image: var(--cell-rule);
     border-radius: 0;
     box-shadow: none;
 }
@@ -1363,8 +1418,8 @@ body:not(.mobile-drawer-open) #main-content > header {
     flex-direction: row-reverse;
     justify-content: space-between;
     gap: var(--space-4);
-    min-height: 48px;
-    padding: 0 var(--space-4);
+    min-height: 54px;
+    padding: 0 var(--space-5);
     color: var(--fg);
 }
 
@@ -1459,11 +1514,12 @@ body:not(.mobile-drawer-open) #main-content > header {
     flex: none;
     align-items: center;
     gap: var(--space-3);
-    min-height: 52px;
-    padding: 0 var(--space-4);
+    min-height: 54px;
+    padding: 0 var(--space-5);
     font-size: var(--text-3xl);
     background-color: var(--surface-card);
     border-top: 1px solid var(--line-soft);
+    border-image: var(--cell-rule);
     border-radius: 0;
 }
 
@@ -1515,7 +1571,7 @@ body:not(.mobile-drawer-open) #main-content > header {
    has the colour and the padding already. */
 .prompt-section-right > .form-textarea {
     margin-bottom: var(--space-5);
-    padding: var(--space-4);
+    padding: var(--space-4) var(--space-5);
     background-color: var(--surface-card);
     border-radius: var(--radius);
 }
@@ -1552,7 +1608,7 @@ body:not(.mobile-drawer-open) #main-content > header {
 /* A sampler's name stays on one line: the label column fits the longest,
    "Frequency penalty", and gives way only on the narrowest phones, where
    the slider needs the room more. */
-.sampler-card .settings-row { grid-template-columns: minmax(0, 9rem) minmax(7.5rem, 1fr); }
+.sampler-card .settings-row { grid-template-columns: minmax(0, 9.75rem) minmax(7.5rem, 1fr); }
 
 .sampler-card .settings-row > .form-input:not(.settings-select) { width: 7rem; }
 
@@ -1623,10 +1679,11 @@ body:has(> #settings-flyout:not([hidden])) > #main-content { visibility: hidden;
     min-height: 44px;
     background-color: var(--surface-card);
     border-top: 1px solid var(--line-soft);
+    border-image: var(--cell-rule);
 }
 
 .sampler-popover-row {
-    padding: 0 var(--space-4);
+    padding: 0 var(--space-5);
     border-radius: 0;
     font-family: var(--font-sans);
     font-size: var(--text-3xl);
@@ -1646,13 +1703,13 @@ body:has(> #settings-flyout:not([hidden])) > #main-content { visibility: hidden;
     align-items: center;
     gap: var(--space-2);
     margin-top: 0;
-    padding: var(--space-2) var(--space-4) var(--space-2) 0;
+    padding: var(--space-2) var(--space-5) var(--space-2) 0;
     border-radius: 0 0 var(--radius) var(--radius);
 }
 
 .sampler-reset-btn {
     min-height: 44px;
-    padding-left: var(--space-4);
+    padding-left: var(--space-5);
 }
 
 .sampler-done-btn {
@@ -1711,9 +1768,10 @@ body:has(> #settings-flyout:not([hidden])) > #main-content { visibility: hidden;
 .lorebook-entry > :not(.lorebook-entry-meta, .lorebook-entry-row),
 .lorebook-entry-toggle,
 .lorebook-entry-field {
-    min-height: 48px;
-    padding: var(--space-2) var(--space-4);
+    min-height: 54px;
+    padding: var(--space-3) var(--space-5);
     border-top: 1px solid var(--line-soft);
+    border-image: var(--cell-rule);
 }
 
 .lorebook-entry > .lorebook-entry-header {
@@ -1732,6 +1790,7 @@ body:has(> #settings-flyout:not([hidden])) > #main-content { visibility: hidden;
     border-color: transparent;
     box-shadow: none;
     padding-inline: 0;
+    font-size: var(--text-3xl);
     color: var(--fg-quiet);
     text-overflow: ellipsis;
 }
@@ -1769,7 +1828,7 @@ body:has(> #settings-flyout:not([hidden])) > #main-content { visibility: hidden;
    the repository apart from the guides. */
 .about-identity {
     align-items: flex-start;
-    padding: var(--space-4);
+    padding: var(--space-5);
     background-color: var(--surface-card);
     border-radius: var(--radius);
 }
@@ -1790,9 +1849,9 @@ body:has(> #settings-flyout:not([hidden])) > #main-content { visibility: hidden;
     border-radius: var(--radius);
 }
 
-.about-storage-summary { padding: var(--space-4) var(--space-4) 0; }
+.about-storage-summary { padding: var(--space-4) var(--space-5) 0; }
 
-.about-storage-bar { width: auto; margin: 0 var(--space-4) var(--space-4); }
+.about-storage-bar { width: auto; margin: 0 var(--space-5) var(--space-4); }
 
 :is(.about-storage-summary-note, .about-storage-tile-desc, .about-link-desc) { display: none; }
 
@@ -1802,9 +1861,10 @@ body:has(> #settings-flyout:not([hidden])) > #main-content { visibility: hidden;
 }
 
 .about-storage-tile {
-    min-height: 48px;
-    padding: var(--space-2) var(--space-4);
+    min-height: 54px;
+    padding: var(--space-3) var(--space-5);
     border-top: 1px solid var(--line-soft);
+    border-image: var(--cell-rule);
 }
 
 .about-storage-dot { height: 20px; }
@@ -1824,28 +1884,27 @@ body:has(> #settings-flyout:not([hidden])) > #main-content { visibility: hidden;
     grid-template-columns: minmax(0, 1fr);
     overflow: hidden;
     border-radius: var(--radius);
+    --cell-rule-start: 2.75rem;
 }
 
 .settings-section[data-section="about"] a.about-link {
     gap: var(--space-3);
-    min-height: 48px;
-    padding: var(--space-2) var(--space-4);
+    min-height: 54px;
+    padding: var(--space-3) var(--space-5);
     background-color: var(--surface-card);
 }
 
-.about-link-grid > .about-link + .about-link { border-top: 1px solid var(--line-soft); }
+.about-link-grid > .about-link + .about-link {
+    border-top: 1px solid var(--line-soft);
+    border-image: var(--cell-rule);
+}
 
 .about-link--primary {
     margin-bottom: var(--space-5);
     border-radius: var(--radius);
 }
 
-.about-link::after {
-    content: '›';
-    margin-left: auto;
-    opacity: 0.5;
-    font-size: var(--text-3xl);
-}
+.about-link::after { margin-left: auto; }
 
 .about-link-icon,
 .about-link--primary .about-link-icon {
@@ -1876,6 +1935,7 @@ body:has(> #settings-flyout:not([hidden])) > #main-content { visibility: hidden;
     animation: sheetUp var(--motion-base) ease-out;
     background-color: var(--surface-card);
     border-top: 1px solid var(--line-soft);
+    border-image: var(--cell-rule);
 }
 
 .settings-pane .export-menu li:first-child {
@@ -1889,8 +1949,8 @@ body:has(> #settings-flyout:not([hidden])) > #main-content { visibility: hidden;
 }
 
 .settings-pane .export-menu button {
-    min-height: 52px;
-    padding: 0 var(--space-4);
+    min-height: 54px;
+    padding: 0 var(--space-5);
     font-size: var(--text-3xl);
 }
 
