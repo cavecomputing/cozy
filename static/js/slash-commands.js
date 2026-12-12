@@ -7,7 +7,7 @@ import { jumpToContextBoundary, setContextMeterVisible } from './context-meter.j
 import { matchPresetByName } from './preset-match.js';
 import { activatePreset, flushLLMSettingsSave } from './llm-settings.js';
 import { selectSystemPrompt } from './system-prompts.js';
-import { selectPersona, toggleScenePersona } from './personas.js';
+import { selectPersona, toggleScenePersona, versionsInUse } from './personas.js';
 import { personaTargets } from './persona-families.js';
 import { selectCharacter } from './characters.js';
 import { summarizerConfigured } from './summaries.js';
@@ -352,7 +352,7 @@ async function switchApiPreset(args) {
 
 /** The names /persona takes once `typed` is typed: personas, and the versions of one that has several. */
 function personaTargetsFor(typed) {
-    return personaTargets(state.personas, state.activePersona?.id, state.activeChat?.scene_persona_ids, typed);
+    return personaTargets(state.personas, versionsInUse(), typed);
 }
 
 function switchPersona(args) {

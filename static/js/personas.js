@@ -23,7 +23,7 @@ export function renderPersonaList() {
 
     families.forEach(versions => {
         // A persona with several versions is one row, standing for one of them.
-        const p = shownVersion(versions, speakerId, sceneIds);
+        const p = shownVersion(versions, versionsInUse());
         const speaking = p.id === speakerId;
         const open = versions.length > 1 && state.openFamilies.includes(p.family_id);
 
@@ -125,6 +125,20 @@ export function renderPersonaList() {
     });
     el.personaList.scrollTop = scrolled;
     seatPersonaForm();
+}
+
+/** Ids of the versions in use, likeliest first: the one speaking, those in
+ *  the open chat with them, then the one each persona last spoke as. */
+export function versionsInUse() {
+    return [state.activePersona?.id, ...(state.activeChat?.scene_persona_ids || []), ...Object.values(state.lastVersions)];
+}
+
+/** Make `p` the one speaking. The version that spoke until now is the one its
+ *  persona's row goes back to showing. */
+export function speakAs(p) {
+    const last = state.activePersona;
+    if (last) state.lastVersions[last.family_id] = last.id;
+    state.activePersona = p;
 }
 
 /**
@@ -249,7 +263,7 @@ export function selectPersona(p) {
     // Counted before the new speaker leaves the others: with two personas
     // taking turns, the one switched to was the only other.
     const inCompany = scenePersonas().length > 0;
-    state.activePersona = p;
+    speakAs(p);
     // Record the choice on the open chat, not just in this browser, so the
     // next machine to open it speaks as the same person. Sending a message
     // stores this too; here it covers switching and then walking away.

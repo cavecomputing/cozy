@@ -10,7 +10,7 @@ import { renderMessages, flushEdit, revealMessage, refreshBranchPills, receiveSw
 import { receiveReply, showReplyFailure } from './send.js';
 import { renderLorebookFlyout, loadAuthorNote, flushAuthorNote } from './lorebooks.js';
 import { clearDraft, restoreDraft, saveDraft } from './drafts.js';
-import { renderPersonaList, updateUserProfile } from './personas.js';
+import { renderPersonaList, speakAs, updateUserProfile } from './personas.js';
 import { updateContextViews } from './context-meter.js';
 import { onChatSelected } from './summaries.js';
 
@@ -252,7 +252,7 @@ export async function selectChat(chat) {
     const chatPersona = chat.persona_id
         ? state.personas.find(p => p.id === chat.persona_id)
         : null;
-    if (chatPersona) state.activePersona = chatPersona;
+    if (chatPersona) speakAs(chatPersona);
     // Whoever else is in this chat, on the card and in the ticks.
     updateUserProfile();
     renderPersonaList();

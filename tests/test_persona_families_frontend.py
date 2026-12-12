@@ -24,16 +24,17 @@ def test_versions_are_one_family_in_the_menus_order():
     """)
 
 
-def test_a_row_stands_for_the_speaker_then_the_one_in_the_chat_then_the_first():
+def test_a_row_stands_for_the_first_version_in_use_or_the_first():
     run_node_module(PERSONAS + r"""
         import assert from 'node:assert/strict';
         import { personaFamilies, shownVersion, versionLine } from './static/js/persona-families.js';
 
         const [matt, sam, nell] = personaFamilies(personas);
-        assert.equal(shownVersion(matt, 9, [8]).id, 9);
-        assert.equal(shownVersion(matt, 3, [11, 8]).id, 8);
-        assert.equal(shownVersion(matt, 3, []).id, 1);
-        assert.equal(shownVersion(matt, 3).id, 1);
+        // In use, likeliest first: the speaker, those in the chat, the last spoken as.
+        assert.equal(shownVersion(matt, [9, 8]).id, 9);
+        assert.equal(shownVersion(matt, [3, 11, 8, 9]).id, 8);
+        assert.equal(shownVersion(matt, [undefined, 3]).id, 1);
+        assert.equal(shownVersion(matt, []).id, 1);
 
         // The line under a name says which version, for a persona that has several.
         assert.equal(versionLine(matt[2], matt, 'Knight'), 'Fantasy · Knight');
@@ -48,8 +49,8 @@ def test_persona_command_names_personas_and_then_their_versions():
         import { personaTargets } from './static/js/persona-families.js';
         import { matchPresetByName } from './static/js/preset-match.js';
 
-        const names = typed => personaTargets(personas, 9, [11], typed).map(t => t.name);
-        const pick = typed => matchPresetByName(personaTargets(personas, 9, [11], typed), typed).preset?.persona.id;
+        const names = typed => personaTargets(personas, [9, 11], typed).map(t => t.name);
+        const pick = typed => matchPresetByName(personaTargets(personas, [9, 11], typed), typed).preset?.persona.id;
 
         // A bare /persona, or the start of a name, offers one line per persona.
         assert.deepEqual(names(''), ['Matt', 'Sam Reyes', 'Nell']);

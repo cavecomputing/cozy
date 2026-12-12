@@ -16,9 +16,9 @@ export function personaFamilies(personas) {
     return [...families.values()].map(versions => versions.sort((a, b) => a.id - b.id));
 }
 
-/** The one version a family's row stands for: the one speaking, else the one in the chat, else the first. */
-export function shownVersion(versions, speakerId, sceneIds = []) {
-    return versions.find(v => v.id === speakerId) || versions.find(v => sceneIds.includes(v.id)) || versions[0];
+/** The one version a family's row stands for: the first of the ids `inUse` that is one of them, else the first. */
+export function shownVersion(versions, inUse) {
+    return inUse.map(id => versions.find(v => v.id === id)).find(Boolean) || versions[0];
 }
 
 /** `text` with the version's name in front, for a persona that has several: "Fantasy · Knight". */
@@ -32,11 +32,11 @@ export function versionLine(p, versions, text) {
  * "Matt Fantasy". Versions are listed only once `typed` has reached their
  * persona's name, so a bare /persona offers one line per persona.
  */
-export function personaTargets(personas, speakerId, sceneIds, typed = '') {
+export function personaTargets(personas, inUse, typed = '') {
     const families = personaFamilies(personas);
     const reached = typed.trim().toLowerCase();
     return [
-        ...families.map(versions => ({ name: versions[0].name, persona: shownVersion(versions, speakerId, sceneIds) })),
+        ...families.map(versions => ({ name: versions[0].name, persona: shownVersion(versions, inUse) })),
         ...families
             .filter(versions => versions.length > 1 && reached.startsWith(versions[0].name.toLowerCase()))
             .flatMap(versions => versions.map(v => ({ name: `${v.name} ${v.version_name}`, persona: v }))),

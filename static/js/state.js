@@ -15,6 +15,7 @@ export const state = {
     personas:         [],
     activePersona:    null,
     openFamilies:     [],       // family ids whose versions are open in the persona menu
+    lastVersions:     {},       // family id → the version of that persona last spoken as
     _savedPersonaId:  null,
     apiModel:         '',
     systemPrompts:       [],

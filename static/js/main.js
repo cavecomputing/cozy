@@ -85,6 +85,7 @@ function loadPrefs() {
         state._savedChatId     = p.activeChatId     || null;
         state._savedPersonaId  = p.activePersonaId  || null;
         state.openFamilies     = p.openFamilies     || [];
+        state.lastVersions     = p.lastVersions     || {};
         state.settingsSection  = p.settingsSection  || 'general';
     } catch { /* ignore */ }
 }
