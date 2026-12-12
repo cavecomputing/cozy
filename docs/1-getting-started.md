@@ -291,7 +291,8 @@ you left open.
 
 - **To speak as a version**, click it in the list. A chat remembers the
   version it was last spoken in, and a new chat starts as the one you were
-  just using.
+  just using. A persona's row stands for the version you last spoke as, so
+  switching to another persona and back keeps the version.
 - **To bring a version of another persona into the chat**, click the circle
   at the end of that version's row. A chat holds one version of each persona,
   so a second circle replaces the first.
