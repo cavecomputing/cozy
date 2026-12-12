@@ -149,6 +149,9 @@ function togglePersonaMenu(trigger, p, fromKeyboard) {
 
 export function selectPersona(p) {
     const previous = state.activePersona;
+    // Counted before the new speaker leaves the others: with two personas
+    // taking turns, the one switched to was the only other.
+    const inCompany = scenePersonas().length > 0;
     state.activePersona = p;
     // Record the choice on the open chat, not just in this browser, so the
     // next machine to open it speaks as the same person. Sending a message
@@ -159,7 +162,7 @@ export function selectPersona(p) {
     const chat = state.activeChat;
     if (chat) {
         const others = scenePersonas().map(x => x.id);
-        if (others.length && previous && previous.id !== p.id && !others.includes(previous.id)) others.push(previous.id);
+        if (inCompany && previous && previous.id !== p.id && !others.includes(previous.id)) others.push(previous.id);
         chat.persona_id = p.id;
         chat.scene_persona_ids = others;
         API.updateChat(chat.id, { persona_id: p.id, scene_persona_ids: others })
