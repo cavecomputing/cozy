@@ -205,3 +205,58 @@ class TestSchemaMigrationLedger:
                 ).fetchall()
             }
             assert {'lorebooks', 'schema_migrations'} <= tables
+
+
+@pytest.mark.parametrize('versioned', [False, True])
+def test_migration_24_preserves_existing_speaker_ids_and_history(client, sample_chat, versioned):
+    """Both the release and the dev build with families used schema version 23."""
+    with shared.get_db() as conn:
+        conn.executescript("""
+            DROP VIEW persona_profiles;
+            DROP TABLE chat_scene_versions;
+            ALTER TABLE chats DROP COLUMN persona_id;
+            ALTER TABLE chats ADD COLUMN persona_id INTEGER DEFAULT NULL;
+            ALTER TABLE chats ADD COLUMN scene_persona_ids TEXT NOT NULL DEFAULT '[]';
+            DROP TABLE persona_versions;
+            DROP TABLE personas;
+            DELETE FROM schema_migrations WHERE version=24;
+            CREATE TABLE personas (
+                id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, avatar_path TEXT,
+                tagline TEXT, description TEXT, is_default INTEGER DEFAULT 0,
+                created_at DATETIME DEFAULT CURRENT_TIMESTAMP, updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+            );
+            INSERT INTO personas (id, name, is_default) VALUES (1, 'User', 1);
+            INSERT INTO personas (id, name, tagline, description, avatar_path)
+                VALUES (7, 'Luna', 'Wolf', 'At the gates.', 'luna.png');
+            INSERT INTO personas (id, name) VALUES (99, 'Gone');
+            DELETE FROM personas WHERE id=99;
+            UPDATE chats SET persona_id=7, scene_persona_ids='[1,99]';
+        """)
+        conn.execute("INSERT INTO messages (chat_id, role, content, persona_id) VALUES (?, 'user', 'Hi', 7)",
+                     (sample_chat['id'],))
+        if versioned:
+            # The original (id 3) was already deleted. Keep all three siblings.
+            conn.executescript("""
+                ALTER TABLE personas ADD COLUMN family_id INTEGER;
+                ALTER TABLE personas ADD COLUMN version_name TEXT NOT NULL DEFAULT '';
+                UPDATE personas SET family_id=3, version_name='Test' WHERE id=7;
+                INSERT INTO personas (id, name, avatar_path, family_id, version_name)
+                    VALUES (8, 'Luna', 'luna.png', 3, 'test'), (9, 'Luna', 'luna.png', 3, 'test (2)');
+            """)
+    schema.init_db()
+    schema.init_db()
+    with sqlite3.connect(schema.before_update_path()) as before:
+        assert before.execute('SELECT MAX(version) FROM schema_migrations').fetchone()[0] == 23
+        assert before.execute('SELECT description FROM personas WHERE id=7').fetchone()[0] == 'At the gates.'
+    profiles = client.get('/api/personas').get_json()
+    luna = next(p for p in profiles if p['id'] == 7)
+    assert luna['family_id'] == (3 if versioned else 7)
+    assert (luna['tagline'], luna['description'], luna['avatar_path']) == ('Wolf', 'At the gates.', 'luna.png')
+    assert [p['version_name'] for p in profiles[1:]] == (['Test', 'test (3)', 'test (2)'] if versioned else [''])
+    chats = client.get(f'/api/characters/{sample_chat["character_id"]}/chats').get_json()
+    assert (chats[0]['persona_id'], chats[0]['scene_persona_ids']) == (7, [1])
+    assert client.get(f'/api/chats/{sample_chat["id"]}/messages').get_json()[0]['persona_name'] == 'Luna'
+    with shared.get_db() as conn:
+        assert conn.execute('SELECT COUNT(*) FROM personas').fetchone()[0] == 2
+        assert not conn.execute('PRAGMA foreign_key_check').fetchall()
+    assert client.post('/api/personas', json={'name': 'Fresh'}).get_json()['id'] > 99

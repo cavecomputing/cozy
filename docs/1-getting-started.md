@@ -281,7 +281,8 @@ you pick a version. The AI gets the description of the version you use.
 2. Click **⋯** on the persona's row, then **New version**. To start with a
    copy of an existing description, choose **Duplicate as a version** instead.
 3. Enter a **Version label**, such as `Royal guard`. In **Description**, write
-   what the AI should know about this version.
+   what the AI should know about this version. Use a different label for each
+   version of the same persona.
 4. Click **Create version**. The list opens with your first version labeled
    **Original**. Creating or editing a version leaves the speaker unchanged.
 
@@ -300,6 +301,10 @@ Cozy remembers which lists you left open.
   at the end of that version's row. A chat holds one version of each persona,
   so a second circle replaces the first.
 - **To remove a version**, click **⋯** on its row, then **Delete version**.
+  Chats using it switch to the oldest remaining version.
+- **To delete the whole persona**, click **⋯** on its main row, then **Delete**.
+  This removes all its versions and its picture. Past messages keep the
+  speaker's name. You cannot delete the default persona.
 - **To add another version**, click **New version** at the end of the list.
 - **To copy a persona into a separate persona**, click the **⋯** on its row,
   then **Duplicate as a new persona**. The copy starts with the same picture,

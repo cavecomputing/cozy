@@ -16,7 +16,7 @@ log = logging.getLogger('cozy')
 chats_bp = Blueprint('chats', __name__)
 
 
-def chat_to_dict(row):
+def chat_to_dict(row, scene=()):
     """Coerce the SQLite Row into a plain dict with normalised lorebook flags."""
     d = dict(row)
     d['active_lorebook_embedded'] = bool(d.get('active_lorebook_embedded') or 0)
@@ -24,8 +24,24 @@ def chat_to_dict(row):
     # Expose a structured companion to the stored JSON. The summary is written by
     # the background worker alone; generic chat updates never accept this field.
     d['summary'] = parse_summary_json(d.get('summary_json'))
-    d['scene_persona_ids'] = json.loads(d.get('scene_persona_ids') or '[]')
+    d['scene_persona_ids'] = list(scene)
     return d
+
+
+def chat_with_scene(conn, chat_id):
+    row = conn.execute('SELECT * FROM chats WHERE id=?', (chat_id,)).fetchone()
+    scene = conn.execute('SELECT version_id FROM chat_scene_versions WHERE chat_id=? ORDER BY position',
+                         (chat_id,))
+    return chat_to_dict(row, (v['version_id'] for v in scene))
+
+
+def remove_speaker_from_scene(conn, chat_id, version_id):
+    """A speaker cannot also appear as a second version of themselves."""
+    conn.execute(
+        'DELETE FROM chat_scene_versions WHERE chat_id=? AND version_id IN '
+        '(SELECT id FROM persona_versions WHERE persona_id=(SELECT persona_id FROM persona_versions WHERE id=?))',
+        (chat_id, version_id)
+    )
 
 
 def _character_has_lorebook(conn, char_id):
@@ -77,7 +93,7 @@ def _default_user_name(conn, chat_id):
     row = conn.execute('''
         SELECT COALESCE(p.name, m.persona_name) AS name
         FROM messages m
-        LEFT JOIN personas p ON m.persona_id = p.id
+        LEFT JOIN persona_profiles p ON m.persona_id = p.id
         WHERE m.chat_id=? AND m.role='user' AND COALESCE(p.name, m.persona_name) IS NOT NULL
         ORDER BY m.id ASC
         LIMIT 1
@@ -85,7 +101,7 @@ def _default_user_name(conn, chat_id):
     if row and row['name']:
         return row['name']
     row = conn.execute(
-        'SELECT name FROM personas WHERE is_default=1 ORDER BY id ASC LIMIT 1'
+        'SELECT name FROM persona_profiles WHERE is_default=1 ORDER BY id ASC LIMIT 1'
     ).fetchone()
     return row['name'] if row and row['name'] else 'User'
 
@@ -108,7 +124,7 @@ def _chat_jsonl(conn, chat_id):
         SELECT m.id, m.role, m.content, m.created_at, m.selected_swipe_id,
                COALESCE(p.name, m.persona_name) AS persona_name
         FROM messages m
-        LEFT JOIN personas p ON m.persona_id = p.id
+        LEFT JOIN persona_profiles p ON m.persona_id = p.id
         WHERE m.chat_id=?
         ORDER BY m.id ASC
     ''', (chat_id,)).fetchall()
@@ -201,7 +217,13 @@ def list_chats(char_id):
         rows = conn.execute(
             'SELECT * FROM chats WHERE character_id=? ORDER BY created_at ASC, id ASC', (char_id,)
         ).fetchall()
-        return jsonify([chat_to_dict(r) for r in rows])
+        scenes = {}
+        for member in conn.execute(
+            'SELECT s.chat_id, s.version_id FROM chat_scene_versions s JOIN chats c ON c.id=s.chat_id '
+            'WHERE c.character_id=? ORDER BY s.position', (char_id,)
+        ):
+            scenes.setdefault(member['chat_id'], []).append(member['version_id'])
+        return jsonify([chat_to_dict(r, scenes.get(r['id'], ())) for r in rows])
 
 
 @chats_bp.route('/api/characters/<int:char_id>/chats', methods=['POST'])
@@ -327,10 +349,14 @@ def update_chat(chat_id):
         return jsonify({'error': 'A JSON object body is required'}), 400
 
     with get_db() as conn:
+        # Keep the version lookup and chat write together. Other patches can
+        # still run alongside the summary worker until the actual write.
+        if 'persona_id' in data or 'scene_persona_ids' in data:
+            conn.execute('BEGIN IMMEDIATE')
         # Do not load the generated summary into this read/modify/write path. Summary
         # content is worker-owned and has its own endpoints under /summary.
         row = conn.execute(
-            'SELECT active_lorebook_id, active_lorebook_embedded FROM chats WHERE id=?',
+            'SELECT active_lorebook_id, active_lorebook_embedded, persona_id FROM chats WHERE id=?',
             (chat_id,),
         ).fetchone()
         if not row:
@@ -381,7 +407,7 @@ def update_chat(chat_id):
         # records it too; this covers switching persona without sending.
         if 'persona_id' in data:
             new_persona, err = _parse_optional_fk(
-                conn, data['persona_id'], 'persona_id', 'personas', 'Persona'
+                conn, data['persona_id'], 'persona_id', 'persona_versions', 'Persona'
             )
             if err:
                 return err
@@ -394,9 +420,19 @@ def update_chat(chat_id):
             scene = data['scene_persona_ids']
             if not isinstance(scene, list) or not all(type(i) is int for i in scene):
                 return jsonify({'error': 'scene_persona_ids must be a list of persona ids'}), 400
-            known = {row[0] for row in conn.execute('SELECT id FROM personas')}
-            updates.append('scene_persona_ids=?')
-            params.append(json.dumps([i for i in dict.fromkeys(scene) if i in known]))
+            # Only one version of each persona belongs in a chat.
+            families = dict(conn.execute('SELECT id, persona_id FROM persona_versions'))
+            speaker = new_persona if 'persona_id' in data else row['persona_id']
+            seen = {families.get(speaker)}
+            conn.execute('DELETE FROM chat_scene_versions WHERE chat_id=?', (chat_id,))
+            for position, version_id in enumerate(scene):
+                family = families.get(version_id)
+                if family not in seen:
+                    conn.execute('INSERT INTO chat_scene_versions (chat_id, version_id, position) VALUES (?,?,?)',
+                                 (chat_id, version_id, position))
+                    seen.add(family)
+        elif 'persona_id' in data and new_persona is not None:
+            remove_speaker_from_scene(conn, chat_id, new_persona)
 
         # The generic chat patch may toggle enablement, but generated content,
         # watermark, and job status remain server-managed.
@@ -412,8 +448,7 @@ def update_chat(chat_id):
         updates.append('updated_at=CURRENT_TIMESTAMP')
         params.append(chat_id)
         conn.execute(f"UPDATE chats SET {', '.join(updates)} WHERE id=?", params)
-        row = conn.execute('SELECT * FROM chats WHERE id=?', (chat_id,)).fetchone()
-        return jsonify(chat_to_dict(row))
+        return jsonify(chat_with_scene(conn, chat_id))
 
 
 @chats_bp.route('/api/chats/<int:chat_id>/opened', methods=['POST'])

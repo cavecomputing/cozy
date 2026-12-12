@@ -290,6 +290,9 @@ export const API = {
             fallback: 'Update failed',
         });
     },
+    async deletePersonaFamily(id) {
+        return jsonRequest(`/api/persona-families/${id}`, { method: 'DELETE', fallback: 'Delete failed' });
+    },
     async deletePersona(id) {
         return jsonRequest(`/api/personas/${id}`, { method: 'DELETE', fallback: 'Delete failed' });
     },

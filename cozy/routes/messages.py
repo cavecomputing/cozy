@@ -2,7 +2,7 @@
 
 from flask import Blueprint, request, jsonify
 
-from cozy.routes.chats import chat_to_dict, default_chat_name
+from cozy.routes.chats import chat_with_scene, default_chat_name, remove_speaker_from_scene
 from cozy.shared import get_db, json_body, not_found, text_field
 from cozy.summarizer import fork_summary
 
@@ -15,7 +15,7 @@ MESSAGE_WITH_PERSONA_SQL = '''
     SELECT m.id, m.chat_id, m.role, m.content, m.persona_id, m.created_at,
            m.selected_swipe_id, COALESCE(p.name, m.persona_name) AS persona_name
     FROM messages m
-    LEFT JOIN personas p ON m.persona_id = p.id
+    LEFT JOIN persona_profiles p ON m.persona_id = p.id
 '''
 
 
@@ -55,6 +55,7 @@ def fork_chat(chat_id):
         return jsonify({'error': 'message_id query parameter is required'}), 400
 
     with get_db() as conn:
+        conn.execute('BEGIN IMMEDIATE')
         chat = conn.execute('SELECT * FROM chats WHERE id=?', (chat_id,)).fetchone()
         if not chat:
             return not_found('Chat')
@@ -82,13 +83,18 @@ def fork_chat(chat_id):
         # out of the fork's context.
         cur = conn.execute(
             'INSERT INTO chats (character_id, name, active_lorebook_id, active_lorebook_embedded, '
-            'author_note, persona_id, scene_persona_ids, summary_enabled, parent_chat_id, parent_msg_id) '
-            'VALUES (?,?,?,?,?,?,?,?,?,?)',
+            'author_note, persona_id, summary_enabled, parent_chat_id, parent_msg_id) '
+            'VALUES (?,?,?,?,?,?,?,?,?)',
             (chat['character_id'], name, chat['active_lorebook_id'], chat['active_lorebook_embedded'],
-             chat['author_note'], chat['persona_id'], chat['scene_persona_ids'], chat['summary_enabled'],
+             chat['author_note'], chat['persona_id'], chat['summary_enabled'],
              parent_chat_id, parent_msg_id)
         )
         new_chat_id = cur.lastrowid
+        conn.execute(
+            'INSERT INTO chat_scene_versions (chat_id, version_id, position) '
+            'SELECT ?, version_id, position FROM chat_scene_versions WHERE chat_id=?',
+            (new_chat_id, chat_id)
+        )
 
         messages_to_copy = conn.execute(
             'SELECT * FROM messages WHERE chat_id=? AND id <= ? ORDER BY id ASC',
@@ -140,8 +146,7 @@ def fork_chat(chat_id):
                 (summary_json, watermark, new_chat_id),
             )
 
-        new_chat = conn.execute('SELECT * FROM chats WHERE id=?', (new_chat_id,)).fetchone()
-        return jsonify(chat_to_dict(new_chat)), 201
+        return jsonify(chat_with_scene(conn, new_chat_id)), 201
 
 
 @messages_bp.route('/api/chats/<int:chat_id>/messages', methods=['GET'])
@@ -178,8 +183,15 @@ def insert_message(conn, chat_id, role, content, persona_id=None, output_tokens=
     """Add a message to a chat, with the first swipe every message has.
 
     ``output_tokens`` is how many tokens the model wrote for a reply, thinking
-    included, where its API said.
+    included, where its API said. A deleted speaker in a stale tab returns
+    None so the caller can leave the unsent message in the composer.
     """
+    if persona_id is not None:
+        if type(persona_id) is not int or not 0 < persona_id < 2**63:
+            return None
+        conn.execute('BEGIN IMMEDIATE')
+        if not conn.execute('SELECT 1 FROM persona_versions WHERE id=?', (persona_id,)).fetchone():
+            return None
     cur = conn.execute(
         'INSERT INTO messages (chat_id, role, content, persona_id) VALUES (?,?,?,?)',
         (chat_id, role, content, persona_id)
@@ -195,6 +207,7 @@ def insert_message(conn, chat_id, role, content, persona_id=None, output_tokens=
     # restores the persona the conversation was using rather than whatever that
     # browser last selected.
     if role == 'user' and persona_id is not None:
+        remove_speaker_from_scene(conn, chat_id, persona_id)
         conn.execute(
             'UPDATE chats SET updated_at=CURRENT_TIMESTAMP, persona_id=? WHERE id=?',
             (persona_id, chat_id),
@@ -233,7 +246,10 @@ def add_message(chat_id):
             return jsonify({'error': 'role must be "user" or "character"'}), 400
         if not content:
             return jsonify({'error': 'content is required'}), 400
-        return jsonify(insert_message(conn, chat_id, role, content, data.get('persona_id'))), 201
+        row = insert_message(conn, chat_id, role, content, data.get('persona_id'))
+        if row is None:
+            return not_found('Persona')
+        return jsonify(row), 201
 
 
 # ── Swipe routes ───────────────────────────────────────────────────────────

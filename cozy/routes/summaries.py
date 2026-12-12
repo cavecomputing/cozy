@@ -341,11 +341,11 @@ def _speaker_names(conn, chat):
     persona = None
     if chat['persona_id'] is not None:
         persona = conn.execute(
-            'SELECT name FROM personas WHERE id=?', (chat['persona_id'],)
+            'SELECT name FROM persona_profiles WHERE id=?', (chat['persona_id'],)
         ).fetchone()
     if persona is None:
         persona = conn.execute(
-            'SELECT name FROM personas WHERE is_default=1 ORDER BY id LIMIT 1'
+            'SELECT name FROM persona_profiles WHERE is_default=1 ORDER BY id LIMIT 1'
         ).fetchone()
     return char, (persona['name'] if persona and persona['name'] else 'User')
 
@@ -453,7 +453,7 @@ def _run_summary_job(chat_id, up_to_msg_id, require_running=False, job_token=Non
                 conn.execute(
                     'SELECT m.id, m.role, m.content, '
                     'COALESCE(p.name, m.persona_name) AS persona_name FROM messages m '
-                    'LEFT JOIN personas p ON p.id = m.persona_id '
+                    'LEFT JOIN persona_profiles p ON p.id = m.persona_id '
                     'WHERE m.chat_id=? AND m.id>? AND m.id<=? ORDER BY m.id ASC',
                     (chat_id, watermark, up_to_msg_id)
                 ).fetchall()

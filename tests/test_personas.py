@@ -2,7 +2,10 @@
 
 import json
 import os
+import sqlite3
 from io import BytesIO
+
+import pytest
 
 from cozy import shared
 import cozy.routes.personas as personas_module
@@ -303,7 +306,7 @@ class TestChatPersona:
 
 
 class TestChatScene:
-    """`chats.scene_persona_ids`: the personas in a chat beside the one speaking."""
+    """The API returns ordered scene memberships as scene_persona_ids."""
 
     def _put(self, client, chat_id, scene):
         return client.put(f'/api/chats/{chat_id}', json={'scene_persona_ids': scene})
@@ -324,6 +327,25 @@ class TestChatScene:
         assert r.status_code == 200
         assert r.get_json()['scene_persona_ids'] == [other['id'], sample_persona['id']]
         assert self._listed(client, sample_character['id'], sample_chat['id']) == [other['id'], sample_persona['id']]
+
+    def test_a_persona_is_in_the_scene_only_once_even_when_switching_versions(
+        self, client, sample_chat, sample_persona
+    ):
+        version = client.post('/api/personas', json={
+            'version_of': sample_persona['id'], 'version_name': 'Guard'
+        }).get_json()
+        chat = sample_chat['id']
+        for change in ('switch', 'speak'):
+            client.put(f'/api/chats/{chat}', json={'persona_id': None})
+            saved = self._put(client, chat, [version['id'], sample_persona['id']]).get_json()
+            assert saved['scene_persona_ids'] == [version['id']]
+            if change == 'switch':
+                client.put(f'/api/chats/{chat}', json={'persona_id': sample_persona['id']})
+            else:
+                client.post(f'/api/chats/{chat}/messages', json={
+                    'role': 'user', 'content': 'Hello', 'persona_id': sample_persona['id'],
+                })
+            assert self._listed(client, sample_chat['character_id'], chat) == []
 
     def test_update_rejects_anything_but_a_list_of_ids(self, client, sample_chat):
         for bad in ['1,2', [1, 'Sam'], [True], {'id': 1}]:
@@ -388,8 +410,7 @@ class TestDeletedPersonaName:
 
 
 class TestPersonaVersions:
-    """A version is a persona row of its own that shares its family's name and
-    picture, so a chat, a scene and a message name a version by its id."""
+    """The API exposes a version id, with family_id naming its shared persona."""
 
     def _version(self, client, of, **fields):
         r = client.post('/api/personas', json={
@@ -507,11 +528,80 @@ class TestPersonaVersions:
         client.delete(f'/api/personas/{third["id"]}')
         assert os.listdir(shared.PERSONAS_DIR) == []
 
-    def test_an_older_database_gains_the_columns(self, client):
-        from cozy.schema import init_db
+    def test_foreign_keys_cascade_even_without_the_route(self, client, sample_persona, sample_chat):
+        version = self._version(client, sample_persona)
+        client.put(f'/api/chats/{sample_chat["id"]}', json={'persona_id': version['id']})
         with shared.get_db() as conn:
-            conn.execute('ALTER TABLE personas DROP COLUMN family_id')
-            conn.execute('ALTER TABLE personas DROP COLUMN version_name')
-        init_db()
-        default = next(p for p in client.get('/api/personas').get_json() if p['is_default'])
-        assert (default['family_id'], default['version_name']) == (default['id'], '')
+            assert conn.execute('SELECT COUNT(*) FROM personas').fetchone()[0] == 2
+            assert conn.execute('SELECT COUNT(*) FROM persona_versions').fetchone()[0] == 3
+            conn.execute('DELETE FROM personas WHERE id=?', (version['family_id'],))
+            assert conn.execute('SELECT COUNT(*) FROM persona_versions').fetchone()[0] == 1
+            assert conn.execute('SELECT persona_id FROM chats').fetchone()[0] is None
+            assert not conn.execute('PRAGMA foreign_key_check').fetchall()
+            with pytest.raises(sqlite3.IntegrityError):
+                conn.execute('INSERT INTO persona_versions (persona_id) VALUES (99999)')
+
+    def test_labels_are_unique_within_the_persona(self, client, sample_persona):
+        def add(label):
+            return client.post('/api/personas', json={'version_of': sample_persona['id'], 'version_name': label})
+        assert add('Original').status_code == 409
+        assert self._get(client, sample_persona['id'])['version_name'] == ''
+        fantasy = self._version(client, sample_persona)
+        assert add(' fantasy ').status_code == 409
+        assert client.put(f'/api/personas/{fantasy["id"]}', json={'version_name': 'Original'}).status_code == 409
+        assert self._get(client, fantasy['id'])['version_name'] == 'Fantasy'
+        other = client.post('/api/personas', json={'name': 'Sam'}).get_json()
+        assert self._version(client, other)['version_name'] == 'Fantasy'
+        with shared.get_db() as conn, pytest.raises(sqlite3.IntegrityError):
+            conn.execute('INSERT INTO persona_versions (persona_id, version_name) VALUES (?,?)',
+                         (fantasy['family_id'], 'FANTASY'))
+
+    def test_deleting_a_persona_clears_every_version_but_keeps_chat_history(
+        self, client, sample_persona, sample_chat
+    ):
+        self._version(client, sample_persona)
+        # The parent id and first speaker id may now be different.
+        luna = client.post('/api/personas', json={'name': 'Luna'}).get_json()
+        guard = self._version(client, luna)
+        self._upload(client, guard['id'])
+        chat = f'/api/chats/{sample_chat["id"]}'
+        for speaker in (luna, guard):
+            client.post(chat + '/messages', json={'role': 'user', 'content': 'Hi', 'persona_id': speaker['id']})
+        other_chat = client.post(f'/api/characters/{sample_chat["character_id"]}/chats', json={}).get_json()
+        client.put(f'/api/chats/{other_chat["id"]}', json={'scene_persona_ids': [guard['id'], sample_persona['id']]})
+        url = f'/api/persona-families/{luna["family_id"]}'
+        assert client.delete(url).status_code == 200
+        assert client.delete(url).status_code == 404
+        assert os.listdir(shared.PERSONAS_DIR) == []
+        assert all(p['family_id'] != luna['family_id'] for p in client.get('/api/personas').get_json())
+        messages = client.get(chat + '/messages').get_json()
+        assert [(m['persona_id'], m['persona_name']) for m in messages] == [(luna['id'], 'Luna'), (guard['id'], 'Luna')]
+        chats = client.get(f'/api/characters/{sample_chat["character_id"]}/chats').get_json()
+        assert chats[0]['persona_id'] is None
+        assert chats[1]['scene_persona_ids'] == [sample_persona['id']]
+        assert client.post(chat + '/messages', json={
+            'role': 'user', 'content': 'From a stale tab', 'persona_id': guard['id'],
+        }).status_code == 404
+
+    def test_default_family_cannot_be_deleted_even_with_versions(self, client):
+        default = client.get('/api/personas').get_json()[0]
+        self._version(client, default)
+        assert client.delete(f'/api/persona-families/{default["family_id"]}').status_code == 400
+        assert len(client.get('/api/personas').get_json()) == 2
+
+    def test_a_failed_family_delete_rolls_back_versions_and_chats(
+        self, client, sample_persona, sample_chat, monkeypatch
+    ):
+        version = self._version(client, sample_persona)
+        self._upload(client, version['id'])
+        client.put(f'/api/chats/{sample_chat["id"]}', json={'persona_id': version['id']})
+
+        def deny_remove(_path):
+            raise PermissionError('read-only filesystem')
+
+        monkeypatch.setattr(personas_module.os, 'remove', deny_remove)
+        assert client.delete(f'/api/persona-families/{version["family_id"]}').status_code == 500
+        with shared.get_db() as conn:
+            assert conn.execute('SELECT persona_id FROM chats').fetchone()[0] == version['id']
+            assert conn.execute('SELECT COUNT(*) FROM persona_versions WHERE persona_id=?',
+                                (version['family_id'],)).fetchone()[0] == 2

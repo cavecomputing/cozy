@@ -247,8 +247,11 @@ A seeded prompt is a copy of a file that outranks it.
 On 2026-11-14 the owner had the 21 migrations and every column upgrade removed, since theirs was
 the only install. `BASELINE_VERSION` (21) is what a new database is created at and the oldest one
 `init_db()` opens: on an older one it raises, before touching it, and names `LAST_UPGRADING_COMMIT`,
-the last build that can still upgrade it. The column upgrades are `message_swipes.output_tokens`, `chats.scene_persona_ids`, and `personas.family_id` and `version_name`; `MIGRATIONS` holds
-22 and 23, and the next migration is 24.
+the last build that can still upgrade it. The remaining column upgrade is `message_swipes.output_tokens`.
+`MIGRATIONS` holds 22 through 24, and the next migration is 25. Migration 24 separates
+`personas` from `persona_versions` and moves the former JSON scene list to
+`chat_scene_versions`. The API's `family_id` is the shared persona id. A speaker id,
+including `chats.persona_id` and `messages.persona_id`, is a version id.
 
 ### The database version, and backups
 

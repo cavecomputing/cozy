@@ -388,6 +388,16 @@ def test_the_message_sent_is_saved_with_its_reply_and_named_first(client, sample
     assert texts(client, sample_chat) == ['Hello', 'Hi back']
 
 
+def test_a_deleted_speaker_cannot_send_from_a_stale_tab(client, sample_chat, sample_persona, model):
+    model('[DONE]')
+    client.delete(f'/api/personas/{sample_persona["id"]}')
+    sent = {'content': 'Hello', 'persona_id': sample_persona['id']}
+    refused = client.post(f'/api/llm/chat?chat_id={sample_chat["id"]}', json={**PAYLOAD, 'user_message': sent})
+    assert refused.status_code == 404
+    assert texts(client, sample_chat) == []
+    assert sample_chat['id'] not in llm._replies
+
+
 def test_a_message_sent_into_a_busy_chat_is_not_saved(client, sample_chat, model):
     upstream = model(HOLD, said('first'), '[DONE]')
     client.post(f'/api/llm/chat?chat_id={sample_chat["id"]}', json=PAYLOAD).close()

@@ -211,23 +211,32 @@ export async function deletePersona(p, only = false) {
         ? `Delete the ${p.version_name} version of "${p.name}"?`
         : versions.length > 1 ? `Delete "${p.name}" and its ${versions.length} versions?` : `Delete persona "${p.name}"?`;
     if (!(await confirmDialog({ title }))) return;
+    let result;
     try {
-        for (const v of versions) {
-            await API.deletePersona(v.id);
-            state.personas = state.personas.filter(x => x.id !== v.id);
-        }
-        // Read back: the default persona's version handed the default on.
-        if (versions.some(v => v.is_default)) state.personas = await API.getPersonas();
+        result = only ? await API.deletePersona(p.id) : await API.deletePersonaFamily(p.family_id);
     } catch (err) {
         console.error(err);
         showToast('Could not delete persona: ' + err.message);
+        return;
     }
-    if (!state.personas.some(x => x.id === state.activePersona?.id)) {
-        // Nobody is speaking now, so nobody stays behind in the chat.
+    const removed = new Set(versions.map(v => v.id));
+    state.personas = state.personas.filter(x => !removed.has(x.id));
+    const heir = state.personas.find(x => x.id === result.replacement_id);
+    if (heir && p.is_default) heir.is_default = 1;
+    // A cached chat can be reopened without a fetch. Mirror the database's
+    // replacement speaker and the removal of each deleted scene member.
+    for (const chat of new Set([...state.chats, state.activeChat])) {
+        if (!chat) continue;
+        if (removed.has(chat.persona_id)) chat.persona_id = heir?.id ?? null;
+        chat.scene_persona_ids = (chat.scene_persona_ids || []).filter(id => !removed.has(id));
+    }
+    if (removed.has(state.lastVersions[p.family_id])) delete state.lastVersions[p.family_id];
+    if (!heir) state.openFamilies = state.openFamilies.filter(id => id !== p.family_id);
+    if (removed.has(state.activePersona?.id)) {
         state.activePersona = null;
-        return selectPersona(state.personas.find(x => x.family_id === p.family_id)
-            || state.personas.find(x => x.is_default) || state.personas[0]);
+        return selectPersona(heir || state.personas.find(x => x.is_default) || state.personas[0]);
     }
+    savePrefs();
     // The card names the others in the chat, who may have included them.
     updateUserProfile();
     renderPersonaList();

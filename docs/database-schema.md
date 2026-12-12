@@ -10,9 +10,9 @@ and the database holds only an index of those files.
 
 | Fact | Value |
 |---|---|
-| Tables | 10 |
-| Indexes | 3 |
-| Database version | 23 |
+| Tables | 12 |
+| Explicit indexes | 4 |
+| Database version | 24 |
 | Journal mode | WAL |
 | `synchronous` | NORMAL on startup (`init_db`), SQLite default (FULL) on request connections |
 | `foreign_keys` | ON, set on every connection |
@@ -27,7 +27,8 @@ On this page:
 - [How the tables are linked](#how-the-tables-are-linked)
 - [Tables](#tables): [`characters`](#characters), [`chats`](#chats),
   [`messages`](#messages), [`message_swipes`](#message_swipes),
-  [`personas`](#personas), [`lorebooks`](#lorebooks), [`settings`](#settings),
+  [`personas`](#personas), [`persona_versions`](#persona_versions),
+  [`chat_scene_versions`](#chat_scene_versions), [`lorebooks`](#lorebooks), [`settings`](#settings),
   [`api_presets`](#api_presets), [`system_prompts`](#system_prompts),
   [`schema_migrations`](#schema_migrations)
 - [Indexes](#indexes)
@@ -38,13 +39,17 @@ On this page:
 
 ## How the tables are linked
 
-Three foreign keys are declared, and all three cascade. Deleting a character
-deletes its chats, deleting a chat deletes its messages, and deleting a
-message deletes its swipes.
+Six foreign keys cascade deletes along these paths.
 
 ```text
 characters -> chats -> messages -> message_swipes
+              chats -> chat_scene_versions
+personas -> persona_versions -> chat_scene_versions
 ```
+
+A seventh foreign key sets `chats.persona_id` to `NULL` when its version is
+deleted. If another version survives, the delete route switches those chats
+to the oldest sibling first. The chats and their messages survive either way.
 
 Every other link is an id that the application looks up and clears itself.
 SQLite does not know about these, so it does not clean them up.
@@ -52,7 +57,7 @@ SQLite does not know about these, so it does not clean them up.
 | Column | Points at | When the target is deleted |
 |---|---|---|
 | `chats.active_lorebook_id` | `lorebooks.id` | Application code sets the column back to `NULL`. |
-| `chats.persona_id`, `chats.scene_persona_ids`, `messages.persona_id` | `personas.id` | The id is left as it is, with one exception: when the persona deleted has other versions, `chats.persona_id` changes to the oldest of them, so the chat goes on as the same persona. The persona's name is copied to `messages.persona_name` first, so old messages keep the name they were written under. |
+| `messages.persona_id` | `persona_versions.id` | Keeps the historical id. Before deleting a version or a whole persona, Cozy copies its name to `messages.persona_name` so history and exports still name the speaker. |
 | `chats.parent_chat_id` | `chats.id` | Never cleared. With the parent chat gone, the fork is an ordinary chat with no branch pill. |
 | `chats.parent_msg_id`, `chats.fork_msg_id` | `messages.id` | Never cleared. With the message gone, the branch pill has no place to land, so switching branches opens that chat at its newest message. |
 
@@ -64,7 +69,7 @@ else.
 The tables fall into three groups:
 
 - **Story:** `characters`, `chats`, `messages`, `message_swipes`, `personas`,
-  `lorebooks`.
+  `persona_versions`, `chat_scene_versions`, `lorebooks`.
 - **Configuration:** `settings`, `api_presets`, `system_prompts`.
 - **Bookkeeping:** `schema_migrations`.
 
@@ -119,8 +124,7 @@ resume.
 | `summary_up_to_msg_id` | INTEGER | `NULL` | Highest message id already folded in. |
 | `summary_status` | TEXT | `'idle'` | `idle`, `running`, or `error`. |
 | `summary_status_detail` | TEXT | `''` | Progress or error text shown in the memory panel. |
-| `persona_id` | INTEGER | `NULL` | Persona speaking this chat. No declared FK. |
-| `scene_persona_ids` | TEXT | `'[]'` | JSON list of the other personas in this chat beside the one speaking, ticked in the persona list. Ids of personas since deleted are ignored. A fork copies it. |
+| `persona_id` | INTEGER | `NULL` | Speaking version. FK → `persona_versions.id`, ON DELETE SET NULL. |
 | `parent_chat_id` | INTEGER | `NULL` | For a fork, the chat it was cut from; `NULL` for any other chat. No declared FK. A fork made at the message this chat was itself cut at names that chat's parent instead, so branches that meet at one message share a parent and a `parent_msg_id`. |
 | `parent_msg_id` | INTEGER | `NULL` | The message in the parent the fork was cut at. No declared FK. |
 | `fork_msg_id` | INTEGER | `NULL` | This chat's own copy of that message: where its branch pill sits, and where the other branches land when switching to it. No declared FK. |
@@ -141,8 +145,7 @@ CREATE TABLE chats (
     summary_up_to_msg_id INTEGER DEFAULT NULL,
     summary_status TEXT NOT NULL DEFAULT 'idle',
     summary_status_detail TEXT NOT NULL DEFAULT '',
-    persona_id INTEGER DEFAULT NULL,
-    scene_persona_ids TEXT NOT NULL DEFAULT '[]',
+    persona_id INTEGER DEFAULT NULL REFERENCES persona_versions(id) ON DELETE SET NULL,
     parent_chat_id INTEGER DEFAULT NULL,
     parent_msg_id INTEGER DEFAULT NULL,
     fork_msg_id INTEGER DEFAULT NULL,
@@ -162,7 +165,7 @@ invent a third speaker.
 | `chat_id` | INTEGER | none | NOT NULL. FK → `chats.id`, ON DELETE CASCADE. |
 | `role` | TEXT | none | `CHECK(role IN ('user','character'))`. |
 | `content` | TEXT | none | The text on show: a copy of the selected swipe's, kept in step by the message and swipe routes, so anything reading a chat need not look at swipes. |
-| `persona_id` | INTEGER | `NULL` | Persona this line was spoken by. No declared FK. |
+| `persona_id` | INTEGER | `NULL` | Historical version id of the speaker. No declared FK. |
 | `persona_name` | TEXT | `NULL` | That persona's name, filled in when the persona is deleted. NULL while it exists, and its current name is shown. |
 | `selected_swipe_id` | INTEGER | `NULL` | The `message_swipes.id` on show. NULL means the first, which is where a new message starts. No declared FK. Recorded because text cannot say which: two swipes can read the same. |
 | `created_at` | DATETIME | `CURRENT_TIMESTAMP` | Creation. |
@@ -210,40 +213,78 @@ CREATE TABLE message_swipes (
 
 ### `personas`
 
-The user's side of the story. Avatars are files in `data/personas/`; only the
-path lives here.
-
-A persona can have several versions. Each version is a row of its own, so a
-chat, a scene and a message name a version by its `id`. The rows of one
-persona share a `family_id`, a `name` and an `avatar_path`, and the routes in
-`cozy/routes/personas.py` keep the name and the picture the same on all of
-them.
+One row holds the name and picture that all versions share. Each persona
+starts with one row in `persona_versions`. A persona's id is independent
+of its versions' ids.
 
 | Column | Type | Default | Notes |
 |---|---|---|---|
-| `id` | INTEGER | none | Primary key, autoincrement. |
+| `id` | INTEGER | none | Primary key, autoincrement. The API calls this `family_id`. |
 | `name` | TEXT | none | NOT NULL. Substituted for `{{user}}`. |
-| `tagline` | TEXT | `''` | Short line under the name in the sidebar. |
-| `description` | TEXT | `''` | Sent with each request as the persona block. |
-| `avatar_path` | TEXT | `NULL` | Filename under `data/personas/`, named for the family. The versions of one persona hold the same one. |
-| `is_default` | INTEGER | `0` | `1` on the seeded "User" persona. Deleting that version while the persona has others moves the `1` to the oldest of them. |
-| `family_id` | INTEGER | `NULL` | The id that the versions of one persona share: the `id` of the row the first version was made from. `NULL` on a persona that has never had a second version, where its own `id` stands in. No declared FK, and it stays as it is when that first row is deleted. |
-| `version_name` | TEXT | `''` | This version's name, such as `Fantasy`. Empty on a persona that has never had a second version. Making the second one names the first `Original`. |
+| `avatar_path` | TEXT | `NULL` | Shared filename under `data/personas/`. |
 | `created_at` | DATETIME | `CURRENT_TIMESTAMP` | Creation. |
-| `updated_at` | DATETIME | `CURRENT_TIMESTAMP` | Last edit; also the avatar cache key. |
+| `updated_at` | DATETIME | `CURRENT_TIMESTAMP` | Last name or picture edit. |
 
 ```sql
 CREATE TABLE personas (
     id          INTEGER PRIMARY KEY AUTOINCREMENT,
-    name        TEXT    NOT NULL,
-    tagline     TEXT    DEFAULT '',
-    description TEXT    DEFAULT '',
-    avatar_path TEXT    DEFAULT NULL,
-    is_default  INTEGER DEFAULT 0,
-    family_id   INTEGER DEFAULT NULL,
-    version_name TEXT NOT NULL DEFAULT '',
+    name        TEXT NOT NULL,
+    avatar_path TEXT DEFAULT NULL,
     created_at  DATETIME DEFAULT CURRENT_TIMESTAMP,
     updated_at  DATETIME DEFAULT CURRENT_TIMESTAMP
+)
+```
+
+### `persona_versions`
+
+A chat selects a version. The read-only `persona_profiles` view joins each
+version to its persona for the picker, message history, exports and summaries.
+The API keeps the version's `id` as the speaker id. `DELETE /api/personas/<id>`
+removes one version. `DELETE /api/persona-families/<family_id>` removes the
+whole persona, including its versions and picture, in one request.
+
+| Column | Type | Default | Notes |
+|---|---|---|---|
+| `id` | INTEGER | none | Primary key, autoincrement. |
+| `persona_id` | INTEGER | none | NOT NULL. FK → `personas.id`, ON DELETE CASCADE. |
+| `version_name` | TEXT | `''` | Unique per persona under SQLite NOCASE. Adding a second version labels an unnamed first version `Original`. |
+| `tagline` | TEXT | `''` | Optional sidebar text for a standalone persona. Existing taglines survive an upgrade. |
+| `description` | TEXT | `''` | Sent to the model when this version is in the chat. |
+| `is_default` | INTEGER | `0` | At most one version has `1`. Deleting it moves the default to the oldest remaining sibling. The default persona cannot be deleted. |
+| `created_at` | DATETIME | `CURRENT_TIMESTAMP` | Creation. |
+| `updated_at` | DATETIME | `CURRENT_TIMESTAMP` | Last version edit. The view returns the later of this and the shared persona's timestamp. |
+
+```sql
+CREATE TABLE persona_versions (
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    persona_id   INTEGER NOT NULL REFERENCES personas(id) ON DELETE CASCADE,
+    version_name TEXT NOT NULL DEFAULT '' COLLATE NOCASE,
+    tagline      TEXT DEFAULT '',
+    description  TEXT DEFAULT '',
+    is_default   INTEGER NOT NULL DEFAULT 0 CHECK (is_default IN (0, 1)),
+    created_at   DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at   DATETIME DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE (persona_id, version_name)
+)
+```
+
+### `chat_scene_versions`
+
+Each row adds another speaker to a chat. The API returns the version ids in
+position order as `scene_persona_ids`. A fork copies these memberships.
+
+| Column | Type | Default | Notes |
+|---|---|---|---|
+| `chat_id` | INTEGER | none | FK → `chats.id`, ON DELETE CASCADE. Part of the primary key. |
+| `version_id` | INTEGER | none | FK → `persona_versions.id`, ON DELETE CASCADE. Part of the primary key. |
+| `position` | INTEGER | none | Order in the saved list. |
+
+```sql
+CREATE TABLE chat_scene_versions (
+    chat_id    INTEGER NOT NULL REFERENCES chats(id) ON DELETE CASCADE,
+    version_id INTEGER NOT NULL REFERENCES persona_versions(id) ON DELETE CASCADE,
+    position   INTEGER NOT NULL,
+    PRIMARY KEY (chat_id, version_id)
 )
 ```
 
@@ -370,26 +411,27 @@ CREATE TABLE schema_migrations (
 
 ## Indexes
 
-All three are composite, and all three serve one screen: the list of a
-character's chats and the transcript that opens from it.
+The four explicit indexes are listed below. SQLite also indexes unique constraints and composite primary keys.
 
 | Index | On | Used for |
 |---|---|---|
 | `idx_chats_character_created` | `chats(character_id, created_at, id)` | Listing one character's chats in order. |
 | `idx_messages_chat_id` | `messages(chat_id, id)` | Reading a transcript, and finding its tail. |
 | `idx_message_swipes_message` | `message_swipes(message_id, id)` | Collecting one message's variants. |
+| `idx_default_persona_version` | `persona_versions(is_default) WHERE is_default=1` | Unique. Prevents two default versions. |
 
 ## Migrations
 
 A new database is created at version 21, which is the baseline, and
 `schema_migrations` records it as one row named `baseline`. The migrations in
 the registry in `cozy/schema.py` then run on it like on any other database.
-The next migration is number 24.
+The next migration is number 25.
 
 | Version | Name | What it does |
 |---|---|---|
 | 22 | `drop_summary_bonds` | Deletes the **Bonds** entries from every saved Auto Summary and the `section` key from its story entries, since Auto Summary keeps only the story. |
 | 23 | `version_into_prompt_name` | Adds each prompt's `version` to the end of its name, so `NanoBear` at `3.0` becomes `NanoBear v3.0`, then drops the `version` and `description` columns from `system_prompts`. Does nothing on a database created without them. |
+| 24 | `split_persona_versions` | Separates shared personas from versions, keeps existing speaker and family ids, and moves live scene memberships out of JSON. Later duplicate labels gain a number, such as `test (2)`. |
 
 Pending migrations run once, in order, inside `init_db()`'s startup transaction. An entry that has
 shipped is never renumbered, renamed or reordered. Cozy refuses to start when
@@ -409,7 +451,7 @@ database holds the one `baseline` row. Both are at version 21.
 There is no separate version number. The highest entry in the migration
 registry is the schema this build understands, or the baseline while the
 registry is empty. The highest row in a database's `schema_migrations` table
-is the schema that database is at. Both are currently 23.
+is the schema that database is at. Both are currently 24.
 
 Two other numbers are not the database version: the `version` in
 `pyproject.toml` is the release number, and the version on the About page
@@ -472,8 +514,8 @@ fresh install, in the order they are written:
 - With `COZY_PASSWORD` set there is one more row, `secret_key`. See
   [`settings`](#settings).
 
-**One persona.** The `personas` table starts with one row: name "User",
-tagline "Change me!", `is_default = 1`.
+**One persona.** The shared name is "User". Its one version has the tagline
+"Change me!" and `is_default = 1`.
 
 **Auto Summaries are off.** `chats.summary_enabled` is `0` for every new chat
 until the user turns Auto Summary on for that chat.

@@ -634,6 +634,8 @@ def llm_chat():
         if sent:
             with get_db() as conn:
                 row = insert_message(conn, chat_id, 'user', text_field(sent, 'content'), sent.get('persona_id'))
+            if row is None:
+                return not_found('Persona')
             reply.events.append(json.dumps({'sent': row}))
         _replies[chat_id] = reply
 
