@@ -21,9 +21,10 @@ export function shownVersion(versions, inUse) {
     return inUse.map(id => versions.find(v => v.id === id)).find(Boolean) || versions[0];
 }
 
-/** `text` with the version's name in front, for a persona that has several: "Fantasy · Knight". */
-export function versionLine(p, versions, text) {
-    return versions.length > 1 ? [p.version_name, text].filter(Boolean).join(' · ') : text;
+/** The speaking card shows a version label instead of a tagline, even with company. */
+export function versionLine(p, versions, company = '') {
+    if (versions.length === 1) return company || p.tagline || p.description || '';
+    return [p.version_name, company].filter(Boolean).join(' · ');
 }
 
 /**

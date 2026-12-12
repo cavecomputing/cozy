@@ -267,7 +267,7 @@ input[type="checkbox"]:checked::after { transform: translateX(18px); }
 
 .char-item-actions .icon-btn,
 .chat-item-actions .icon-btn,
-.persona-actions .icon-btn {
+.persona-actions .persona-menu-btn {
     position: relative;
     width: 28px;
     min-width: 0;
@@ -275,10 +275,17 @@ input[type="checkbox"]:checked::after { transform: translateX(18px); }
     padding: 0;
 }
 
+/* Leave space for the adjacent menu button's extended touch area. */
+.persona-version-edit {
+    min-width: var(--mobile-tap-target);
+    min-height: var(--mobile-tap-target);
+    margin-right: 16px;
+}
+
 .recent-btn::after,
 .char-item-actions .icon-btn::after,
 .chat-item-actions .icon-btn::after,
-.persona-actions .icon-btn::after {
+.persona-actions .persona-menu-btn::after {
     content: '';
     position: absolute;
     inset: 0 0 0 -16px;
@@ -402,6 +409,8 @@ input[type="checkbox"]:checked::after { transform: translateX(18px); }
     color: var(--text-secondary);
 }
 
+#pf-title,
+#pf-version,
 #pf-tagline,
 .pf-textarea {
     margin-bottom: 0;

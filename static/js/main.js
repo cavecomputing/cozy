@@ -1728,6 +1728,7 @@ function bindPersonaHandlers() {
         closePersonaMenu();
         if (!persona) return;
         if (action === 'edit') showPersonaForm(persona);
+        else if (action === 'new-version') showPersonaForm(null, { versionOf: persona });
         else if (action === 'version') showPersonaForm(null, { versionOf: persona, copyOf: persona });
         else if (action === 'copy') showPersonaForm(null, { copyOf: persona });
         else deletePersona(persona, key.startsWith('v'));

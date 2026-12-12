@@ -1796,8 +1796,7 @@ input[type="checkbox"]:checked::after {
     }
 }
 
-/* The versions start under the persona's name, a line of their own each:
-   a version's name over its tagline. */
+/* A single line per version, starting under the persona's name. */
 .persona-versions {
     display: flex;
     flex-direction: column;
@@ -1865,6 +1864,18 @@ input[type="checkbox"]:checked::after {
     background-color: var(--surface-raised);
 }
 
+#pf-title {
+    display: block;
+    margin-bottom: var(--space-2);
+    overflow-wrap: anywhere;
+}
+
+.persona-inline-form .form-label span {
+    font-size: var(--text-sm);
+    font-weight: 400;
+    color: var(--text-secondary);
+}
+
 /* The phone's own (mobile.css), where the form takes the whole drawer. */
 .pf-label {
     display: none;
@@ -1925,6 +1936,7 @@ input[type="checkbox"]:checked::after {
     min-width: 0;
 }
 
+#pf-version,
 #pf-tagline {
     margin-bottom: 0.4rem;
 }
@@ -2069,16 +2081,9 @@ input[type="checkbox"]:checked::after {
     gap: 0.15rem;
 }
 
-/* The ⋯, shown on hover and while its menu is open, as on the chat rows. */
-.persona-menu-btn {
-    opacity: 0;
-    transition: opacity var(--motion-base);
-}
-
-.persona-option:hover .persona-menu-btn,
-.persona-option:focus-within .persona-menu-btn,
-.persona-menu-btn[aria-expanded="true"] {
-    opacity: 1;
+.persona-version-edit {
+    font: inherit;
+    font-size: var(--text-md);
 }
 
 /* The tick that brings a persona into the open chat: an empty ring, filled in
@@ -2116,11 +2121,6 @@ input[type="checkbox"]:checked::after {
 .persona-scene-tick:disabled {
     opacity: 0.55;
     cursor: default;
-}
-
-/* The tick's space on the rows of the speaker's versions, which have none. */
-.persona-scene-gap {
-    visibility: hidden;
 }
 
 @media (hover: hover) {
@@ -6535,10 +6535,6 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     .chat-item-actions {
         opacity: 1;
         pointer-events: auto;
-    }
-
-    .persona-menu-btn {
-        opacity: 1;
     }
 }
 

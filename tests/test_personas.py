@@ -393,7 +393,7 @@ class TestPersonaVersions:
 
     def _version(self, client, of, **fields):
         r = client.post('/api/personas', json={
-            'name': of['name'], 'version_of': of['id'], 'version_name': 'Fantasy', **fields,
+            'version_of': of['id'], 'version_name': 'Fantasy', **fields,
         })
         assert r.status_code == 201
         return r.get_json()
@@ -456,12 +456,28 @@ class TestPersonaVersions:
         assert r.status_code == 404
         assert self._get(client, sample_persona['id'])['version_name'] == ''
 
-    def test_renaming_one_version_renames_them_all(self, client, sample_persona):
+    def test_version_writes_cannot_rename_the_persona(self, client, sample_persona):
+        version = self._version(client, sample_persona, name='Stale', tagline='Knight')
+        assert version['name'] == sample_persona['name']
+        edited = client.put(f'/api/personas/{version["id"]}', json={
+            'name': 'Wrong', 'version_name': 'High fantasy', 'description': 'A royal guard.',
+        }).get_json()
+        assert edited['name'] == sample_persona['name']
+        assert edited['version_name'] == 'High fantasy'
+        assert edited['description'] == 'A royal guard.'
+        assert edited['tagline'] == 'Knight'
+        original = self._get(client, sample_persona['id'])
+        assert original['name'] == sample_persona['name']
+        assert original['description'] == sample_persona['description']
+        assert original['version_name'] == 'Original'
+
+    def test_editing_shared_name_preserves_version_labels(self, client, sample_persona):
         version = self._version(client, sample_persona)
         other = client.post('/api/personas', json={'name': 'Bystander'}).get_json()
-        client.put(f'/api/personas/{version["id"]}', json={'name': 'Renamed', 'version_name': 'High fantasy'})
+        client.put(f'/api/personas/{version["id"]}', json={'name': 'Renamed'})
         assert self._get(client, sample_persona['id'])['name'] == 'Renamed'
-        assert self._get(client, version['id'])['version_name'] == 'High fantasy'
+        assert self._get(client, version['id'])['name'] == 'Renamed'
+        assert self._get(client, version['id'])['version_name'] == 'Fantasy'
         assert self._get(client, sample_persona['id'])['version_name'] == 'Original'
         assert self._get(client, other['id'])['name'] == 'Bystander'
 

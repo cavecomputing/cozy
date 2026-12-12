@@ -37,9 +37,10 @@ def test_a_row_stands_for_the_first_version_in_use_or_the_first():
         assert.equal(shownVersion(matt, []).id, 1);
 
         // The line under a name says which version, for a persona that has several.
-        assert.equal(versionLine(matt[2], matt, 'Knight'), 'Fantasy · Knight');
+        assert.equal(versionLine(matt[2], matt), 'Fantasy');
+        assert.equal(versionLine(matt[2], matt, 'with Sam'), 'Fantasy · with Sam');
         assert.equal(versionLine(sam[0], sam, ''), 'Original');
-        assert.equal(versionLine(nell[0], nell, 'Archivist'), 'Archivist');
+        assert.equal(versionLine(nell[0], nell), 'Archivist');
     """)
 
 

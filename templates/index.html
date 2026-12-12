@@ -195,6 +195,10 @@
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"></path></svg>
                 <span>Edit</span>
             </button></li>
+            <li><button type="button" data-action="new-version" role="menuitem">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>
+                <span>New version</span>
+            </button></li>
             <li><button type="button" data-action="version" role="menuitem">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
                 <span>Duplicate as a version</span>
@@ -227,8 +231,7 @@
 
                 <!-- Inline create/edit form (hidden by default) -->
                 <div id="persona-inline-form" class="persona-inline-form" hidden>
-                    <!-- The two labels show on the phone only, where the form
-                         takes the whole drawer (mobile.css). -->
+                    <strong id="pf-title" hidden></strong>
                     <div class="pf-row">
                         <label class="pf-avatar-wrap" title="Upload avatar">
                             <div class="avatar small user-avatar" id="pf-avatar-preview">?</div>
@@ -238,12 +241,12 @@
                             <input type="file" id="pf-avatar-input" accept="image/*" hidden>
                         </label>
                         <input type="text" id="pf-name" class="form-input" placeholder="Name">
-                        <!-- For a persona with several versions: this one's own name. -->
-                        <input type="text" id="pf-version" class="form-input" placeholder="Version" hidden>
                     </div>
+                    <label class="form-label" for="pf-version" hidden>Version label <span>· Only you see this</span></label>
+                    <input type="text" id="pf-version" class="form-input" placeholder="e.g. Royal guard" hidden>
                     <label class="pf-label" for="pf-tagline">Tagline</label>
                     <input type="text" id="pf-tagline" class="form-input" placeholder="Tagline (shown below name)">
-                    <label class="pf-label" for="pf-description">Description</label>
+                    <label class="pf-label" for="pf-description">Description <span hidden>· Sent to the model</span></label>
                     <textarea id="pf-description" class="form-textarea pf-textarea" rows="2" placeholder="Description (sent to LLM)"></textarea>
                     <div class="pf-buttons">
                         <button id="pf-cancel" class="btn btn-secondary btn-sm"><span>Cancel</span></button>

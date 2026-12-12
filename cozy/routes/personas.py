@@ -36,7 +36,8 @@ def list_personas():
 def create_persona():
     data = json_body()
     name = text_field(data, 'name')
-    if not name:
+    version_of = data.get('version_of')
+    if version_of is None and not name:
         return jsonify({'error': 'name is required'}), 400
     tagline = text_field(data, 'tagline')
     description = text_field(data, 'description')
@@ -46,7 +47,6 @@ def create_persona():
         # shares the family's name and picture.
         family = avatar_path = None
         version_name = ''
-        version_of = data.get('version_of')
         if version_of is not None:
             # Matched here rather than bound into a query, where a list or a
             # number too large for SQLite raises instead of finding nothing.
@@ -57,6 +57,8 @@ def create_persona():
             version_name = text_field(data, 'version_name')
             if not version_name:
                 return jsonify({'error': 'version_name is required'}), 400
+            # Even an older editor sending a name cannot rename the family here.
+            name = original['name']
             family, avatar_path = family_of(original), original['avatar_path']
             # The one it is a version of was the only one until now, so it
             # needed no name of its own.
@@ -67,8 +69,6 @@ def create_persona():
             ' VALUES (?,?,?,?,?,?)',
             (name, tagline, description, family, version_name, avatar_path)
         )
-        if family:
-            _rename_family(conn, family, name)
         row = conn.execute('SELECT * FROM personas WHERE id=?', (cur.lastrowid,)).fetchone()
         return jsonify(persona_to_dict(row)), 201
 
@@ -86,12 +86,14 @@ def update_persona(persona_id):
         if not row:
             return not_found('Persona')
         data = json_body()
-        name = text_field(data, 'name') or row['name']
+        # A version edit can arrive with a stale copy of the shared name.
+        name = text_field(data, 'name')
+        if name and 'version_name' not in data:
+            _rename_family(conn, family_of(row), name)
         # Fall back only when the key is absent — an explicit '' clears the field
         tagline = text_field(data, 'tagline') if 'tagline' in data else row['tagline']
         description = text_field(data, 'description') if 'description' in data else row['description']
         version_name = text_field(data, 'version_name') or row['version_name']
-        _rename_family(conn, family_of(row), name)
         conn.execute(
             'UPDATE personas SET tagline=?, description=?, version_name=?, updated_at=CURRENT_TIMESTAMP WHERE id=?',
             (tagline, description, version_name, persona_id)
