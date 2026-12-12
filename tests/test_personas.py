@@ -426,6 +426,24 @@ class TestPersonaVersions:
         # Only an original that had no name of its own is given one.
         assert self._get(client, first['id'])['version_name'] == 'Fantasy'
 
+    def test_the_default_personas_version_hands_the_default_on(self, client):
+        default = next(p for p in client.get('/api/personas').get_json() if p['is_default'])
+        fantasy = self._version(client, default)
+        scifi = self._version(client, default, version_name='Sci-fi')
+        assert client.delete(f'/api/personas/{default["id"]}').status_code == 200
+        assert self._get(client, fantasy['id'])['is_default'] == 1
+        assert self._get(client, scifi['id'])['is_default'] == 0
+        # The last version of it is the default persona, which stays.
+        client.delete(f'/api/personas/{scifi["id"]}')
+        assert client.delete(f'/api/personas/{fantasy["id"]}').status_code == 400
+
+    def test_a_deleted_versions_chats_speak_as_another_version(self, client, sample_persona, sample_chat):
+        fantasy = self._version(client, sample_persona)
+        client.put(f'/api/chats/{sample_chat["id"]}', json={'persona_id': fantasy['id']})
+        client.delete(f'/api/personas/{fantasy["id"]}')
+        chats = client.get(f'/api/characters/{sample_chat["character_id"]}/chats').get_json()
+        assert chats[0]['persona_id'] == sample_persona['id']
+
     def test_a_version_of_what_is_no_persona_id_is_not_found(self, client, sample_persona):
         for no_id in ('abc', [sample_persona['id']], True, str(sample_persona['id']), 10 ** 30):
             r = client.post('/api/personas', json={'name': 'TestUser', 'version_of': no_id, 'version_name': 'Fantasy'})

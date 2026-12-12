@@ -106,8 +106,17 @@ def delete_persona(persona_id):
         row = conn.execute('SELECT * FROM personas WHERE id=?', (persona_id,)).fetchone()
         if not row:
             return not_found('Persona')
-        if row['is_default']:
+        # One version of a persona can go where the persona can't. The oldest
+        # of the others takes over what it was: the default, and the one
+        # speaking in the chats it spoke in.
+        heir = conn.execute('SELECT id FROM personas WHERE ? IN (id, family_id) AND id!=? ORDER BY id LIMIT 1',
+                            (family_of(row), persona_id)).fetchone()
+        if row['is_default'] and not heir:
             return jsonify({'error': 'Cannot delete the default persona'}), 400
+        if heir:
+            if row['is_default']:
+                conn.execute('UPDATE personas SET is_default=1 WHERE id=?', (heir['id'],))
+            conn.execute('UPDATE chats SET persona_id=? WHERE persona_id=?', (heir['id'], persona_id))
         # Its other versions go on showing the picture they share.
         shared_picture = conn.execute(
             'SELECT 1 FROM personas WHERE avatar_path=? AND id!=?', (row['avatar_path'], persona_id)

@@ -204,15 +204,17 @@ export async function deletePersona(p, only = false) {
             await API.deletePersona(v.id);
             state.personas = state.personas.filter(x => x.id !== v.id);
         }
+        // Read back: the default persona's version handed the default on.
+        if (versions.some(v => v.is_default)) state.personas = await API.getPersonas();
     } catch (err) {
         console.error(err);
         showToast('Could not delete persona: ' + err.message);
     }
     if (!state.personas.some(x => x.id === state.activePersona?.id)) {
-        state.activePersona = state.personas.find(x => x.family_id === p.family_id)
-            || state.personas.find(x => x.is_default) || state.personas[0];
-        rerenderMessageText();
-        savePrefs();
+        // Nobody is speaking now, so nobody stays behind in the chat.
+        state.activePersona = null;
+        return selectPersona(state.personas.find(x => x.family_id === p.family_id)
+            || state.personas.find(x => x.is_default) || state.personas[0]);
     }
     // The card names the others in the chat, who may have included them.
     updateUserProfile();
@@ -242,8 +244,8 @@ function togglePersonaMenu(trigger, p, key, fromKeyboard) {
         prepare: menu => {
             menu.querySelector('[data-action="edit"] span').textContent = version ? 'Edit version' : 'Edit';
             menu.querySelector('[data-action="delete"] span').textContent = version ? 'Delete version' : 'Delete';
-            // The default persona can't be deleted, alone or with its versions.
-            const kept = version ? p.is_default : state.personas.some(x => x.family_id === p.family_id && x.is_default);
+            // The default persona can't be deleted. One version of it can.
+            const kept = !version && state.personas.some(x => x.family_id === p.family_id && x.is_default);
             menu.querySelectorAll('[data-row-delete]').forEach(li => { li.hidden = !!kept; });
         },
         // Out past the Switch Persona menu's right edge, level with the row.

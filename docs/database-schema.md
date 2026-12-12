@@ -52,7 +52,7 @@ SQLite does not know about these, so it does not clean them up.
 | Column | Points at | When the target is deleted |
 |---|---|---|
 | `chats.active_lorebook_id` | `lorebooks.id` | Application code sets the column back to `NULL`. |
-| `chats.persona_id`, `chats.scene_persona_ids`, `messages.persona_id` | `personas.id` | The id is left as it is. The persona's name is copied to `messages.persona_name` first, so old messages keep the name they were written under. |
+| `chats.persona_id`, `chats.scene_persona_ids`, `messages.persona_id` | `personas.id` | The id is left as it is, with one exception: when the persona deleted has other versions, `chats.persona_id` changes to the oldest of them, so the chat goes on as the same persona. The persona's name is copied to `messages.persona_name` first, so old messages keep the name they were written under. |
 | `chats.parent_chat_id` | `chats.id` | Never cleared. With the parent chat gone, the fork is an ordinary chat with no branch pill. |
 | `chats.parent_msg_id`, `chats.fork_msg_id` | `messages.id` | Never cleared. With the message gone, the branch pill has no place to land, so switching branches opens that chat at its newest message. |
 
@@ -226,7 +226,7 @@ them.
 | `tagline` | TEXT | `''` | Short line under the name in the sidebar. |
 | `description` | TEXT | `''` | Sent with each request as the persona block. |
 | `avatar_path` | TEXT | `NULL` | Filename under `data/personas/`, named for the family. The versions of one persona hold the same one. |
-| `is_default` | INTEGER | `0` | `1` on the seeded "User" persona. |
+| `is_default` | INTEGER | `0` | `1` on the seeded "User" persona. Deleting that version while the persona has others moves the `1` to the oldest of them. |
 | `family_id` | INTEGER | `NULL` | The id that the versions of one persona share: the `id` of the row the first version was made from. `NULL` on a persona that has never had a second version, where its own `id` stands in. No declared FK, and it stays as it is when that first row is deleted. |
 | `version_name` | TEXT | `''` | This version's name, such as `Fantasy`. Empty on a persona that has never had a second version. Making the second one names the first `Original`. |
 | `created_at` | DATETIME | `CURRENT_TIMESTAMP` | Creation. |
