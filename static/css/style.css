@@ -4707,6 +4707,7 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
         --menu-inset: clamp(12px, 1.3vw, 16px);
         --menu-row: 40px;
         --menu-space: 20px;
+        --focus-room: 4px; /* 2px outline plus its 2px offset */
         --settings-top: clamp(18px, 1.75vw, 22px);
         display: grid;
         grid-template-columns: var(--settings-nav-width) minmax(0, 1fr);
@@ -4727,7 +4728,7 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
         grid-area: 1 / 1;
         height: auto;
         min-height: 0;
-        padding-block: var(--settings-top) var(--menu-space);
+        padding-block: var(--settings-top) calc(var(--menu-space) - var(--focus-room));
     }
     #settings-title { display: none; }
     #settings-close-btn {
@@ -4737,7 +4738,9 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     .settings-menu {
         grid-area: 2 / 1;
         overflow-y: auto;
-        padding-bottom: var(--menu-space);
+        /* Keep General's focus ring inside the scrollport, even after Shift+Tab. */
+        padding-block: var(--focus-room) var(--menu-space);
+        scroll-padding-top: var(--focus-room);
     }
     .settings-actions {
         margin-top: var(--menu-space);
