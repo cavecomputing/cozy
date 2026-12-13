@@ -281,7 +281,7 @@ function togglePersonaMenu(trigger, p, key, fromKeyboard) {
             const kept = !version && state.personas.some(x => x.family_id === p.family_id && x.is_default);
             menu.querySelectorAll('[data-row-delete]').forEach(li => { li.hidden = !!kept; });
         },
-        // Out past the Switch Persona menu's right edge, level with the row.
+        // Out past the Personas menu's right edge, level with the row.
         desktopAnchor: (box, _at, height) => {
             const dropup = el.personaDropup.getBoundingClientRect();
             const row = trigger.closest('.persona-option, .persona-version').getBoundingClientRect();
