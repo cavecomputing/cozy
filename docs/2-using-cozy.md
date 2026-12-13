@@ -26,7 +26,7 @@ The other sections use these names for the parts of the screen.
 | Part | Where it is | What it is for |
 |---|---|---|
 | Sidebar | The left column. On a phone it is hidden until you swipe right. | Your characters. Click one to open your latest chat with it. |
-| Persona card | The bottom of the sidebar, showing your persona's name. | Click it to switch persona or to edit one. |
+| Persona card | The bottom of the sidebar, showing your persona's name. | Click it to [choose a speaker, add participants or edit a persona](1-getting-started.md#4-set-up-your-persona). |
 | **Settings** button | Under the persona card. | Opens Settings. |
 | Sidebar button | Beside **Settings**, a box with a bar down its left side. On a computer only. | Hides the sidebar, so the chat has the whole window. While the sidebar is hidden, the same button sits at the left end of the chat box, and clicking it brings the sidebar back. |
 | Chat | The large area. | The messages. Yours are in a box on the right. The character's are plain text on the left. |
@@ -136,7 +136,9 @@ different direction. The original chat does not change.
 2. Click **Fork**, the button with the branching arrows.
 
 Cozy copies every message up to and including that reply into a new chat, and
-opens the new chat.
+opens the new chat. The branch starts with the speaker, participants and
+versions selected when you click **Fork**, even if you branch from an older
+reply. Changing those selections in the branch leaves the original chat alone.
 
 Both chats now show a small pill under that reply, such as **2/2**. It means
 "this is branch 2 of 2 at this reply".
@@ -199,7 +201,9 @@ start of a name is enough when only one name fits. For example, `/pe` **Tab**
 | `/auto-summary on` or `off` | Turns Auto Summary on or off for the open chat. With neither word, it switches it. |
 | `/prompt <name>` | Switches the prompt preset. Typed without its version, the name picks the newest version: `/prompt NanoBear` picks the newest **NanoBear**, and `/prompt NanoBear v4.0` picks that one. |
 | `/api <name>` | Switches the API preset. |
-| `/persona <name>` | Switches your persona. `/persona +<name>` brings another persona into the chat beside you, and `/persona -<name>` takes them out. For a persona with [several versions](1-getting-started.md#keep-several-versions-of-one-persona), add the version label, as in `/persona Alice Fantasy`, or `/persona +Alice Fantasy`. Without it, the name means the version its row shows. See [Set up your persona](1-getting-started.md#4-set-up-your-persona). |
+| `/persona <name>` | Switches speakers. For a persona with [several versions](1-getting-started.md#keep-several-versions-of-one-persona), `/persona Alice` uses the version shown in the menu. `/persona Alice Fantasy` makes Alice the speaker using her Fantasy version. |
+| `/persona +<name>` | Adds another participant without changing the speaker. If Alice is already a participant, `/persona +Alice Fantasy` switches her version. |
+| `/persona -<name>` | Removes a participant. To remove the speaker, switch speakers first. |
 | `/char <name>` | Opens your latest chat with that character. |
 | `/settings` | Opens Settings. `/settings api` opens one page of it. |
 
@@ -220,6 +224,7 @@ These work on a computer.
 | **/** | Anywhere outside a text box | Puts the cursor in the chat box. The slash is not typed. |
 | **Enter** | While editing a message | Saves the edit. |
 | **Esc** | While editing a message | Cancels the edit. |
+| **Tab**, then **Enter** or **Space** | Personas menu | Move to a name to switch speakers, the label under it to show or hide versions, or a version to select it. |
 | **Esc** | A panel, menu or Settings is open | Closes it. |
 | **⌘F** or **Ctrl+F** | Anywhere | The browser's own Find. It searches the whole chat, not only the part on screen. |
 

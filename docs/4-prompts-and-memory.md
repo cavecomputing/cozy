@@ -7,8 +7,9 @@ Each time you send a message, Cozy sends the AI these parts, in this order:
 
 1. Your **System** text, from **Settings → Prompt**.
 2. The character: its description and personality, then its example messages.
-3. Your persona's description. With more than one persona in the chat, each
-   one's description under its name.
+3. The description of the selected [version of your persona](1-getting-started.md#keep-several-versions-of-one-persona).
+   With several personas, each selected description appears under its persona's
+   name. Version labels stay out of the prompt.
 4. The lorebook entries this chat brought up, then the character's scenario.
 5. The chat's Author's Note, then its Auto Summary.
 6. The chat messages, oldest first. With more than one persona in the chat,

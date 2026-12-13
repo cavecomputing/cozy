@@ -245,7 +245,7 @@ Cozy colors the text of a message by its Markdown formatting.
 
 | Variable | What it colors |
 |---|---|
-| `--rp-dialogue-color` | Speech in quotation marks. |
+| `--rp-dialogue-color` | Speech in quotation marks. In the Personas menu, the **Speaking** label, selected versions and checked boxes. |
 | `--rp-action-color` | `*Italic*` text, usually actions and thoughts. |
 | `--rp-emphasis-color` | `**Bold**` text. Also used for warnings. |
 | `--rp-intense-color` | `***Bold italic***` text. |

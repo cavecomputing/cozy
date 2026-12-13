@@ -270,8 +270,12 @@ CREATE TABLE persona_versions (
 
 ### `chat_scene_versions`
 
-Each row adds another speaker to a chat. The API returns the version ids in
-position order as `scene_persona_ids`. A fork copies these memberships.
+Each row adds a participant alongside the speaker in `chats.persona_id`.
+The chat update route keeps one version per persona across both tables.
+The API returns the other participants' version ids in position order as
+`scene_persona_ids`. A fork copies these memberships. Deleting one version
+removes its memberships by cascade. Only chats where it was the speaker
+switch to the oldest remaining version of that persona.
 
 | Column | Type | Default | Notes |
 |---|---|---|---|
