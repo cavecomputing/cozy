@@ -957,21 +957,26 @@ body:not(.mobile-drawer-open) #main-content > header {
    the chat, so the list has no way back at its foot. */
 .settings-shell { position: relative; overflow: hidden; }
 
+.settings-menu { display: contents; }
+
 /* The list's hairlines start at the names, past the icons. */
 .settings-nav {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
     padding: var(--space-5);
     gap: 0;
     --cell-rule-start: 3.25rem;
 }
 
-/* The phone goes back with the arrow at the top left and titles the page there
-   instead, so the desktop's close X, logo and menu foot are left out. */
-:is(#settings-close-btn, .settings-brand, .settings-nav-foot) { display: none; }
+/* The phone uses the arrow in the top bar to go back. */
+:is(#settings-close-btn, .settings-nav-foot, #settings-page-help span) { display: none; }
 
 /* The list is four groups of cells, each page's icon, name and current
    value: Cozy's own card, General, what is sent (API, Prompt) and what is
    added to it (Lorebooks, Summaries). */
 .settings-nav-item {
+    color: var(--fg);
     gap: 0.875rem;
     min-height: 54px;
     padding: 0 var(--space-5);
@@ -1024,6 +1029,7 @@ body:not(.mobile-drawer-open) #main-content > header {
 }
 
 .settings-nav-item svg {
+    color: currentColor;
     width: 22px;
     height: 22px;
 }
@@ -1125,8 +1131,9 @@ body:not(.mobile-drawer-open) #main-content > header {
    a faint wash of the text colour, their tap target reaching past the ring. */
 :is(#settings-back-btn, #settings-page-help) {
     position: relative;
-    min-width: 40px;
+    width: 40px;
     min-height: 40px;
+    justify-content: center;
     padding: 0;
     color: var(--fg);
     background-color: var(--surface-tint);
@@ -1161,9 +1168,6 @@ body:not(.mobile-drawer-open) #main-content > header {
 #settings-title:has(+ #settings-page-help[hidden]) {
     padding-right: 40px;
 }
-
-/* The phone has its own Help button in the top bar. */
-.settings-card-header [data-help] { display: none; }
 
 /* What says how the page stands stays: the endpoint's detected format, a
    card's prompt, why the samplers are dimmed. */
@@ -1481,28 +1485,23 @@ body:not(.mobile-drawer-open) #main-content > header {
 }
 
 :is(.preset-select-row, .prompt-select-row) > :nth-child(1 of :is(.icon-btn, .export-dropdown):not([hidden], [id$="-delete"])),
-.settings-actions > :first-child {
+.settings-actions > :nth-child(1 of :not([hidden])) {
     border-top: 0;
     border-radius: var(--radius) var(--radius) 0 0;
 }
 
 :is(.preset-select-row, .prompt-select-row) > :nth-last-child(1 of :is(.icon-btn, .export-dropdown):not([hidden], [id$="-delete"])),
-.settings-actions > :last-child {
+.settings-actions > :nth-last-child(1 of :not([hidden])) {
     margin-bottom: var(--space-5);
     border-bottom-left-radius: var(--radius);
     border-bottom-right-radius: var(--radius);
 }
 
-/* Keep Preview and Test connection above the first section on the phone. */
+/* Preview and Test connection stay above the first section. */
 .settings-actions {
-    order: -1;
-    flex-direction: column;
     gap: 0;
-    width: 100%;
-    margin-top: var(--space-2);
+    padding: var(--space-4) var(--space-5) 0;
 }
-
-#settings-test-api { min-width: 0; justify-content: space-between; }
 
 /* Delete is a group of its own, after the others, in the danger colour. */
 :is(.preset-select-row, .prompt-select-row) > [id$="-delete"] {
@@ -1757,7 +1756,7 @@ body:has(> #settings-flyout:not([hidden])) > #main-content { visibility: hidden;
 .model-picker-item { min-height: 44px; }
 
 /* ── Prompt page ─────────────────────────────────────────────────────── */
-.prompt-section-body { gap: var(--space-2); }
+.prompt-section-body { flex: none; gap: var(--space-2); }
 
 .prompt-section-right { min-height: 0; }
 

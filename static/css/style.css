@@ -74,12 +74,10 @@
     --space-5: 1rem;       /* 16px — between cards; page gutter on mobile */
     --space-6: 1.5rem;     /* 24px — page gutter on desktop; major group break */
     /* Settings covers the sidebar with its menu column. */
-    --settings-nav-width: clamp(180px, 16vw, 230px);
-    --settings-gutter: clamp(var(--space-5), 2.5vw, 2.25rem);
-    /* A desktop page is one column the chat's width plus the gutter its
-       section icons hang in, as a message's avatar does beside it. */
-    --settings-title-inset: 3.25rem;
-    --settings-column: calc(var(--chat-max-width) + var(--settings-title-inset) + 2 * var(--settings-gutter));
+    --settings-nav-width: clamp(194px, 17vw, 220px);
+    --settings-gutter: clamp(22px, 2.8vw, 36px);
+    --settings-title-inset: clamp(34px, 3.2vw, 40px);
+    --settings-column: 854px;
 
     /* One radius, which a theme names --radius-md: the Cozy and Gruvbox
        themes set 10px, the other bundled themes take the 8px fallback. */
@@ -4498,7 +4496,7 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
         box-shadow: none;
         clip-path: none;
         /* The column's side margin, never less than the gutter. */
-        --help-side: max(var(--settings-gutter), calc((100% - var(--chat-max-width) - var(--settings-title-inset)) / 2));
+        --help-side: calc(var(--settings-gutter) + max(0px, (100% - var(--settings-column)) / 2));
     }
     .settings-submodal .panel-divider { display: none; }
     .settings-submodal .modal-header {
@@ -4547,9 +4545,7 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
 #settings-editor-done { display: none; }
 
 @media (min-width: 769px) and (min-height: 501px), (min-width: 769px) and (hover: hover) {
-    /* The phone's drill-down back arrow and top-bar help — never on desktop,
-       where Help sits beside the first section title. */
-    :is(#settings-back-btn, #settings-page-help) { display: none; }
+    #settings-back-btn { display: none; }
 
     /* A section's buttons on its title line are icons alone, named by their
        tooltip, so the line keeps room for its pickers. The phone shows them
@@ -4557,8 +4553,8 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     .settings-card-header :is(.icon-btn, .btn) > :is(span, .export-trigger-chevron) { display: none; }
 
     /* Section and panel actions match the pickers in height. Browse is
-       filled like its field, and Test connection keeps the primary fill. */
-    :is(.settings-actions, .settings-card-header, .settings-model-row, .modal-header-actions) :is(.icon-btn, .btn) {
+       filled like its field. */
+    :is(.settings-card-header, .settings-model-row, .modal-header-actions) :is(.icon-btn, .btn) {
         width: auto;
         min-width: 34px;
         min-height: 34px;
@@ -4569,19 +4565,9 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
         box-shadow: none;
     }
 
-    :is(.settings-actions, .settings-card-header, .modal-header-actions) :is(.icon-btn, .btn):not(.btn-primary, [data-help]) {
+    :is(.settings-card-header, .modal-header-actions) :is(.icon-btn, .btn):not(.btn-primary) {
         background: transparent;
         color: var(--fg);
-    }
-
-    .settings-card-header h4:has(+ [data-help]) { flex: none; }
-    .settings-card-header [data-help] {
-        background: color-mix(in srgb, var(--page-hue) 14%, transparent);
-        color: var(--page-hue);
-    }
-    .settings-actions .btn-primary {
-        background-color: var(--page-hue);
-        border-color: var(--page-hue);
     }
 
     /* As tall as the field it stands beside. */
@@ -4594,12 +4580,9 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     .sampler-toolbar { gap: var(--space-3); }
 
     @media (hover: hover) {
-        :is(.settings-actions, .settings-card-header, .settings-model-row, .modal-header-actions) :is(.icon-btn, .btn):not(.btn-primary, [data-help]):hover:not(:disabled) {
+        :is(.settings-card-header, .settings-model-row, .modal-header-actions) :is(.icon-btn, .btn):not(.btn-primary):hover:not(:disabled) {
             background: var(--surface-tint);
             transform: none;
-        }
-        .settings-card-header [data-help]:hover {
-            background: color-mix(in srgb, var(--page-hue) 24%, transparent);
         }
     }
 
@@ -4640,56 +4623,54 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     min-height: 0;
 }
 
-.settings-nav {
-    flex: 1;
-    min-height: 0;
-    overflow-y: auto;
-    padding: var(--space-2) 0.875rem 1.25rem;
+.settings-nav,
+.settings-actions {
     display: flex;
     flex-direction: column;
     gap: var(--space-2);
 }
 
-.settings-nav-item {
+.settings-nav-item,
+.settings-tool {
     display: flex;
     align-items: center;
-    gap: var(--space-4);
+    gap: 13px;
     width: 100%;
-    padding: var(--space-2) var(--space-4);
+    padding: var(--space-2) 13px;
     border: 0;
     background: transparent;
-    border-radius: 8px;
-    color: var(--fg);
+    border-radius: 10px;
+    color: var(--fg-quiet);
     cursor: pointer;
     font: inherit;
-    font-size: var(--text-xl);
+    font-size: 0.9375rem;
     text-align: left;
     transition: background-color var(--motion-base) ease, color var(--motion-base) ease;
-    min-height: 36px;
+    min-height: var(--menu-row);
 }
 
 /* Each page's current choice, beside its name in the phone's list, and the
    logo and name that make About the card at that list's head. */
 :is(.settings-nav-value, .settings-nav-logo, .settings-nav-head) { display: none; }
 
-.settings-nav-item svg {
+:is(.settings-nav-item, .settings-tool) svg {
     flex-shrink: 0;
-    color: currentColor;
+    color: var(--page-hue, currentColor);
     width: 18px;
     height: 18px;
 }
 
 @media (hover: hover) {
-    .settings-nav-item:hover {
-        background-color: var(--surface-quiet);
+    :is(.settings-nav-item, .settings-tool):hover:not(:disabled, .active) {
+        color: var(--fg);
+        background-color: var(--surface-tint);
     }
 }
 
-/* The current page takes a soft fill, named in the accent. */
 .settings-nav-item.active {
-    background-color: var(--surface-tint);
-    color: var(--fg-accent);
-    font-weight: 500;
+    background-color: color-mix(in srgb, var(--page-hue) 13%, transparent);
+    color: var(--page-hue);
+    font-weight: 600;
 }
 
 .settings-pane {
@@ -4722,92 +4703,73 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
 :is([data-section="summaries"], #summary-help-modal) { --page-hue: var(--meter-auto-summary, var(--fg-accent)); }
 [data-section="about"] { --page-hue: var(--rp-intense-color, var(--fg-accent)); }
 
-/* On a desktop the nav is one full-height column, headed by the logo and name
-   and footed by GitHub and the credit, with the page scrolling beside it and
-   the way back to the chat an X at its top right. The header sits above the
-   nav in the markup because the phone stacks them, so here the body and shell
-   step aside and the modal places them all. */
+/* The menu and page scroll independently. Back to chat and GitHub stay
+   in reach even when a short window needs to scroll the list of actions. */
 @media (min-width: 769px) and (min-height: 501px), (min-width: 769px) and (hover: hover) {
     .settings-modal {
+        --menu-inset: clamp(12px, 1.3vw, 16px);
+        --menu-row: 40px;
+        --menu-space: 20px;
+        --settings-top: clamp(18px, 1.75vw, 22px);
         display: grid;
         grid-template-columns: var(--settings-nav-width) minmax(0, 1fr);
         grid-template-rows: auto minmax(0, 1fr) auto;
     }
+    @media (max-height: 600px) {
+        .settings-modal {
+            --menu-row: 34px;
+            --menu-space: 10px;
+        }
+    }
     :is(.settings-body, .settings-shell) { display: contents; }
+    .settings-modal > .modal-header,
+    .settings-menu,
+    .settings-nav-foot {
+        padding-inline: var(--menu-inset);
+    }
     .settings-modal > .modal-header {
         grid-area: 1 / 1;
-        flex-direction: column;
-        align-items: stretch;
-        gap: var(--space-4);
         height: auto;
         min-height: 0;
-        padding: 1.25rem 0.875rem var(--space-2);
+        padding-block: var(--settings-top) var(--menu-space);
     }
-    /* The selected menu item names the page. */
     #settings-title { display: none; }
-    .settings-nav { grid-area: 2 / 1; }
-    /* The pages are listed quietly, so the current one stands out, its row
-       tinted in its pastel. */
-    .settings-nav-item:not(.active) { color: var(--fg-quiet); }
-    .settings-nav-item[data-section] svg { color: var(--page-hue); }
-    .settings-nav-item.active { background-color: color-mix(in srgb, var(--page-hue) 13%, transparent); }
-    .settings-nav-foot { grid-area: 3 / 1; }
-    /* No edge between the menu and the page, as between the rail and the chat. */
-    .settings-pane {
-        grid-area: 1 / 2 / 4;
-    }
-    /* Pin Close in the gutter beside the first section, without pushing
-       the content down or covering controls as the page scrolls. */
     #settings-close-btn {
-        position: sticky;
-        top: calc(var(--space-6) + 5px);
-        align-self: flex-end;
-        flex: none;
-        z-index: 6;
-        width: 34px;
-        height: 34px;
-        margin: 0 var(--settings-gutter) -34px 0;
-        border-radius: 10px;
-        color: var(--fg-quiet);
+        color: var(--fg);
+        font-weight: 550;
     }
+    .settings-menu {
+        grid-area: 2 / 1;
+        overflow-y: auto;
+        padding-bottom: var(--menu-space);
+    }
+    .settings-actions {
+        margin-top: var(--menu-space);
+        padding-top: min(var(--space-5), var(--menu-space));
+        border-top: 1px solid var(--line-faint);
+        gap: var(--space-1);
+    }
+    .settings-tool {
+        font-weight: 450;
+        color: color-mix(in srgb, var(--fg) 55%, var(--fg-quiet));
+        font-size: 0.875rem;
+    }
+    .settings-tool:disabled { opacity: 0.65; cursor: wait; }
+    .settings-nav-foot { grid-area: 3 / 1; padding-bottom: var(--menu-space); }
+    .settings-nav-foot .settings-nav-item { text-decoration: none; }
+    .settings-pane { grid-area: 1 / 2 / 4; }
 }
-
-@media (hover: hover) {
-    #settings-close-btn:hover { background: var(--surface-tint); color: var(--fg); }
-}
-/* A desktop's menu answers a pointer by its text alone. */
-@media (min-width: 769px) and (hover: hover) {
-    .settings-nav-item:not(.active):hover { background-color: transparent; color: var(--fg); }
-}
-
-/* The logo and name, starting on the nav icons' edge. */
-.settings-brand {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 0 var(--space-4) var(--space-4);
-    font-family: var(--font-sans);
-    font-size: 1.0625rem;
-    font-weight: 600;
-    line-height: 26px;
-    letter-spacing: -0.01em;
-    color: var(--fg);
-}
-
-/* GitHub sits where the chat rail's Settings button does, its row centred on
-   that button's line, 31px above the window's foot. */
-.settings-nav-foot { padding: 0 0.875rem 13px; }
-.settings-nav-foot .settings-nav-item { text-decoration: none; }
 
 .settings-section-stack,
 .settings-section-body {
     display: flex;
     flex-direction: column;
-    padding: var(--space-6) var(--settings-gutter) var(--space-5);
+    padding: var(--settings-top, var(--space-2)) var(--settings-gutter) var(--space-5);
 }
 
 /* Sections are parted by space alone (their titles draw no rule). */
-.settings-section-body { gap: 2.75rem; }
+.settings-section-body,
+.settings-card-grid { gap: 30px; }
 
 .settings-hint {
     font-size: var(--text-sm);
@@ -4884,7 +4846,6 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
 .settings-card-grid {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    gap: 2.75rem;
 }
 
 /* The section title: a small quiet title with the section's own controls at
@@ -4901,7 +4862,7 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
 /* The header keeps its distance only from something showing under it: the
    Lorebooks card with no book open is its picker alone. */
 .settings-card-header:has(~ :not([hidden])) {
-    margin: 0 0 var(--space-2);
+    margin: 0 0 var(--space-1);
 }
 
 
@@ -5044,17 +5005,9 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
 
 .settings-row > .cozy-select { flex-basis: 200px; }
 
-/* A desktop's pages read like the chat: one column the chat's width, centred
-   in the pane, each section's icon hanging in the gutter where a message's
-   avatar sits and its title set like a speaker's name, in the page's pastel.
-   Rows part with a hairline, labels are a medium weight, and fields and
-   buttons are filled with a faint wash of the text colour instead of drawn
-   with an edge. Buttons, numbers and the prompt boxes are sans; mono is kept
-   for machine text (an endpoint, a key, a model, JSON). */
+/* A desktop page is a centred column with the section icons in its gutter. */
 @media (min-width: 769px) and (min-height: 501px), (min-width: 769px) and (hover: hover) {
-    /* Reserve room for Close only where the centred column would reach it. */
     :is(.settings-section-body, .settings-footer) {
-        padding-right: calc(var(--settings-gutter) + clamp(0px, 42px - (100% - var(--settings-column)) / 2, 42px));
         box-sizing: border-box;
         width: 100%;
         max-width: var(--settings-column);
@@ -5071,11 +5024,22 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     .settings-card-icon {
         position: absolute;
         top: 9px;
-        left: 5px;
+        left: 0;
+        width: 22px;
+        height: 22px;
         color: var(--page-hue);
         stroke-width: 1.5;
     }
-    .settings-card-header h4 { color: var(--page-hue); }
+    .prompt-section-body {
+        flex: 1 0 auto;
+        gap: 26px;
+    }
+    .prompt-section-right { flex: 1 0 auto; }
+    .settings-card-header h4 {
+        color: var(--page-hue);
+        font-size: 0.9375rem;
+        min-height: 40px;
+    }
 
     /* In a narrow title row, keep the book's name visible. Its source and
        entry count are still available in the open menu. */
@@ -5110,8 +5074,8 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     }
 
     :is(.settings-row--field, .settings-card > .settings-row, .sampler-card .settings-row) {
-        padding-block: 12px;
-        border-top: 1px solid var(--line-faint);
+        padding-block: 9px;
+        border-top: 1px solid color-mix(in srgb, var(--fg) 7%, transparent);
     }
     :is(.settings-card-header, .settings-card-desc) + .settings-row,
     #settings-lorebook-meta > .settings-row:first-child,
@@ -5166,7 +5130,7 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     }
 }
 
-.settings-action-label {
+.settings-model-row .settings-action-label {
     font-family: var(--font-sans);
     font-weight: 600;
     font-size: var(--text-sm);
@@ -5174,19 +5138,6 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
 }
 
 /* ── API and samplers ────────────────────────────────────────────────────── */
-.settings-actions {
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-    gap: var(--space-3);
-}
-
-/* Holds its width while it reads "Testing…", so the icons beside it stay put. */
-#settings-test-api {
-    min-width: 9.75rem;
-    justify-content: center;
-}
-
 /* A caution about a value that is allowed but probably not what you meant. */
 .settings-warning {
     display: block;
@@ -5208,13 +5159,13 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     cursor: pointer;
 }
 
-/* Sampler rows are field rows with a narrower label column: the label, then
+/* Sampler rows share the other fields' label column: the label, then
    the slider and its value (applied card-wide so every sampler — and any
    future one — picks it up automatically). The seed has no slider, so its
    field sits at the right edge under the others' values. */
 .sampler-card .settings-row {
     display: grid;
-    grid-template-columns: 7.5rem minmax(0, 1fr);
+    grid-template-columns: 10.5rem minmax(0, 1fr);
     align-items: center;
     column-gap: var(--space-5);
 }
@@ -5424,7 +5375,7 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
 }
 
 .settings-card-header > :is(.preset-select-row, .prompt-select-row) > .cozy-select {
-    flex: 0 1 17rem;
+    flex: 0 1 18.25rem;
     min-width: 8rem;
 }
 
@@ -5457,11 +5408,6 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     display: flex;
     flex-direction: column;
     flex: 1;
-}
-
-.prompt-section-body {
-    flex: none;
-    min-height: 0;
 }
 
 .prompt-section-left {
@@ -5535,7 +5481,7 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
 .prompt-section-right {
     display: flex;
     flex-direction: column;
-    min-height: 480px;
+    min-height: 460px;
 }
 
 .prompt-rendered-block + .prompt-rendered-block {
@@ -5570,7 +5516,8 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
 
 .prompt-section-right .form-textarea {
     flex: 1;
-    min-height: 420px;
+    min-height: 360px;
+    padding: var(--space-5) 18px;
     max-height: none;
     line-height: 1.65;
 }

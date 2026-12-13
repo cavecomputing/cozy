@@ -36,6 +36,11 @@ The other sections use these names for the parts of the screen.
 | Memory button | Next to the chats button, a brain. | Opens the memory panel: Author's Note, lorebook and Auto Summary for this chat. See [Prompts and memory](4-prompts-and-memory.md). |
 | **Send** button | Right end of the chat box. | Sends your message. |
 
+On a computer, click **Back to chat** at the top of the Settings sidebar to
+return to the chat. Below the page list, Cozy shows the actions for the open
+page. For example, **API** has **Test connection**, **Preview request** and
+**Help**.
+
 ## Send a message
 
 1. Type in the chat box.
@@ -237,9 +242,9 @@ Cozy works the same on a phone, with these differences:
   round back arrow at the top left to return to the list. On the list, the
   same arrow goes back to the chat.
 - **Help sits behind a ? at the top right** on the API, Prompt, Lorebooks and
-  Summaries pages. On a computer, the **?** sits beside the first section heading. Settings
-  leaves out the short notes under About's sections; a setting whose value can't
-  be saved still shows what it needs.
+  Summaries pages. On a computer, click **Help** in the Settings sidebar.
+  The phone leaves out the short notes under About's sections. A setting
+  whose value can't be saved still shows what it needs.
 - **A picker in Settings opens from the bottom of the screen**, and so do the
   **Import/export** and **Backup** menus. Tap a choice to pick it, or tap the
   dimmed part above the choices to close it without changing anything.

@@ -181,21 +181,38 @@ function bindBackupHandlers() {
 }
 
 function updateSettingsHeader() {
-    const detail = isMobileSettings() && el.settingsShell.classList.contains('in-detail');
+    const mobile = isMobileSettings();
+    const detail = mobile && el.settingsShell.classList.contains('in-detail');
+    const title = document.getElementById('settings-title');
     const page = el.settingsPane.querySelector('.settings-section:not([hidden])');
-    document.getElementById('settings-title').textContent = detail
+    title.textContent = detail
         ? document.getElementById(page.getAttribute('aria-labelledby')).textContent
         : 'Settings';
     // The phone's back arrow leaves a page for the list, and the list for the chat.
     el.settingsBackBtn.setAttribute('aria-label', detail ? 'Back to settings list' : 'Back to chat');
-    // The page's own help button, in the top bar beside its title.
-    const pageHelp = detail && page.querySelector('[data-help]');
-    const topHelp = document.getElementById('settings-page-help');
-    topHelp.hidden = !pageHelp;
-    if (pageHelp) {
-        topHelp.dataset.help = pageHelp.dataset.help;
-        topHelp.title = pageHelp.title;
-        topHelp.setAttribute('aria-label', pageHelp.getAttribute('aria-label'));
+
+    // The same actions sit below the desktop menu or above the phone's fields.
+    // On the phone Help belongs in the title bar, even on a page with no preview.
+    const actions = document.getElementById('settings-actions');
+    const help = document.getElementById('settings-page-help');
+    const { section, helpModal } = page.dataset;
+    actions.dataset.section = section;
+    el.testApi.hidden = section !== 'api';
+    el.syspromptPreview.hidden = section !== 'api';
+    el.promptRenderedBtn.hidden = section !== 'prompt';
+    help.dataset.help = helpModal || '';
+    if (mobile) {
+        title.after(help);
+        actions.prepend(el.syspromptPreview);
+        help.hidden = !detail || !helpModal;
+        actions.hidden = !detail || (el.syspromptPreview.hidden && el.promptRenderedBtn.hidden);
+        if (!actions.hidden) page.prepend(actions);
+    } else {
+        el.settingsNav.after(actions);
+        actions.prepend(el.testApi);
+        actions.append(help);
+        help.hidden = !helpModal;
+        actions.hidden = !helpModal;
     }
 }
 
@@ -758,6 +775,7 @@ function bindSettingsHandlers() {
     el.settingsNav?.addEventListener('click', e => {
         const btn = e.target.closest('.settings-nav-item');
         if (!btn) return;
+        closeSettingsSubmodal(settingsSubmodal);
         applySettingsSection(btn.dataset.section, { drillIntoOnMobile: true });
     });
     // Done closes the phone's full-screen editor, which is a long text field

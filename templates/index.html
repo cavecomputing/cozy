@@ -284,51 +284,69 @@
                     <button id="settings-back-btn" class="icon-btn settings-back-btn" aria-label="Back to chat">
                         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>
                     </button>
-                    <!-- On a desktop the logo and name head the menu, where the phone shows the page's title. -->
-                    <div class="settings-brand" aria-hidden="true"><img src="{{ url_for('static', filename='favicon.svg') }}" alt="" width="26" height="26">cozy</div>
-                    <h2 id="settings-title" class="section-label panel-title panel-title--left">Settings</h2>
-                    <!-- On a phone the open page's help button moves up here; main.js points it at that page's panel. -->
-                    <button id="settings-page-help" class="icon-btn" hidden>
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
+                    <button id="settings-close-btn" class="settings-nav-item" type="button">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.85" aria-hidden="true"><path d="m11 5-7 7 7 7M4 12h16"/></svg>
+                        <span>Back to chat</span>
                     </button>
+                    <h2 id="settings-title" class="section-label panel-title panel-title--left">Settings</h2>
                     <!-- On a phone, while a long text is open full screen, Done closes it. -->
                     <button id="settings-editor-done" class="icon-btn" type="button">Done</button>
                 </div>
                 <div class="modal-body settings-body">
                     <div class="settings-shell" id="settings-shell">
-                        <nav class="settings-nav" id="settings-nav" role="tablist" aria-label="Settings sections">
-                            <button class="settings-nav-item active" data-section="general" role="tab" aria-selected="true">
-                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/></svg>
-                                <span id="settings-general-label">General</span>
-                                <span class="settings-nav-value"></span>
-                            </button>
-                            <button class="settings-nav-item" data-section="api" role="tab" aria-selected="false">
-                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22v-5M9 8V2M15 8V2M18 8v5a6 6 0 0 1-12 0V8z"></path></svg>
-                                <span id="settings-api-label">API</span>
-                                <span class="settings-nav-value"></span>
-                            </button>
-                            <button class="settings-nav-item" data-section="prompt" role="tab" aria-selected="false">
-                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
-                                <span id="settings-prompt-label">Prompt</span>
-                                <span class="settings-nav-value"></span>
-                            </button>
-                            <button class="settings-nav-item" data-section="lorebooks" role="tab" aria-selected="false">
-                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path></svg>
-                                <span id="settings-lorebooks-label">Lorebooks</span>
-                                <span class="settings-nav-value"></span>
-                            </button>
-                            <button class="settings-nav-item" data-section="summaries" role="tab" aria-selected="false">
-                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5a3 3 0 1 0-5.997.125 4 4 0 0 0-2.526 5.77 4 4 0 0 0 .556 6.588A4 4 0 1 0 12 18Z"></path><path d="M12 5a3 3 0 1 1 5.997.125 4 4 0 0 1 2.526 5.77 4 4 0 0 1-.556 6.588A4 4 0 1 1 12 18Z"></path></svg>
-                                <span id="settings-summaries-label">Summaries</span>
-                            </button>
-                            <!-- On a phone About is the card at the head of the list: the logo, the name and the version (mobile.css). -->
-                            <button class="settings-nav-item" data-section="about" role="tab" aria-selected="false">
-                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
-                                <img class="settings-nav-logo" src="{{ url_for('static', filename='favicon.svg') }}" alt="" width="46" height="46">
-                                <span id="settings-about-label">About</span>
-                                <span class="settings-nav-head">Cozy<small>v{{ build_info.version }}{% if not build_info.release %}+dev{% endif %} · About and backups</small></span>
-                            </button>
-                        </nav>
+                        <div class="settings-menu">
+                            <nav class="settings-nav" id="settings-nav" role="tablist" aria-label="Settings sections">
+                                <button class="settings-nav-item active" data-section="general" role="tab" aria-selected="true">
+                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/></svg>
+                                    <span id="settings-general-label">General</span>
+                                    <span class="settings-nav-value"></span>
+                                </button>
+                                <button class="settings-nav-item" data-section="api" role="tab" aria-selected="false">
+                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22v-5M9 8V2M15 8V2M18 8v5a6 6 0 0 1-12 0V8z"></path></svg>
+                                    <span id="settings-api-label">API</span>
+                                    <span class="settings-nav-value"></span>
+                                </button>
+                                <button class="settings-nav-item" data-section="prompt" role="tab" aria-selected="false">
+                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
+                                    <span id="settings-prompt-label">Prompt</span>
+                                    <span class="settings-nav-value"></span>
+                                </button>
+                                <button class="settings-nav-item" data-section="lorebooks" role="tab" aria-selected="false">
+                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path></svg>
+                                    <span id="settings-lorebooks-label">Lorebooks</span>
+                                    <span class="settings-nav-value"></span>
+                                </button>
+                                <button class="settings-nav-item" data-section="summaries" role="tab" aria-selected="false">
+                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5a3 3 0 1 0-5.997.125 4 4 0 0 0-2.526 5.77 4 4 0 0 0 .556 6.588A4 4 0 1 0 12 18Z"></path><path d="M12 5a3 3 0 1 1 5.997.125 4 4 0 0 1 2.526 5.77 4 4 0 0 1-.556 6.588A4 4 0 1 1 12 18Z"></path></svg>
+                                    <span id="settings-summaries-label">Summaries</span>
+                                </button>
+                                <!-- On a phone About is the card at the head of the list: the logo, the name and the version (mobile.css). -->
+                                <button class="settings-nav-item" data-section="about" role="tab" aria-selected="false">
+                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
+                                    <img class="settings-nav-logo" src="{{ url_for('static', filename='favicon.svg') }}" alt="" width="46" height="46">
+                                    <span id="settings-about-label">About</span>
+                                    <span class="settings-nav-head">Cozy<small>v{{ build_info.version }}{% if not build_info.release %}+dev{% endif %} · About and backups</small></span>
+                                </button>
+                            </nav>
+                            <div class="settings-actions" id="settings-actions" hidden>
+                                <button id="settings-sysprompt-preview" class="settings-tool">
+                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+                                    <span class="settings-action-label">Preview request</span>
+                                </button>
+                                <button id="settings-test-api" class="settings-tool">
+                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                                    <span class="settings-action-label">Test connection</span>
+                                </button>
+                                <button id="prompt-rendered-btn" class="settings-tool">
+                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+                                    <span class="settings-action-label">Preview prompt</span>
+                                </button>
+                                <button id="settings-page-help" class="settings-tool" aria-label="Help">
+                                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
+                                    <span class="settings-action-label">Help</span>
+                                </button>
+                            </div>
+                        </div>
                         <!-- The menu's foot: where Cozy lives -->
                         <div class="settings-nav-foot">
                             <a class="settings-nav-item" href="https://github.com/cavecomputing/cozy" target="_blank" rel="noopener noreferrer">
@@ -337,10 +355,6 @@
                             </a>
                         </div>
                         <div class="settings-pane" id="settings-pane">
-                        <!-- The way back to the chat, pinned at the top right of the page -->
-                        <button id="settings-close-btn" class="icon-btn" type="button" title="Back to chat" aria-label="Back to chat">
-                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
-                        </button>
                     <div class="settings-section" data-section="general" role="tabpanel" aria-labelledby="settings-general-label">
                         <div class="settings-section-body settings-section-stack">
                             <section class="settings-card">
@@ -359,15 +373,12 @@
                             </section>
                         </div>
                     </div>
-                    <div class="settings-section" data-section="api" role="tabpanel" aria-labelledby="settings-api-label" hidden>
+                    <div class="settings-section" data-section="api" data-help-modal="api-help-modal" role="tabpanel" aria-labelledby="settings-api-label" hidden>
                         <div class="settings-section-body settings-section-stack">
                             <section class="settings-card">
                                 <header class="settings-card-header">
                                     <svg class="settings-card-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22v-5M9 8V2M15 8V2M18 8v5a6 6 0 0 1-12 0V8z"></path></svg>
                                     <h4>Connection</h4>
-                                    <button class="icon-btn" data-help="api-help-modal" title="API and sampler help" aria-label="API and sampler help">
-                                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
-                                    </button>
                                     <div class="preset-select-row">
                                         <select id="settings-api-preset" class="form-input settings-select" aria-label="API preset"></select>
                                         <button id="settings-preset-new" class="icon-btn" title="Save these settings as a preset" aria-label="Save as preset">
@@ -405,16 +416,6 @@
                                         </button>
                                         <div id="model-picker-menu" class="model-picker-menu" hidden role="listbox"></div>
                                     </div>
-                                </div>
-                                <div class="settings-actions">
-                                    <button id="settings-sysprompt-preview" class="btn btn-sm" title="Preview assembled request">
-                                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
-                                        <span class="settings-action-label">Preview request</span>
-                                    </button>
-                                    <button id="settings-test-api" class="btn btn-primary btn-sm">
-                                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
-                                        <span class="settings-action-label">Test connection</span>
-                                    </button>
                                 </div>
                             </section>
                             <div class="settings-card-grid">
@@ -567,22 +568,13 @@
                             </section>
                         </div>
                     </div>
-                    <div class="settings-section" data-section="prompt" role="tabpanel" aria-labelledby="settings-prompt-label" hidden>
+                    <div class="settings-section" data-section="prompt" data-help-modal="prompt-help-modal" role="tabpanel" aria-labelledby="settings-prompt-label" hidden>
                         <div class="settings-section-body prompt-section-body">
                             <div class="prompt-section-left">
                                 <div class="prompt-section-controls settings-card">
                                     <header class="settings-card-header">
                                         <svg class="settings-card-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><path d="M14 2v6h6M16 13H8M16 17H8M10 9H8"></path></svg>
                                         <h4>Preset</h4>
-                                        <button class="icon-btn" data-help="prompt-help-modal" title="How the prompt is built" aria-label="How the prompt is built">
-                                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
-                                        </button>
-                                        <div class="settings-actions">
-                                            <button id="prompt-rendered-btn" class="icon-btn" title="Preview both boxes as they are sent" aria-label="Preview prompt">
-                                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
-                                                <span class="settings-action-label">Preview prompt</span>
-                                            </button>
-                                        </div>
                                         <div class="prompt-select-row prompt-picker">
                                             <select id="settings-sysprompt-select" class="form-input settings-select" aria-label="Prompt preset"></select>
                                             <button id="settings-sysprompt-new" class="icon-btn" title="New prompt" aria-label="New prompt">
@@ -638,15 +630,12 @@
                             </div>
                         </div>
                     </div>
-                    <div class="settings-section" data-section="lorebooks" role="tabpanel" aria-labelledby="settings-lorebooks-label" hidden>
+                    <div class="settings-section" data-section="lorebooks" data-help-modal="lorebook-help-modal" role="tabpanel" aria-labelledby="settings-lorebooks-label" hidden>
                         <div class="settings-section-body settings-section-stack">
                             <section class="settings-card">
                                 <header class="settings-card-header">
                                     <svg class="settings-card-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path></svg>
                                     <h4>Lorebook</h4>
-                                    <button class="icon-btn" data-help="lorebook-help-modal" title="Lorebook help" aria-label="Lorebook help">
-                                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
-                                    </button>
                                     <div class="prompt-select-row lorebook-picker">
                                         <select id="settings-lorebook-list" class="form-input settings-select" aria-label="Lorebook"></select>
                                         <button id="settings-lorebook-new" class="icon-btn" title="New lorebook" aria-label="New lorebook">
@@ -713,15 +702,12 @@
                             </section>
                         </div>
                     </div>
-                    <div class="settings-section" data-section="summaries" role="tabpanel" aria-labelledby="settings-summaries-label" hidden>
+                    <div class="settings-section" data-section="summaries" data-help-modal="summary-help-modal" role="tabpanel" aria-labelledby="settings-summaries-label" hidden>
                         <div class="settings-section-body settings-section-stack">
                             <section class="settings-card">
                                 <header class="settings-card-header">
                                     <svg class="settings-card-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22v-5M9 8V2M15 8V2M18 8v5a6 6 0 0 1-12 0V8z"></path></svg>
                                     <h4>Summarizer model</h4>
-                                    <button class="icon-btn" data-help="summary-help-modal" title="Auto Summary help" aria-label="Auto Summary help">
-                                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
-                                    </button>
                                 </header>
                                 <div class="settings-row settings-row--field">
                                     <label class="settings-row-label" for="settings-summary-endpoint">Endpoint</label>
@@ -1222,8 +1208,8 @@
 
                 <h3>Check your work</h3>
                 <ul class="prompt-help-tips">
-                    <li>Tap the <strong>eye</strong> at the top of the Prompt page to see both boxes in their tags with this chat's data: System on top, Post-History below. The <code>[Start]</code> turn is in the API page's preview.</li>
-                    <li>Tap the <strong>eye</strong> icon on the API page to preview exactly what will be sent for the current character and persona.</li>
+                    <li>Choose <strong>Preview prompt</strong> on the Prompt page to see both boxes in their tags with this chat's data: System on top, Post-History below. The <code>[Start]</code> turn is in the API page's preview.</li>
+                    <li>Choose <strong>Preview request</strong> on the API page to preview exactly what will be sent for the current character and persona.</li>
                     <li>You can save several presets and switch between them with the dropdown.</li>
                 </ul>
 
@@ -1286,7 +1272,7 @@
                     <p class="sampler-help-intro">Once a connection works, keep it one click away.</p>
                     <dl class="sampler-help-list">
                         <div class="sampler-help-row"><dt>Presets</dt><dd>Use <strong>Save as preset</strong> to keep one preset per server. Every connection setting belongs to the selected preset, so switching servers is one dropdown change.</dd></div>
-                        <div class="sampler-help-row"><dt>Preview</dt><dd>The <strong>eye</strong> icon shows the exact assembled request for the active character and persona, so you can check what the model actually sees.</dd></div>
+                        <div class="sampler-help-row"><dt>Preview request</dt><dd>Shows the exact assembled request for the active character and persona, so you can check what the model actually sees.</dd></div>
                     </dl>
                 </div>
 
@@ -1521,7 +1507,7 @@
             </div>
             <div class="panel-divider"></div>
             <div class="modal-body">
-                <p class="settings-hint">Both boxes filled in for this chat, in the tags Cozy sends them in. The eye on the API page shows the whole request.</p>
+                <p class="settings-hint">Both boxes filled in for this chat, in the tags Cozy sends them in. <strong>Preview request</strong> on the API page shows the whole request.</p>
                 <div id="prompt-rendered-body" class="prompt-rendered-body"></div>
             </div>
         </div>
