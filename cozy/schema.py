@@ -54,42 +54,12 @@ def _version_into_prompt_name(conn):
     conn.execute('ALTER TABLE system_prompts DROP COLUMN description')
 
 
-def _import_dev_persona_families(conn):
-    """Only pre-release dev databases grouped speaker rows by family_id.
-    Recreate the parent even when its original speaker was deleted."""
-    families = {}
-    for row in conn.execute('SELECT * FROM legacy_personas ORDER BY id'):
-        persona = dict(row)
-        family = persona.get('family_id') or persona['id']
-        families.setdefault(family, []).append(persona)
-
-    for family, versions in families.items():
-        first = versions[0]
-        conn.execute('INSERT INTO personas (id, name, avatar_path, created_at, updated_at) VALUES (?,?,?,?,?)',
-                     (family, first['name'], first['avatar_path'], first['created_at'], first['updated_at']))
-        # Reserve existing labels first so a duplicate "Test" never takes "Test (2)"
-        # away from a later version that already owns it.
-        labels = [v.get('version_name') or ('Original' if len(versions) > 1 else '') for v in versions]
-        reserved = {label.lower() for label in labels}
-        used = set()
-        for version, label in zip(versions, labels):
-            if label.lower() in used:
-                number = 2
-                while f'{label} ({number})'.lower() in reserved:
-                    number += 1
-                label = f'{label} ({number})'
-                reserved.add(label.lower())
-            used.add(label.lower())
-            conn.execute('''INSERT INTO persona_versions
-                (id, persona_id, version_name, tagline, description, is_default, created_at, updated_at)
-                VALUES (?,?,?,?,?,?,?,?)''',
-                (version['id'], family, label, version['tagline'], version['description'],
-                 version['is_default'] or 0, version['created_at'], version['updated_at']))
-
-
 def _split_persona_versions(conn):
     """Keep speaker ids stable for chats, messages and browser preferences."""
     old_columns = {row['name'] for row in conn.execute('PRAGMA table_info(personas)')}
+    if 'family_id' in old_columns:
+        # Treating a pre-release backup as a release would split its families.
+        raise RuntimeError('This dev database needs Cozy at commit b5e451a to upgrade its persona versions first.')
     if old_columns:
         conn.execute('ALTER TABLE personas RENAME TO legacy_personas')
 
@@ -127,16 +97,13 @@ def _split_persona_versions(conn):
     if not old_columns:
         return
 
-    if 'family_id' in old_columns:
-        _import_dev_persona_families(conn)
-    else:
-        # The release has exactly one speaker per persona.
-        conn.execute("""INSERT INTO personas (id, name, avatar_path, created_at, updated_at)
-            SELECT id, name, avatar_path, created_at, updated_at FROM legacy_personas""")
-        conn.execute("""INSERT INTO persona_versions
-            (id, persona_id, tagline, description, is_default, created_at, updated_at)
-            SELECT id, id, tagline, description, COALESCE(is_default, 0), created_at, updated_at
-            FROM legacy_personas""")
+    # The release has exactly one speaker per persona.
+    conn.execute("""INSERT INTO personas (id, name, avatar_path, created_at, updated_at)
+        SELECT id, name, avatar_path, created_at, updated_at FROM legacy_personas""")
+    conn.execute("""INSERT INTO persona_versions
+        (id, persona_id, tagline, description, is_default, created_at, updated_at)
+        SELECT id, id, tagline, description, COALESCE(is_default, 0), created_at, updated_at
+        FROM legacy_personas""")
 
     # A deleted speaker may have had the highest id. Reusing it would silently
     # attribute old messages to the next persona created.

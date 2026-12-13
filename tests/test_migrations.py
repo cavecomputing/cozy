@@ -207,9 +207,7 @@ class TestSchemaMigrationLedger:
             assert {'lorebooks', 'schema_migrations'} <= tables
 
 
-@pytest.mark.parametrize('versioned', [False, True])
-def test_migration_24_preserves_existing_speaker_ids_and_history(client, sample_chat, versioned):
-    """Both the release and the dev build with families used schema version 23."""
+def test_migration_24_preserves_existing_speaker_ids_and_history(client, sample_chat):
     with shared.get_db() as conn:
         conn.executescript("""
             DROP VIEW persona_profiles;
@@ -234,15 +232,6 @@ def test_migration_24_preserves_existing_speaker_ids_and_history(client, sample_
         """)
         conn.execute("INSERT INTO messages (chat_id, role, content, persona_id) VALUES (?, 'user', 'Hi', 7)",
                      (sample_chat['id'],))
-        if versioned:
-            # The original (id 3) was already deleted. Keep all three siblings.
-            conn.executescript("""
-                ALTER TABLE personas ADD COLUMN family_id INTEGER;
-                ALTER TABLE personas ADD COLUMN version_name TEXT NOT NULL DEFAULT '';
-                UPDATE personas SET family_id=3, version_name='Test' WHERE id=7;
-                INSERT INTO personas (id, name, avatar_path, family_id, version_name)
-                    VALUES (8, 'Luna', 'luna.png', 3, 'test'), (9, 'Luna', 'luna.png', 3, 'test (2)');
-            """)
     schema.init_db()
     schema.init_db()
     with sqlite3.connect(schema.before_update_path()) as before:
@@ -250,9 +239,9 @@ def test_migration_24_preserves_existing_speaker_ids_and_history(client, sample_
         assert before.execute('SELECT description FROM personas WHERE id=7').fetchone()[0] == 'At the gates.'
     profiles = client.get('/api/personas').get_json()
     luna = next(p for p in profiles if p['id'] == 7)
-    assert luna['family_id'] == (3 if versioned else 7)
+    assert luna['family_id'] == 7
     assert (luna['tagline'], luna['description'], luna['avatar_path']) == ('Wolf', 'At the gates.', 'luna.png')
-    assert [p['version_name'] for p in profiles[1:]] == (['Test', 'test (3)', 'test (2)'] if versioned else [''])
+    assert luna['version_name'] == ''
     chats = client.get(f'/api/characters/{sample_chat["character_id"]}/chats').get_json()
     assert (chats[0]['persona_id'], chats[0]['scene_persona_ids']) == (7, [1])
     assert client.get(f'/api/chats/{sample_chat["id"]}/messages').get_json()[0]['persona_name'] == 'Luna'
@@ -260,3 +249,14 @@ def test_migration_24_preserves_existing_speaker_ids_and_history(client, sample_
         assert conn.execute('SELECT COUNT(*) FROM personas').fetchone()[0] == 2
         assert not conn.execute('PRAGMA foreign_key_check').fetchall()
     assert client.post('/api/personas', json={'name': 'Fresh'}).get_json()['id'] > 99
+
+
+def test_migration_24_refuses_to_split_pre_release_families():
+    with shared.get_db() as conn:
+        conn.execute('CREATE TEMP TABLE personas (id INTEGER, family_id INTEGER, version_name TEXT)')
+        conn.execute("INSERT INTO personas VALUES (7, 7, 'Guard'), (8, 7, 'Student')")
+        with pytest.raises(RuntimeError, match='b5e451a'):
+            schema._split_persona_versions(conn)
+        assert [r['version_name'] for r in conn.execute(
+            'SELECT version_name FROM personas WHERE family_id=7 ORDER BY id'
+        )] == ['Guard', 'Student']

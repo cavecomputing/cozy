@@ -431,7 +431,7 @@ The next migration is number 25.
 |---|---|---|
 | 22 | `drop_summary_bonds` | Deletes the **Bonds** entries from every saved Auto Summary and the `section` key from its story entries, since Auto Summary keeps only the story. |
 | 23 | `version_into_prompt_name` | Adds each prompt's `version` to the end of its name, so `NanoBear` at `3.0` becomes `NanoBear v3.0`, then drops the `version` and `description` columns from `system_prompts`. Does nothing on a database created without them. |
-| 24 | `split_persona_versions` | Separates shared personas from versions, keeps existing speaker and family ids, and moves live scene memberships out of JSON. Later duplicate labels gain a number, such as `test (2)`. |
+| 24 | `split_persona_versions` | Each existing persona keeps its id and gains one version with that same id. Live scene memberships move from JSON to `chat_scene_versions`. |
 
 Pending migrations run once, in order, inside `init_db()`'s startup transaction. An entry that has
 shipped is never renumbered, renamed or reordered. Cozy refuses to start when
