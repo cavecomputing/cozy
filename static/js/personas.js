@@ -17,7 +17,7 @@ export function renderPersonaList() {
     parkPersonaForm();
     const scrolled = el.personaList.scrollTop;
     el.personaList.innerHTML = '';
-    const sceneIds = state.activeChat?.scene_persona_ids || [];
+    el.personaDropup.querySelector('.persona-chat-label').hidden = !state.activeChat;
     const speakerId = state.activePersona?.id;
     const families = personaFamilies(state.personas);
 
@@ -28,7 +28,7 @@ export function renderPersonaList() {
         const open = versions.length > 1 && state.openFamilies.includes(p.family_id);
 
         const family = document.createElement('div');
-        family.className = 'persona-family' + (speaking ? ' active' : '');
+        family.className = 'persona-family';
         family.dataset.familyId = p.family_id;
 
         const opt = document.createElement('div');
@@ -56,6 +56,7 @@ export function renderPersonaList() {
             name.title = `${p.name} (default persona)`;
             name.setAttribute('aria-label', name.title);
         }
+        if (speaking) name.insertAdjacentHTML('beforeend', '<small>Speaking</small>');
         info.appendChild(name);
         if (versions.length > 1) {
             // The line under the name says which version this is, and opens the rest.
@@ -65,7 +66,7 @@ export function renderPersonaList() {
             toggle.setAttribute('aria-label', `${open ? 'Hide' : 'Show'} versions of ${p.name}, ${p.version_name}`);
             toggle.setAttribute('aria-expanded', String(open));
             toggle.innerHTML = `<span></span>${icons.CHEVDOWN}`;
-            toggle.firstChild.textContent = p.version_name;
+            toggle.firstChild.textContent = open ? `${versions.length} versions` : p.version_name;
             toggle.addEventListener('click', e => {
                 e.stopPropagation();
                 state.openFamilies = open
@@ -87,21 +88,19 @@ export function renderPersonaList() {
             info.appendChild(tag);
         }
 
-        opt.append(avatar, info, rowActions(p, String(p.id),
-            speaking ? 'speaker' : versions.some(v => sceneIds.includes(v.id))));
-        opt.addEventListener('click', e => pickSpeaker(e, p, '.persona-option.active .persona-name'));
+        opt.append(avatar, info, rowActions(p, String(p.id)));
+        opt.addEventListener('click', e => {
+            selectPersona(p);
+            if (e.detail === 0) el.personaList.querySelector('.persona-option.active .persona-name')?.focus({ preventScroll: true });
+        });
         family.appendChild(opt);
 
         if (open) {
             const list = document.createElement('div');
             list.className = 'persona-versions';
-            // Your own versions are a choice of one. Anyone else's carry the
-            // tick that brings that version into the chat.
-            const yours = versions.some(v => v.id === speakerId);
             versions.forEach(v => {
                 const row = document.createElement('div');
-                row.className = 'persona-version' + (v.id === speakerId ? ' active' : '');
-                if (yours) row.insertAdjacentHTML('beforeend', '<span class="persona-version-radio"></span>');
+                row.className = 'persona-version' + (v.id === p.id ? ' active' : '');
                 const text = document.createElement('div');
                 text.className = 'persona-info';
                 const label = document.createElement('button');
@@ -109,21 +108,17 @@ export function renderPersonaList() {
                 label.className = 'persona-version-name';
                 label.textContent = v.version_name;
                 label.title = v.version_name;
-                label.setAttribute('aria-pressed', String(v.id === speakerId));
+                label.setAttribute('aria-pressed', String(v.id === p.id));
                 text.appendChild(label);
-                row.append(text, rowActions(v, `v${v.id}`, yours ? null : sceneIds.includes(v.id)));
-                row.addEventListener('click', e => pickSpeaker(e, v, '.persona-version.active .persona-version-name'));
+                row.append(text, rowActions(v, `v${v.id}`));
+                row.addEventListener('click', e => {
+                    selectVersion(v);
+                    if (e.detail === 0) el.personaList.querySelector(
+                        `[data-family-id="${v.family_id}"] .persona-version.active .persona-version-name`
+                    )?.focus({ preventScroll: true });
+                });
                 list.appendChild(row);
             });
-            const add = document.createElement('button');
-            add.type = 'button';
-            add.className = 'persona-version persona-version-add add-row';
-            add.innerHTML = `${icons.PLUS}<span>New version</span>`;
-            add.addEventListener('click', e => {
-                e.stopPropagation();
-                showPersonaForm(null, { versionOf: p });
-            });
-            list.appendChild(add);
             family.appendChild(list);
         }
         el.personaList.appendChild(family);
@@ -132,14 +127,18 @@ export function renderPersonaList() {
     seatPersonaForm();
 }
 
-// Keyboard selection redraws the list. Keep Tab beside the chosen name.
-function pickSpeaker(event, persona, selector) {
-    selectPersona(persona);
-    if (event.detail === 0) el.personaList.querySelector(selector)?.focus({ preventScroll: true });
+// Choosing a version never changes who speaks or who is in the chat.
+export function selectVersion(p) {
+    if (p.family_id === state.activePersona?.family_id) return selectPersona(p);
+    state.lastVersions[p.family_id] = p.id;
+    savePrefs();
+    const guest = scenePersonas().find(v => v.family_id === p.family_id);
+    if (guest && guest.id !== p.id) toggleScenePersona(p);
+    else renderPersonaList();
 }
 
 /** Ids of the versions in use, likeliest first: the one speaking, those in
- *  the open chat with them, then the one each persona last spoke as. */
+ *  the open chat with them, then the one each persona last used. */
 export function versionsInUse() {
     return [state.activePersona?.id, ...(state.activeChat?.scene_persona_ids || []), ...Object.values(state.lastVersions)];
 }
@@ -152,29 +151,10 @@ function speakAs(p) {
     state.activePersona = p;
 }
 
-/**
- * The end of a persona's row, or of one version's: its ⋯ and, with a chat
- * open, the tick that brings it into the chat beside the one speaking.
- * `menuKey` names the row to the ⋯ menu: a persona's id, or "v" and a
- * version's. `tick` is true or false for in the chat or not, 'speaker' for
- * the one speaking, who is always in it, so the tick is filled and can't be
- * pressed. A null tick leaves it out on the speaker's own versions.
- */
-function rowActions(p, menuKey, tick) {
+// Only the persona row controls membership. A "v" prefix targets one version.
+function rowActions(p, menuKey) {
     const actions = document.createElement('div');
     actions.className = 'persona-actions';
-    if (menuKey.startsWith('v')) {
-        const edit = document.createElement('button');
-        edit.type = 'button';
-        edit.className = 'icon-btn persona-version-edit';
-        edit.textContent = 'Edit';
-        edit.setAttribute('aria-label', `Edit ${p.version_name} version of ${p.name}`);
-        edit.addEventListener('click', e => {
-            e.stopPropagation();
-            showPersonaForm(p, { editVersion: true });
-        });
-        actions.appendChild(edit);
-    }
     const more = document.createElement('button');
     more.className = 'icon-btn persona-menu-btn';
     more.title = 'More actions';
@@ -189,19 +169,23 @@ function rowActions(p, menuKey, tick) {
     });
     actions.appendChild(more);
 
-    if (state.activeChat && tick !== null) {
-        const speaking = tick === 'speaker';
+    if (state.activeChat && !menuKey.startsWith('v')) {
+        const speaking = p.id === state.activePersona?.id;
+        const tick = speaking || state.activeChat.scene_persona_ids?.includes(p.id);
         const button = document.createElement('button');
         button.className = 'persona-scene-tick';
         button.innerHTML = icons.SAVE;
         button.title = speaking ? 'Speaking now' : tick ? 'In this chat: click to take out' : 'Bring into this chat';
-        const who = menuKey.startsWith('v') ? `${p.name}, ${p.version_name}` : p.name;
-        button.setAttribute('aria-label', speaking ? `${who} is speaking` : `${who} in this chat`);
-        button.setAttribute('aria-pressed', String(!!tick));
+        button.setAttribute('aria-label', `${p.name} in this chat`);
+        button.setAttribute('role', 'checkbox');
+        button.setAttribute('aria-checked', String(!!tick));
         button.disabled = speaking;
         button.addEventListener('click', e => {
             e.stopPropagation();
             toggleScenePersona(p);
+            if (e.detail === 0) el.personaList.querySelector(
+                `[data-family-id="${p.family_id}"] .persona-scene-tick`
+            )?.focus({ preventScroll: true });
         });
         actions.appendChild(button);
     }
@@ -272,10 +256,8 @@ function togglePersonaMenu(trigger, p, key, fromKeyboard) {
         container: el.sidebar,
         prepare: menu => {
             const shared = state.personas.some(x => x.family_id === p.family_id && x.id !== p.id);
-            const edit = menu.querySelector('[data-action="edit"]');
-            edit.parentElement.hidden = version;
-            edit.querySelector('span').textContent = shared ? 'Edit name and picture' : 'Edit';
-            menu.querySelector('[data-action="new-version"]').parentElement.hidden = version;
+            menu.querySelector('[data-action="edit"] span').textContent =
+                version ? 'Edit version' : shared ? 'Edit name and picture' : 'Edit';
             menu.querySelector('[data-action="delete"] span').textContent = version ? 'Delete version' : 'Delete';
             // The default persona can't be deleted. One version of it can.
             const kept = !version && state.personas.some(x => x.family_id === p.family_id && x.is_default);
@@ -439,8 +421,8 @@ export function closePersonaForm() {
 
 /**
  * Open the form: to edit `editPersona`, or for a new persona. `versionOf`
- * makes the new one another version of that persona, and `copyOf` starts it
- * with that persona's words, and for a persona of its own, its picture.
+ * copies a description under the same name and picture. `copyOf` makes an
+ * independent persona with its own copy of the picture.
  */
 export function showPersonaForm(editPersona = null, { versionOf = null, copyOf = null, editVersion = false } = {}) {
     if (!el.personaForm) return;
@@ -479,7 +461,7 @@ export function showPersonaForm(editPersona = null, { versionOf = null, copyOf =
     descInput.labels[0].className = isVersion ? 'form-label' : 'pf-label';
     descInput.labels[0].querySelector('span').hidden = !isVersion;
     descInput.placeholder = isVersion ? 'Describe this version…' : 'Description (sent to LLM)';
-    const from = editPersona || copyOf;
+    const from = about || copyOf;
     nameInput.value = about?.name || (copyOf ? `${copyOf.name} copy` : '');
     versionInput.value = editVersion ? editPersona.version_name : '';
     taglineInput.value = from?.tagline || '';
@@ -585,7 +567,7 @@ export function showPersonaForm(editPersona = null, { versionOf = null, copyOf =
         try {
             // A copy starts with the same picture, as a file of its own. A
             // version already shares its persona's.
-            const picture = selectedFile || (copyOf?.avatar_url && !versionOf
+            const picture = selectedFile || (copyOf?.avatar_url
                 && new File([await (await fetch(copyOf.avatar_url)).blob()], copyOf.avatar_path));
             if (!isVersion && picture) persona = await API.uploadPersonaAvatar(persona.id, picture);
         } catch (err) {

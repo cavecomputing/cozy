@@ -78,7 +78,7 @@ CHAT = PERSONAS + r"""
     import { state, el } from './static/js/state.js';
     import { API } from './static/js/api.js';
     import {
-        getChatsWithSelections, selectPersona, restoreChatPersonas, toggleScenePersona, showSavedPersona,
+        getChatsWithSelections, selectPersona, selectVersion, restoreChatPersonas, toggleScenePersona, showSavedPersona,
     } from './static/js/personas.js';
 
     globalThis.localStorage = { setItem() {} };
@@ -148,4 +148,23 @@ def test_creating_a_persona_selects_it_only_in_the_chat_that_created_it():
         await saving;
         assert.equal(state.activePersona.id, fantasy.id);
         assert.equal(writes.length, 1);
+    """)
+
+
+def test_version_choice_keeps_the_speaker_and_chat_membership():
+    run_node_module(CHAT + r"""
+        open({ id: 21, persona_id: matt.id, scene_persona_ids: [] });
+        selectVersion(noir);
+        assert.equal(state.lastVersions[sam.family_id], noir.id);
+        assert.deepEqual(writes, []);
+
+        toggleScenePersona(noir);
+        selectVersion(sam);
+        selectVersion(sam);
+        assert.equal(state.activePersona, matt);
+        assert.deepEqual(state.activeChat.scene_persona_ids, [sam.id]);
+
+        selectVersion(fantasy);
+        assert.equal(state.activePersona, fantasy);
+        assert.deepEqual(state.activeChat.scene_persona_ids, [sam.id]);
     """)

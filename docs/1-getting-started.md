@@ -266,14 +266,14 @@ The list stays open when you choose a persona or version, so you can keep
 editing. Click your name again, click outside the list or press Escape to close it.
 A small star beside a name marks the default persona.
 
-To play more than one persona in a chat, click the circle at the end of each
-extra persona's row. The speaker has a solid circle with a check. Other
-participants have an outlined circle with a check. The AI gets a description
-of everyone in the chat. Each of your messages tells
-the AI which persona sent it, so switch to whoever speaks next before you
-write. The others stay in the chat until you click their circle again. The
-bottom of the sidebar names them under your name, and a new chat starts with
-only you.
+To play more than one persona in a chat, check **In chat** beside each extra
+persona. **Speaking** marks the one who sends your next message. Click another
+name to switch speakers. The AI gets a description of everyone in the chat
+and the name of the persona who sent each of your messages. Uncheck a persona
+to remove them from the chat. The speaker always stays checked.
+
+The bottom of the sidebar lists the other participants under your name.
+A new chat starts with only you.
 
 ### Keep several versions of one persona
 
@@ -282,9 +282,8 @@ a description. All versions share the same name and picture. The label helps
 you pick a version. The AI gets the description of the version you use.
 
 1. Click your name at the bottom of the sidebar.
-2. Click **⋯** on the persona's row, then **New version**. To start with a
-   copy of an existing description, choose **Duplicate as a version** instead.
-   Both options start with an empty label.
+2. Click **⋯** on the persona or version you want to copy, then
+   **Duplicate as version**. The description is filled in and the label is blank.
 3. Enter a **Version label**, such as `Royal guard`. In **Description**, write
    what the AI should know about this version. Use a different label for each
    version of the same persona.
@@ -292,28 +291,26 @@ you pick a version. The AI gets the description of the version you use.
    If it had no tagline, Cozy calls it **Original**. Creating or editing a
    version leaves the speaker unchanged.
 
-Click the label under the persona's name to show or hide its versions.
+Click the label under the persona's name to show its versions. A check beside
+a version marks the current choice. Click the version count to hide the list.
 Cozy remembers which lists you left open.
 
-- **To edit one version**, click **Edit** beside its label. Change the label
-  or description and click **Save**.
+- **To edit one version**, click **⋯** beside its label, then **Edit version**.
+  Change the label or description and click **Save**.
 - **To change the name or picture for every version**, click **⋯** on the
   persona's main row, then **Edit name and picture**.
-- **To speak as a version**, click it in the list. Each chat remembers your
-  selection even before you send a message. A new chat starts with the version
-  you were just using. A persona's row stands for the version you last spoke as, so
-  switching to another persona and back keeps the version.
-- **To bring a version of another persona into the chat**, click the circle
-  at the end of that version's row. A chat holds one version of each persona,
-  so a second circle replaces the first.
+- **To choose a version**, click its label in the list. This changes which
+  description the persona uses. The speaker and the participants stay the same.
+  The chat remembers each participant's version. A new chat starts with the
+  version you were speaking as.
+- **To speak as that persona**, click the persona's name.
 - **To remove a version**, click **⋯** on its row, then **Delete version**.
   Chats using it switch to the oldest remaining version.
 - **To delete the whole persona**, click **⋯** on its main row, then **Delete**.
   This removes all its versions and its picture. Past messages keep the
   speaker's name. You cannot delete the default persona.
-- **To add another version**, click **New version** at the end of the list.
 - **To copy a persona into a separate persona**, click the **⋯** on its row,
-  then **Duplicate as a new persona**. The copy starts with the same picture,
+  then **Duplicate as new persona**. The copy starts with the same picture,
   tagline and description, and shares nothing with the original afterwards.
 
 With one version left, the persona's row shows its tagline again, if it has one.

@@ -195,17 +195,13 @@
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"></path></svg>
                 <span>Edit</span>
             </button></li>
-            <li><button type="button" data-action="new-version" role="menuitem">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>
-                <span>New version</span>
-            </button></li>
             <li><button type="button" data-action="version" role="menuitem">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
-                <span>Duplicate as a version</span>
+                <span>Duplicate as version</span>
             </button></li>
             <li><button type="button" data-action="copy" role="menuitem">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
-                <span>Duplicate as a new persona</span>
+                <span>Duplicate as new persona</span>
             </button></li>
             <li class="export-menu-sep" role="separator" data-row-delete></li>
             <li data-row-delete><button type="button" data-action="delete" class="char-row-menu-danger" role="menuitem">
@@ -219,6 +215,7 @@
             <div id="persona-dropup" class="dropup-content" role="menu" aria-hidden="true">
                 <div class="panel-header panel-header--xs">
                     <span class="section-label panel-title">Personas</span>
+                    <span class="persona-chat-label" hidden>In chat</span>
                 </div>
                 <div id="persona-list"></div>
 

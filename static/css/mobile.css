@@ -251,9 +251,9 @@ input[type="checkbox"]:checked::after { transform: translateX(18px); }
 
 /* A persona row's 44px ⋯ reaches through the row's padding rather than
    adding to it, so a one-line-and-tagline row stays 48px. */
-.persona-option,
-.persona-version {
-    padding-right: var(--space-1);
+#persona-dropup {
+    --persona-end: var(--space-1);
+    --chat-column: var(--mobile-tap-target);
 }
 
 .persona-version {
@@ -275,13 +275,6 @@ input[type="checkbox"]:checked::after { transform: translateX(18px); }
     padding: 0;
 }
 
-/* Leave space for the adjacent menu button's extended touch area. */
-.persona-version-edit {
-    min-width: var(--mobile-tap-target);
-    min-height: var(--mobile-tap-target);
-    margin-right: 16px;
-}
-
 .recent-btn::after,
 .char-item-actions .icon-btn::after,
 .chat-item-actions .icon-btn::after,
@@ -291,19 +284,15 @@ input[type="checkbox"]:checked::after { transform: translateX(18px); }
     inset: 0 0 0 -16px;
 }
 
-/* A bigger ring, 4px in from the row's end as the ⋯ tiles are, and a hit
-   area grown to the full 44px over the space around it. */
+/* Extend the checkbox hit area across its full column. */
 .persona-scene-tick {
     position: relative;
-    width: 26px;
-    height: 26px;
-    margin-inline: 10px 6px;
 }
 
 .persona-scene-tick::after {
     content: '';
     position: absolute;
-    inset: -9px;
+    inset: -14px;
 }
 
 #user-profile-container {

@@ -1746,9 +1746,8 @@ function bindPersonaHandlers() {
         const persona = state.personas.find(p => p.id === Number(key.replace('v', '')));
         closePersonaMenu();
         if (!persona) return;
-        if (action === 'edit') showPersonaForm(persona);
-        else if (action === 'new-version') showPersonaForm(null, { versionOf: persona });
-        else if (action === 'version') showPersonaForm(null, { versionOf: persona, copyOf: persona });
+        if (action === 'edit') showPersonaForm(persona, { editVersion: key.startsWith('v') });
+        else if (action === 'version') showPersonaForm(null, { versionOf: persona });
         else if (action === 'copy') showPersonaForm(null, { copyOf: persona });
         else deletePersona(persona, key.startsWith('v'));
     });
