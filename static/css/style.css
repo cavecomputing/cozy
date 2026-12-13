@@ -1742,20 +1742,11 @@ input[type="checkbox"]:checked::after {
     }
 }
 
-/* The label and each checkbox share the last column. */
+/* Reserve the checkbox column only when a chat is open. */
 #persona-dropup {
     --persona-end: 1rem;
     --chat-column: 2rem;
     --persona-highlight: var(--rp-dialogue-color, var(--accent-color));
-}
-
-.persona-chat-label {
-    width: var(--chat-column);
-    margin-right: var(--persona-end);
-    text-align: center;
-    white-space: nowrap;
-    color: var(--text-secondary);
-    font-size: var(--text-sm);
 }
 
 #persona-dropup .panel-title {
@@ -1817,7 +1808,7 @@ input[type="checkbox"]:checked::after {
     padding-left: calc(28px + 0.6rem);
 }
 
-#persona-dropup:has(.persona-chat-label:not([hidden])) .persona-versions {
+.persona-option:has(.persona-scene-tick) + .persona-versions {
     padding-right: calc(var(--chat-column) + 0.15rem);
 }
 

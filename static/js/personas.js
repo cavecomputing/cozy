@@ -17,7 +17,6 @@ export function renderPersonaList() {
     parkPersonaForm();
     const scrolled = el.personaList.scrollTop;
     el.personaList.innerHTML = '';
-    el.personaDropup.querySelector('.persona-chat-label').hidden = !state.activeChat;
     const speakerId = state.activePersona?.id;
     const families = personaFamilies(state.personas);
 

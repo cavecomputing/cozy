@@ -266,7 +266,7 @@ The list stays open when you choose a persona or version, so you can keep
 editing. Click your name again, click outside the list or press Escape to close it.
 A small star beside a name marks the default persona.
 
-To play more than one persona in a chat, check **In chat** beside each extra
+To play more than one persona in a chat, check the box beside each extra
 persona. **Speaking** marks the one who sends your next message. Click another
 name to switch speakers. The AI gets a description of everyone in the chat
 and the name of the persona who sent each of your messages. Uncheck a persona
