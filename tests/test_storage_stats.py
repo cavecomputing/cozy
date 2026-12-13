@@ -88,12 +88,12 @@ def test_directory_stats_skips_file_that_disappears_during_stat(monkeypatch, tmp
     assert settings_module._directory_stats(str(tmp_path)) == {'bytes': 0, 'files': 0}
 
 
-def test_about_storage_card_is_between_acknowledgements_and_source(client):
+def test_about_shows_storage_then_docs_then_acknowledgements(client):
     body = client.get('/').get_data(as_text=True)
 
     acknowledgements = body.index('<h4>Acknowledgements</h4>')
-    storage = body.index('<h4>Storage</h4>')
+    storage = body.index('<h4>Storage <span class="about-storage-total">')
     source = body.index('<h4>Source &amp; documentation</h4>')
-    assert acknowledgements < storage < source
+    assert storage < source < acknowledgements
     assert 'id="about-storage-content"' in body
     assert 'aria-live="polite"' in body

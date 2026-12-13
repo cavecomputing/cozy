@@ -4559,10 +4559,8 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
 @media (min-width: 769px) and (min-height: 501px), (min-width: 769px) and (hover: hover) {
     #settings-back-btn { display: none; }
 
-    /* A section's buttons on its title line are icons alone, named by their
-       tooltip, so the line keeps room for its pickers. The phone shows them
-       as labelled cells instead. */
-    .settings-card-header :is(.icon-btn, .btn) > :is(span, .export-trigger-chevron) { display: none; }
+    /* Keep picker toolbars compact. Backup has room for its menu label. */
+    .settings-card-header :is(.icon-btn, .btn):not(.export-trigger-btn) > span { display: none; }
 
     /* Section and panel actions match the pickers in height. Browse is
        filled like its field. */
@@ -4577,7 +4575,7 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
         box-shadow: none;
     }
 
-    :is(.settings-card-header, .modal-header-actions) :is(.icon-btn, .btn):not(.btn-primary) {
+    :is(.settings-card-header, .modal-header-actions) :is(.icon-btn, .btn):not(.btn-primary, :where(#about-backup-btn)) {
         background: transparent;
         color: var(--fg);
     }
@@ -5031,6 +5029,17 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     .settings-card {
         position: relative;
         padding-left: var(--settings-title-inset);
+    }
+    .settings-section-body:has(> .about-identity) { gap: 22px; }
+    .about-identity {
+        margin-left: var(--settings-title-inset);
+        padding: 0 0 var(--space-4);
+        border-bottom: 1px solid var(--line-soft);
+    }
+    .about-logo {
+        position: absolute;
+        left: calc(-3px - var(--settings-title-inset));
+        top: 6px;
     }
     /* Centred on the title's line, in the gutter's middle. */
     .settings-card-icon {
@@ -5763,57 +5772,42 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
 .about-identity {
     display: flex;
     align-items: center;
-    gap: 0.9rem;
+    flex-wrap: wrap;
+    gap: var(--space-5);
 }
 
-.about-logo {
-    width: 72px;
-    height: 72px;
-    flex-shrink: 0;
-}
-
-.about-identity-text {
-    min-width: 0;
-}
-
-.about-identity-text h4 {
+.about-identity h4 {
     margin: 0;
     font-family: var(--font-mono);
-    font-size: var(--text-4xl);
-    font-weight: 700;
-    line-height: 1.2;
+    font-size: var(--text-3xl);
     color: var(--fg-heading);
 }
 
-.about-tagline {
-    margin: 0.25rem 0 0;
-    font-size: var(--text-md);
-    line-height: 1.45;
-    color: var(--fg-quiet);
-}
-
 .about-build {
-    margin: 0.4rem 0 0;
+    margin: 0;
     font-size: var(--text-sm);
     color: var(--fg-quiet);
+    overflow-wrap: anywhere;
 }
 
-/* Shown only when COZY_PASSWORD is set. */
-.about-signout {
-    margin-top: var(--space-3);
-}
-
-.about-credit h5 {
-    margin: 0;
+.about-repo {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin-left: auto;
+    min-height: 40px;
+    font: 600 var(--text-sm) var(--font-mono);
 }
 
 .about-credit p {
     margin: 0;
-    font-size: var(--text-sm);
+    font-size: var(--text-lg);
     color: var(--fg-quiet);
     max-width: none;
-    line-height: 1.65;
+    line-height: 1.55;
 }
+
+.about-credit strong { color: var(--fg-heading); }
 
 /* Local storage: proportional overview plus exact, readable figures. Palette
    names alias each other differently per theme (Cozy's emphasis is its
@@ -5840,50 +5834,15 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     right: 0;
 }
 
-.about-storage-summary {
-    display: flex;
-    align-items: flex-end;
-    justify-content: space-between;
-    gap: 0.75rem;
-    margin-bottom: 0.55rem;
-    padding-top: var(--space-4);
-    flex-wrap: wrap;
-}
-
-.about-storage-summary > div {
-    display: flex;
-    flex-direction: column;
-    min-width: 0;
-}
-
-.about-storage-eyebrow {
-    color: var(--fg-quiet);
-    font-family: var(--font-mono);
-    font-size: var(--text-xs);
-    font-weight: 700;
-    line-height: 1.2;
-    text-transform: uppercase;
-    letter-spacing: 0.18em;
-}
-
 .about-storage-total {
-    margin-top: 0.08rem;
-    color: var(--fg-heading);
-    font-family: var(--font-mono);
-    font-size: 1.55rem;
-    font-weight: 700;
-    line-height: 1.15;
-}
-
-.about-storage-summary-note {
-    padding-bottom: 0.13rem;
+    margin-left: var(--space-2);
     color: var(--fg-quiet);
-    font-size: var(--text-xs);
-    white-space: nowrap;
+    font: 500 var(--text-lg) var(--font-mono);
 }
 
 .about-storage-bar {
     display: flex;
+    margin-top: var(--space-3);
     width: 100%;
     height: 9px;
     overflow: hidden;
@@ -5918,12 +5877,14 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
 
 /* The breakdown: plain rows on the page, as every settings section's are,
    in two columns where there is room. */
-.about-storage-grid {
+.about-storage-grid,
+.about-link-grid {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    column-gap: var(--space-5);
-    margin-top: var(--space-3);
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+    column-gap: 36px;
 }
+
+.about-storage-grid { margin-top: var(--space-3); }
 
 .about-storage-tile {
     display: grid;
@@ -5931,8 +5892,8 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     align-items: center;
     gap: 0.5rem;
     min-width: 0;
-    min-height: 52px;
-    padding: var(--space-3) 0;
+    min-height: 46px;
+    padding: 6px 0;
 }
 
 .about-storage-dot {
@@ -6027,11 +5988,10 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     text-decoration-thickness: 2px;
 }
 
-/* Documentation links: plain rows, two to a line where there is room. */
-.about-link-grid {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    column-gap: var(--space-5);
+/* The attribution follows the guides. */
+.about-link-grid + .settings-card-desc {
+    margin: var(--space-4) 0 0;
+    line-height: 1.55;
 }
 
 /* A documentation link is a row: its icon, then the underlined title with a
@@ -6084,27 +6044,6 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     line-height: 1.35;
     color: var(--fg-quiet);
 }
-
-.about-link--primary .about-link-icon {
-    width: 34px;
-    height: 34px;
-}
-
-.about-link--primary .about-link-title {
-    font-size: var(--text-md);
-}
-
-.about-link--primary .about-link-desc {
-    font-family: var(--font-mono);
-    font-size: var(--text-2xs);
-}
-
-/* A credit is a field row: the name in the label column, the note beside it,
-   the name level with the note's first line. */
-.settings-row--field.about-credit { align-items: baseline; }
-
-/* The note under the links stands apart from the last row of them. */
-.about-link-grid + .settings-hint { padding-top: var(--space-3); }
 
 /* ── Help panels ─────────────────────────────────────────────────────────── */
 /* Shared by every settings help panel — the prose ones (Prompt syntax) and the
@@ -6355,7 +6294,6 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     .settings-row.settings-row--field:has(> .form-input[type="number"]) {
         grid-template-columns: minmax(0, 1fr) auto;
     }
-    .about-storage-grid { grid-template-columns: minmax(0, 1fr); }
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════

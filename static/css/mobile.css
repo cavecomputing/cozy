@@ -1856,20 +1856,23 @@ body:has(> #settings-flyout:not([hidden])) > #main-content { visibility: hidden;
 .lorebook-entry-field span { color: var(--fg); }
 
 /* ── About page ──────────────────────────────────────────────────────── */
-/* About is cells too: the app's name as one, its storage as a group (the
-   total and its bar, then a cell for each kind of data with its size at the
-   right end), and its links as a group of rows that open with a chevron,
-   the repository apart from the guides. */
+/* Keep the build and licence together under the name on narrow screens. */
 .about-identity {
-    align-items: flex-start;
-    padding: var(--space-5);
+    gap: 0 var(--space-3);
+    padding: var(--space-3) var(--space-5);
     background-color: var(--surface-card);
     border-radius: var(--radius);
 }
 
-.about-logo { width: 48px; height: 48px; }
+.about-build {
+    order: 1;
+    flex-basis: 100%;
+    line-height: 1.6;
+}
 
-.about-build { overflow-wrap: anywhere; }
+.about-repo { min-height: 44px; }
+
+.about-storage-total { margin-left: 0; }
 
 #about-backup-btn {
     background: none;
@@ -1883,11 +1886,9 @@ body:has(> #settings-flyout:not([hidden])) > #main-content { visibility: hidden;
     border-radius: var(--radius);
 }
 
-.about-storage-summary { padding: var(--space-4) var(--space-5) 0; }
+.about-storage-bar { width: auto; margin: var(--space-4) var(--space-5); }
 
-.about-storage-bar { width: auto; margin: 0 var(--space-5) var(--space-4); }
-
-:is(.about-storage-summary-note, .about-storage-tile-desc, .about-link-desc) { display: none; }
+:is(.about-storage-tile-desc, .about-link-desc) { display: none; }
 
 .about-storage-grid {
     grid-template-columns: minmax(0, 1fr);
@@ -1933,23 +1934,16 @@ body:has(> #settings-flyout:not([hidden])) > #main-content { visibility: hidden;
     border-image: var(--cell-rule);
 }
 
-.about-link--primary {
-    margin-bottom: var(--space-5);
-    border-radius: var(--radius);
-}
-
 .about-link::after { margin-left: auto; }
 
-.about-link-icon,
-.about-link--primary .about-link-icon {
+.about-link-icon {
     width: 20px;
     height: 20px;
     background: none;
     color: var(--accent-alt, var(--status-success));
 }
 
-.about-link-title,
-.about-link--primary .about-link-title {
+.about-link-title {
     font-family: inherit;
     font-size: var(--text-3xl);
     font-weight: 400;

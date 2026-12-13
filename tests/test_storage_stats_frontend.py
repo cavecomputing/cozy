@@ -40,7 +40,12 @@ def test_render_and_failure_state_are_accessible_and_retryable():
         const { API } = await import('./static/js/api.js');
         const { loadStorageStats, renderStorageStats } = await import('./static/js/storage-stats.js');
 
+        const total = {};
         const root = {
+            parentElement: { querySelector(selector) {
+                assert.equal(selector, '.about-storage-total');
+                return total;
+            } },
             attributes: {},
             innerHTML: '',
             setAttribute(name, value) { this.attributes[name] = value; },
@@ -56,7 +61,7 @@ def test_render_and_failure_state_are_accessible_and_retryable():
             },
             cache: { bytes: 2048, files: 2 },
         });
-        assert.match(root.innerHTML, /Your data/);
+        assert.equal(total.textContent, '1 KB');
         assert.match(root.innerHTML, /role="img" aria-label="Storage breakdown:/);
         assert.match(root.innerHTML, /not included in your data total/);
         assert.doesNotMatch(root.innerHTML, /about-storage-dot--other/);
@@ -64,6 +69,7 @@ def test_render_and_failure_state_are_accessible_and_retryable():
 
         API.getStorageStats = async () => { throw new Error('offline'); };
         await loadStorageStats(root);
+        assert.equal(total.textContent, '');
         assert.match(root.innerHTML, /data-storage-retry/);
         assert.equal(root.attributes['aria-busy'], 'false');
     ''')
