@@ -970,7 +970,7 @@ body:not(.mobile-drawer-open) #main-content > header {
 }
 
 /* The phone uses the arrow in the top bar to go back. */
-:is(#settings-close-btn, .settings-nav-foot, #settings-page-help span) { display: none; }
+:is(#settings-close-btn, #settings-page-help span) { display: none; }
 
 /* The list is four groups of cells, each page's icon, name and current
    value: Cozy's own card, General, what is sent (API, Prompt) and what is

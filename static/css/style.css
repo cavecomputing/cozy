@@ -4713,7 +4713,7 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
 :is([data-section="summaries"], #summary-help-modal) { --page-hue: var(--meter-auto-summary, var(--fg-accent)); }
 [data-section="about"] { --page-hue: var(--rp-intense-color, var(--fg-accent)); }
 
-/* The menu and page scroll independently. Back to chat and GitHub stay
+/* The menu and page scroll independently. Back to chat stays
    in reach even when a short window needs to scroll the list of actions. */
 @media (min-width: 769px) and (min-height: 501px), (min-width: 769px) and (hover: hover) {
     .settings-modal {
@@ -4723,7 +4723,7 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
         --settings-top: clamp(18px, 1.75vw, 22px);
         display: grid;
         grid-template-columns: var(--settings-nav-width) minmax(0, 1fr);
-        grid-template-rows: auto minmax(0, 1fr) auto;
+        grid-template-rows: auto minmax(0, 1fr);
     }
     @media (max-height: 600px) {
         .settings-modal {
@@ -4733,8 +4733,7 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     }
     :is(.settings-body, .settings-shell) { display: contents; }
     .settings-modal > .modal-header,
-    .settings-menu,
-    .settings-nav-foot {
+    .settings-menu {
         padding-inline: var(--menu-inset);
     }
     .settings-modal > .modal-header {
@@ -4765,9 +4764,7 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
         font-size: 0.875rem;
     }
     .settings-tool:disabled { opacity: 0.65; cursor: wait; }
-    .settings-nav-foot { grid-area: 3 / 1; padding-bottom: var(--menu-space); }
-    .settings-nav-foot .settings-nav-item { text-decoration: none; }
-    .settings-pane { grid-area: 1 / 2 / 4; }
+    .settings-pane { grid-area: 1 / 2 / -1; }
 }
 
 .settings-section-stack,
