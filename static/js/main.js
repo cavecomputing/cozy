@@ -184,12 +184,12 @@ function updateSettingsHeader() {
     const detail = isMobileSettings() && el.settingsShell.classList.contains('in-detail');
     const page = el.settingsPane.querySelector('.settings-section:not([hidden])');
     document.getElementById('settings-title').textContent = detail
-        ? page.querySelector('h3').textContent
+        ? document.getElementById(page.getAttribute('aria-labelledby')).textContent
         : 'Settings';
     // The phone's back arrow leaves a page for the list, and the list for the chat.
     el.settingsBackBtn.setAttribute('aria-label', detail ? 'Back to settings list' : 'Back to chat');
     // The page's own help button, in the top bar beside its title.
-    const pageHelp = detail && page.querySelector('.settings-page-header [data-help]');
+    const pageHelp = detail && page.querySelector('[data-help]');
     const topHelp = document.getElementById('settings-page-help');
     topHelp.hidden = !pageHelp;
     if (pageHelp) {
@@ -1899,10 +1899,6 @@ async function init() {
     setSummaryBudgetChangeHandler(updateContextViews);
     initTooltips();
     initContextMeter();
-    // Lift the pinned settings header off the cards once the pane scrolls.
-    el.settingsPane?.addEventListener('scroll', () => {
-        el.settingsPane.classList.toggle('has-scrolled', el.settingsPane.scrollTop > 0);
-    }, { passive: true });
     loadPrefs();
     // Only the responses come early: loadCharacters() still waits for the
     // group below, as the comment there requires, and the prompts and presets

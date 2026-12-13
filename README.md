@@ -89,7 +89,7 @@ change something later, these are the same steps in Settings:
    These are defaults. If you changed a port when setting up a local service, adjust the URL to match. If you don't know the endpoint for
    your service, check its documentation for its OpenAI-compatible base URL.
 6. Under `Connection` enter an `API key` if your server requires one.
-7. Under `Connection` select or search for the `Model` identifier, then click `Test connection` at the top of the page.
+7. Under `Connection`, select or search for the `Model` identifier, then click `Test connection`.
 8. Set the `Context & generation` settings you would like to use. The sampler defaults next to them
    work for most models, so there is nothing to change there unless your model's documentation
    says otherwise.

@@ -1162,11 +1162,8 @@ body:not(.mobile-drawer-open) #main-content > header {
     padding-right: 40px;
 }
 
-/* The top bar shows the page's title and its help button instead, and the
-   descriptions go, as every hint on the phone does. */
-.settings-page-header { position: static; display: block; padding: 0 var(--space-5); background: none; }
-
-:is(.settings-page-header h3, .settings-page-header [data-help]) { display: none; }
+/* The phone has its own Help button in the top bar. */
+.settings-card-header [data-help] { display: none; }
 
 /* What says how the page stands stays: the endpoint's detected format, a
    card's prompt, why the samplers are dimmed. */
@@ -1442,7 +1439,7 @@ body:not(.mobile-drawer-open) #main-content > header {
 /* An action: its name at the left, its icon at the right end in the section
    icons' colour. */
 :is(.preset-select-row, .prompt-select-row) > :is(.icon-btn, .export-dropdown),
-.prompt-header-actions > :not([data-help]) {
+.settings-actions > button {
     order: 1;
     width: 100%;
     margin: 0;
@@ -1456,7 +1453,7 @@ body:not(.mobile-drawer-open) #main-content > header {
 
 :is(.preset-select-row, .prompt-select-row) > .icon-btn,
 .prompt-select-row .export-dropdown > .icon-btn,
-.prompt-header-actions > :not([data-help]) {
+.settings-actions > button {
     flex-direction: row-reverse;
     justify-content: space-between;
     gap: var(--space-4);
@@ -1471,43 +1468,39 @@ body:not(.mobile-drawer-open) #main-content > header {
     border: 0;
 }
 
-:is(.preset-select-row, .prompt-select-row, .prompt-header-actions) svg {
+:is(.preset-select-row, .prompt-select-row, .settings-actions) svg {
     width: 18px;
     height: 18px;
     color: var(--accent-alt, var(--status-success));
 }
 
-/* The request preview has no label of its own on the desktop, where its eye
-   stands alone. */
-.prompt-header-actions > .icon-btn:not([data-help])::after { content: attr(aria-label); }
-
-.settings-action-label,
-.prompt-header-actions > .icon-btn:not([data-help])::after {
+.settings-action-label {
     font-family: var(--font-sans);
     font-size: var(--text-3xl);
     font-weight: 400;
 }
 
 :is(.preset-select-row, .prompt-select-row) > :nth-child(1 of :is(.icon-btn, .export-dropdown):not([hidden], [id$="-delete"])),
-.prompt-header-actions > :nth-child(1 of :not([data-help])) {
+.settings-actions > :first-child {
     border-top: 0;
     border-radius: var(--radius) var(--radius) 0 0;
 }
 
 :is(.preset-select-row, .prompt-select-row) > :nth-last-child(1 of :is(.icon-btn, .export-dropdown):not([hidden], [id$="-delete"])),
-.prompt-header-actions > :nth-last-child(1 of :not([data-help])) {
+.settings-actions > :last-child {
     margin-bottom: var(--space-5);
     border-bottom-left-radius: var(--radius);
     border-bottom-right-radius: var(--radius);
 }
 
-.prompt-header-actions {
+/* Keep Preview and Test connection above the first section on the phone. */
+.settings-actions {
+    order: -1;
     flex-direction: column;
     gap: 0;
     width: 100%;
+    margin-top: var(--space-2);
 }
-
-.prompt-header-actions:has(> :not([data-help])) { margin-top: var(--space-4); }
 
 #settings-test-api { min-width: 0; justify-content: space-between; }
 

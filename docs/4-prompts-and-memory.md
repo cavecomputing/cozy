@@ -50,11 +50,12 @@ A fresh install uses **NanoBear**.
 
 ### See what will be sent
 
-- The **Help** button at the top of the Prompt page (**?** on a phone) shows the whole layout.
+- The **?** beside **Preset** on the Prompt page shows the whole layout. On a phone, tap **?** at the top right.
 - The eye button at the top of the Prompt page shows both of your texts in
   their tags, filled in for the open chat.
-- The eye button at the top of **Settings → API** shows exactly what will be
-  sent for the open chat.
+- **Preview request** in **Settings → API** shows exactly what will be sent
+  for the open chat. It sits beside **Test connection** on a computer and
+  above it on a phone.
 
 ### Presets
 
@@ -219,7 +220,7 @@ if it has one.
 - **Embedded:** saved inside one character's card file. It travels with the
   card when you export or share it.
 
-The **Help** button at the top of the Lorebooks page (**?** on a phone) shows this help inside Cozy.
+Click **?** beside **Lorebook** to open this guide inside Cozy. On a phone, tap **?** at the top right.
 
 ## The context meter
 

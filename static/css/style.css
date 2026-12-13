@@ -4485,7 +4485,7 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
 .settings-help-back { display: none; }
 
 /* On a desktop a help page takes the place of the page it came from, beside
-   the menu, in the same centred column, its title on the page title's edge.
+   the menu, in the same centred column, its title on the section titles' edge.
    A back button naming that page stands over the title in place of the X. */
 @media (min-width: 769px) and (min-height: 501px), (min-width: 769px) and (hover: hover) {
     .settings-submodal {
@@ -4548,7 +4548,7 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
 
 @media (min-width: 769px) and (min-height: 501px), (min-width: 769px) and (hover: hover) {
     /* The phone's drill-down back arrow and top-bar help — never on desktop,
-       where each page's header carries its own help. */
+       where Help sits beside the first section title. */
     :is(#settings-back-btn, #settings-page-help) { display: none; }
 
     /* A section's buttons on its title line are icons alone, named by their
@@ -4556,15 +4556,9 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
        as labelled cells instead. */
     .settings-card-header :is(.icon-btn, .btn) > :is(span, .export-trigger-chevron) { display: none; }
 
-    /* Every button on a page's, a section's or a panel's title line (a picker's
-       actions, the samplers' reset and gear, Add entry, Backup, Help, a preview
-       page's download, the character editor's Import/Export and close) is a
-       ghost: no fill and no edge until the pointer tints it,
-       as tall as a picker and at least as wide, set 8px from the next. A
-       model field's Browse is filled like the field beside it, and Test
-       connection keeps the primary fill. The phone shows them as cells
-       instead. */
-    :is(.settings-page-header, .settings-card-header, .settings-model-row, .modal-header-actions) :is(.icon-btn, .btn) {
+    /* Section and panel actions match the pickers in height. Browse is
+       filled like its field, and Test connection keeps the primary fill. */
+    :is(.settings-actions, .settings-card-header, .settings-model-row, .modal-header-actions) :is(.icon-btn, .btn) {
         width: auto;
         min-width: 34px;
         min-height: 34px;
@@ -4575,20 +4569,17 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
         box-shadow: none;
     }
 
-    :is(.settings-page-header, .settings-card-header, .modal-header-actions) :is(.icon-btn, .btn):not(.btn-primary, [data-help]) {
+    :is(.settings-actions, .settings-card-header, .modal-header-actions) :is(.icon-btn, .btn):not(.btn-primary, [data-help]) {
         background: transparent;
         color: var(--fg);
     }
 
-    /* A page's Help says its word, on a tint of the page's pastel, and its
-       main action (Test connection) is filled with the pastel. */
-    .settings-page-header [data-help] {
-        padding-inline: var(--space-4);
+    .settings-card-header h4:has(+ [data-help]) { flex: none; }
+    .settings-card-header [data-help] {
         background: color-mix(in srgb, var(--page-hue) 14%, transparent);
-        color: var(--fg);
+        color: var(--page-hue);
     }
-    .settings-page-header [data-help] svg { color: var(--page-hue); }
-    .settings-page-header .btn-primary {
+    .settings-actions .btn-primary {
         background-color: var(--page-hue);
         border-color: var(--page-hue);
     }
@@ -4603,11 +4594,11 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     .sampler-toolbar { gap: var(--space-3); }
 
     @media (hover: hover) {
-        :is(.settings-page-header, .settings-card-header, .settings-model-row, .modal-header-actions) :is(.icon-btn, .btn):not(.btn-primary, [data-help]):hover:not(:disabled) {
+        :is(.settings-actions, .settings-card-header, .settings-model-row, .modal-header-actions) :is(.icon-btn, .btn):not(.btn-primary, [data-help]):hover:not(:disabled) {
             background: var(--surface-tint);
             transform: none;
         }
-        .settings-page-header [data-help]:hover {
+        .settings-card-header [data-help]:hover {
             background: color-mix(in srgb, var(--page-hue) 24%, transparent);
         }
     }
@@ -4709,9 +4700,8 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     display: flex;
     flex-direction: column;
     min-height: 0;
-    /* Clears the pinned page header and footer, so a field reached with Tab never
-       lands underneath either. */
-    scroll-padding-block: 10rem 3.5rem;
+    /* A field reached with Tab should clear the pinned Saved tick. */
+    scroll-padding-block: var(--space-5) 3.5rem;
 }
 
 .settings-section {
@@ -4753,7 +4743,7 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
         min-height: 0;
         padding: 1.25rem 0.875rem var(--space-2);
     }
-    /* The page names itself, so the menu needs no Settings heading. */
+    /* The selected menu item names the page. */
     #settings-title { display: none; }
     .settings-nav { grid-area: 2 / 1; }
     /* The pages are listed quietly, so the current one stands out, its row
@@ -4766,19 +4756,17 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     .settings-pane {
         grid-area: 1 / 2 / 4;
     }
-    /* Over the page's pinned header, level with its title and as tall as the
-       buttons on it. It is pinned inside the page's scroller, not laid over it,
-       so a scrollbar that takes room moves it with the content's edge; the
-       margin under it gives back the height it would take. */
+    /* Pin Close in the gutter beside the first section, without pushing
+       the content down or covering controls as the page scrolls. */
     #settings-close-btn {
         position: sticky;
-        top: 2.25rem;
+        top: calc(var(--space-6) + 5px);
         align-self: flex-end;
         flex: none;
         z-index: 6;
         width: 34px;
         height: 34px;
-        margin: 2.25rem var(--settings-gutter) calc(-2.25rem - 34px) 0;
+        margin: 0 var(--settings-gutter) -34px 0;
         border-radius: 10px;
         color: var(--fg-quiet);
     }
@@ -4811,56 +4799,11 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
 .settings-nav-foot { padding: 0 0.875rem 13px; }
 .settings-nav-foot .settings-nav-item { text-decoration: none; }
 
-.settings-page-header {
-    /* The right side clears the close X, which keeps to the pane's edge, once
-       the pane is too narrow for the centred column to leave it room. */
-    padding: 2.25rem max(var(--settings-gutter), calc(var(--settings-gutter) + 42px - max(0px, (100% - var(--settings-column)) / 2))) var(--space-5) var(--settings-gutter);
-    border-bottom: 1px solid transparent;
-    background-color: var(--bg-color);
-    /* Page headers pin to the top of the scroll pane, so a long page keeps its
-       title and its header actions in reach. */
-    position: sticky;
-    top: 0;
-    z-index: 5;
-}
-
-/* Rule the pinned header off the cards once the pane scrolls. Toggled by
-   the settings-pane scroll listener in main.js. */
-.settings-pane.has-scrolled .settings-page-header {
-    border-color: var(--line-soft);
-}
-
-/* The title and the page's actions share one line. */
-.settings-page-header--with-action {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-5);
-}
-
-.settings-page-title {
-    flex: 1 1 auto;
-    min-width: 0;
-}
-
-/* On the section titles' edge. */
-.settings-page-header h3 {
-    margin: 0;
-    padding-left: var(--settings-title-inset);
-    font-family: var(--font-sans);
-    font-size: 1.625rem;
-    font-weight: 600;
-    letter-spacing: -0.01em;
-    /* As tall as the buttons beside it, so the two share a middle. */
-    line-height: 34px;
-    color: var(--fg-heading);
-}
-
 .settings-section-stack,
 .settings-section-body {
     display: flex;
     flex-direction: column;
-    padding: var(--space-2) var(--settings-gutter) var(--space-5);
+    padding: var(--space-6) var(--settings-gutter) var(--space-5);
 }
 
 /* Sections are parted by space alone (their titles draw no rule). */
@@ -5109,7 +5052,9 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
    with an edge. Buttons, numbers and the prompt boxes are sans; mono is kept
    for machine text (an endpoint, a key, a model, JSON). */
 @media (min-width: 769px) and (min-height: 501px), (min-width: 769px) and (hover: hover) {
-    :is(.settings-page-header, .settings-section-body, .settings-footer) {
+    /* Reserve room for Close only where the centred column would reach it. */
+    :is(.settings-section-body, .settings-footer) {
+        padding-right: calc(var(--settings-gutter) + clamp(0px, 42px - (100% - var(--settings-column)) / 2, 42px));
         box-sizing: border-box;
         width: 100%;
         max-width: var(--settings-column);
@@ -5131,6 +5076,13 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
         stroke-width: 1.5;
     }
     .settings-card-header h4 { color: var(--page-hue); }
+
+    /* In a narrow title row, keep the book's name visible. Its source and
+       entry count are still available in the open menu. */
+    .lorebook-picker .cozy-select-trigger { container-type: inline-size; }
+    @container (max-width: 16rem) {
+        .lorebook-picker .cozy-select-value > :not(.cozy-select-label) { display: none; }
+    }
 
     /* On the desktop every button and tab is sans, wherever it stands. */
     :is(.btn, .tab-btn) { font-family: var(--font-sans); }
@@ -5201,7 +5153,7 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
         box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent-color) 55%, transparent);
     }
 
-    /* A title is set as a settings page's is: sans, in its own case. */
+    /* Panel titles use sans, in their own case. */
     :is(.modal-header h2, .confirm-title, .setup-title) {
         font-family: var(--font-sans);
         font-weight: 600;
@@ -5222,6 +5174,13 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
 }
 
 /* ── API and samplers ────────────────────────────────────────────────────── */
+.settings-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--space-3);
+}
+
 /* Holds its width while it reads "Testing…", so the icons beside it stay put. */
 #settings-test-api {
     min-width: 9.75rem;
@@ -5545,18 +5504,9 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     right: 0;
 }
 
-.prompt-header-actions {
-    display: flex;
-    align-items: center;
-    gap: var(--space-3);
-    flex: none;
-    /* Right-hand even when it wraps under the title, as on the phone's API page. */
-    margin-left: auto;
-}
-
 /* The editor's System / Post-History switch sits among the title line's
-   controls: two segments in an inset on the page colour, as tall as Preview
-   beside it, the open one raised in the card colour. */
+   controls: two segments in an inset on the page colour, the open one raised in
+   the card colour. */
 .prompt-builder-tabs {
     display: flex;
     flex: none;

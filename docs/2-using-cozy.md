@@ -237,7 +237,7 @@ Cozy works the same on a phone, with these differences:
   round back arrow at the top left to return to the list. On the list, the
   same arrow goes back to the chat.
 - **Help sits behind a ? at the top right** on the API, Prompt, Lorebooks and
-  Summaries pages (the same guide as the **Help** button on a computer). Settings
+  Summaries pages. On a computer, the **?** sits beside the first section heading. Settings
   leaves out the short notes under About's sections; a setting whose value can't
   be saved still shows what it needs.
 - **A picker in Settings opens from the bottom of the screen**, and so do the

@@ -70,7 +70,7 @@ Do this:
 5. Set the **Model**. Click **Browse** to list the models the server reports,
    and click one. If the list is empty, type the model's name by hand. Some
    servers do not provide a list, and that is normal.
-6. Click **Test connection** at the top right of the page.
+6. Click **Test connection** below **Model**. On a phone, tap **Test connection** at the top of the page.
    - If the test succeeds, go on to step 7.
    - If it fails, see
      [Connection test fails](7-troubleshooting.md#connection-test-fails).
