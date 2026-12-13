@@ -418,3 +418,18 @@ def test_the_message_sent_is_not_passed_to_the_model(client, sample_chat, monkey
                 json={**PAYLOAD, 'user_message': {'content': 'hi'}}).close()
     wait_for(lambda: asked)
     assert 'user_message' not in asked
+
+
+def test_delayed_send_does_not_replace_a_newer_speaker(client, sample_chat, sample_persona, model):
+    model(said('OK'), '[DONE]')
+    chat_id = sample_chat['id']
+    other = client.post('/api/personas', json={'name': 'Nell'}).get_json()
+    selection = {'persona_id': other['id'], 'scene_persona_ids': [sample_persona['id']]}
+    client.put(f'/api/chats/{chat_id}', json=selection)
+    sent = {'content': 'Hi', 'persona_id': sample_persona['id']}
+    reply = client.post(f'/api/llm/chat?chat_id={chat_id}', json={**PAYLOAD, 'user_message': sent}, buffered=True)
+    assert reply.status_code == 200
+    assert client.get(f'/api/chats/{chat_id}/messages').get_json()[0]['persona_id'] == sample_persona['id']
+    chats = client.get(f'/api/characters/{sample_chat["character_id"]}/chats').get_json()
+    assert chats[0]['persona_id'] == other['id']
+    assert chats[0]['scene_persona_ids'] == [sample_persona['id']]

@@ -596,6 +596,11 @@ export function showPersonaForm(editPersona = null, { versionOf = null, copyOf =
 /** Reload the personas after one was saved, and show it everywhere it appears. */
 export async function showSavedPersona(newId, chatId) {
     state.personas = await API.getPersonas();
+    // Live names follow the version id. Deleted versions keep their saved name.
+    const names = new Map(state.personas.map(p => [p.id, p.name]));
+    for (const { persona } of state.messages) {
+        if (persona && names.has(persona.id)) persona.name = names.get(persona.id);
+    }
     if (newId && chatId === state.activeChat?.id) {
         const created = state.personas.find(p => p.id === newId);
         if (created) return selectPersona(created);

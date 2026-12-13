@@ -1,4 +1,4 @@
-import { state, el, icons, llm } from './state.js';
+import { state, el, icons, llm, applyChatFields } from './state.js';
 import { API } from './api.js';
 import {
     chatStamp, displayChatName, DEFAULT_CHAT_NAME_RE, downloadUrl, showToast, updateComposerState, savePrefs,
@@ -176,9 +176,7 @@ export function startChatRename(li, chat) {
         if (save && finalName !== original) {
             try {
                 const updated = await API.renameChat(chat.id, finalName);
-                const idx = state.chats.findIndex(c => c.id === chat.id);
-                if (idx >= 0) state.chats[idx] = updated;
-                if (state.activeChat?.id === chat.id) state.activeChat = updated;
+                applyChatFields(updated, 'name');
                 li.dataset.chatId = updated.id;
                 newButton.setAttribute('aria-label', `Select chat ${displayChatName(updated)}`);
                 updateComposerState();
@@ -237,6 +235,12 @@ export async function selectChat(chat) {
     // the chat, where coming back finds it.
     if (llm.abortController) llm.abortController.abort();
 
+    // A second visit to the same chat can overtake the first load.
+    const load = API.getMessages(chat.id);
+    state.loadingChat = load;
+    const superseded = () => state.loadingChat !== load || state.activeChat !== chat;
+    state.messages = [];
+    el.chatHistory.querySelectorAll('.message-container').forEach(c => c.remove());
     state.activeChat = chat;
     const needsSpeaker = !chat.persona_id;
     restoreChatPersonas(chat);
@@ -257,23 +261,24 @@ export async function selectChat(chat) {
     activeItem?.querySelector('.chat-select-btn')?.setAttribute('aria-current', 'true');
 
     // Load messages from DB
-    let messagesLoaded = false;
     try {
-        const rows = await API.getMessages(chat.id);
+        const rows = await load;
         // A chat picked while these were on their way owns the screen now.
         // Drawn under it, they would also be sent as its history.
-        if (state.activeChat?.id !== chat.id) return;
+        if (superseded()) return;
         state.messages = messagesFromRows(rows);
-        messagesLoaded = true;
     } catch (err) {
-        if (state.activeChat?.id !== chat.id) return;
-        state.messages = [];
+        if (superseded()) return;
         console.error('Could not load messages:', err);
-        showToast('Could not load messages: ' + err.message);
+        showToast('Could not load messages: ' + err.message, 'error', 8000, {
+            label: 'Retry',
+            onClick: () => { if (!superseded()) selectChat(chat); },
+        });
+        return;
     }
 
     // Seed the character's greeting into the DB if the chat is brand-new
-    if (messagesLoaded && state.messages.length === 0 && state.activeCharacter) {
+    if (state.messages.length === 0 && state.activeCharacter) {
         const char = state.activeCharacter;
         const greeting = char.first_mes;
         if (greeting) {
@@ -288,7 +293,7 @@ export async function selectChat(chat) {
                 if (altGreetings.length > 0) {
                     await API.selectSwipe(saved.id, 0).catch(() => {});
                 }
-                if (state.activeChat?.id !== chat.id) return;
+                if (superseded()) return;
                 const swipes = [{ content: greeting }, ...altGreetings.map(ag => ({ content: ag }))];
                 state.messages.push({
                     role: saved.role, text: greeting, id: saved.id,
@@ -302,6 +307,8 @@ export async function selectChat(chat) {
         }
     }
 
+    if (superseded()) return;
+    state.loadingChat = null;
     renderMessages();
     updateComposerState();
     renderLorebookFlyout();
@@ -323,7 +330,7 @@ function messagesFromRows(rows) {
         // A message nobody has swiped or edited comes without its one swipe.
         const swipes = r.swipes || [{ content: r.content, output_tokens: r.output_tokens }];
         // Build persona snapshot from DB join data
-        const persona = r.persona_id ? { name: r.persona_name || 'You' } : null;
+        const persona = r.persona_id ? { id: r.persona_id, name: r.persona_name || 'You' } : null;
         return {
             role: r.role, text: r.content, id: r.id,
             created_at: r.created_at, swipes, activeSwipeIndex: r.swipe_index || 0,
@@ -341,7 +348,7 @@ async function reloadOpenChat() {
     const chatId = state.activeChat?.id;
     const busy = () => state.activeChat?.id !== chatId || llm.generationActive
         || state.currentEdit || state.messages.some(m => !m.id);
-    if (!chatId || busy()) return;
+    if (!chatId || state.loadingChat || busy()) return;
     const rows = await API.getMessages(chatId);
     const current = rows.length === state.messages.length
         && rows.every((r, i) => r.id === state.messages[i].id && r.content === state.messages[i].text);
@@ -382,7 +389,7 @@ export async function refreshOpenChat(lostReply = false) {
  */
 async function followReply() {
     const chatId = state.activeChat?.id;
-    if (!chatId || llm.generationActive) return;
+    if (!chatId || state.loadingChat || llm.generationActive) return;
     const controller = new AbortController();
     const reply = await API.followReply(chatId, controller.signal);
     if (!reply) return;
@@ -436,7 +443,7 @@ export async function createNewChat(autoSelect = true, silent = false) {
     if (!state.activeCharacter) return;
     // A chat nobody has written in is the new chat being asked for. Making
     // another stacked up chats that differ only in the minute they were made.
-    if (state.activeChat && state.messages.length <= 1 && state.messages.every(m => m.role === 'character')) {
+    if (!state.loadingChat && state.activeChat && state.messages.length <= 1 && state.messages.every(m => m.role === 'character')) {
         Flyouts.closeAllExcept(null);
         if (!window.matchMedia('(pointer: coarse)').matches) el.userInput.focus({ preventScroll: true });
         return state.activeChat;

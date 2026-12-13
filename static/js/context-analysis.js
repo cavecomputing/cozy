@@ -281,7 +281,8 @@ function sameCandidates(left, right) {
     return left.every((message, index) => {
         const other = right[index];
         return message.text === other.text && message.role === other.role
-            && message.id === other.id && message._contextSource === other._contextSource;
+            && message.id === other.id && message.personaName === other.personaName
+            && message._contextSource === other._contextSource;
     });
 }
 

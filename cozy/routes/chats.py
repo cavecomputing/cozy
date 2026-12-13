@@ -402,9 +402,7 @@ def update_chat(chat_id):
             updates.append('author_note=?')
             params.append(str(data['author_note'] or ''))
 
-        # `persona_id`: which persona this conversation is being spoken by, so
-        # another browser opens the chat as the right person. Sending a message
-        # records it too; this covers switching persona without sending.
+        # The selected speaker belongs to the chat, even before the next send.
         if 'persona_id' in data:
             new_persona, err = _parse_optional_fk(
                 conn, data['persona_id'], 'persona_id', 'persona_versions', 'Persona'

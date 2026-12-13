@@ -11,6 +11,7 @@ import { estimateTextTokens } from './tokenizer.js';
 import { updateContextViews, updateContextBoundary, placeContextBoundary } from './context-meter.js';
 import { noteChatActivity } from './characters.js';
 import { refreshOpenChat } from './chats.js';
+import { chatParticipants } from './context-budget.js';
 import { generateResponse } from './request-builder.js';
 import { ensureSummaryReadyForSend, maybeTriggerSummary } from './summaries.js';
 import { flushLLMSettingsSave } from './llm-settings.js';
@@ -236,6 +237,8 @@ export async function generateSwipe(msgEl) {
  * False when none came of it.
  */
 export async function receiveSwipe(msgEl, followed = null) {
+    const chat = state.activeChat;
+    const participants = chatParticipants();
     if (!followed) {
         try {
             await flushLLMSettingsSave({ strict: true });
@@ -246,7 +249,8 @@ export async function receiveSwipe(msgEl, followed = null) {
         }
     }
     const msg = drawnMessages.get(msgEl);
-    const chatId = state.activeChat.id;
+    if (state.activeChat !== chat || state.loadingChat) return false;
+    const chatId = chat.id;
     const contentEl = msgEl.querySelector('.message-content');
     const msgBody = msgEl.querySelector('.msg-body');
     const prevThinkBlock = msgBody.querySelector('.thinking-block');
@@ -263,7 +267,7 @@ export async function receiveSwipe(msgEl, followed = null) {
 
     let saved = null;
     const stream = streamInto(msgBody, contentEl);
-    const read = followed || (onToken => generateResponse(1, onToken, regenSignal, chatId, { swipeOf: msg.id }));
+    const read = followed || (onToken => generateResponse(1, onToken, regenSignal, chatId, { swipeOf: msg.id, participants }));
     // The memory update and the reply can be pointed at different endpoints, so
     // an upstream error is only actionable if the toast says which one failed.
     let source = 'Auto Summaries API';
@@ -653,9 +657,10 @@ export function drawOlderNearTop() {
  */
 export function rerenderMessageText() {
     el.chatHistory.querySelectorAll('.message').forEach(messageEl => {
+        const { text, persona } = drawnMessages.get(messageEl);
+        if (persona) messageEl.querySelector('.msg-name').textContent = persona.name;
         // An open edit is showing raw text in a contenteditable, not a render.
         if (messageEl.classList.contains('editing')) return;
-        const { text } = drawnMessages.get(messageEl);
         renderMarkdown(
             messageEl.querySelector('.message-content'),
             parseThinkingContent(text).response,
@@ -717,12 +722,11 @@ export function markSaved(chat, msg, bubble, saved) {
  * as it does a reply. A message being sent has none yet: the request for its
  * reply saves it. Resolves with its container.
  */
-export function appendMessage(role, text, listed = true, saved = null) {
+export function appendMessage(role, text, { listed = true, saved = null, persona } = {}) {
     hideEmptyState();
-    const persona = role === 'user' ? state.activePersona : null;
     const msg = {
         role, text, swipes: [{ content: text, output_tokens: saved?.output_tokens }], activeSwipeIndex: 0,
-        persona: persona ? { name: persona.name } : null,
+        persona: persona ? { id: persona.id, name: persona.name } : null,
     };
     const { container, message } = buildMessageEl(msg);
     el.chatHistory.appendChild(container);

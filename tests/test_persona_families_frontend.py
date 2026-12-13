@@ -168,3 +168,31 @@ def test_version_choice_keeps_the_speaker_and_chat_membership():
         assert.equal(state.activePersona, fantasy);
         assert.deepEqual(state.activeChat.scene_persona_ids, [sam.id]);
     """)
+
+
+def test_late_note_save_cannot_restore_an_older_scene():
+    run_node_module(CHAT + r"""
+        import { applyChatFields } from './static/js/state.js';
+        open({ id: 21, persona_id: matt.id, scene_persona_ids: [] });
+        const old = { ...state.activeChat, author_note: 'Midnight' };
+        toggleScenePersona(sam);
+        selectPersona(fantasy);
+        applyChatFields(old, 'author_note');
+        assert.equal(state.activeChat.author_note, 'Midnight');
+        assert.equal(state.activeChat.persona_id, fantasy.id);
+        assert.deepEqual(state.activeChat.scene_persona_ids, [sam.id]);
+    """)
+
+
+def test_rename_updates_history_for_all_live_versions_only():
+    run_node_module(CHAT + r"""
+        open({ id: 21, persona_id: matt.id, scene_persona_ids: [sam.id] });
+        state.contextMaxTokens = 0;
+        state.messages = [matt.id, fantasy.id, 999].map(id => ({
+            role: 'user', text: 'Hi', persona: { id, name: 'Matt' },
+        }));
+        API.getPersonas = async () => personas.map(p => p.family_id === matt.family_id
+            ? { ...p, name: 'Kai' } : p);
+        await showSavedPersona(null, 21);
+        assert.deepEqual(state.messages.map(m => m.persona.name), ['Kai', 'Kai', 'Matt']);
+    """)

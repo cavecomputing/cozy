@@ -1010,3 +1010,29 @@ def test_a_message_being_sent_goes_in_the_prompt_and_with_the_request():
         assert.equal(asked.options.swipeOf, 1);
     """
     run_node_module(code)
+
+
+def test_send_keeps_its_versions_through_memory_update():
+    run_node_module(BASE_NODE_SETUP + r"""
+        import { chatParticipants } from './static/js/context-budget.js';
+        const guard = { id: 1, name: 'Sam', description: 'Royal guard' };
+        const mage = { id: 2, name: 'Sam', description: 'Fire mage' };
+        const guest = { id: 3, name: 'Nell', description: 'Scout' };
+        state.personas = [guard, mage, guest];
+        state.activePersona = guard;
+        state.activeChat = { scene_persona_ids: [guest.id], summary_enabled: true };
+        state.messages = [{ role: 'user', text: 'Hi', persona: { name: 'Sam' } }];
+        const participants = chatParticipants();
+        assert.match(JSON.stringify(buildChatPayload().messages), /Sam: Hi/);
+        state.messages[0].persona.name = 'Nell';
+        assert.match(JSON.stringify(buildChatPayload().messages), /Nell: Hi/);
+        state.activePersona = mage;
+        state.activeChat.scene_persona_ids = [];
+        state.activeChat.summary = { lines: [{ text: 'Fresh memory' }] };
+        const pending = JSON.stringify(buildChatPayload(0, participants).messages);
+        assert.match(pending, /Royal guard/);
+        assert.match(pending, /Scout/);
+        assert.match(pending, /Fresh memory/);
+        assert.doesNotMatch(pending, /Fire mage/);
+        assert.match(JSON.stringify(buildChatPayload().messages), /Fire mage/);
+    """)

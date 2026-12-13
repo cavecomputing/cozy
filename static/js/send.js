@@ -6,6 +6,7 @@ import {
 import { appendMessage, streamInto, regenerateLastAssistantMessage, drawnMessages, markSaved } from './messages.js';
 import { API } from './api.js';
 import { refreshOpenChat } from './chats.js';
+import { chatParticipants } from './context-budget.js';
 import { generateResponse } from './request-builder.js';
 import { clearDraft, holdUnsent, returnToDraft } from './drafts.js';
 import { executeSlashCommand } from './slash-commands.js';
@@ -17,7 +18,7 @@ import { flushLLMSettingsSave } from './llm-settings.js';
 // ═══════════════════════════════════════════════════════════════════════════
 /** Send `text` (the composer's, by default), or with none ask for a reply to the chat as it stands. */
 export async function handleSend(text = el.userInput.value.trim()) {
-    if (!state.activeCharacter || !state.activeChat) return;
+    if (!state.activeCharacter || !state.activeChat || state.loadingChat) return;
     if (executeSlashCommand(text)) return;
 
     // Claim the slot before the first await. The abort controller is created
@@ -34,6 +35,8 @@ export async function handleSend(text = el.userInput.value.trim()) {
 }
 
 async function sendOnce(text) {
+    const chat = state.activeChat;
+    const participants = chatParticipants();
     // Preflight: without a model the request can't be built — keep the
     // user's text in the composer and point them at settings instead of
     // persisting a message that will never get a reply.
@@ -46,6 +49,7 @@ async function sendOnce(text) {
         return;
     }
 
+    if (state.activeChat !== chat || state.loadingChat) return;
     if (!state.apiModel) {
         showApiNotice();
         return;
@@ -62,7 +66,6 @@ async function sendOnce(text) {
 
     // The reply belongs to the chat that was open when the request went out —
     // switching chats mid-stream must not redirect it into the new one.
-    const chat = state.activeChat;
     const chatId = chat.id;
 
     llm.abortController = new AbortController();
@@ -78,13 +81,13 @@ async function sendOnce(text) {
     let msg = null;
     let container = null;
     if (text) {
-        container = appendMessage('user', text);
+        container = appendMessage('user', text, { persona: participants.speaker });
         const bubble = container.querySelector('.message');
         msg = drawnMessages.get(bubble);
         clearDraft(chatId);
         holdUnsent(chatId, text);
         sent = {
-            sending: { content: text, persona_id: state.activePersona?.id ?? null },
+            sending: { content: text, persona_id: participants.speaker?.id ?? null },
             onSent: saved => markSaved(chat, msg, bubble, saved),
         };
     }
@@ -93,7 +96,7 @@ async function sendOnce(text) {
         // Kept until the request leaves, for a page closed while the chat's
         // memory was being brought up to date.
         if (msg) holdUnsent(chatId, null);
-        return generateResponse(0, onToken, signal, chatId, sent);
+        return generateResponse(0, onToken, signal, chatId, { ...sent, participants });
     }, true);
 
     if (msg && !msg.id) await takeBack(chatId, msg, container);
@@ -145,7 +148,7 @@ export function showReplyFailure(chatId, message, kept, cutShort = kept) {
 export async function receiveReply(chatId, read, memoryFirst = false) {
     const { signal } = llm.abortController;
     // Create loading bubble (not persisted)
-    const loadingContainer = appendMessage('character', '', false);
+    const loadingContainer = appendMessage('character', '', { listed: false });
     loadingContainer.classList.add('streaming');
     const loadingMsg = loadingContainer.querySelector('.message');
     const contentEl = loadingMsg.querySelector('.message-content');
@@ -205,7 +208,7 @@ export async function receiveReply(chatId, read, memoryFirst = false) {
     // stream out first shrinks the transcript by a whole reply for a moment,
     // and a browser that paints or settles its scroll in that moment leaves
     // the view stranded up where it clamped.
-    appendMessage('character', saved.content, true, saved);
+    appendMessage('character', saved.content, { saved });
     loadingContainer.remove();
     maybeScrollToBottom();
     // Fold any history displaced by the new reply in the background. The

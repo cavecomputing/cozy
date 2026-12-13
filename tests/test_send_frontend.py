@@ -122,3 +122,18 @@ def test_one_generation_at_a_time_and_one_ending_unseen_marks_the_tab():
         updateTabTitle();
         assert.equal(document.title, 'Mira · Cozy');
     """)
+
+
+def test_loading_history_blocks_send_and_regeneration():
+    run_node_module(SEND_GUARD_SETUP + r"""
+        import { beginGeneration, updateComposerState } from './static/js/utils.js';
+        state.loadingChat = new Promise(() => {});
+        updateComposerState();
+        assert.ok(el.userInput.disabled && el.sendBtn.disabled);
+        await handleSend();
+        assert.equal(beginGeneration(), false);
+        assert.equal(el.userInput.value, 'hello there');
+        state.loadingChat = null;
+        updateComposerState();
+        assert.ok(!el.userInput.disabled && !el.sendBtn.disabled);
+    """)

@@ -396,7 +396,7 @@ export function stopGeneration() {
 
 /** Claim the single generation slot before an async preflight can yield. */
 export function beginGeneration() {
-    if (llm.generationActive) return false;
+    if (state.loadingChat || llm.generationActive) return false;
     llm.generationActive = true;
     llm.failureShownFor = null;
     return true;
@@ -493,7 +493,7 @@ export function updateComposerState() {
     const hasChat = !!state.activeCharacter && !!state.activeChat;
     const hasCharacter = !!state.activeCharacter;
     el.inputContainer?.classList.toggle('composer-no-character', !hasCharacter);
-    el.userInput.disabled = !hasChat;
+    el.userInput.disabled = !hasChat || !!state.loadingChat;
     if (hasChat) {
         const name = state.activeCharacter?.name || 'this character';
         // The composer is barely 200px wide on a phone, where the slash hint
@@ -509,7 +509,7 @@ export function updateComposerState() {
             ? 'Create a character to start chatting'
             : 'Select a character to start chatting';
     }
-    if (!llm.abortController) el.sendBtn.disabled = !hasChat;
+    if (!llm.abortController) el.sendBtn.disabled = el.userInput.disabled;
     updateComposerContextControls(hasChat, hasCharacter);
 }
 

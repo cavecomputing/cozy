@@ -15,10 +15,10 @@ import { analyzeContext } from './context-analysis.js';
  * Build an OpenAI-compatible chat completion payload from current state.
  * @param {number} [excludeLastN=0] — drop the last N messages (used for regen)
  */
-export function buildChatPayload(excludeLastN = 0) {
+export function buildChatPayload(excludeLastN = 0, participants) {
     // Context assembly (character/persona/system prompt and the token-budgeted
     // history slice) is handled by analyzeContext.
-    const analysis = analyzeContext({ excludeLastN, summaryText: activeSummaryText() });
+    const analysis = analyzeContext({ excludeLastN, participants, summaryText: activeSummaryText() });
 
     // Sampler settings (only include active sampler groups)
     const samplers = {};
@@ -73,8 +73,8 @@ export function previewRenderedPrompts() {
  * @param {number} [excludeLastN=0] — drop last N messages for regen
  * @param {(text: string) => void} onToken — receives the accumulated streamed text
  */
-export async function generateResponse(excludeLastN = 0, onToken, signal, chatId, { swipeOf = null, sending = null, onSent } = {}) {
-    const payload = buildChatPayload(excludeLastN);
+export async function generateResponse(excludeLastN = 0, onToken, signal, chatId, { swipeOf = null, sending = null, onSent, participants } = {}) {
+    const payload = buildChatPayload(excludeLastN, participants);
     if (!payload.model) throw new Error('No model configured. Check Settings.');
     if (payload.messages.length === 0) throw new Error('No messages to send');
     if (typeof onToken !== 'function') throw new TypeError('Streaming token callback is required');

@@ -179,7 +179,7 @@ def list_messages(chat_id):
         ])
 
 
-def insert_message(conn, chat_id, role, content, persona_id=None, output_tokens=None):
+def insert_message(conn, chat_id, role, content, persona_id=None, output_tokens=None, *, select_speaker=False):
     """Add a message to a chat, with the first swipe every message has.
 
     ``output_tokens`` is how many tokens the model wrote for a reply, thinking
@@ -202,11 +202,9 @@ def insert_message(conn, chat_id, role, content, persona_id=None, output_tokens=
         'INSERT INTO message_swipes (message_id, content, output_tokens) VALUES (?,?,?)',
         (msg_id, content, output_tokens),
     )
-    # Bump the chat's updated_at so most-recent ordering works. A user message
-    # also records its persona on the chat, so reopening it on another machine
-    # restores the persona the conversation was using rather than whatever that
-    # browser last selected.
-    if role == 'user' and persona_id is not None:
+    # Direct message posts select their speaker. A streamed turn already has
+    # a separate selection save, which may have moved on while memory ran.
+    if select_speaker and role == 'user' and persona_id is not None:
         remove_speaker_from_scene(conn, chat_id, persona_id)
         conn.execute(
             'UPDATE chats SET updated_at=CURRENT_TIMESTAMP, persona_id=? WHERE id=?',
@@ -246,7 +244,7 @@ def add_message(chat_id):
             return jsonify({'error': 'role must be "user" or "character"'}), 400
         if not content:
             return jsonify({'error': 'content is required'}), 400
-        row = insert_message(conn, chat_id, role, content, data.get('persona_id'))
+        row = insert_message(conn, chat_id, role, content, data.get('persona_id'), select_speaker=True)
         if row is None:
             return not_found('Persona')
         return jsonify(row), 201

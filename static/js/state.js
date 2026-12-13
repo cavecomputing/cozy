@@ -8,6 +8,7 @@ export const state = {
     activeCharacter:  null,     // full character object
     chats:            [],       // chats for the active character
     activeChat:       null,     // full chat object
+    loadingChat:      null,     // current history request, until the transcript is ready
     messages:         [],       // client-side cache of current chat's messages
     currentEdit:      null,
     _savedActiveId:   null,     // what this browser last had open: a prefetch guess only
@@ -39,6 +40,16 @@ export const state = {
     summaryCapPct:       '10',
     _summaryPollTimer:   null,   // interval id while a run is polling
 };
+
+// A chat update returns the whole row. Only its own fields are current:
+// the user may have picked a different speaker while the save was in flight.
+export function applyChatFields(updated, ...fields) {
+    for (const chat of [state.activeChat, state.chats.find(c => c.id === updated.id)]) {
+        if (chat?.id !== updated.id) continue;
+        for (const field of fields) chat[field] = updated[field];
+        chat.updated_at = updated.updated_at;
+    }
+}
 
 // Active LLM request controller — mutable ref shared across modules.
 // Aborting it only stops this page listening: a reply the server has been

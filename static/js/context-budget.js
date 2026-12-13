@@ -79,6 +79,13 @@ export function cardPrompt(field) {
     return /^(\{\{original\}\}\s*)*$/i.test(text) ? '' : text;
 }
 
+// Capture the versions in menu order before a send waits for settings or memory.
+export function chatParticipants() {
+    const speaker = state.activePersona;
+    const others = state.activeChat?.scene_persona_ids || [];
+    return { speaker, scene: state.personas.filter(p => p.id === speaker?.id || others.includes(p.id)) };
+}
+
 /**
  * Everything a context analysis is built from, gathered in one place.
  * context-analysis.js works from this alone and cannot see `state`, which is
@@ -88,7 +95,7 @@ export function cardPrompt(field) {
  * `candidates` are copies holding only what assembly reads: the raw-history
  * messages, then the draft if there is one.
  */
-export function contextInputs({ excludeLastN = 0, draftText = '', summaryText = '' } = {}) {
+export function contextInputs({ excludeLastN = 0, draftText = '', summaryText = '', participants = chatParticipants() } = {}) {
     const candidates = getRawHistoryMessages(state.messages, { excludeLastN })
         .map(message => ({
             role: message.role,
@@ -98,13 +105,12 @@ export function contextInputs({ excludeLastN = 0, draftText = '', summaryText = 
             _contextSource: message._contextSource || 'message_history',
         }));
     const character = state.activeCharacter || {};
-    const persona = state.activePersona || {};
+    const persona = participants.speaker || {};
     const draft = String(draftText || '').trim();
     if (draft) {
         candidates.push({ role: 'user', text: draft, personaName: persona.name, _contextSource: 'current_draft', _isDraft: true });
     }
 
-    const scenePersonaIds = state.activeChat?.scene_persona_ids || [];
     const prompt = state.systemPrompts.find(item => item.id === state.activeSystemPromptId);
     return {
         candidates,
@@ -120,10 +126,7 @@ export function contextInputs({ excludeLastN = 0, draftText = '', summaryText = 
             mes_example: character.mes_example,
         },
         persona: { name: persona.name, description: persona.description },
-        // Everyone in the scene, the speaker among them, in the persona menu's order.
-        scene: state.personas
-            .filter(p => p.id === persona.id || scenePersonaIds.includes(p.id))
-            .map(p => ({ name: p.name, description: p.description })),
+        scene: participants.scene.map(p => ({ name: p.name, description: p.description })),
         systemText: cardPrompt('system_prompt') || prompt?.content || '',
         postHistoryText: cardPrompt('post_history_instructions') || prompt?.post_history_content || '',
         lorebook: resolveActiveLorebook(state.activeChat, character, state.lorebooks),
