@@ -261,6 +261,8 @@ instead of **User**.
 
 To keep more than one persona, click **New persona** in the same list. To
 switch, click your name at the bottom of the sidebar and pick another one.
+The list stays open when you choose a persona or version, so you can keep
+editing. Click your name again, click outside the list or press Escape to close it.
 A small star beside a name marks the default persona.
 
 To play more than one persona in a chat, click the circle at the end of each

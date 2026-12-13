@@ -89,7 +89,7 @@ export function renderPersonaList() {
 
         opt.append(avatar, info, rowActions(p, String(p.id),
             speaking ? 'speaker' : versions.some(v => sceneIds.includes(v.id))));
-        opt.addEventListener('click', () => selectPersona(p));
+        opt.addEventListener('click', e => pickSpeaker(e, p, '.persona-option.active .persona-name'));
         family.appendChild(opt);
 
         if (open) {
@@ -112,7 +112,7 @@ export function renderPersonaList() {
                 label.setAttribute('aria-pressed', String(v.id === speakerId));
                 text.appendChild(label);
                 row.append(text, rowActions(v, `v${v.id}`, yours ? null : sceneIds.includes(v.id)));
-                row.addEventListener('click', () => selectPersona(v));
+                row.addEventListener('click', e => pickSpeaker(e, v, '.persona-version.active .persona-version-name'));
                 list.appendChild(row);
             });
             const add = document.createElement('button');
@@ -130,6 +130,12 @@ export function renderPersonaList() {
     });
     el.personaList.scrollTop = scrolled;
     seatPersonaForm();
+}
+
+// Keyboard selection redraws the list. Keep Tab beside the chosen name.
+function pickSpeaker(event, persona, selector) {
+    selectPersona(persona);
+    if (event.detail === 0) el.personaList.querySelector(selector)?.focus({ preventScroll: true });
 }
 
 /** Ids of the versions in use, likeliest first: the one speaking, those in

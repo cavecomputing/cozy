@@ -1711,9 +1711,10 @@ function bindPersonaHandlers() {
         }
     });
     document.addEventListener('click', e => {
-        if (!e.target.closest('#persona-dropup, #persona-row-menu') && e.target !== el.userProfile) {
-            closePersonaDropup();
-        }
+        // Selecting a speaker replaces the clicked row before the click
+        // reaches document. Its original path still goes through the picker.
+        const path = e.composedPath();
+        if (!path.includes(el.personaDropup) && !path.includes(el.personaRowMenu)) closePersonaDropup();
     });
 
     // Row menu — acts on the persona it was opened from. As the chat rows':
