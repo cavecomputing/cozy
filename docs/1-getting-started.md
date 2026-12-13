@@ -261,11 +261,12 @@ instead of **User**.
 
 To keep more than one persona, click **New persona** in the same list. To
 switch, click your name at the bottom of the sidebar and pick another one.
+A small star beside a name marks the default persona.
 
 To play more than one persona in a chat, click the circle at the end of each
-extra persona's row. A filled circle means that persona is in the chat, and
-the AI gets every one of their descriptions. The persona you picked is the
-one speaking, and its circle is always filled. Each of your messages tells
+extra persona's row. The speaker has a solid circle with a check. Other
+participants have an outlined circle with a check. The AI gets a description
+of everyone in the chat. Each of your messages tells
 the AI which persona sent it, so switch to whoever speaks next before you
 write. The others stay in the chat until you click their circle again. The
 bottom of the sidebar names them under your name, and a new chat starts with
@@ -280,11 +281,13 @@ you pick a version. The AI gets the description of the version you use.
 1. Click your name at the bottom of the sidebar.
 2. Click **⋯** on the persona's row, then **New version**. To start with a
    copy of an existing description, choose **Duplicate as a version** instead.
+   Both options start with an empty label.
 3. Enter a **Version label**, such as `Royal guard`. In **Description**, write
    what the AI should know about this version. Use a different label for each
    version of the same persona.
-4. Click **Create version**. The list opens with your first version labeled
-   **Original**. Creating or editing a version leaves the speaker unchanged.
+4. Click **Create version**. The first version keeps its tagline as its label.
+   If it had no tagline, Cozy calls it **Original**. Creating or editing a
+   version leaves the speaker unchanged.
 
 Click the label under the persona's name to show or hide its versions.
 Cozy remembers which lists you left open.
@@ -293,9 +296,9 @@ Cozy remembers which lists you left open.
   or description and click **Save**.
 - **To change the name or picture for every version**, click **⋯** on the
   persona's main row, then **Edit name and picture**.
-- **To speak as a version**, click it in the list. A chat remembers the
-  version it was last spoken in, and a new chat starts as the one you were
-  just using. A persona's row stands for the version you last spoke as, so
+- **To speak as a version**, click it in the list. Each chat remembers your
+  selection even before you send a message. A new chat starts with the version
+  you were just using. A persona's row stands for the version you last spoke as, so
   switching to another persona and back keeps the version.
 - **To bring a version of another persona into the chat**, click the circle
   at the end of that version's row. A chat holds one version of each persona,

@@ -58,11 +58,13 @@ def create_persona():
             label = text_field(data, 'version_name')
             if not label:
                 return jsonify({'error': 'version_name is required'}), 400
-            # Validate before naming the original so a refused copy changes nothing.
-            if (not original['version_name'] and label.lower() == 'original') or _label_taken(conn, persona_id, label):
+            # Keep the line the user already sees when it becomes a version.
+            # Check for a collision before writing either label.
+            first_label = original['version_name'] or original['tagline'] or 'Original'
+            if label.lower() == first_label.lower() or _label_taken(conn, persona_id, label):
                 return jsonify({'error': 'This persona already has a version with that label.'}), 409
             if not original['version_name']:
-                conn.execute("UPDATE persona_versions SET version_name='Original' WHERE id=?", (version_of,))
+                conn.execute('UPDATE persona_versions SET version_name=? WHERE id=?', (first_label, version_of))
 
         version_id = conn.execute(
             'INSERT INTO persona_versions (persona_id, version_name, tagline, description) VALUES (?,?,?,?)',

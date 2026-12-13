@@ -10,7 +10,7 @@ import { renderMessages, flushEdit, revealMessage, refreshBranchPills, receiveSw
 import { receiveReply, showReplyFailure } from './send.js';
 import { renderLorebookFlyout, loadAuthorNote, flushAuthorNote } from './lorebooks.js';
 import { clearDraft, restoreDraft, saveDraft } from './drafts.js';
-import { renderPersonaList, speakAs, updateUserProfile } from './personas.js';
+import { getChatsWithSelections, restoreChatPersonas } from './personas.js';
 import { updateContextViews } from './context-meter.js';
 import { onChatSelected } from './summaries.js';
 
@@ -44,8 +44,8 @@ function lastUsedFirst() {
 export async function refreshChats() {
     const charId = state.activeCharacter?.id;
     if (!charId) return;
-    const listed = chats => JSON.stringify(chats.map(c => [c.id, c.name, c.updated_at]));
-    const chats = await API.getChats(charId);
+    const listed = chats => JSON.stringify(chats.map(c => [c.id, c.name, c.updated_at, c.persona_id, c.scene_persona_ids]));
+    const chats = await getChatsWithSelections(charId);
     // A redraw would close a rename in progress, and an unchanged list needs none.
     if (state.activeCharacter?.id !== charId || listed(chats) === listed(state.chats)
         || el.flyoutChatList.querySelector('.chat-rename-input')) return;
@@ -206,7 +206,7 @@ export function startChatRename(li, chat) {
 
 export async function loadChats(charId) {
     try {
-        const chats = await API.getChats(charId);
+        const chats = await getChatsWithSelections(charId);
         // Another character picked while these were on their way owns the
         // screen now; opening one of these chats would put it under them.
         if (state.activeCharacter?.id !== charId) return;
@@ -238,24 +238,14 @@ export async function selectChat(chat) {
     if (llm.abortController) llm.abortController.abort();
 
     state.activeChat = chat;
-    API.markChatOpened(chat.id)
+    const needsSpeaker = !chat.persona_id;
+    restoreChatPersonas(chat);
+    API.markChatOpened(chat.id, needsSpeaker ? chat.persona_id : undefined)
         .then(({ opened_at }) => { chat.opened_at = opened_at; })
         .catch(err => console.error('Could not record the open chat:', err));
     loadAuthorNote();
     restoreDraft();
     updateComposerState();
-
-    // Speak as whoever this chat was last spoken by. The persona lives on the
-    // chat row precisely so a second machine doesn't answer as whatever persona
-    // it last selected; the local preference is only the fallback for chats
-    // that have never recorded one, and a persona since deleted falls back too.
-    const chatPersona = chat.persona_id
-        ? state.personas.find(p => p.id === chat.persona_id)
-        : null;
-    if (chatPersona) speakAs(chatPersona);
-    // Whoever else is in this chat, on the card and in the ticks.
-    updateUserProfile();
-    renderPersonaList();
 
     // Highlight active item
     document.querySelectorAll('.chat-item').forEach(i => {
@@ -472,7 +462,7 @@ export async function handleChatImportFile() {
     if (!file || !state.activeCharacter) return;
     try {
         const imported = await API.importChat(state.activeCharacter.id, file);
-        state.chats = await API.getChats(state.activeCharacter.id);
+        state.chats = await getChatsWithSelections(state.activeCharacter.id);
         renderChats();
         const chat = state.chats.find(c => c.id === imported.id) || imported;
         await selectChat(chat);

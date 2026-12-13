@@ -1959,34 +1959,6 @@ input[type="checkbox"]:checked::after {
     gap: 0.12rem;
 }
 
-/* The DS badge: a mono pill, its star standing in for the dot. Sunken rather
-   than the DS's inset fill, which is the selected row's own colour here. */
-.persona-default-badge {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.3rem;
-    width: fit-content;
-    padding: 0.12rem 0.4rem;
-    border: 1px solid var(--line);
-    border-radius: var(--radius-pill);
-    background-color: var(--surface-sunken);
-    color: var(--fg);
-    font-family: var(--font-mono);
-    font-size: var(--text-2xs);
-    font-weight: 700;
-    line-height: 1;
-    text-transform: uppercase;
-    letter-spacing: 0.1em;
-    flex-shrink: 0;
-}
-
-.persona-default-badge svg {
-    width: 11px;
-    height: 11px;
-    flex-shrink: 0;
-    color: var(--fg-accent);
-}
-
 /* A persona's name and a version's are each the button of their row. */
 .persona-name,
 .persona-version-name {
@@ -2003,7 +1975,22 @@ input[type="checkbox"]:checked::after {
 }
 
 .persona-name {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
     font-size: var(--text-xl);
+}
+
+.persona-name span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.persona-name svg {
+    flex: none;
+    width: 13px;
+    height: 13px;
+    color: var(--text-secondary);
 }
 
 .persona-version-name {
@@ -2086,11 +2073,8 @@ input[type="checkbox"]:checked::after {
     font-size: var(--text-md);
 }
 
-/* The tick that brings a persona into the open chat: an empty ring, filled in
-   the primary button's colours while they are in it. The speaker's is filled
-   and dimmed, since the one speaking can't leave. The ring is drawn in the
-   quiet text colour, not a hairline: several themes fill a hovered or
-   selected row with the hairline colour itself. */
+/* Only the current speaker gets a solid tick. Other participants keep
+   the same ring as an empty slot, with a check inside it. */
 .persona-scene-tick {
     flex: none;
     display: grid;
@@ -2112,14 +2096,15 @@ input[type="checkbox"]:checked::after {
     stroke-width: 3;
 }
 
-.persona-scene-tick[aria-pressed="true"] {
-    border-color: var(--accent-color);
-    background-color: var(--accent-color);
-    color: var(--btn-primary-color, white);
+.persona-scene-tick[aria-pressed="true"]:enabled {
+    color: var(--text-secondary);
 }
 
 .persona-scene-tick:disabled {
-    opacity: 0.55;
+    opacity: 1;
+    border-color: var(--accent-color);
+    background-color: var(--accent-color);
+    color: var(--btn-primary-color, white);
     cursor: default;
 }
 

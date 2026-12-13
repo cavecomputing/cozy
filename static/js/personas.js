@@ -40,21 +40,22 @@ export function renderPersonaList() {
 
         const info = document.createElement('div');
         info.className = 'persona-info';
-        // A lone persona is the default by definition, so the badge would say nothing.
-        if (families.length > 1 && versions.some(v => v.is_default)) {
-            const badge = document.createElement('span');
-            badge.className = 'persona-default-badge';
-            badge.innerHTML = `${icons.STAR}<span>Default</span>`;
-            info.appendChild(badge);
-        }
         // A button, so that the keyboard reaches the row, and a touch on the
         // name is the name's own: a browser hands a touch that lands beside
         // a button to that button, and the version line sits right under.
         const name = document.createElement('button');
         name.type = 'button';
         name.className = 'persona-name';
-        name.textContent = p.name;
+        const nameText = document.createElement('span');
+        nameText.textContent = p.name;
+        name.appendChild(nameText);
         name.title = p.name;
+        if (families.length > 1 && versions.some(v => v.is_default)) {
+            name.insertAdjacentHTML('beforeend', icons.STAR);
+            name.lastElementChild.setAttribute('aria-hidden', 'true');
+            name.title = `${p.name} (default persona)`;
+            name.setAttribute('aria-label', name.title);
+        }
         info.appendChild(name);
         if (versions.length > 1) {
             // The line under the name says which version this is, and opens the rest.
@@ -139,7 +140,7 @@ export function versionsInUse() {
 
 /** Make `p` the one speaking. The version that spoke until now is the one its
  *  persona's row goes back to showing. */
-export function speakAs(p) {
+function speakAs(p) {
     const last = state.activePersona;
     if (last) state.lastVersions[last.family_id] = last.id;
     state.activePersona = p;
@@ -188,7 +189,8 @@ function rowActions(p, menuKey, tick) {
         button.className = 'persona-scene-tick';
         button.innerHTML = icons.SAVE;
         button.title = speaking ? 'Speaking now' : tick ? 'In this chat: click to take out' : 'Bring into this chat';
-        button.setAttribute('aria-label', `${p.name} in this chat`);
+        const who = menuKey.startsWith('v') ? `${p.name}, ${p.version_name}` : p.name;
+        button.setAttribute('aria-label', speaking ? `${who} is speaking` : `${who} in this chat`);
         button.setAttribute('aria-pressed', String(!!tick));
         button.disabled = speaking;
         button.addEventListener('click', e => {
@@ -285,6 +287,50 @@ function togglePersonaMenu(trigger, p, key, fromKeyboard) {
     });
 }
 
+// Saves for the same chat must reach the server in click order. A slow
+// request for another chat should never hold up the one on screen.
+const pendingSelections = new Map();
+
+function saveChatPersonas(chat, others) {
+    const fields = { persona_id: state.activePersona.id, scene_persona_ids: others };
+    Object.assign(chat, fields);
+    const previous = pendingSelections.get(chat.id);
+    const save = () => API.updateChat(chat.id, fields);
+    const done = (previous ? previous.done.then(save) : save())
+        .catch(err => showToast('Could not save chat personas: ' + err.message))
+        .finally(() => {
+            if (pendingSelections.get(chat.id)?.done === done) pendingSelections.delete(chat.id);
+        });
+    pendingSelections.set(chat.id, { fields, done });
+}
+
+/** A list fetched during a save can arrive with the old speaker. Keep
+ *  the latest choice on the row even if the save finishes before the
+ *  list arrives, or before the user actually clicks it. */
+export async function getChatsWithSelections(charId) {
+    const pending = new Map(pendingSelections);
+    const chats = await API.getChats(charId);
+    for (const chat of chats) {
+        const selection = pendingSelections.get(chat.id) || pending.get(chat.id);
+        if (selection) Object.assign(chat, selection.fields);
+    }
+    return chats;
+}
+
+export function restoreChatPersonas(chat) {
+    const speaker = state.personas.find(p => p.id === chat.persona_id);
+    if (speaker) speakAs(speaker);
+    else if (state.activePersona) {
+        // This chat has no saved speaker yet. Keep the inherited voice on
+        // the chat, even if the user leaves without sending a message.
+        chat.persona_id = state.activePersona.id;
+        chat.scene_persona_ids = scenePersonas()
+            .filter(p => p.family_id !== state.activePersona.family_id).map(p => p.id);
+    }
+    updateUserProfile();
+    renderPersonaList();
+}
+
 export function selectPersona(p) {
     const previous = state.activePersona;
     // Counted before the new speaker leaves the others: with two personas
@@ -304,10 +350,7 @@ export function selectPersona(p) {
         // version doesn't stay behind as their old one.
         const others = scenePersonas().filter(x => x.family_id !== p.family_id).map(x => x.id);
         if (inCompany && previous && previous.family_id !== p.family_id && !others.includes(previous.id)) others.push(previous.id);
-        chat.persona_id = p.id;
-        chat.scene_persona_ids = others;
-        API.updateChat(chat.id, { persona_id: p.id, scene_persona_ids: others })
-            .catch(err => console.error('Could not save chat persona:', err));
+        saveChatPersonas(chat, others);
     }
     updateUserProfile();
     rerenderMessageText();
@@ -329,9 +372,7 @@ export function toggleScenePersona(p) {
     if (!chat || p.family_id === state.activePersona?.family_id) return;
     const others = scenePersonas();
     const rest = others.filter(x => x.family_id !== p.family_id).map(x => x.id);
-    chat.scene_persona_ids = others.some(x => x.id === p.id) ? rest : [...rest, p.id];
-    API.updateChat(chat.id, { scene_persona_ids: chat.scene_persona_ids })
-        .catch(err => console.error('Could not save who is in the chat:', err));
+    saveChatPersonas(chat, others.some(x => x.id === p.id) ? rest : [...rest, p.id]);
     updateUserProfile();
     renderPersonaList();
     updateContextViews();
@@ -434,7 +475,7 @@ export function showPersonaForm(editPersona = null, { versionOf = null, copyOf =
     descInput.placeholder = isVersion ? 'Describe this version…' : 'Description (sent to LLM)';
     const from = editPersona || copyOf;
     nameInput.value = about?.name || (copyOf ? `${copyOf.name} copy` : '');
-    versionInput.value = editVersion ? editPersona.version_name : (versionOf && copyOf ? `${copyOf.version_name || 'Original'} copy` : '');
+    versionInput.value = editVersion ? editPersona.version_name : '';
     taglineInput.value = from?.tagline || '';
     descInput.value = from?.description || '';
     if (!isVersion) applyAvatar(avatarPreview, from, '?', AVATAR.SM);
@@ -520,6 +561,7 @@ export function showPersonaForm(editPersona = null, { versionOf = null, copyOf =
         if (!descInput.hidden) fields.description = descInput.value.trim();
 
         saveBtnEl.disabled = true;
+        const chatId = state.activeChat?.id;
         let persona;
         try {
             persona = editPersona
@@ -546,9 +588,8 @@ export function showPersonaForm(editPersona = null, { versionOf = null, copyOf =
         // A new version is shown among the versions it joined.
         if (versionOf && !state.openFamilies.includes(persona.family_id)) state.openFamilies.push(persona.family_id);
         try {
-            // An edit, a version or a copy leaves whoever is speaking speaking.
-            // A persona made from nothing speaks at once.
-            await showSavedPersona(about || copyOf ? state.activePersona?.id : persona.id);
+            // Only a brand-new persona takes over the chat that created it.
+            await showSavedPersona(about || copyOf ? null : persona.id, chatId);
         } catch (err) { console.error(err); showToast(err.message || 'Could not reload personas', 'error'); }
         saveBtnEl.disabled = false;
         cleanup();
@@ -562,13 +603,17 @@ export function showPersonaForm(editPersona = null, { versionOf = null, copyOf =
     el.personaForm.scrollIntoView({ block: 'nearest' });
     first.focus({ preventScroll: true });
     // A copy's name is there to be typed over.
-    if (copyOf) first.select();
+    if (copyOf && !isVersion) first.select();
 }
 
 /** Reload the personas after one was saved, and show it everywhere it appears. */
-export async function showSavedPersona(id) {
+export async function showSavedPersona(newId, chatId) {
     state.personas = await API.getPersonas();
-    state.activePersona = state.personas.find(p => p.id === id) || state.activePersona;
+    if (newId && chatId === state.activeChat?.id) {
+        const created = state.personas.find(p => p.id === newId);
+        if (created) return selectPersona(created);
+    }
+    state.activePersona = state.personas.find(p => p.id === state.activePersona?.id) || state.activePersona;
     updateUserProfile();
     rerenderMessageText();
     renderPersonaList();

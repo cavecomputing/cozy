@@ -243,6 +243,30 @@ class TestChatPersona:
     def test_new_chat_has_no_persona(self, client, sample_character, sample_chat):
         assert self._chat(client, sample_character['id'], sample_chat['id'])['persona_id'] is None
 
+    def test_first_open_remembers_the_speaker_without_counting_as_a_chat_edit(
+        self, client, sample_chat, sample_persona
+    ):
+        chat_id = sample_chat['id']
+        version = client.post('/api/personas', json={
+            'version_of': sample_persona['id'], 'version_name': 'Guard',
+        }).get_json()
+        other = client.post('/api/personas', json={'name': 'Sam'}).get_json()
+        client.put(f'/api/chats/{chat_id}', json={
+            'scene_persona_ids': [sample_persona['id'], other['id']],
+        })
+        with shared.get_db() as conn:
+            conn.execute("UPDATE chats SET updated_at='2020-01-01 00:00:00' WHERE id=?", (chat_id,))
+
+        # A stale id is ignored. Once a valid version is saved, a late
+        # open can't replace it or take the other persona out of the scene.
+        for speaker in (99999, version['id'], other['id']):
+            response = client.post(f'/api/chats/{chat_id}/opened', json={'persona_id': speaker})
+            assert response.status_code == 200
+        chat = self._chat(client, sample_chat['character_id'], chat_id)
+        assert chat['persona_id'] == version['id']
+        assert chat['scene_persona_ids'] == [other['id']]
+        assert chat['updated_at'] == '2020-01-01 00:00:00'
+
     def test_user_message_records_persona_on_chat(
         self, client, sample_character, sample_chat, sample_persona
     ):
@@ -438,7 +462,23 @@ class TestPersonaVersions:
         assert version['family_id'] == sample_persona['id']
         assert version['version_name'] == 'Fantasy'
         assert (version['tagline'], version['description']) == ('Knight', 'In armour.')
-        assert self._get(client, sample_persona['id'])['version_name'] == 'Original'
+        assert self._get(client, sample_persona['id'])['version_name'] == sample_persona['tagline']
+
+    def test_only_an_unnamed_persona_without_a_tagline_falls_back_to_original(self, client):
+        luna = client.post('/api/personas', json={'name': 'Luna'}).get_json()
+        assert client.post('/api/personas', json={
+            'version_of': luna['id'], 'version_name': 'original',
+        }).status_code == 409
+        self._version(client, luna)
+        assert self._get(client, luna['id'])['version_name'] == 'Original'
+
+    def test_more_versions_leave_a_user_edited_label_alone(self, client, sample_persona):
+        self._version(client, sample_persona)
+        client.put(f'/api/personas/{sample_persona["id"]}', json={'version_name': 'Captain'})
+        self._version(client, sample_persona, version_name='Guard')
+        original = self._get(client, sample_persona['id'])
+        assert original['version_name'] == 'Captain'
+        assert original['tagline'] == sample_persona['tagline']
 
     def test_a_version_of_a_version_joins_the_same_family(self, client, sample_persona):
         first = self._version(client, sample_persona)
@@ -490,7 +530,7 @@ class TestPersonaVersions:
         original = self._get(client, sample_persona['id'])
         assert original['name'] == sample_persona['name']
         assert original['description'] == sample_persona['description']
-        assert original['version_name'] == 'Original'
+        assert original['version_name'] == sample_persona['tagline']
 
     def test_editing_shared_name_preserves_version_labels(self, client, sample_persona):
         version = self._version(client, sample_persona)
@@ -499,7 +539,7 @@ class TestPersonaVersions:
         assert self._get(client, sample_persona['id'])['name'] == 'Renamed'
         assert self._get(client, version['id'])['name'] == 'Renamed'
         assert self._get(client, version['id'])['version_name'] == 'Fantasy'
-        assert self._get(client, sample_persona['id'])['version_name'] == 'Original'
+        assert self._get(client, sample_persona['id'])['version_name'] == sample_persona['tagline']
         assert self._get(client, other['id'])['name'] == 'Bystander'
 
     def test_an_empty_version_name_keeps_the_old_one(self, client, sample_persona):
@@ -544,11 +584,11 @@ class TestPersonaVersions:
     def test_labels_are_unique_within_the_persona(self, client, sample_persona):
         def add(label):
             return client.post('/api/personas', json={'version_of': sample_persona['id'], 'version_name': label})
-        assert add('Original').status_code == 409
+        assert add(' adventurer ').status_code == 409
         assert self._get(client, sample_persona['id'])['version_name'] == ''
         fantasy = self._version(client, sample_persona)
         assert add(' fantasy ').status_code == 409
-        assert client.put(f'/api/personas/{fantasy["id"]}', json={'version_name': 'Original'}).status_code == 409
+        assert client.put(f'/api/personas/{fantasy["id"]}', json={'version_name': 'Adventurer'}).status_code == 409
         assert self._get(client, fantasy['id'])['version_name'] == 'Fantasy'
         other = client.post('/api/personas', json={'name': 'Sam'}).get_json()
         assert self._version(client, other)['version_name'] == 'Fantasy'

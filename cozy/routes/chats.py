@@ -457,8 +457,20 @@ def mark_chat_opened(chat_id):
     Its own time, not updated_at: opening a chat isn't using it, and the chat
     list's "2 hours ago" reads updated_at."""
     with get_db() as conn:
-        if conn.execute('UPDATE chats SET opened_at=CURRENT_TIMESTAMP WHERE id=?', (chat_id,)).rowcount == 0:
+        # A user can open two chats within one second and then reload.
+        if conn.execute("""UPDATE chats SET opened_at=strftime('%Y-%m-%d %H:%M:%f','now')
+                           WHERE id=?""", (chat_id,)).rowcount == 0:
             return not_found('Chat')
+        # Remember the first speaker without changing updated_at. A late
+        # open must never replace a selection already saved on this chat.
+        speaker = json_body().get('persona_id')
+        if type(speaker) is int and 0 < speaker < 2**63:
+            changed = conn.execute(
+                'UPDATE chats SET persona_id=? WHERE id=? AND persona_id IS NULL '
+                'AND EXISTS (SELECT 1 FROM persona_versions WHERE id=?)', (speaker, chat_id, speaker)
+            )
+            if changed.rowcount:
+                remove_speaker_from_scene(conn, chat_id, speaker)
         row = conn.execute('SELECT opened_at FROM chats WHERE id=?', (chat_id,)).fetchone()
         return jsonify({'opened_at': row['opened_at']})
 

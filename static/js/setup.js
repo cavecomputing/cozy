@@ -116,7 +116,7 @@ async function saveName(e) {
         // The seeded persona's "Change me!" has done its job once it is renamed.
         const tagline = persona.tagline === 'Change me!' ? '' : persona.tagline;
         await API.updatePersona(persona.id, { name, tagline });
-        await showSavedPersona(persona.id);
+        await showSavedPersona();
     } catch (err) {
         showToast(err.message || 'Could not save your name', 'error');
         return;

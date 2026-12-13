@@ -194,8 +194,12 @@ export const API = {
             fallback: 'Chat create failed',
         });
     },
-    async markChatOpened(chatId) {
-        return jsonRequest(`/api/chats/${chatId}/opened`, { method: 'POST', fallback: 'Could not record the open chat' });
+    async markChatOpened(chatId, firstSpeaker) {
+        return jsonRequest(`/api/chats/${chatId}/opened`, {
+            method: 'POST',
+            body: firstSpeaker ? { persona_id: firstSpeaker } : undefined,
+            fallback: 'Could not record the open chat',
+        });
     },
     async renameChat(chatId, name) {
         return jsonRequest(`/api/chats/${chatId}`, {

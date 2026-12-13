@@ -247,7 +247,7 @@ whole persona, including its versions and picture, in one request.
 |---|---|---|---|
 | `id` | INTEGER | none | Primary key, autoincrement. |
 | `persona_id` | INTEGER | none | NOT NULL. FK → `personas.id`, ON DELETE CASCADE. |
-| `version_name` | TEXT | `''` | Unique per persona under SQLite NOCASE. Adding a second version labels an unnamed first version `Original`. |
+| `version_name` | TEXT | `''` | Unique per persona under SQLite NOCASE. Adding a second version labels an unnamed first version with its tagline, falling back to `Original`. |
 | `tagline` | TEXT | `''` | Optional sidebar text for a standalone persona. Existing taglines survive an upgrade. |
 | `description` | TEXT | `''` | Sent to the model when this version is in the chat. |
 | `is_default` | INTEGER | `0` | At most one version has `1`. Deleting it moves the default to the oldest remaining sibling. The default persona cannot be deleted. |
