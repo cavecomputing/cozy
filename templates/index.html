@@ -349,15 +349,61 @@
                             <section class="settings-card">
                                 <header class="settings-card-header">
                                     <svg class="settings-card-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="13.5" cy="6.5" r=".5"></circle><circle cx="17.5" cy="10.5" r=".5"></circle><circle cx="8.5" cy="7.5" r=".5"></circle><circle cx="6.5" cy="12.5" r=".5"></circle><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"></path></svg>
-                                    <h4>Interface</h4>
+                                    <h4>Appearance</h4>
                                 </header>
                                 <div class="settings-row settings-row--field">
                                     <label class="settings-row-label" for="settings-theme-select">Theme</label>
                                     <select id="settings-theme-select" class="form-input settings-select"></select>
                                 </div>
+                                <div class="settings-row settings-row--field">
+                                    <label class="settings-row-label" for="settings-chat-size">Chat text size</label>
+                                    <select id="settings-chat-size" class="form-input settings-select">
+                                        <option value="small">Small</option>
+                                        <option value="medium" selected>Medium</option>
+                                        <option value="large">Large</option>
+                                        <option value="xlarge">Extra large</option>
+                                    </select>
+                                </div>
+                            </section>
+                            <section class="settings-card">
+                                <header class="settings-card-header">
+                                    <svg class="settings-card-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a4 4 0 0 1-4 4H8l-5 3V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4z"/><path d="M8 9h8M8 13h5"/></svg>
+                                    <h4>Chat</h4>
+                                </header>
+                                <div class="settings-row" id="send-enter-row">
+                                    <div class="settings-row-text">
+                                        <label class="settings-row-label" for="settings-send-enter">Send with Enter</label>
+                                        <span class="settings-row-hint" id="send-enter-hint">When off, Enter starts a new line. Use ⌘+Enter or Ctrl+Enter to send.</span>
+                                    </div>
+                                    <input type="checkbox" id="settings-send-enter" aria-describedby="send-enter-hint" checked>
+                                </div>
                                 <div class="settings-row">
                                     <label class="settings-row-label" for="settings-context-meter-toggle">Show context token meter</label>
                                     <input type="checkbox" id="settings-context-meter-toggle">
+                                </div>
+                            </section>
+                            <section class="settings-card about-storage-card" id="about-storage">
+                                <header class="settings-card-header">
+                                    <svg class="settings-card-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="5" rx="9" ry="3"></ellipse><path d="M3 5v14a9 3 0 0 0 18 0V5"></path><path d="M3 12a9 3 0 0 0 18 0"></path></svg>
+                                    <h4>Storage <span class="about-storage-total"></span></h4>
+                                    <div class="export-dropdown" id="about-backup-dropdown">
+                                        <button id="about-backup-btn" class="btn btn-secondary btn-sm export-trigger-btn" aria-haspopup="true" aria-expanded="false" title="Download or restore a backup" aria-label="Backup">
+                                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+                                            <span>Backup</span>
+                                            <svg class="export-trigger-chevron" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                                        </button>
+                                        <ul class="export-menu" id="about-backup-menu" hidden role="menu">
+                                            <li><button id="about-backup-export" role="menuitem"><span>Download backup&hellip;</span></button></li>
+                                            <li><button id="about-backup-restore" role="menuitem"><span>Restore from backup&hellip;</span></button></li>
+                                        </ul>
+                                        <input type="file" id="about-backup-file" accept="application/zip,.zip" hidden>
+                                    </div>
+                                </header>
+                                <div id="about-storage-content" aria-live="polite" aria-busy="false">
+                                    <div class="about-storage-status">
+                                        <span class="about-storage-spinner" aria-hidden="true"></span>
+                                        <span>Calculating storage use&hellip;</span>
+                                    </div>
                                 </div>
                             </section>
                         </div>
@@ -743,30 +789,6 @@
                                     GitHub
                                 </a>
                                 {% if has_password %}<form class="about-signout" method="post" action="/logout"><button class="btn btn-secondary btn-sm" type="submit"><span>Sign out</span></button></form>{% endif %}
-                            </section>
-                            <section class="settings-card about-storage-card" id="about-storage">
-                                <header class="settings-card-header">
-                                    <svg class="settings-card-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="5" rx="9" ry="3"></ellipse><path d="M3 5v14a9 3 0 0 0 18 0V5"></path><path d="M3 12a9 3 0 0 0 18 0"></path></svg>
-                                    <h4>Storage <span class="about-storage-total"></span></h4>
-                                    <div class="export-dropdown" id="about-backup-dropdown">
-                                        <button id="about-backup-btn" class="btn btn-secondary btn-sm export-trigger-btn" aria-haspopup="true" aria-expanded="false" title="Download or restore a backup" aria-label="Backup">
-                                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
-                                            <span>Backup</span>
-                                            <svg class="export-trigger-chevron" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>
-                                        </button>
-                                        <ul class="export-menu" id="about-backup-menu" hidden role="menu">
-                                            <li><button id="about-backup-export" role="menuitem"><span>Download backup&hellip;</span></button></li>
-                                            <li><button id="about-backup-restore" role="menuitem"><span>Restore from backup&hellip;</span></button></li>
-                                        </ul>
-                                        <input type="file" id="about-backup-file" accept="application/zip,.zip" hidden>
-                                    </div>
-                                </header>
-                                <div id="about-storage-content" aria-live="polite" aria-busy="false">
-                                    <div class="about-storage-status">
-                                        <span class="about-storage-spinner" aria-hidden="true"></span>
-                                        <span>Calculating storage use&hellip;</span>
-                                    </div>
-                                </div>
                             </section>
                             <section class="settings-card">
                                 <header class="settings-card-header">

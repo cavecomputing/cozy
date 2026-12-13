@@ -638,6 +638,8 @@ export const Flyouts = (() => {
 export function savePrefs() {
     localStorage.setItem('cozy/prefs', JSON.stringify({
         theme:            state.theme,
+        chatSize:         state.chatSize,
+        sendWithEnter:    state.sendWithEnter,
         activeCharId:     state.activeCharacter?.id ?? null,
         activeChatId:     state.activeChat?.id ?? null,
         activePersonaId:  state.activePersona?.id ?? null,

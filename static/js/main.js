@@ -81,6 +81,8 @@ function loadPrefs() {
     try {
         const p = JSON.parse(localStorage.getItem('cozy/prefs') || '{}');
         state.theme            = p.theme             || 'cozy';
+        state.chatSize         = p.chatSize         || 'medium';
+        state.sendWithEnter    = p.sendWithEnter !== false;
         state._savedActiveId   = p.activeCharId     || null;
         state._savedChatId     = p.activeChatId     || null;
         state._savedPersonaId  = p.activePersonaId  || null;
@@ -114,7 +116,7 @@ function applySettingsSection(key, { drillIntoOnMobile = false } = {}) {
     }
     el.settingsPane.scrollTop = 0;
     updateSettingsHeader();
-    if (key === 'about' && !el.settingsFlyout.hidden) {
+    if (key === 'general' && !el.settingsFlyout.hidden) {
         void loadStorageStats();
     }
     if (key === 'summaries') showSummaryFallbacks();
@@ -145,7 +147,7 @@ function closeOpenSettingsMenu() {
     return true;
 }
 
-// ── Backup and restore (About → Storage) ─────────────────────────────────
+// ── Backup and restore (General → Storage) ─────────────────────────────────
 // Download is a plain navigation so the browser streams the zip straight to
 // disk. Restore replaces the whole data directory, so it asks first and
 // reloads afterwards: every list on screen belongs to the database that just
@@ -842,8 +844,22 @@ function bindSettingsHandlers() {
     el.settingsThemeSelect?.addEventListener('change', () => {
         applyTheme(el.settingsThemeSelect.value);
         savePrefs();
-        // The only General control that persists to localStorage rather than
-        // the settings row, so it needs its own tick.
+        flashSettingsSavedTick();
+    });
+    el.chatSize.addEventListener('change', () => {
+        state.chatSize = el.chatSize.value;
+        document.documentElement.dataset.chatSize = state.chatSize;
+        savePrefs();
+        flashSettingsSavedTick();
+    });
+    const showEnterPreference = () => {
+        document.getElementById('send-enter-row').hidden = coarsePointer.matches;
+    };
+    showEnterPreference();
+    coarsePointer.addEventListener('change', showEnterPreference);
+    el.sendWithEnter.addEventListener('change', () => {
+        state.sendWithEnter = el.sendWithEnter.checked;
+        savePrefs();
         flashSettingsSavedTick();
     });
     el.settingsContextMeterToggle?.addEventListener('change', () => {
@@ -1687,9 +1703,10 @@ function bindComposerHandlers() {
                 return;
             }
         }
-        // On touch shells Enter is the on-screen keyboard's line-break key, not
-        // a submit shortcut, so leave it alone there; desktop keeps Enter-to-send.
-        if (e.key === 'Enter' && !e.shiftKey && !window.matchMedia('(pointer: coarse)').matches) {
+        // The on-screen keyboard always keeps Enter for line breaks.
+        if (e.key === 'Enter' && !e.shiftKey && !e.isComposing
+            && (state.sendWithEnter || e.metaKey || e.ctrlKey)
+            && !coarsePointer.matches) {
             e.preventDefault();
             handleSend();
         }
@@ -1917,6 +1934,9 @@ async function init() {
     initTooltips();
     initContextMeter();
     loadPrefs();
+    el.chatSize.value = state.chatSize;
+    document.documentElement.dataset.chatSize = state.chatSize;
+    el.sendWithEnter.checked = state.sendWithEnter;
     // Only the responses come early: loadCharacters() still waits for the
     // group below, as the comment there requires, and the prompts and presets
     // are still applied after the settings. The ids are what this browser

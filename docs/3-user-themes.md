@@ -387,7 +387,7 @@ Do not write anything private in a theme file.
 Check each of these, in order:
 
 1. The file is in the right folder. It must be `data/themes/`, or `themes/`
-   inside your `COZY_DATA_DIR`. **Settings → About → Storage → Custom themes**
+   inside your `COZY_DATA_DIR`. **Settings → General → Storage → Custom themes**
    shows how many files are in that folder. If it says 0 files, your file is
    somewhere else.
 2. The file name follows the [File name rules](#file-name-rules). On Windows,

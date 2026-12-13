@@ -41,12 +41,22 @@ return to the chat. Below the page list, Cozy shows the actions for the open
 page. For example, **API** has **Test connection**, **Preview request** and
 **Help**.
 
+Under **Settings → General → Appearance**, choose **Chat text size** to change
+the size of messages without resizing the rest of Cozy. Medium is the default.
+This browser remembers the size, theme and **Send with Enter** choice separately
+from your other browsers.
+
 ## Send a message
 
 1. Type in the chat box.
 2. On a computer, press **Enter**. On a phone or tablet, tap **Send**.
 
 The reply appears a few words at a time.
+
+On a computer, turn off **Settings → General → Chat → Send with Enter** to
+start a new line with **Enter**. Press **⌘+Enter** on Mac or **Ctrl+Enter** on
+Windows or Linux to send, or click **Send**. This only changes typing messages.
+**Enter** still runs slash commands and saves edits.
 
 To start a new line without sending, press **Shift+Enter** on a computer. On a
 phone or tablet, the keyboard's Enter key always starts a new line.
@@ -216,7 +226,8 @@ These work on a computer.
 
 | Key | Where | What it does |
 |---|---|---|
-| **Enter** | Chat box | Sends the message. |
+| **Enter** | Chat box | Sends the message by default. |
+| **⌘+Enter** or **Ctrl+Enter** | Chat box | Sends even when **Send with Enter** is off. |
 | **Shift+Enter** | Chat box | Starts a new line. |
 | **↑** | Chat box, empty | Opens your last message for editing. |
 | **↓** | Chat box, empty | Opens the last reply for editing. |
@@ -248,7 +259,7 @@ Cozy works the same on a phone, with these differences:
   same arrow goes back to the chat.
 - **Help sits behind a ? at the top right** on the API, Prompt, Lorebooks and
   Summaries pages. On a computer, click **Help** in the Settings sidebar.
-  The phone leaves out the short notes under About's sections. A setting
+  The phone leaves out the short notes under Storage and About. A setting
   whose value can't be saved still shows what it needs.
 - **A picker in Settings opens from the bottom of the screen**, and so do the
   **Import/export** and **Backup** menus. Tap a choice to pick it, or tap the

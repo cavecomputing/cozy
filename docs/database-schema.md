@@ -477,8 +477,8 @@ When Cozy starts and finds an existing database that is behind the registry,
 it first copies it to `cozy_chat.before-update.db` in the same folder, through
 SQLite's backup API. Migrations only go up, so that copy is the database as
 the previous build left it. One copy is kept: the next start that migrates
-replaces it. The copy is left out of backups and out of the storage total on
-the About page.
+replaces it. The copy is left out of backups and out of the storage total in
+Settings → General.
 
 A backup has to cover both places data is kept: this database, and the PNG
 files in `data/characters/` that hold the card data. The `thumbs/` cache is

@@ -3,6 +3,8 @@
 // ═══════════════════════════════════════════════════════════════════════════
 export const state = {
     theme:            'cozy',
+    chatSize:         'medium',
+    sendWithEnter:    true,
     themes:           [],
     characters:       [],
     activeCharacter:  null,     // full character object
@@ -117,6 +119,8 @@ export function initElements() {
         settingsShell:     document.getElementById('settings-shell'),
         settingsNav:       document.getElementById('settings-nav'),
         settingsPane:      document.getElementById('settings-pane'),
+        chatSize:          document.getElementById('settings-chat-size'),
+        sendWithEnter:     document.getElementById('settings-send-enter'),
         settingsThemeSelect: document.getElementById('settings-theme-select'),
         backupBtn:         document.getElementById('about-backup-btn'),
         backupMenu:        document.getElementById('about-backup-menu'),

@@ -2454,6 +2454,10 @@ input[type="checkbox"]:checked::after {
 }
 
 /* ── Message text (rendered markdown) ────────────────────────────────────── */
+[data-chat-size="small"] .message-content { font-size: 0.875em; }
+[data-chat-size="large"] .message-content { font-size: 1.125em; }
+[data-chat-size="xlarge"] .message-content { font-size: 1.25em; }
+
 .message-content {
     word-wrap: break-word;
     overflow-wrap: break-word;
