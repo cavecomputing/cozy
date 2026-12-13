@@ -122,8 +122,8 @@ def test_stream_says_why_a_reply_that_ended_early_stopped():
     run_node_module(STREAM_SETUP + r"""
         const toasts = [];
         globalThis.document = {
-            createElement: () => ({ setAttribute() {}, remove() {} }),
-            getElementById: () => ({ appendChild(toast) { toasts.push(toast.textContent); } }),
+            createElement: () => ({ setAttribute() {}, remove() {}, appendChild(body) { this.body = body; } }),
+            getElementById: () => ({ appendChild(toast) { toasts.push(toast); } }),
         };
         globalThis.setTimeout = () => 0;
 
@@ -141,11 +141,13 @@ def test_stream_says_why_a_reply_that_ended_early_stopped():
             'data: [DONE]\n',
         ]);
         await API.streamChatCompletion({ model: 'm' }, () => {}, null, 7);
-        assert.match(toasts.pop(), /Max response tokens/);
+        assert.equal(toasts.at(-1).className, 'toast warning');
+        assert.match(toasts.pop().body.textContent, /Max response tokens/);
 
         stubStream(['data: {"choices":[{"delta":{"content":"Hel"}}]}\n']);
         await API.streamChatCompletion({ model: 'm' }, () => {}, null, 7);
-        assert.match(toasts.pop(), /connection closed/);
+        assert.equal(toasts.at(-1).className, 'toast error');
+        assert.match(toasts.pop().body.textContent, /connection closed/);
     """)
 
 

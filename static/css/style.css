@@ -4410,29 +4410,42 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     pointer-events: none;
 }
 
-/* The container is click-through, so only the toasts themselves catch the
-   pointer, and a click on one dismisses it. A toast is a raised callout in the
-   body colour; its kind is carried by the left edge alone, not by flooding the
-   card. */
+/* Only the cards catch clicks. The heading leaves the full width for long
+   messages, including server errors with unbroken URLs. */
 .toast {
+    --toast-accent: var(--status-danger);
     pointer-events: auto;
     cursor: pointer;
-    padding: 0.5rem 0.875rem;
-    background-color: var(--surface-raised);
+    padding: var(--space-4) var(--space-5);
+    background: var(--surface-raised);
     color: var(--fg);
-    border: 1px solid var(--line);
-    border-left-width: 3px;
+    border: 1px solid color-mix(in srgb, var(--fg) 10%, var(--surface-raised));
     border-radius: var(--radius);
     box-shadow: var(--shadow-md);
     font-size: var(--text-lg);
     line-height: 1.45;
-    animation: slideInRight 0.2s ease-out;
-    width: max-content;
-    max-width: 360px;
+    overflow-wrap: anywhere;
+    animation: toast-in var(--motion-base) ease-out;
+    width: 322px;
+    max-width: calc(100vw - 2 * var(--space-4));
 }
 
-.toast.error   { border-left-color: var(--status-danger); }
-.toast.success { border-left-color: var(--status-success); }
+.toast.warning { --toast-accent: var(--status-warning); }
+.toast.success { --toast-accent: var(--status-success); }
+.toast.info    { --toast-accent: var(--fg-cool); }
+
+.toast-heading {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin-bottom: var(--space-2);
+    color: var(--toast-accent);
+    font: 600 var(--text-sm) var(--font-mono);
+}
+
+.toast-heading .icon-btn {
+    margin: -8px -8px -8px auto;
+}
 
 /* The ghost button, in miniature. */
 .toast-action {
@@ -4457,9 +4470,8 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     }
 }
 
-@keyframes slideInRight {
-    from { transform: translateX(100%); opacity: 0; }
-    to   { transform: translateX(0); opacity: 1; }
+@keyframes toast-in {
+    from { transform: translateY(-6px); opacity: 0; }
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════

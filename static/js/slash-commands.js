@@ -219,17 +219,17 @@ function retryLastAssistant() {
 }
 
 async function newChat() {
-    if (!state.activeCharacter) return showToast('Select a character first');
+    if (!state.activeCharacter) return showToast('Select a character first', 'warning');
     await createNewChat(true, false);
 }
 
 function exportCurrentChat() {
-    if (!state.activeChat) return showToast('Select a chat first');
+    if (!state.activeChat) return showToast('Select a chat first', 'warning');
     exportChat(state.activeChat.id);
 }
 
 function renameCurrentChat() {
-    if (!state.activeChat) return showToast('Select a chat first');
+    if (!state.activeChat) return showToast('Select a chat first', 'warning');
     // The rename input is an inline swap inside the chat list, so the flyout
     // holding that list has to be open for it to be visible at all.
     Flyouts.closeAllExcept('chat');
@@ -240,13 +240,13 @@ function renameCurrentChat() {
 }
 
 function jumpToContext() {
-    if (!jumpToContextBoundary()) showToast('The whole chat fits in the context window');
+    if (!jumpToContextBoundary()) showToast('The whole chat fits in the context window', 'info');
 }
 
 function toggleMeter() {
     const visible = !state.showContextTokenMeter;
     setContextMeterVisible(visible);
-    showToast(visible ? 'Context token meter shown' : 'Context token meter hidden');
+    showToast(visible ? 'Context token meter shown' : 'Context token meter hidden', 'info');
 }
 
 function contextLabel(tokens) {
@@ -264,17 +264,17 @@ async function setContextTokens(args) {
     if (!typed) {
         const current = parseInt(el.settingsContextTokens?.value || state.contextMaxTokens, 10) || 0;
         const model = modelWindow ? ` The model's window is ~${modelWindow.toLocaleString()}.` : '';
-        return showToast(`Max context: ${contextLabel(current)}.${model}`);
+        return showToast(`Max context: ${contextLabel(current)}.${model}`, 'info');
     }
     const m = typed.match(/^(\d+)(k?)$/i);
-    if (!m) return showToast('Give a number of tokens, such as /context 16384 or /context 16k');
+    if (!m) return showToast('Give a number of tokens, such as /context 16384 or /context 16k', 'warning');
     const tokens = parseInt(m[1], 10) * (m[2] ? 1024 : 1);
     el.settingsContextTokens.value = String(tokens);
     el.settingsContextTokens.dispatchEvent(new Event('input'));
     // A failed save has already toasted.
     if (!(await flushLLMSettingsSave()).ok) return;
     if (modelWindow && tokens > modelWindow * 0.9) {
-        return showToast(`Max context: ${contextLabel(tokens)}. This may exceed the model's window (~${modelWindow.toLocaleString()}).`);
+        return showToast(`Max context: ${contextLabel(tokens)}. This may exceed the model's window (~${modelWindow.toLocaleString()}).`, 'warning');
     }
     showToast(`Max context: ${contextLabel(tokens)}`, 'success');
 }
@@ -285,15 +285,15 @@ async function setContextTokens(args) {
  */
 function setAutoSummary(args) {
     const chat = state.activeChat;
-    if (!chat) return showToast('Select a chat first');
+    if (!chat) return showToast('Select a chat first', 'warning');
     const word = String(args).trim().toLowerCase();
-    if (word && word !== 'on' && word !== 'off') return showToast('Use /auto-summary on or /auto-summary off');
+    if (word && word !== 'on' && word !== 'off') return showToast('Use /auto-summary on or /auto-summary off', 'warning');
     const on = word ? word === 'on' : !chat.summary_enabled;
-    if (on === !!chat.summary_enabled) return showToast(`Auto summaries are already ${word} for this chat`);
+    if (on === !!chat.summary_enabled) return showToast(`Auto summaries are already ${word} for this chat`, 'info');
     el.summaryToggle.checked = on;
     el.summaryToggle.dispatchEvent(new Event('change'));
     if (on && !summarizerConfigured()) {
-        return showToast('Auto summaries on for this chat, but no summarizer is set up yet: see Settings → Summaries');
+        return showToast('Auto summaries on for this chat, but no summarizer is set up yet: see Settings → Summaries', 'warning');
     }
     showToast(`Auto summaries ${on ? 'on' : 'off'} for this chat`, 'success');
 }
@@ -307,13 +307,13 @@ function candidateNames(candidates) {
 function resolveTarget(list, raw, { empty, currentLabel, currentName, kind, plural }) {
     const { preset, error, candidates } = matchPresetByName(list, raw);
     if (preset) return preset;
-    if (candidates.length === 0) { showToast(empty); return null; }
+    if (candidates.length === 0) { showToast(empty, 'warning'); return null; }
     if (error === 'missing') {
-        showToast(`Current ${currentLabel}: ${currentName || 'none'}. Available: ${candidateNames(candidates)}`);
+        showToast(`Current ${currentLabel}: ${currentName || 'none'}. Available: ${candidateNames(candidates)}`, 'info');
     } else if (error === 'ambiguous') {
-        showToast(`Multiple ${plural} match "${String(raw).trim()}": ${candidateNames(candidates)}`);
+        showToast(`Multiple ${plural} match "${String(raw).trim()}": ${candidateNames(candidates)}`, 'warning');
     } else {
-        showToast(`No ${kind} matches "${String(raw).trim()}". Available: ${candidateNames(candidates)}`);
+        showToast(`No ${kind} matches "${String(raw).trim()}". Available: ${candidateNames(candidates)}`, 'warning');
     }
     return null;
 }
@@ -369,8 +369,8 @@ function switchPersona(args) {
     if (!target) return;
     const { name, persona } = target;
     if (sign) {
-        if (!state.activeChat) return showToast('Open a chat first');
-        if (persona.family_id === state.activePersona?.family_id) return showToast(`${persona.name} is speaking, so is in this chat already`);
+        if (!state.activeChat) return showToast('Open a chat first', 'warning');
+        if (persona.family_id === state.activePersona?.family_id) return showToast(`${persona.name} is speaking, so is in this chat already`, 'info');
         const inChat = (state.activeChat.scene_persona_ids || []).includes(persona.id);
         if (inChat !== (sign === '+')) toggleScenePersona(persona);
         return showToast(`${name} ${sign === '+' ? 'is in' : 'left'} this chat`, 'success');
@@ -394,7 +394,7 @@ async function switchCharacter(args) {
     });
     if (!preset) return;
     // Re-selecting reloads the chat and would cut off a reply mid-stream.
-    if (preset.id === state.activeCharacter?.id) return showToast(`Already chatting with ${preset.name}`);
+    if (preset.id === state.activeCharacter?.id) return showToast(`Already chatting with ${preset.name}`, 'info');
     await selectCharacter(preset.id);
 }
 
@@ -415,7 +415,8 @@ function openSettingsPage(args) {
         return showToast(
             error === 'ambiguous'
                 ? `Multiple settings pages match "${typed}": ${candidates.join(', ')}`
-                : `No settings page matches "${typed}". Pages: ${candidates.join(', ')}`
+                : `No settings page matches "${typed}". Pages: ${candidates.join(', ')}`,
+            'warning'
         );
     }
     openSettingsSection(page?.button.dataset.section ?? null);

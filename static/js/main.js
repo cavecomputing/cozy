@@ -154,7 +154,7 @@ function bindBackupHandlers() {
     const closeMenu = bindExportMenu(el.backupBtn, el.backupMenu);
     el.backupExport?.addEventListener('click', () => {
         closeMenu();
-        showToast('Preparing backup…', 'success', 2000);
+        showToast('Preparing backup…', 'info', 2000);
         window.location.href = '/api/backup';
     });
     el.backupRestore?.addEventListener('click', () => { closeMenu(); el.backupFile?.click(); });

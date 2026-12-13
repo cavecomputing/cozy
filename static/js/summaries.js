@@ -506,14 +506,14 @@ export async function ensureSummaryReadyForSend(signal, {
     if (!backfill && failedRuns.has(chat.id)) {
         const behind = agedOutUnsummarized(excludeLastN).length;
         showToast(`Memory's last update failed, so this reply can't see ${behind} older `
-            + `message${behind === 1 ? '' : 's'}. Cozy tries again after the reply.`);
+            + `message${behind === 1 ? '' : 's'}. Cozy tries again after the reply.`, 'warning');
         return;
     }
     // A refused (self-contradictory) measurement must not stall the send:
     // proceed without updating memory rather than retiring history wrongly.
     const refusal = windowMeasurementUntrusted(excludeLastN, 'pre-send memory update');
     if (refusal) {
-        showToast(refusal);
+        showToast(refusal, 'warning');
         return;
     }
 
@@ -547,7 +547,7 @@ export async function ensureSummaryReadyForSend(signal, {
             // send" — the send button is the way to cancel the send. Carry on without
             // starting the next batch.
             if (consumeCancellation(chatId)) {
-                if (!backfill) showToast(memoryGapWarning('Memory update stopped', excludeLastN));
+                if (!backfill) showToast(memoryGapWarning('Memory update stopped', excludeLastN), 'warning');
                 return;
             }
 
@@ -580,7 +580,7 @@ export function maybeTriggerSummary() {
     if (agedOutUnsummarized().length === 0) return;
     const refusal = windowMeasurementUntrusted(0, 'automatic memory update');
     if (refusal) {
-        showToast(refusal);
+        showToast(refusal, 'warning');
         return;
     }
     return triggerRun({ chatId: chat.id });

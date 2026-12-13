@@ -180,12 +180,34 @@ export function resolveTemplateVariables(text, context) {
 // ═══════════════════════════════════════════════════════════════════════════
 // TOAST NOTIFICATIONS
 // ═══════════════════════════════════════════════════════════════════════════
+const toastKinds = {
+    error:   { label: 'Error',   path: 'M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18 M12 8v5m0 3v.1' },
+    warning: { label: 'Warning', path: 'M10.3 4a2 2 0 0 1 3.4 0l8 14a2 2 0 0 1-1.7 3H4a2 2 0 0 1-1.7-3z M12 10v4m0 3v.1' },
+    success: { label: 'Success', path: 'M4 12l5 5L20 6' },
+    info:    { label: 'Info',    path: 'M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18 M12 11v5m0-9v.1' },
+};
+
 export function showToast(message, type = 'error', duration = 5000, action = null) {
     const container = document.getElementById('toast-container');
     const toast = document.createElement('div');
     toast.className = `toast ${type}`;
-    toast.setAttribute('role', 'alert');
-    toast.textContent = message;
+    toast.setAttribute('role', type === 'error' || type === 'warning' ? 'alert' : 'status');
+    const { label, path } = toastKinds[type];
+    toast.innerHTML = `
+        <div class="toast-heading">
+            <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none"
+                 stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="${path}"/>
+            </svg>
+            ${label}
+            <button type="button" class="icon-btn" aria-label="Dismiss notification">
+                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                     stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
+            </button>
+        </div>`;
+    const body = document.createElement('div');
+    body.textContent = message;
+    toast.appendChild(body);
     if (action) {
         const btn = document.createElement('button');
         btn.type = 'button';
@@ -276,7 +298,7 @@ export function showApiNotice() {
     apiNotice?.remove();
     apiNotice = showToast(
         'No API configured. Connect an endpoint and choose a model to start chatting.',
-        'error',
+        'warning',
         5000,
         { label: 'Open API Settings', onClick: () => openSettingsSection('api') },
     );

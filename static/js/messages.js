@@ -345,21 +345,21 @@ export async function handleSwipeAction(msgEl, isPrev) {
 
 export async function regenerateLastAssistantMessage() {
     if (!state.activeChat) {
-        showToast('Select a chat first');
+        showToast('Select a chat first', 'warning');
         return;
     }
     const last = [...state.messages].reverse().find(m => m.role === 'character');
     if (!last?.id) {
-        showToast('No assistant message to retry yet');
+        showToast('No assistant message to retry yet', 'warning');
         return;
     }
     if (last !== state.messages.at(-1)) {
-        showToast('Your last message has no reply yet. Press Send to get one.');
+        showToast('Your last message has no reply yet. Press Send to get one.', 'warning');
         return;
     }
     const msgEl = el.chatHistory.querySelector(`.message.character[data-msg-id="${last.id}"]`);
     if (!msgEl || msgEl.dataset.isGreeting === 'true') {
-        showToast('No assistant message to retry yet');
+        showToast('No assistant message to retry yet', 'warning');
         return;
     }
     while (last.activeSwipeIndex < last.swipes.length - 1) {

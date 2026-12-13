@@ -122,7 +122,7 @@ async function readReply(res, onToken, onSent) {
     // Either way the reply stops mid-sentence and looks finished, so say
     // why. The same two cases routes/llm.py logs.
     if (finishReason === 'length') {
-        showToast('The reply was cut off at Max response tokens (Settings \u2192 API).', 'error', 8000);
+        showToast('The reply was cut off at Max response tokens (Settings \u2192 API).', 'warning', 8000);
     } else if (!sawDone && !finishReason) {
         showToast('The connection closed before the reply finished.', 'error', 8000);
     }

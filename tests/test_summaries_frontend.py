@@ -896,8 +896,8 @@ def test_send_guard_waits_for_summary_run_before_resolving():
 TOAST_CAPTURE = r"""
     const toasts = [];
     globalThis.document = {
-        getElementById() { return { appendChild(node) { toasts.push(node.textContent); } }; },
-        createElement() { return { setAttribute() {}, appendChild() {}, remove() {} }; },
+        getElementById() { return { appendChild(node) { toasts.push(node.body.textContent); } }; },
+        createElement() { return { setAttribute() {}, appendChild(body) { this.body = body; }, remove() {} }; },
     };
     const timerBeforeToasts = globalThis.setTimeout;
     globalThis.setTimeout = (fn, ms, ...args) => {

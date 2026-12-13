@@ -387,7 +387,7 @@ export async function saveLorebook() {
     if (!target) return;
     const book = readEditor();
     if (!book.name) {
-        showToast('Name is required');
+        showToast('Name is required', 'warning');
         return;
     }
     // Destination conversion: if the user changed the dropdown, route

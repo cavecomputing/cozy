@@ -467,7 +467,7 @@ export async function handleChatImportFile() {
         const chat = state.chats.find(c => c.id === imported.id) || imported;
         await selectChat(chat);
         if (imported.warnings?.length) {
-            showToast(`Imported with warnings:\n${imported.warnings.join('\n')}`, 'error', 9000);
+            showToast(`Imported with warnings:\n${imported.warnings.join('\n')}`, 'warning', 9000);
         } else {
             showToast('Chat imported', 'success');
         }
