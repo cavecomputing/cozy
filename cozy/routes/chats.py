@@ -425,7 +425,7 @@ def update_chat(chat_id):
             conn.execute('DELETE FROM chat_scene_versions WHERE chat_id=?', (chat_id,))
             for position, version_id in enumerate(scene):
                 family = families.get(version_id)
-                if family not in seen:
+                if family is not None and family not in seen:
                     conn.execute('INSERT INTO chat_scene_versions (chat_id, version_id, position) VALUES (?,?,?)',
                                  (chat_id, version_id, position))
                     seen.add(family)

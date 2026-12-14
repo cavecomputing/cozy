@@ -352,6 +352,15 @@ class TestChatScene:
         assert r.get_json()['scene_persona_ids'] == [other['id'], sample_persona['id']]
         assert self._listed(client, sample_character['id'], sample_chat['id']) == [other['id'], sample_persona['id']]
 
+    def test_stale_scene_ids_are_ignored_with_a_speaker_selected(self, client, sample_chat, sample_persona):
+        guest = client.post('/api/personas', json={'name': 'Sam'}).get_json()
+        saved = client.put(f'/api/chats/{sample_chat["id"]}', json={
+            'persona_id': sample_persona['id'],
+            'scene_persona_ids': [99999, guest['id'], sample_persona['id']],
+        })
+        assert saved.status_code == 200
+        assert saved.get_json()['scene_persona_ids'] == [guest['id']]
+
     def test_a_persona_is_in_the_scene_only_once_even_when_switching_versions(
         self, client, sample_chat, sample_persona
     ):
