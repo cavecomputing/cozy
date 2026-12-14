@@ -2,21 +2,14 @@
 
 from flask import Blueprint, request, jsonify
 
-from cozy.routes.chats import chat_with_scene, default_chat_name, remove_speaker_from_scene
+from cozy.routes.chats import (
+    MESSAGE_WITH_PERSONA_SQL, chat_with_scene, default_chat_name, messages_with_swipes,
+    remove_speaker_from_scene,
+)
 from cozy.shared import get_db, json_body, not_found, text_field
 from cozy.summarizer import fork_summary
 
 messages_bp = Blueprint('messages', __name__)
-
-
-# The name is the persona's while it exists, and after that the copy
-# delete_persona() left on the message.
-MESSAGE_WITH_PERSONA_SQL = '''
-    SELECT m.id, m.chat_id, m.role, m.content, m.persona_id, m.created_at,
-           m.selected_swipe_id, COALESCE(p.name, m.persona_name) AS persona_name
-    FROM messages m
-    LEFT JOIN persona_profiles p ON m.persona_id = p.id
-'''
 
 
 def _swipe_to_dict(row):
@@ -29,19 +22,16 @@ def _swipe_to_dict(row):
     }
 
 
-def _message_to_dict(row, swipes=()):
+def _message_to_dict(row, swipes, swipe_index=0):
     message = dict(row)
-    selected = message.pop('selected_swipe_id')
+    del message['selected_swipe_id']
     # A message that was never swiped or edited has one swipe, a copy of its
     # own content. Sent with every message, that doubled the size of a chat,
     # so `swipes` is only there when it says more than `content` does, and
     # the page stands the content in for it otherwise.
     if len(swipes) > 1 or any(s['edited_at'] or s['content'] != row['content'] for s in swipes):
-        message['swipes'] = swipes
-        # Which of them is on show. None recorded means the first.
-        message['swipe_index'] = next(
-            (index for index, swipe in enumerate(swipes) if swipe['id'] == selected), 0
-        )
+        message['swipes'] = [_swipe_to_dict(swipe) for swipe in swipes]
+        message['swipe_index'] = swipe_index
     elif swipes and swipes[0]['output_tokens'] is not None:
         message['output_tokens'] = swipes[0]['output_tokens']
     return message
@@ -154,28 +144,9 @@ def list_messages(chat_id):
     with get_db() as conn:
         if not conn.execute('SELECT id FROM chats WHERE id=?', (chat_id,)).fetchone():
             return not_found('Chat')
-        rows = conn.execute(MESSAGE_WITH_PERSONA_SQL + '''
-            WHERE m.chat_id=?
-            ORDER BY m.id ASC
-        ''', (chat_id,)).fetchall()
-        swipes_by_message = {}
-        if rows:
-            swipes = conn.execute(
-                '''
-                SELECT s.id, s.message_id, s.content, s.created_at, s.edited_at, s.output_tokens
-                FROM message_swipes s
-                JOIN messages m ON m.id = s.message_id
-                WHERE m.chat_id=?
-                ORDER BY s.message_id ASC, s.id ASC
-                ''',
-                (chat_id,),
-            ).fetchall()
-            for swipe in swipes:
-                swipes_by_message.setdefault(swipe['message_id'], []).append(_swipe_to_dict(swipe))
-
         return jsonify([
-            _message_to_dict(row, swipes_by_message.get(row['id'], ()))
-            for row in rows
+            _message_to_dict(row, swipes, index)
+            for row, swipes, index in messages_with_swipes(conn, chat_id)
         ])
 
 

@@ -106,12 +106,46 @@ def _default_user_name(conn, chat_id):
     return row['name'] if row and row['name'] else 'User'
 
 
-def _chat_jsonl(conn, chat_id):
-    chat = conn.execute('SELECT * FROM chats WHERE id=?', (chat_id,)).fetchone()
-    if not chat:
-        return None, None
+# The name is the persona's while it exists, and after that the copy
+# delete_persona() left on the message.
+MESSAGE_WITH_PERSONA_SQL = '''
+    SELECT m.id, m.chat_id, m.role, m.content, m.persona_id, m.created_at,
+           m.selected_swipe_id, COALESCE(p.name, m.persona_name) AS persona_name
+    FROM messages m
+    LEFT JOIN persona_profiles p ON m.persona_id = p.id
+'''
 
-    char_name = character_name(conn, chat['character_id'])
+
+def messages_with_swipes(conn, chat_id):
+    """Read a chat in order, keeping swipes with the message they belong to."""
+    rows = conn.execute(MESSAGE_WITH_PERSONA_SQL + '''
+        WHERE m.chat_id=?
+        ORDER BY m.id ASC
+    ''', (chat_id,)).fetchall()
+    if not rows:
+        return
+    swipes_by_message = {}
+    for swipe in conn.execute('''
+        SELECT s.id, s.message_id, s.content, s.created_at, s.edited_at, s.output_tokens
+        FROM message_swipes s
+        JOIN messages m ON m.id = s.message_id
+        WHERE m.chat_id=?
+        ORDER BY s.message_id ASC, s.id ASC
+    ''', (chat_id,)):
+        swipes_by_message.setdefault(swipe['message_id'], []).append(swipe)
+
+    for row in rows:
+        swipes = swipes_by_message.pop(row['id'], ())
+        # Equal texts can be different swipes. No recorded selection means the first.
+        index = 0
+        if len(swipes) > 1:
+            selected = row['selected_swipe_id']
+            index = next((i for i, swipe in enumerate(swipes) if swipe['id'] == selected), 0)
+        yield row, swipes, index
+
+
+def _chat_jsonl(conn, chat, char_name):
+    chat_id = chat['id']
     user_name = _default_user_name(conn, chat_id)
     lines = [{
         'user_name': user_name,
@@ -120,50 +154,20 @@ def _chat_jsonl(conn, chat_id):
         'chat_metadata': {},
     }]
 
-    rows = conn.execute('''
-        SELECT m.id, m.role, m.content, m.created_at, m.selected_swipe_id,
-               COALESCE(p.name, m.persona_name) AS persona_name
-        FROM messages m
-        LEFT JOIN persona_profiles p ON m.persona_id = p.id
-        WHERE m.chat_id=?
-        ORDER BY m.id ASC
-    ''', (chat_id,)).fetchall()
-    swipes_by_message = {}
-    if rows:
-        swipes = conn.execute(
-            '''
-            SELECT s.id, s.message_id, s.content
-            FROM message_swipes s
-            JOIN messages m ON m.id = s.message_id
-            WHERE m.chat_id=?
-            ORDER BY s.message_id ASC, s.id ASC
-            ''',
-            (chat_id,),
-        ).fetchall()
-        for swipe in swipes:
-            swipes_by_message.setdefault(swipe['message_id'], []).append(swipe)
-
-    for row in rows:
+    for row, swipes, swipe_id in messages_with_swipes(conn, chat_id):
         is_user = row['role'] == 'user'
-        swipes = swipes_by_message.get(row['id'], ())
-        swipe_texts = [swipe['content'] for swipe in swipes] or [row['content']]
-        swipe_id = next(
-            (index for index, swipe in enumerate(swipes) if swipe['id'] == row['selected_swipe_id']), 0
-        )
-
         item = {
             'name': (row['persona_name'] if is_user else char_name) or user_name,
             'is_user': is_user,
             'send_date': _ensure_utc_iso(row['created_at']),
             'mes': row['content'],
         }
-        if len(swipe_texts) > 1:
+        if len(swipes) > 1:
             item['swipe_id'] = swipe_id
-            item['swipes'] = swipe_texts
+            item['swipes'] = [swipe['content'] for swipe in swipes]
         lines.append(item)
 
-    body = '\n'.join(json.dumps(line, ensure_ascii=False) for line in lines) + '\n'
-    return chat, body
+    return '\n'.join(json.dumps(line, ensure_ascii=False) for line in lines) + '\n'
 
 
 def _parse_jsonl(raw):
@@ -246,14 +250,16 @@ def create_chat(char_id):
 @chats_bp.route('/api/chats/<int:chat_id>/export', methods=['GET'])
 def export_chat(chat_id):
     with get_db() as conn:
-        chat, body = _chat_jsonl(conn, chat_id)
+        chat = conn.execute('SELECT * FROM chats WHERE id=?', (chat_id,)).fetchone()
         if chat is None:
             return not_found('Chat')
+        char_name = character_name(conn, chat['character_id'])
+        body = _chat_jsonl(conn, chat, char_name)
         # The character first: an unrenamed chat is named for a moment, which
         # says nothing among other characters' exports. That name's colon
         # becomes a space, since a safe name has none and would run the date
         # into the time.
-        parts = (character_name(conn, chat['character_id']), chat['name'].replace(':', ' '))
+        parts = (char_name, chat['name'].replace(':', ' '))
         stem = ' - '.join(filter(None, (safe_download_name(part, '') for part in parts)))
         filename = f"{stem or 'chat'}.jsonl"
         return Response(
