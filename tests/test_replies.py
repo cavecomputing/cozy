@@ -79,6 +79,27 @@ def texts(client, chat):
     return [m['content'] for m in client.get(f'/api/chats/{chat["id"]}/messages').get_json()]
 
 
+def test_gzip_clients_receive_live_tokens_before_the_reply_finishes(client, sample_chat, model):
+    upstream = model(said('Hel'), HOLD, said('lo'), '[DONE]')
+    url = f'/api/llm/chat?chat_id={sample_chat["id"]}'
+    headers = {'Accept-Encoding': 'gzip'}
+    try:
+        started = client.post(url, json=PAYLOAD, headers=headers, buffered=False)
+        followed = client.get(url, headers=headers, buffered=False)
+        for response in (started, followed):
+            assert response.mimetype == 'text/event-stream'
+            assert 'Content-Encoding' not in response.headers
+            assert response.headers['X-Accel-Buffering'] == 'no'
+            chunks = iter(response.response)
+            assert next(chunks) == b': following\n\n'
+            assert b'Hel' in next(chunks)
+            assert not upstream.closed.is_set()
+    finally:
+        upstream.release.set()
+    for response in (started, followed):
+        assert events(response)[-1]['saved']['content'] == 'Hello'
+
+
 def test_a_reply_is_saved_though_the_page_never_reads_it(client, sample_chat, model):
     upstream = model(said('Hel'), HOLD, said('lo'), '[DONE]')
     # The page asks, and is gone before the first word.

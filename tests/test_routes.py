@@ -1,5 +1,6 @@
 """Tests for backend API routes."""
 
+import gzip
 import json
 import os
 import re
@@ -349,6 +350,29 @@ class TestSystemPrompts:
 
 
 class TestMessages:
+    def test_only_large_history_reads_use_gzip(self, client, sample_chat):
+        url = f'/api/chats/{sample_chat["id"]}/messages'
+        headers = {'Accept-Encoding': 'br, gzip'}
+        client.post(url, json={'role': 'user', 'content': 'a' * 1000})
+        assert 'Content-Encoding' not in client.get(url, headers=headers).headers
+        posted = client.post(url, headers=headers, json={
+            'role': 'character', 'content': 'Hello 世界! ' * 600,
+        })
+        assert posted.status_code == 201
+        assert 'Content-Encoding' not in posted.headers
+
+        plain = client.get(url)
+        zipped = client.get(url, headers=headers)
+        assert 'Accept-Encoding' in plain.vary and 'Accept-Encoding' in zipped.vary
+        assert zipped.headers['Content-Encoding'] == 'gzip'
+        assert zipped.mimetype == plain.mimetype == 'application/json'
+        assert zipped.content_length == len(zipped.data) < len(plain.data)
+        assert gzip.decompress(zipped.data) == plain.data
+        for value in ('identity', 'br', 'gzip;q=0, *;q=1', 'gzip;q=0.5, identity;q=1'):
+            response = client.get(url, headers={'Accept-Encoding': value})
+            assert 'Content-Encoding' not in response.headers
+            assert response.data == plain.data
+
     def test_add_message_creates_swipe(self, client, sample_chat):
         chat_id = sample_chat['id']
         r = client.post(f'/api/chats/{chat_id}/messages', json={

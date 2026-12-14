@@ -1,5 +1,7 @@
 """Message and swipe routes."""
 
+import gzip
+
 from flask import Blueprint, request, jsonify
 
 from cozy.routes.chats import (
@@ -144,10 +146,20 @@ def list_messages(chat_id):
     with get_db() as conn:
         if not conn.execute('SELECT id FROM chats WHERE id=?', (chat_id,)).fetchone():
             return not_found('Chat')
-        return jsonify([
+        response = jsonify([
             _message_to_dict(row, swipes, index)
             for row, swipes, index in messages_with_swipes(conn, chat_id)
         ])
+
+    # Only history reads carry the entire transcript. Keep compression local
+    # to this finished JSON response so it can never buffer a live reply.
+    response.vary.add('Accept-Encoding')
+    if response.content_length > 4096 and request.accept_encodings.best_match(['gzip', 'identity']) == 'gzip':
+        compressed = gzip.compress(response.get_data(), compresslevel=1, mtime=0)
+        if len(compressed) < response.content_length:
+            response.set_data(compressed)
+            response.headers['Content-Encoding'] = 'gzip'
+    return response
 
 
 def insert_message(conn, chat_id, role, content, persona_id=None, output_tokens=None, *, select_speaker=False):
