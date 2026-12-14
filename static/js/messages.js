@@ -605,19 +605,19 @@ function buildMessageRange(start, end) {
 }
 
 /**
- * Draw the page of messages just above the oldest one on screen, holding the
- * view still. Returns false when there is nothing older left to draw.
+ * Prepend one page for scrolling, or everything back to a requested index.
+ * Hold the view still with one anchor adjustment for the entire batch.
  */
-export function drawOlderMessages() {
+export function drawOlderMessages(start = drawnFrom - OLDER_PAGE) {
     // A chat switch replaces the array; what is on screen is about to go.
-    if (drawnList !== state.messages || drawnFrom <= 0) return false;
+    start = Math.max(0, start);
+    if (drawnList !== state.messages || start >= drawnFrom) return false;
     const scroller = el.chatHistory;
-    const start = Math.max(0, drawnFrom - OLDER_PAGE);
     const anchor = scroller.querySelector('.message-container');
     const anchorTop = anchor?.getBoundingClientRect().top ?? 0;
     scroller.prepend(buildMessageRange(start, drawnFrom));
     drawnFrom = start;
-    // Before measuring: a separator landing in the new page pushes the view down too.
+    // A separator in the new batch pushes the view down too.
     placeContextBoundary();
     // Measured rather than assumed from scrollHeight: browsers with scroll
     // anchoring have already compensated by now, and adding the height again
@@ -626,15 +626,22 @@ export function drawOlderMessages() {
     return true;
 }
 
+/** Jump in whole pages without forcing a layout after each one. */
+export function drawThroughMessage(id) {
+    const index = state.messages.findIndex(message => message.id === id);
+    if (index < 0 || index >= drawnFrom) return;
+    const pages = Math.ceil((drawnFrom - index) / OLDER_PAGE);
+    drawOlderMessages(drawnFrom - pages * OLDER_PAGE);
+}
+
 /**
  * Scroll message `id` to `offset` px below the top of the transcript, drawing
  * older pages down to it first. False when this chat has no such message.
  */
 export function revealMessage(id, offset = 0) {
     const scroller = el.chatHistory;
-    const drawn = () => scroller.querySelector(`.message[data-msg-id="${id}"]`);
-    while (!drawn() && drawOlderMessages()) { /* next page */ }
-    const msgEl = drawn();
+    drawThroughMessage(id);
+    const msgEl = scroller.querySelector(`.message[data-msg-id="${id}"]`);
     if (!msgEl) return false;
     scroller.scrollTop += msgEl.getBoundingClientRect().top - scroller.getBoundingClientRect().top - offset;
     // As jumpToContextBoundary: an arriving token must not pull the view back down.

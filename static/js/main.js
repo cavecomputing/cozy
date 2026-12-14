@@ -1827,7 +1827,7 @@ function bindScrollHandlers() {
         // opens with its last page. Draw the rest as Find opens, so that it
         // reaches the whole chat.
         if ((e.metaKey || e.ctrlKey) && e.key === 'f') {
-            while (drawOlderMessages()) { /* next page */ }
+            drawOlderMessages(0);
         }
     });
     let mouseHeld = false;
