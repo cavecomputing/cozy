@@ -35,19 +35,16 @@ function keyPattern(key, flags) {
  */
 export function resolveLorebookEntries(book, messages, resolved = null) {
     if (!book || !book.entries || book.entries.length === 0) return [];
-    const maxEntries = book.max_entries || 20;
-    const enabled = book.entries.filter(e => e.enabled !== false);
-
     const scanDepth = book.scan_depth || 20;
-    const constants = enabled.filter(e => e.constant === true);
-    const keywords  = enabled.filter(e => e.constant !== true);
     // Reasoning is never sent, so a key it mentions has nothing to answer.
     const scanText  = messages.slice(-scanDepth)
         .map(m => parseThinkingContent(m.text || '').response || '').join('\n');
     if (resolved?.has(scanText)) return resolved.get(scanText);
 
-    const matched = keywords.filter(entry => {
-        if (!entry.keys || entry.keys.length === 0) return false;
+    const enabled = book.entries.filter(e => e.enabled !== false);
+    const constants = enabled.filter(e => e.constant === true);
+    const matched = enabled.filter(entry => {
+        if (entry.constant === true || !entry.keys || entry.keys.length === 0) return false;
         const flags = entry.case_sensitive ? '' : 'i';
         // A key that won't compile falls back to a substring test rather
         // than dropping the entry.
@@ -68,11 +65,11 @@ export function resolveLorebookEntries(book, messages, resolved = null) {
     const combined = [...constants, ...matched];
     combined.sort((a, b) => (a.insertion_order ?? 100) - (b.insertion_order ?? 100));
 
-    const seen = new Set();
-    const contents = combined
-        .filter(e => e.content && !seen.has(e.content) && seen.add(e.content))
-        .slice(0, maxEntries)
-        .map(e => e.content);
+    const unique = new Set();
+    for (const entry of combined) {
+        if (entry.content) unique.add(entry.content);
+    }
+    const contents = [...unique].slice(0, book.max_entries || 20);
     resolved?.set(scanText, contents);
     return contents;
 }
