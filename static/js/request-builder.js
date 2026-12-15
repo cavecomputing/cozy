@@ -73,12 +73,12 @@ export function previewRenderedPrompts() {
  * @param {number} [excludeLastN=0] — drop last N messages for regen
  * @param {(text: string) => void} onToken — receives the accumulated streamed text
  */
-export async function generateResponse(excludeLastN = 0, onToken, signal, chatId, { swipeOf = null, sending = null, onSent, participants } = {}) {
+export async function generateResponse(excludeLastN = 0, onToken, signal, chatId, { swipeOf = null, sending = null, onSent, participants, generationId } = {}) {
     const payload = buildChatPayload(excludeLastN, participants);
     if (!payload.model) throw new Error('No model configured. Check Settings.');
     if (payload.messages.length === 0) throw new Error('No messages to send');
     if (typeof onToken !== 'function') throw new TypeError('Streaming token callback is required');
     if (sending) payload.user_message = sending;
     llm.replyChatId = chatId;
-    return API.streamChatCompletion(payload, onToken, signal, chatId, { swipeOf, onSent });
+    return API.streamChatCompletion(payload, onToken, signal, chatId, { swipeOf, onSent, generationId });
 }

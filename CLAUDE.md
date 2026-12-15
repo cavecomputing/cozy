@@ -248,7 +248,7 @@ On 2026-11-14 the owner had the 21 migrations and every column upgrade removed, 
 the only install. `BASELINE_VERSION` (21) is what a new database is created at and the oldest one
 `init_db()` opens: on an older one it raises, before touching it, and names `LAST_UPGRADING_COMMIT`,
 the last build that can still upgrade it. The remaining column upgrade is `message_swipes.output_tokens`.
-`MIGRATIONS` holds 22 through 24, and the next migration is 25. Migration 24 separates
+`MIGRATIONS` holds 22 through 25, and the next migration is 26. Migration 24 separates
 `personas` from `persona_versions` and moves the former JSON scene list to
 `chat_scene_versions`. The API's `family_id` is the shared persona id. A speaker id,
 including `chats.persona_id` and `messages.persona_id`, is a version id.
@@ -346,30 +346,27 @@ and nothing changes.
 ### LLM proxy and streaming
 
 [cozy/routes/llm.py](cozy/routes/llm.py) proxies OpenAI-compatible endpoints and Anthropic's Claude Messages API, and `/api/llm/chat`
-always streams SSE — so **never introduce middleware that buffers responses**. That is also why
+streams active replies over SSE. **Never introduce middleware that buffers responses**. That is also why
 `app.py` uses Flask's dev server directly instead of `livereload.Server`, which buffered SSE.
 
-**The server owns a reply, not the page.** `POST /api/llm/chat?chat_id=…` starts a thread
-(`_write_reply()`) that reads the model's stream to its end and saves the reply itself, as a new
-message or as a new swipe of `message_id`, so a locked phone or a closed tab loses nothing. The
-response to that POST only *follows* the reply, and so does a `GET` of the same URL from a page that
-comes back or from another device; each is played the reply from its first event. A closed
-connection therefore means nothing, and nor does a dead one: iOS can hand a woken page back a stream
-whose connection died without an error, so a page back in front that hears nothing on it for
-`SILENT_STREAM_MS` ([main.js](static/js/main.js)) lets it go and follows the reply again. Only `DELETE` ends a reply, which is what the Stop button sends,
-and `_finish()` holds the one rule for what a reply cut short keeps: the part that arrived, unless
-that was reasoning alone. The stream ends by saying what was saved (`{"saved": row}`), and that row
-is what the page shows; **the page never posts a reply**. Nor does it save the message it sends
-on its own: that travels in the same POST as `user_message`, is saved by `llm_chat()` before the
-reply starts, and comes back first on the stream as `{"sent": row}`. Saved by a request of its own,
-a phone locked straight after Send kept the message and never asked for the reply; a message the
-server never named goes back into the composer (`takeBack()` in [send.js](static/js/send.js)). In the page, aborting
-`llm.abortController` only stops listening, as leaving a chat does, and `stopGeneration()` is what
-asks the server to stop. A reply that **failed** stays in `_replies` until the next `GET` for its
-chat, which is answered once with why as JSON, or until the chat is sent another: the page that
-asked may have been gone when it failed, and would come back to no reply and no reason. Replies
-live in memory (`_replies`, one per chat), as the summary jobs do, so both need the **single
-gunicorn worker** Docker runs, and a restart loses a reply in flight.
+**The server owns a reply.** `POST /api/llm/chat?chat_id=…&generation_id=…` saves the
+`user_message` and its generation id together, then starts `_write_reply()`. A duplicate id
+resumes the same generation. `_finish()` saves the new message or swipe and the outcome in
+one transaction. A Stop or error keeps partial output unless it was reasoning alone. Only
+the final event naming the generation and its status confirms the outcome. A provider's
+`[DONE]` comes before the commit. The page never posts the reply.
+
+A chat GET discovers a live reply or reports its latest failure once. A GET naming the
+generation returns a snapshot and live stream, or the recorded outcome as JSON. On return
+to the foreground [api.js](static/js/api.js) replaces the listener in the same bubble.
+A missing end event or a silent listener also triggers another GET. Never retry generation
+with a new POST on wake. Leaving the chat aborts the listener. Only Stop sends DELETE,
+naming the generation. A pending draft keeps its id until acknowledged so a cold launch
+can check acceptance without comparing message text.
+
+Migration 25 adds `reply_generations`. The live model connections still belong to one
+process (`_replies`, one per chat), so replies and summaries need the **single gunicorn
+worker** Docker runs. Startup marks unfinished generations interrupted.
 
 ### Context analysis
 

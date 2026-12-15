@@ -217,7 +217,8 @@ def test_migration_24_preserves_existing_speaker_ids_and_history(client, sample_
             ALTER TABLE chats ADD COLUMN scene_persona_ids TEXT NOT NULL DEFAULT '[]';
             DROP TABLE persona_versions;
             DROP TABLE personas;
-            DELETE FROM schema_migrations WHERE version=24;
+            DROP TABLE reply_generations;
+            DELETE FROM schema_migrations WHERE version>=24;
             CREATE TABLE personas (
                 id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, avatar_path TEXT,
                 tagline TEXT, description TEXT, is_default INTEGER DEFAULT 0,
@@ -260,3 +261,20 @@ def test_migration_24_refuses_to_split_pre_release_families():
         assert [r['version_name'] for r in conn.execute(
             'SELECT version_name FROM personas WHERE family_id=7 ORDER BY id'
         )] == ['Guard', 'Student']
+
+
+def test_migration_25_keeps_existing_history_and_backs_up_version_24(client, sample_chat):
+    url = f'/api/chats/{sample_chat["id"]}/messages'
+    client.post(url, json={'role': 'user', 'content': 'A turn from version 24'})
+    before = client.get(url).get_json()
+    with shared.get_db() as conn:
+        conn.execute('DROP TABLE reply_generations')
+        conn.execute('DELETE FROM schema_migrations WHERE version>=25')
+    schema.init_db()
+    schema.init_db()
+    assert client.get(url).get_json() == before
+    with sqlite3.connect(schema.before_update_path()) as backup:
+        assert backup.execute('SELECT MAX(version) FROM schema_migrations').fetchone()[0] == 24
+    with shared.get_db() as conn:
+        assert conn.execute('SELECT COUNT(*) FROM reply_generations').fetchone()[0] == 0
+        assert not conn.execute('PRAGMA foreign_key_check').fetchall()

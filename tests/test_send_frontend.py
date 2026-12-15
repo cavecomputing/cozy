@@ -137,3 +137,36 @@ def test_loading_history_blocks_send_and_regeneration():
         updateComposerState();
         assert.ok(!el.userInput.disabled && !el.sendBtn.disabled);
     """)
+
+
+def test_pending_draft_survives_a_cold_launch_until_acceptance_is_known():
+    run_node_module(SEND_GUARD_SETUP + r"""
+        import { checkPendingDraft, holdUnsent, restoreDraft } from './static/js/drafts.js';
+        const store = new Map();
+        el.chatHistory = { scrollHeight: 10, scrollTop: 0, clientHeight: 10 };
+        globalThis.localStorage = {
+            setItem: (k, v) => store.set(k,v), getItem: k => store.get(k) ?? null,
+            removeItem: k => store.delete(k),
+        };
+        const id = 'b'.repeat(32);
+        holdUnsent(7, 'Same words', id);
+        localStorage.setItem('cozy/draft/7', 'New draft');
+        restoreDraft();
+        assert.equal(el.userInput.value, 'New draft');
+        API.generationStatus = async () => { throw new Error('offline'); };
+        await assert.rejects(checkPendingDraft(7), /offline/);
+        assert.equal(localStorage.getItem('cozy/draft/7/pending'), id);
+        API.generationStatus = async (chatId, generation) => {
+            assert.deepEqual([chatId, generation], [7,id]);
+            return { sent_id: 11 };
+        };
+        await checkPendingDraft(7);
+        assert.equal(el.userInput.value, 'New draft');
+        assert.equal(localStorage.getItem('cozy/draft/7/unsent'), null);
+        holdUnsent(7, 'Same words', 'c'.repeat(32));
+        API.generationStatus = async () => null;
+        await checkPendingDraft(7);
+        assert.equal(el.userInput.value, 'Same words\nNew draft');
+        restoreDraft();
+        assert.equal(el.userInput.value, 'Same words\nNew draft');
+    """)

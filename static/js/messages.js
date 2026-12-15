@@ -3,14 +3,14 @@ import { API } from './api.js';
 import {
     applyAvatar, AVATAR, resolveTemplateVariables, showToast, showApiNotice,
     scrollToBottom, maybeScrollToBottom, glideToBottom, showEmptyState, hideEmptyState,
-    updateComposerState, setSendButtonMode, beginGeneration, endGeneration, whenGenerationEnds,
+    updateComposerState, setSendButtonMode, beginGeneration, endGeneration,
     branchesAt, displayChatName, parseDbStamp, fullStamp, shortStamp,
 } from './utils.js';
 import { parseThinkingContent, renderThinkingBlock, revealPastThinkingTag } from './thinking.js';
 import { estimateTextTokens } from './tokenizer.js';
 import { updateContextViews, updateContextBoundary, placeContextBoundary } from './context-meter.js';
 import { noteChatActivity } from './characters.js';
-import { refreshOpenChat } from './chats.js';
+import { showRecoveredReply } from './chats.js';
 import { chatParticipants } from './context-budget.js';
 import { generateResponse } from './request-builder.js';
 import { ensureSummaryReadyForSend, maybeTriggerSummary } from './summaries.js';
@@ -153,8 +153,10 @@ export function streamInto(msgBody, contentEl) {
         if (shown < text.length) frame = requestAnimationFrame(draw);
     };
     return {
-        onToken(accumulated) {
+        onToken(accumulated, snapshot = false) {
+            if (snapshot && text === accumulated) return;
             text = accumulated;
+            if (snapshot) shown = text.length - 1;
             if (!frame) frame = requestAnimationFrame(draw);
         },
         get text() { return text; },
@@ -275,6 +277,11 @@ export async function receiveSwipe(msgEl, followed = null) {
         if (!followed) await ensureSummaryReadyForSend(regenSignal, { excludeLastN: 1 });
         source = 'Chat API';
         saved = await read(stream.onToken);
+        if (saved?.history) {
+            showRecoveredReply(chatId, saved);
+            if (saved.saved_id) maybeTriggerSummary();
+            return !!saved.saved_id;
+        }
         await stream.settle(regenSignal);
     } catch (err) {
         // The server keeps what it had of a swipe that an error cut off, as it
@@ -282,9 +289,7 @@ export async function receiveSwipe(msgEl, followed = null) {
         // reachable by swiping left. A lost connection ends neither the swipe
         // nor this page's interest in it.
         saved = err.saved;
-        if (err.dropped || regenSignal.reason?.dropped) {
-            whenGenerationEnds(() => refreshOpenChat(true));
-        } else if (err.name !== 'AbortError') {
+        if (err.name !== 'AbortError') {
             console.error('Regen error:', err);
             showToast(`${saved ? 'Reply cut short. ' : ''}${source}: ${err.message}`);
             llm.failureShownFor = chatId;

@@ -63,6 +63,8 @@ export const llm = {
     // The chat whose reply the server is writing for this page to follow, from
     // the moment it is asked for.
     replyChatId: null,
+    generationId: null,
+    reconnect: null,
     // Claimed synchronously before any send/regen preflight can yield. The
     // controller alone cannot guard that earlier window because it does not
     // exist yet for an ordinary send.

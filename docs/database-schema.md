@@ -10,9 +10,9 @@ and the database holds only an index of those files.
 
 | Fact | Value |
 |---|---|
-| Tables | 12 |
-| Explicit indexes | 4 |
-| Database version | 24 |
+| Tables | 13 |
+| Explicit indexes | 5 |
+| Database version | 25 |
 | Journal mode | WAL |
 | `synchronous` | NORMAL on startup (`init_db`), SQLite default (FULL) on request connections |
 | `foreign_keys` | ON, set on every connection |
@@ -30,7 +30,7 @@ On this page:
   [`personas`](#personas), [`persona_versions`](#persona_versions),
   [`chat_scene_versions`](#chat_scene_versions), [`lorebooks`](#lorebooks), [`settings`](#settings),
   [`api_presets`](#api_presets), [`system_prompts`](#system_prompts),
-  [`schema_migrations`](#schema_migrations)
+  [`reply_generations`](#reply_generations), [`schema_migrations`](#schema_migrations)
 - [Indexes](#indexes)
 - [Migrations](#migrations)
 - [The database version, and backups](#the-database-version-and-backups)
@@ -39,15 +39,16 @@ On this page:
 
 ## How the tables are linked
 
-Six foreign keys cascade deletes along these paths.
+Seven foreign keys cascade deletes along these paths.
 
 ```text
 characters -> chats -> messages -> message_swipes
+              chats -> reply_generations
               chats -> chat_scene_versions
 personas -> persona_versions -> chat_scene_versions
 ```
 
-A seventh foreign key sets `chats.persona_id` to `NULL` when its version is
+An eighth foreign key sets `chats.persona_id` to `NULL` when its version is
 deleted. If another version survives, the delete route switches those chats
 to the oldest sibling first. The chats and their messages survive either way.
 
@@ -56,6 +57,8 @@ SQLite does not know about these, so it does not clean them up.
 
 | Column | Points at | When the target is deleted |
 |---|---|---|
+| `reply_generations.sent_id`, `reply_generations.swipe_of` | `messages.id` | The generation keeps the historical id. |
+| `reply_generations.saved_id` | `messages.id` or `message_swipes.id` | The generation keeps the historical id. |
 | `chats.active_lorebook_id` | `lorebooks.id` | Application code sets the column back to `NULL`. |
 | `messages.persona_id` | `persona_versions.id` | Keeps the historical id. Before deleting a version or a whole persona, Cozy copies its name to `messages.persona_name` so history and exports still name the speaker. |
 | `chats.parent_chat_id` | `chats.id` | Never cleared. With the parent chat gone, the fork is an ordinary chat with no branch pill. |
@@ -71,7 +74,7 @@ The tables fall into three groups:
 - **Story:** `characters`, `chats`, `messages`, `message_swipes`, `personas`,
   `persona_versions`, `chat_scene_versions`, `lorebooks`.
 - **Configuration:** `settings`, `api_presets`, `system_prompts`.
-- **Bookkeeping:** `schema_migrations`.
+- **Bookkeeping:** `reply_generations`, `schema_migrations`.
 
 In the **Default** column, "none" means the column has no `DEFAULT` clause.
 
@@ -394,6 +397,33 @@ CREATE TABLE system_prompts (
 )
 ```
 
+### `reply_generations`
+
+One row per accepted generation. Its 32-character hexadecimal `id` lets a page
+rejoin a reply or repeat a submission without starting another model request.
+The row and the user turn (`sent_id`, if present) are saved together. For a new
+reply, `saved_id` records the message id. For a new swipe, `swipe_of` names the
+existing message and `saved_id` records the swipe id. It stays NULL if no text
+was saved.
+
+The reply and its final status commit together. The status starts as `running`
+and ends as `completed`, `empty`, `stopped` or `failed`. Startup changes
+leftover `running` rows to `interrupted`. Opening a chat sets `notified` to 1
+when it reports the latest failure or interruption. The table holds no prompt,
+reply text or provider error text. Deleting a chat removes its generation rows.
+
+```sql
+CREATE TABLE reply_generations (
+        id        TEXT PRIMARY KEY NOT NULL,
+        chat_id   INTEGER NOT NULL REFERENCES chats(id) ON DELETE CASCADE,
+        sent_id   INTEGER,
+        swipe_of  INTEGER,
+        saved_id  INTEGER,
+        status    TEXT NOT NULL DEFAULT 'running',
+        notified  INTEGER NOT NULL DEFAULT 0
+    )
+```
+
 ### `schema_migrations`
 
 What this database has already had done to it. A recorded version whose name no
@@ -415,13 +445,14 @@ CREATE TABLE schema_migrations (
 
 ## Indexes
 
-The four explicit indexes are listed below. SQLite also indexes unique constraints and composite primary keys.
+The five explicit indexes are listed below. SQLite also indexes unique constraints and composite primary keys.
 
 | Index | On | Used for |
 |---|---|---|
 | `idx_chats_character_created` | `chats(character_id, created_at, id)` | Listing one character's chats in order. |
 | `idx_messages_chat_id` | `messages(chat_id, id)` | Reading a transcript, and finding its tail. |
 | `idx_message_swipes_message` | `message_swipes(message_id, id)` | Collecting one message's variants. |
+| `idx_reply_chat` | `reply_generations(chat_id)` | Finding the latest generation for a chat. |
 | `idx_default_persona_version` | `persona_versions(is_default) WHERE is_default=1` | Unique. Prevents two default versions. |
 
 ## Migrations
@@ -429,13 +460,14 @@ The four explicit indexes are listed below. SQLite also indexes unique constrain
 A new database is created at version 21, which is the baseline, and
 `schema_migrations` records it as one row named `baseline`. The migrations in
 the registry in `cozy/schema.py` then run on it like on any other database.
-The next migration is number 25.
+The next migration is number 26.
 
 | Version | Name | What it does |
 |---|---|---|
 | 22 | `drop_summary_bonds` | Deletes the **Bonds** entries from every saved Auto Summary and the `section` key from its story entries, since Auto Summary keeps only the story. |
 | 23 | `version_into_prompt_name` | Adds each prompt's `version` to the end of its name, so `NanoBear` at `3.0` becomes `NanoBear v3.0`, then drops the `version` and `description` columns from `system_prompts`. Does nothing on a database created without them. |
 | 24 | `split_persona_versions` | Each existing persona keeps its id and gains one version with that same id. Live scene memberships move from JSON to `chat_scene_versions`. |
+| 25 | `track_replies` | Adds `reply_generations` and its chat index. Existing messages stay unchanged. |
 
 Pending migrations run once, in order, inside `init_db()`'s startup transaction. An entry that has
 shipped is never renumbered, renamed or reordered. Cozy refuses to start when
@@ -455,7 +487,7 @@ database holds the one `baseline` row. Both are at version 21.
 There is no separate version number. The highest entry in the migration
 registry is the schema this build understands, or the baseline while the
 registry is empty. The highest row in a database's `schema_migrations` table
-is the schema that database is at. Both are currently 24.
+is the schema that database is at. Both are currently 25.
 
 Two other numbers are not the database version: the `version` in
 `pyproject.toml` is the release number, and the version on the About page

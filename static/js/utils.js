@@ -388,7 +388,7 @@ export function stopGeneration() {
     if (!llm.abortController) return;
     llm.stopRequested = true;
     if (llm.replyChatId) {
-        API.stopReply(llm.replyChatId).catch(err => showToast('Could not stop the reply: ' + err.message));
+        API.stopReply(llm.replyChatId, llm.generationId).catch(err => showToast('Could not stop the reply: ' + err.message));
     } else {
         llm.abortController.abort();
     }
@@ -400,14 +400,6 @@ export function beginGeneration() {
     llm.generationActive = true;
     llm.failureShownFor = null;
     return true;
-}
-
-// What a generation left to do once the slot is free again.
-let afterGeneration = null;
-
-/** Run `fn` when the generation holding the slot lets go of it. */
-export function whenGenerationEnds(fn) {
-    afterGeneration = fn;
 }
 
 /**
@@ -425,12 +417,10 @@ export function endGeneration() {
     llm.abortController = null;
     llm.stopRequested = false;
     llm.replyChatId = null;
+    llm.generationId = null;
     llm.generationActive = false;
     setSendButtonMode('send');
     updateComposerState();
-    const after = afterGeneration;
-    afterGeneration = null;
-    after?.();
 }
 
 export function setSendButtonMode(mode) {

@@ -2,7 +2,7 @@
 // ENTRY POINT — orchestrates all modules
 // ═══════════════════════════════════════════════════════════════════════════
 import { state, el, llm, icons, initElements } from './state.js';
-import { API, prefetchSelection, dropPrefetched, serverBuild, replyHeardAt } from './api.js';
+import { API, prefetchSelection, dropPrefetched, serverBuild } from './api.js';
 import {
     autoResize, scrollToBottom, showToast, Flyouts, savePrefs, closeMobileSidebar,
     debounce, updateComposerState, atGlidePosition, copyText, stopGeneration, MOBILE_SHELL_QUERY,
@@ -1254,32 +1254,25 @@ function reloadAfterUpdate() {
     location.reload();
 }
 
-// How long a reply's stream may stay silent once the page is back in front.
-const SILENT_STREAM_MS = 2000;
-
 function bindChatHandlers() {
-    // Back in front: another device or window may have used this chat since,
-    // or changed what it is sent with.
-    document.addEventListener('visibilitychange', async () => {
+    // A queued byte tells us nothing about the connection after a lock.
+    // Coalesce simultaneous return signals and replace only the listener.
+    let wake;
+    const resume = () => {
         if (document.hidden) return;
-        // A reply's stream can come back from a locked phone as a connection
-        // that died without a word, and would wait on it forever. A live one
-        // brings the words written meanwhile at once, so one still silent is
-        // let go and the reply read again from the server, which keeps it
-        // from its first word. One silent because the model is still thinking
-        // costs only that. The reason is marked as a lost connection, and read
-        // off the signal, since WebKit tells the stream only that it was aborted.
-        const listening = llm.replyChatId && llm.abortController;
-        const back = performance.now();
-        if (listening) setTimeout(() => {
-            if (llm.abortController !== listening || replyHeardAt > back) return;
-            listening.abort(Object.assign(new Error('No word from the server'), { dropped: true }));
-        }, SILENT_STREAM_MS);
-        updateTabTitle();
-        refreshOpenChat();
-        await refreshSettings();
-        reloadAfterUpdate();
-    });
+        clearTimeout(wake);
+        wake = setTimeout(async () => {
+            if (document.hidden) return;
+            updateTabTitle();
+            if (llm.reconnect) llm.reconnect();
+            else refreshOpenChat();
+            await refreshSettings();
+            reloadAfterUpdate();
+        }, 0);
+    };
+    document.addEventListener('visibilitychange', resume);
+    window.addEventListener('pageshow', e => { if (e.persisted) resume(); });
+    window.addEventListener('online', resume);
 
     // Chat flyout — toggle open/close
     el.chatFlyoutBtn.addEventListener('click', e => {

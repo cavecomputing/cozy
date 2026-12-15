@@ -15,6 +15,7 @@ import logging
 import sqlite3
 import threading
 import time
+import uuid
 from urllib.parse import urlsplit
 
 import requests as http_requests
@@ -339,7 +340,9 @@ FOLLOW_IDLE_SECONDS = 15
 class Reply:
     """A reply being written, as the pages following it need it."""
 
-    def __init__(self, chat_id, message_id):
+    def __init__(self, chat_id, message_id, generation_id):
+        self.id = generation_id
+        self.sent = None
         self.chat_id = chat_id
         # The message this is a new swipe of, or None for a new message.
         self.message_id = message_id
@@ -349,10 +352,10 @@ class Reply:
         self.content = []
         # The tokens the model wrote, thinking included, if its API said.
         self.output_tokens = None
+        self.finish_reason = None
         self.done = False
-        # What ended it early, if a failure did, and whether part of it was kept.
+        # Provider details stay in memory. They can contain private text.
         self.error = None
-        self.cut_short = False
         self.changed = threading.Condition()
 
 
@@ -371,14 +374,6 @@ def _relay(reply, payload, reasoning='', content=''):
         reply.content.append(content)
         reply.changed.notify_all()
         return True
-
-
-def _save_reply(reply, text):
-    with get_db() as conn:
-        if reply.message_id:
-            return insert_swipe(conn, reply.message_id, text, reply.output_tokens)
-        return insert_message(conn, reply.chat_id, 'character', text,
-                              output_tokens=reply.output_tokens)
 
 
 def _finish(reply, whole=False, error=None):
@@ -405,25 +400,57 @@ def _finish(reply, whole=False, error=None):
         text = text.encode('utf-16', 'surrogatepass').decode('utf-16', 'replace')
         if not whole:
             text = close_incomplete_thinking(text) if strip_thinking_content(text) else ''
+        text = text.strip()
+        saved = None
+        if error:
+            status = 'failed'
+        elif not whole:
+            status = 'stopped'
+        else:
+            status = 'completed' if text else 'empty'
         try:
-            if text.strip():
-                # Ahead of the error, which is where a page stops reading.
-                reply.events.append(json.dumps({'saved': _save_reply(reply, text.strip())}))
-                reply.cut_short = bool(error)
+            # Claim the still-running operation in this database before inserting.
+            # A restore can have replaced the chat with another under the same id.
+            with get_db() as conn:
+                changed = conn.execute(
+                    "UPDATE reply_generations SET status=? WHERE id=? AND status='running'",
+                    (status, reply.id))
+                if not changed.rowcount:
+                    raise sqlite3.IntegrityError('The chat or its generation no longer exists')
+                if text:
+                    if reply.message_id:
+                        saved = insert_swipe(conn, reply.message_id, text, reply.output_tokens)
+                    else:
+                        saved = insert_message(conn, reply.chat_id, 'character', text,
+                                               output_tokens=reply.output_tokens)
+                    conn.execute('UPDATE reply_generations SET saved_id=? WHERE id=?',
+                                 (saved['id'], reply.id))
         except sqlite3.Error as e:
-            # Its chat was deleted meanwhile, or the database would not take it.
             log.error('Chat reply could not be saved: %s', e)
             error = f'The reply could not be saved: {e}'
+            status, saved = 'failed', None
+            try:
+                with get_db() as conn:
+                    conn.execute("UPDATE reply_generations SET status='failed' "
+                                 "WHERE id=? AND status='running'", (reply.id,))
+            except sqlite3.Error:
+                log.exception('Could not record the failed reply')
+        # A provider's [DONE] comes before the commit. Only this event ends a
+        # Cozy stream, including an intentional Stop that kept no text.
+        result = {'status': status, 'generation_id': reply.id}
+        if reply.finish_reason:
+            result['finish_reason'] = reply.finish_reason
+        if saved:
+            result['saved'] = saved
         if error:
-            reply.events.append(json.dumps({'error': error}))
-        elif not whole:
-            # A Stop is an ending. Without this the page reads it as a dropped connection.
-            reply.events.append('[DONE]')
+            result['error'] = error
+        reply.events.append(json.dumps(result))
         reply.error = error
         reply.done = True
         reply.changed.notify_all()
+    log.debug('Generation %s ended %s, saved id %s', reply.id, status, saved and saved['id'])
     if error:
-        # Kept for the page that comes back to it: see follow_chat().
+        # Keep the provider's explanation for the next page to open this chat.
         return
     forget = threading.Timer(REPLY_KEPT_SECONDS, _forget, (reply,))
     forget.daemon = True
@@ -516,7 +543,7 @@ def _write_reply(reply, url, headers, body, anthropic, logged_url):
                     if content:
                         token_count += 1
                     if choice.get('finish_reason'):
-                        finish_reason = choice['finish_reason']
+                        finish_reason = reply.finish_reason = choice['finish_reason']
                 except (ValueError, IndexError, AttributeError, TypeError):
                     # A chunk shaped unlike the rest must not end the reply it
                     # belongs to.
@@ -555,15 +582,40 @@ def _write_reply(reply, url, headers, body, anthropic, logged_url):
         _finish(reply, whole, shown_error)
 
 
-def _follow(reply):
-    """The SSE response that plays a reply from its start and keeps up with it."""
+def _outcome(row, reply):
+    result = dict(row)
+    if result['status'] == 'interrupted':
+        result['error'] = 'Cozy restarted before the reply finished.'
+    elif reply and reply.id == result['id'] and reply.error:
+        result.update(status='failed', error=reply.error)
+    elif result['status'] == 'failed':
+        result['error'] = 'The previous reply failed.'
+    return result
+
+
+def _follow(reply, resume=False):
+    """On rejoin, send everything so far in one draw, then only new events."""
+    log.debug('Following generation %s, resume=%s', reply.id, resume)
+
     def events():
         # The status and headers only leave with the first chunk of the body.
         # Before the model's first word there is nothing to replay, and a page
         # rejoining then would wait that long to hear a reply is there at all:
         # with nothing drawn and Send free, only to be told one is under way.
-        yield ': following\n\n'
         sent = 0
+        snapshot = None
+        if resume:
+            # Snapshot and cursor move together. Yield outside the lock so
+            # even a stalled phone cannot slow down the writer.
+            with reply.changed:
+                if not reply.done:
+                    sent = len(reply.events)
+                    snapshot = {'snapshot': True, 'sent': reply.sent,
+                                'reasoning': ''.join(reply.reasoning),
+                                'content': ''.join(reply.content)}
+        yield ': following\n\n'
+        if snapshot:
+            yield f'data: {json.dumps(snapshot)}\n\n'
         while True:
             with reply.changed:
                 reply.changed.wait_for(
@@ -574,7 +626,10 @@ def _follow(reply):
             if done:
                 return
 
-    headers = {'Cache-Control': 'no-cache', 'X-Accel-Buffering': 'no'}
+    headers = {'Cache-Control': 'no-store', 'X-Accel-Buffering': 'no',
+               'X-Generation-Id': reply.id}
+    if reply.sent:
+        headers['X-Sent-Id'] = str(reply.sent['id'])
     if reply.message_id:
         headers['X-Swipe-Of'] = str(reply.message_id)
     return Response(events(), content_type='text/event-stream', headers=headers)
@@ -626,18 +681,35 @@ def llm_chat():
         data.setdefault('stream_options', {'include_usage': True})
     url, headers = _upstream(endpoint, api_key, 'chat/completions')
 
-    reply = Reply(chat_id, message_id)
+    # Older pages did not supply an id. A new page knows it before the
+    # first byte leaves, even if the acknowledgment never reaches the phone.
+    generation_id = request.args.get('generation_id')
+    if generation_id is None:
+        generation_id = uuid.uuid4().hex
+    if len(generation_id) != 32 or any(c not in '0123456789abcdef' for c in generation_id):
+        return jsonify({'error': 'Invalid generation id'}), 400
+    reply = Reply(chat_id, message_id, generation_id)
     with _replies_lock:
         running = _replies.get(chat_id)
-        if running and not running.done:
-            return jsonify({'ok': False, 'error': 'A reply is already being written in this chat'}), 409
-        if sent:
-            with get_db() as conn:
-                row = insert_message(conn, chat_id, 'user', text_field(sent, 'content'), sent.get('persona_id'))
-            if row is None:
-                return not_found('Persona')
-            reply.events.append(json.dumps({'sent': row}))
+        with get_db() as conn:
+            previous = conn.execute('SELECT * FROM reply_generations WHERE id=?', (generation_id,)).fetchone()
+            if previous:
+                if previous['chat_id'] != chat_id or previous['swipe_of'] != message_id:
+                    return jsonify({'error': 'Generation belongs to another request'}), 409
+                if running and running.id == generation_id and not running.done:
+                    return _follow(running, resume=True)
+                return jsonify(_outcome(previous, running))
+            if running and not running.done:
+                return jsonify({'ok': False, 'error': 'A reply is already being written in this chat'}), 409
+            if sent:
+                reply.sent = insert_message(conn, chat_id, 'user', text_field(sent, 'content'), sent.get('persona_id'))
+                if reply.sent is None:
+                    return not_found('Persona')
+                reply.events.append(json.dumps({'sent': reply.sent}))
+            conn.execute('INSERT INTO reply_generations (id, chat_id, sent_id, swipe_of) VALUES (?,?,?,?)',
+                         (reply.id, chat_id, reply.sent and reply.sent['id'], message_id))
         _replies[chat_id] = reply
+    log.debug('Started generation %s for chat %s', reply.id, chat_id)
 
     # One line at INFO says what was asked of which server. Chat text is
     # private, so previews and the samplers (Extra request parameters can
@@ -668,26 +740,34 @@ def llm_chat():
 
 @llm_bp.route('/api/llm/chat', methods=['GET'])
 def follow_chat():
-    """Rejoin the reply being written for a chat, from its first word.
-
-    204 when there is none. 205 when one ended moments ago: the chat this page
-    holds may be from before it was saved, so the page should load it again.
-
-    A reply that failed is answered with why, as JSON, to the first page that
-    asks. The failure went out on the reply's own stream, but the page that
-    sent for it may have been long gone by then, a phone in a pocket, and would
-    come back to a message with no reply and nothing to say what happened. It
-    stays on record until it is told once or the chat is asked for another.
-    """
-    reply = _replies.get(request.args.get('chat_id', type=int))
-    if not reply:
-        return '', 204
-    if reply.error:
-        _forget(reply)
-        return jsonify({'error': reply.error, 'cut_short': reply.cut_short, 'swipe_of': reply.message_id})
-    if reply.done:
-        return '', 205
-    return _follow(reply)
+    """Follow one generation, or discover the current reply on opening a chat."""
+    chat_id = request.args.get('chat_id', type=int)
+    generation_id = request.args.get('generation_id')
+    with _replies_lock:
+        reply = _replies.get(chat_id)
+        if generation_id is not None:
+            if (reply and reply.id == generation_id and not reply.done
+                    and 'status' not in request.args):
+                return _follow(reply, resume=True)
+            with get_db() as conn:
+                row = conn.execute('SELECT * FROM reply_generations WHERE id=? AND chat_id=?',
+                                   (generation_id, chat_id)).fetchone()
+            return jsonify(_outcome(row, reply)) if row else not_found('Generation')
+        if reply and not reply.done:
+            return _follow(reply)
+        # Opening a chat reports the latest failure once, including a server
+        # restart. An exact lookup above always remains repeatable.
+        with get_db() as conn:
+            last = conn.execute('SELECT * FROM reply_generations WHERE chat_id=? ORDER BY rowid DESC LIMIT 1',
+                                (chat_id,)).fetchone()
+            if last and not last['notified'] and last['status'] in ('failed', 'interrupted'):
+                error = _outcome(last, reply)['error']
+                conn.execute('UPDATE reply_generations SET notified=1 WHERE id=?', (last['id'],))
+                if reply and reply.id == last['id']:
+                    del _replies[chat_id]
+                return jsonify({'error': error, 'cut_short': bool(last['saved_id']),
+                                'swipe_of': last['swipe_of']})
+        return '', 205 if reply and not reply.error else 204
 
 
 @llm_bp.route('/api/llm/chat', methods=['DELETE'])
@@ -698,6 +778,6 @@ def stop_chat():
     the model is closed when its next chunk arrives and finds nobody waiting.
     """
     reply = _replies.get(request.args.get('chat_id', type=int))
-    if reply:
+    if reply and request.args.get('generation_id', reply.id) == reply.id:
         _finish(reply)
     return jsonify({'ok': True})

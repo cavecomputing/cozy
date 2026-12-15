@@ -73,7 +73,9 @@ the reply and saves it to the chat. You do not need to keep the page open:
 
 - You can lock your phone, switch to another chat, or close the page. The
   reply is in the chat when you come back. If it is still being written, you
-  see it continue from where it has got to.
+  see the text written so far and the rest as it arrives. If the connection
+  drops, leave the chat open. Cozy reconnects automatically. You do not need
+  to send the message again.
 - When [Auto Summaries](4-prompts-and-memory.md#auto-summaries) is updating the chat's memory as you send, the reply
   waits for that update, and the page does the waiting. Locking your phone
   pauses it until you come back. If the page was closed meanwhile, your
@@ -84,8 +86,8 @@ the reply and saves it to the chat. You do not need to keep the page open:
 - Only **Stop** ends a reply early.
 - If the reply failed while you were away, the chat says why when you come
   back, with a **Retry** button.
-- One case loses a reply: Cozy itself is restarted while the reply is being
-  written.
+- If the Cozy server restarts while writing a reply, your sent message stays
+  in the chat. Cozy reports the interruption. Click **Retry** to start a new reply.
 
 **If a reply fails:** an error appears with a **Retry** button. **Retry** asks
 again for the same reply, so you do not need to send your message twice. See

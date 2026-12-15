@@ -1,3 +1,4 @@
+import { API } from './api.js';
 import { state, el, llm } from './state.js';
 import { autoResize } from './utils.js';
 
@@ -20,7 +21,8 @@ export function restoreDraft() {
     const key = draftKey();
     // A message a closed page never sent goes back ahead of the draft. One
     // this page is still sending is its own to give back.
-    const unsent = key && !llm.generationActive ? localStorage.getItem(`${key}/unsent`) : null;
+    const unsent = key && !llm.generationActive && !localStorage.getItem(`${key}/pending`)
+        ? localStorage.getItem(`${key}/unsent`) : null;
     el.userInput.value = key ? [unsent, localStorage.getItem(key)].filter(Boolean).join('\n') : '';
     autoResize(el.userInput);
     if (unsent) {
@@ -29,13 +31,26 @@ export function restoreDraft() {
     }
 }
 
-/**
- * Keep `text`, a message being sent to chat `chatId`, until the request for
- * its reply leaves (`holdUnsent(chatId, null)`), for a page closed before then.
- */
-export function holdUnsent(chatId, text) {
-    if (text) localStorage.setItem(`${draftKey(chatId)}/unsent`, text);
-    else localStorage.removeItem(`${draftKey(chatId)}/unsent`);
+// Until the acknowledgment arrives, keep enough to resolve an ambiguous
+// send after a cold launch without guessing from the last message's text.
+export function holdUnsent(chatId, text, generationId) {
+    const key = draftKey(chatId);
+    if (text) localStorage.setItem(`${key}/unsent`, text);
+    else localStorage.removeItem(`${key}/unsent`);
+    if (generationId) localStorage.setItem(`${key}/pending`, generationId);
+    else localStorage.removeItem(`${key}/pending`);
+}
+
+export async function checkPendingDraft(chatId) {
+    const key = draftKey(chatId);
+    const id = localStorage.getItem(`${key}/pending`);
+    if (!id) return;
+    const result = await API.generationStatus(chatId, id);
+    if (localStorage.getItem(`${key}/pending`) !== id) return;
+    const text = localStorage.getItem(`${key}/unsent`);
+    holdUnsent(chatId, null);
+    if (!result && text) returnToDraft(chatId, text);
+    return true;
 }
 
 export function clearDraft(chatId = state.activeChat?.id) {

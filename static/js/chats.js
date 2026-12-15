@@ -9,7 +9,7 @@ import { confirmDialog } from './confirm.js';
 import { renderMessages, flushEdit, revealMessage, refreshBranchPills, receiveSwipe } from './messages.js';
 import { receiveReply, showReplyFailure } from './send.js';
 import { renderLorebookFlyout, loadAuthorNote, flushAuthorNote } from './lorebooks.js';
-import { clearDraft, restoreDraft, saveDraft } from './drafts.js';
+import { clearDraft, restoreDraft, saveDraft, checkPendingDraft } from './drafts.js';
 import { getChatsWithSelections, restoreChatPersonas } from './personas.js';
 import { updateContextViews } from './context-meter.js';
 import { onChatSelected } from './summaries.js';
@@ -236,7 +236,8 @@ export async function selectChat(chat) {
     if (llm.abortController) llm.abortController.abort();
 
     // A second visit to the same chat can overtake the first load.
-    const load = API.getMessages(chat.id);
+    const load = checkPendingDraft(chat.id).then(checked =>
+        API.getMessages(chat.id, checked ? AbortSignal.timeout(30000) : undefined));
     state.loadingChat = load;
     const superseded = () => state.loadingChat !== load || state.activeChat !== chat;
     state.messages = [];
@@ -315,7 +316,7 @@ export async function selectChat(chat) {
     updateContextViews();
     onChatSelected();
     savePrefs();
-    followReply().catch(err => console.error('Could not rejoin the reply:', err));
+    refreshOpenChat(true);
     // Land in the composer, ready to type, as chat apps do on a switch and at
     // startup. Not on touch shells, where focusing throws up the keyboard over
     // the conversation before the user has asked for it.
@@ -339,62 +340,84 @@ function messagesFromRows(rows) {
     });
 }
 
+/** Land a finished generation from a fresh transcript, including later
+ * swipes or messages from other devices. The old stream has no more say. */
+export function showRecoveredReply(chatId, result) {
+    if (state.activeChat?.id !== chatId || state.loadingChat) return;
+    const top = state.autoScroll ? null : el.chatHistory.scrollTop;
+    state.messages = messagesFromRows(result.history);
+    renderMessages();
+    if (top !== null) {
+        state.autoScroll = false;
+        el.chatHistory.scrollTop = top;
+    }
+    updateContextViews();
+    if (result.error) {
+        llm.failureShownFor = chatId;
+        showReplyFailure(chatId, `Chat API: ${result.error}`, !!(result.saved_id || result.swipe_of), !!result.saved_id);
+    } else if (result.status === 'empty') showToast('The model returned no text');
+}
+
 /**
  * Load the open chat again and redraw it if it has changed. Left alone while a
  * reply is running, an edit is open, or a message that never got saved is on
  * screen, since the redraw would take those away.
  */
-async function reloadOpenChat() {
+async function reloadOpenChat(signal) {
     const chatId = state.activeChat?.id;
     const busy = () => state.activeChat?.id !== chatId || llm.generationActive
         || state.currentEdit || state.messages.some(m => !m.id);
     if (!chatId || state.loadingChat || busy()) return;
-    const rows = await API.getMessages(chatId);
+    const rows = await API.getMessages(chatId, signal);
+    signal.throwIfAborted();
     const current = rows.length === state.messages.length
-        && rows.every((r, i) => r.id === state.messages[i].id && r.content === state.messages[i].text);
+        && rows.every((r, i) => r.id === state.messages[i].id && r.content === state.messages[i].text
+            && (r.swipe_index || 0) === state.messages[i].activeSwipeIndex
+            && (r.swipes?.length || 1) === state.messages[i].swipes.length);
     if (current || busy()) return;
     state.messages = messagesFromRows(rows);
     renderMessages();
     updateContextViews();
 }
 
-/**
- * Catch the open chat up with what happened to it while this page was in the
- * background or out of touch, where nothing told it: what another device or
- * window did, and the reply the server finished or is still writing. A page
- * that kept its old copy would also send it as the history of the next message.
- * `lostReply` is for a page that was showing a reply when the connection went:
- * that one has to hear it if the reply can't be found again.
- */
-export async function refreshOpenChat(lostReply = false) {
-    try {
-        await reloadOpenChat();
-        await followReply();
-    } catch (err) {
-        console.error('Could not refresh the open chat:', err);
-        if (lostReply) {
-            showToast('Lost the connection mid-reply: ' + err.message, 'error', 8000, {
-                label: 'Retry',
-                onClick: () => refreshOpenChat(true),
-            });
-        }
-    }
-}
-
-/**
- * Show the reply the server is writing for the open chat, if there is one
- * this page isn't already showing: one it was sent away from, or one another
- * device asked for. Asked after the chat's messages were loaded, so that
- * whatever the reply comes to is not among them yet.
- */
-async function followReply() {
+// A page just opened has fresh history already. On later returns refresh
+// it first. Once attached, followGeneration handles further reconnects.
+let discovery;
+let retry;
+export async function refreshOpenChat(loaded = false) {
+    discovery?.abort();
+    clearTimeout(retry);
     const chatId = state.activeChat?.id;
     if (!chatId || state.loadingChat || llm.generationActive) return;
     const controller = new AbortController();
-    const reply = await API.followReply(chatId, controller.signal);
+    discovery = controller;
+    const { signal } = controller;
+    const timeout = setTimeout(() => controller.abort(), 15000);
+    let reply;
+    try {
+        if (!loaded) await reloadOpenChat(signal);
+        if (state.activeChat?.id !== chatId || state.loadingChat || llm.generationActive) return;
+        reply = await API.followReply(chatId, signal);
+        signal.throwIfAborted();
+        // A send on another device may have landed just after our history read.
+        // Fetch its user turn before putting the streaming reply beneath it.
+        if (loaded && reply?.sentId && !state.messages.some(m => m.id === reply.sentId)) {
+            controller.abort();
+            if (!state.currentEdit) retry = setTimeout(() => refreshOpenChat(), 0);
+            return;
+        }
+        if (reply && !reply.read) await reloadOpenChat(signal);
+    } catch (err) {
+        if (controller !== discovery || state.activeChat?.id !== chatId) return;
+        console.error('Could not refresh the open chat:', err);
+        if (!document.hidden) retry = setTimeout(() => refreshOpenChat(), 5000);
+        return;
+    } finally {
+        clearTimeout(timeout);
+        if (controller === discovery) discovery = null;
+    }
     if (!reply) return;
     if (!reply.read) {
-        await reloadOpenChat();
         // The server kept this for a page that wasn't there when it happened.
         // One that was has said so already, and has now taken it back.
         const { failure } = reply;

@@ -131,11 +131,25 @@ def _split_persona_versions(conn):
         conn.execute('ALTER TABLE chats DROP COLUMN scene_persona_ids')
 
 
+def _track_replies(conn):
+    conn.execute('''CREATE TABLE reply_generations (
+        id        TEXT PRIMARY KEY NOT NULL,
+        chat_id   INTEGER NOT NULL REFERENCES chats(id) ON DELETE CASCADE,
+        sent_id   INTEGER,
+        swipe_of  INTEGER,
+        saved_id  INTEGER,
+        status    TEXT NOT NULL DEFAULT 'running',
+        notified  INTEGER NOT NULL DEFAULT 0
+    )''')
+    conn.execute('CREATE INDEX idx_reply_chat ON reply_generations(chat_id)')
+
+
 # (version, name, function taking the connection), numbered from the baseline up.
 MIGRATIONS = (
     (22, 'drop_summary_bonds', _drop_summary_bonds),
     (23, 'version_into_prompt_name', _version_into_prompt_name),
     (24, 'split_persona_versions', _split_persona_versions),
+    (25, 'track_replies', _track_replies),
 )
 
 
@@ -359,6 +373,8 @@ def init_db():
                 (BASELINE_VERSION,),
             )
         applied = _run_migrations(conn)
+        # The model connection belonged to the previous process.
+        conn.execute("UPDATE reply_generations SET status='interrupted' WHERE status='running'")
         if fresh_install:
             log.info('Created the database at %s', shared.DATABASE)
         elif applied:
