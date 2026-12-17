@@ -391,11 +391,15 @@ messages whole, so a batch can exceed its target.
 Long messages fill a batch sooner than short ones. One message that is longer
 than a batch is a batch by itself.
 
-**What a batch becomes.** Each batch becomes exactly one **Story so far**
-entry of at most about 240 tokens. A new entry is added at the end. The
-entries that are already there are not rewritten. If the summarizer writes an
-entry that is too long, Cozy asks it once more. If the second answer is still
-too long, Cozy keeps the part that fits and says so in the status line.
+**What a batch becomes.** Each batch adds one **Story so far** entry.
+Cozy asks the summarizer to focus on what characters learn about each other,
+how their feelings change and what actually happens. It also asks for a
+small detail that gives an everyday scene its flavor.
+
+Cozy asks for about 150 tokens and accepts up to 300. Both numbers shrink
+when the summary has less room. If an entry exceeds the limit, Cozy asks
+once more. If it is still too long, Cozy keeps the part that fits and says
+so in the status line. Earlier entries keep their original wording.
 
 **The size limit.** The summary may use at most 10% of **Max context
 tokens**. When it is full, the oldest entries are deleted to make room for

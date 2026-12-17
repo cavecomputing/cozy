@@ -220,13 +220,16 @@ def test_append_summary_first_batch_from_empty():
 def test_build_append_messages_asks_for_exactly_one_story_entry():
     from cozy.summarizer import APPEND_INSTRUCTIONS
     msgs = build_append_messages(
-        'PREV STORY', [{'role': 'user', 'content': 'hi there'}], 240)
+        'PREV STORY', [{'role': 'user', 'content': 'hi there'}], 300)
     assert msgs[0]['content'] == APPEND_INSTRUCTIONS
     user = msgs[1]['content']
     assert 'CURRENT STORY' in user and 'PREV STORY' in user
     assert 'hi there' in user
     assert 'exactly ONE new story entry' in user
-    assert '240 tokens' in user
+    assert 'about 150 tokens' in user and '300 tokens' not in user
+    assert 'who knows' in APPEND_INSTRUCTIONS and 'private feelings' in APPEND_INSTRUCTIONS
+    assert 'quiet exchange' in APPEND_INSTRUCTIONS
+    assert 'about 50 tokens' in build_append_messages('', [], 100)[1]['content']
     # The one-entry rule reaches the model through the system prompt too.
     assert 'EXACTLY ONE story line' in APPEND_INSTRUCTIONS
 
@@ -293,13 +296,13 @@ def test_resolve_names_matches_the_frontend():
 
 
 def test_entry_token_limit_keeps_room_for_multiple_entries():
-    # A 12k summary still tops one batch out at 240.
-    assert entry_token_limit(12000) == 240
+    # A 12k summary still tops one batch out at 300.
+    assert entry_token_limit(12000) == 300
     # Small summaries scale down so one entry does not occupy most of the summary.
     assert entry_token_limit(800) == 100
     assert entry_token_limit(100) == 48
     assert entry_token_limit(30) == 30
-    assert entry_token_limit(0) == 240       # uncapped
+    assert entry_token_limit(0) == 300       # uncapped
 
 
 def test_append_entry_problems_names_a_line_over_its_limit():
@@ -834,6 +837,26 @@ def test_run_job_retries_a_missing_story_line_without_skipping_messages(
     row = _chat_row(sample_chat['id'])
     assert row['summary_up_to_msg_id'] == ids[-1]
     assert parse_summary_json(row['summary_json'])['lines'][0]['start_msg_id'] == ids[0]
+
+
+@pytest.mark.parametrize('tokens', [175, 260, 300])
+def test_entries_above_the_writing_target_are_saved_without_retry(
+        client, sample_chat, monkeypatch, tokens):
+    client.put('/api/settings', json={'context_max_tokens': '32768', 'summary_cap_pct': '10'})
+    entry = 'x' * (tokens * 4)
+    calls = []
+
+    def complete(messages, cap_tokens=0, **_):
+        calls.append(messages)
+        return f'STORY SO FAR\n- {entry}'
+
+    monkeypatch.setattr(summaries, 'call_summarizer', complete)
+    cid = sample_chat['id']
+    ids = _add_messages(client, cid, 2)
+    summaries._run_summary_job(cid, ids[-1])
+    assert len(calls) == 1
+    assert 'about 150 tokens' in calls[0][1]['content']
+    assert parse_summary_json(_chat_row(cid)['summary_json'])['lines'][0]['text'] == entry
 
 
 def test_overlong_entry_is_sent_back_with_a_note_and_the_corrected_reply_is_kept(
