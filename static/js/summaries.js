@@ -11,7 +11,6 @@
 import { state, el } from './state.js';
 import { API } from './api.js';
 import { estimateMessageTokens, estimateTextTokens } from './tokenizer.js';
-import { parseThinkingContent } from './thinking.js';
 import { getContextTokenBudget, getRawHistoryMessages } from './context-budget.js';
 import { analyzeContext } from './context-analysis.js';
 import { flushLLMSettingsSave } from './llm-settings.js';
@@ -25,8 +24,6 @@ const POLL_MS = 2500;
 // got past "Starting…". The status request is a single-row read.
 const WAIT_POLL_MS = 500;
 const MAX_SEND_POLL_FAILURES = 3;
-// Tokens of chat per story entry. Mirrors BATCH_TARGET_TOKENS in cozy/summarizer.py,
-// which splits the run this module picks the end of.
 const BATCH_TARGET_TOKENS = 3200;
 let pollEpoch = 0;
 let summaryBudgetChangeHandler = null;
@@ -73,11 +70,14 @@ function capTokens() {
     return ctx > 0 ? Math.floor(ctx * pct / 100) : 0;
 }
 
-/** Mirrors ``_batch_target_tokens`` in cozy/routes/summaries.py: at most an eighth of the context. */
-function batchTargetTokens() {
-    const ctx = getContextTokenBudget();
-    if (ctx <= 0) return BATCH_TARGET_TOKENS;
-    return Math.max(1, Math.min(BATCH_TARGET_TOKENS, Math.floor(ctx / 8)));
+// The room available for dialogue includes both the messages that fit and the
+// unused space. The meter already accounts for the reply, lore and saved story.
+export function batchTargetTokens(analysis) {
+    let usable = analysis.unusedTokens;
+    for (const { id, tokens } of analysis.segments) {
+        if (id === 'message_history' || id === 'current_draft') usable += tokens;
+    }
+    return Math.max(1, Math.min(BATCH_TARGET_TOKENS, Math.floor(usable / 5)));
 }
 
 // ── Aged-out message detection ──────────────────────────────────────────────
@@ -183,64 +183,53 @@ function agedOutUnsummarized(excludeLastN = 0) {
     return agedOutMessages(excludeLastN).filter(m => (m.id || 0) > wm);
 }
 
-/**
- * Pick the inclusive watermark for an automatic update. Once any unsummarized
- * history falls outside the raw token budget, retire one batch: the oldest
- * messages up to ``batchTargetTokens()`` of text. The target is an amount of text,
- * not a message count, so long replies make a batch of fewer messages and short
- * ones a batch of more — each entry covers about the same amount of story.
- *
- * The target never depends on how full the window is. An earlier version sized
- * the batch by predicting the token cost of future messages and capping the
- * result at half the currently fitting history. That made the effective batch
- * shrink as the window filled, so updates fired far more often than intended and
- * grew the summary faster. The small-context ceiling reads the context *setting*
- * for the same reason.
- *
- * ``wholeBacklog`` is the catch-up before a send and after enabling: it covers
- * everything outside the window, still in whole batches. Retiring exactly what
- * had aged out instead left every catch-up a short last batch — before a send
- * usually a single message, whose new entry could push the next message out and
- * start another one-message job while the send waited.
- *
- * ``oldestRetirableId`` clamps an oversized batch to the messages that actually
- * exist and always leaves the newest one raw. Without ``wholeBacklog``, a backlog
- * larger than one batch drains over successive calls via
- * ``ensureSummaryReadyForSend``.
- */
-function automaticRunTarget(excludeLastN = 0, { wholeBacklog = false } = {}) {
+// Plan all the aged history together. Only the last batch may take extra
+// messages that still fit. Send exact boundaries so the worker cannot split
+// an exchange differently after stripping reasoning or resolving names.
+function automaticRunPlan(excludeLastN) {
     const assessment = windowAssessment(excludeLastN);
-    const { candidates, agedOut } = assessment;
-    if (agedOut.length === 0 || candidates.length <= 1) return null;
-    if (untrustedContextAssessment(assessment, 'automatic memory update')) return null;
-    return oldestRetirableId(candidates, wholeBacklog ? agedOut.length : 1);
-}
-
-/**
- * Id ending the first batch that covers the ``coverCount`` oldest persisted
- * candidates. Batches are cut the way ``token_batches`` in cozy/summarizer.py
- * cuts them: one closes on the message that brings it to the target, so an
- * oversized message is a batch of its own. The server retires an id range
- * (everything at or below the target), so walk in id order rather than array
- * position — a mis-ordered or partially-saved state.messages must never widen
- * the range — and always leave the newest persisted message raw, retiring the
- * rest when less than a batch remains.
- */
-function oldestRetirableId(candidates, coverCount) {
-    const persisted = candidates
-        .filter(message => Number.isInteger(message?.id) && message.id > 0)
-        .sort((a, b) => a.id - b.id);
-    const target = batchTargetTokens();
-    let total = 0;
-    for (let i = 0; i < persisted.length - 1; i += 1) {
-        const size = estimateTextTokens(parseThinkingContent(persisted[i].text).response);
-        if (size > target && total && i >= coverCount) return persisted[i - 1].id;
-        total += size;
-        if (total < target) continue;
-        if (i + 1 >= coverCount) return persisted[i].id;
-        total = 0;
+    const { candidates, agedOut, analysis } = assessment;
+    if (!agedOut.length || untrustedContextAssessment(assessment, 'automatic memory update')) {
+        return null;
     }
-    return persisted.length > 1 ? persisted[persisted.length - 2].id : null;
+    const saved = message => Number.isInteger(message?.id) && message.id > 0;
+    const required = agedOut.filter(saved).length;
+    const persisted = candidates.filter(saved).sort((a, b) => a.id - b.id);
+    const target = batchTargetTokens(analysis);
+    const ends = [];
+    const last = persisted.length - 1;  // keep the newest saved message verbatim
+    const cost = message => estimateMessageTokens(message, { stripThinking: true });
+    let i = 0;
+    while (i < required && i < last) {
+        const start = i;
+        let total = 0;
+        while (i < last && total < target) {
+            const message = persisted[i];
+            const next = persisted[i + 1];
+            let size = cost(message);
+            let count = 1;
+            if (message.role === 'user' && next.role === 'character') {
+                const reply = cost(next);
+                // When both have already fallen out, keep them together even
+                // if their combined cost runs over. Oversized turns go alone.
+                const bothAged = i + 1 < required && size <= target && reply <= target;
+                if (i + 1 < last && (size + reply <= target || bothAged)) {
+                    size += reply;
+                    count = 2;
+                } else if (i >= required) {
+                    // Leave a still-fitting question with its answer.
+                    break;
+                }
+            }
+            // Stop before a whole exchange that won't fit. A single oversized
+            // message can go alone, and only when it has already aged out.
+            if (i > start && total + size > target) break;
+            total += size;
+            i += count;
+        }
+        ends.push(persisted[i - 1].id);
+    }
+    return ends.length ? { up_to_msg_id: ends.at(-1), batch_end_ids: ends } : null;
 }
 
 function processedCount() {
@@ -427,7 +416,7 @@ async function waitForSummaryCompletion(chatId, initialState, signal) {
 
 async function triggerRun({ awaitCompletion = false,
                             chatId = state.activeChat?.id, signal,
-                            excludeLastN = 0, wholeBacklog = false } = {}) {
+                            excludeLastN = 0 } = {}) {
     if (chatId == null || state.activeChat?.id !== chatId) return null;
     // A deliberate new run supersedes any earlier cancel.
     cancelledRuns.delete(chatId);
@@ -465,13 +454,13 @@ async function triggerRun({ awaitCompletion = false,
         return waitForSummaryCompletion(chatId, runningState, signal);
     }
 
-    const upTo = automaticRunTarget(excludeLastN, { wholeBacklog });
-    if (upTo == null) {
+    const plan = automaticRunPlan(excludeLastN);
+    if (!plan) {
         renderMemorySummaryCard();
         return null;
     }
     try {
-        const st = await API.runSummary(chatId, { up_to_msg_id: upTo });
+        const st = await API.runSummary(chatId, plan);
         if (!validSummaryState(st)) {
             throw new Error('Summarizer returned an invalid status response.');
         }
@@ -565,7 +554,6 @@ export async function ensureSummaryReadyForSend(signal, {
                 chatId,
                 signal,
                 excludeLastN,
-                wholeBacklog: true,
             });
             assertSendStillActive(chatId, signal);
             if (!summariesActive(state.activeChat)) return;

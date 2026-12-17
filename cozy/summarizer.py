@@ -32,7 +32,7 @@ STORY_ENTRY_MAX_TOKENS = 300
 # How much chat one story entry covers, in estimated tokens. Measured in text rather than
 # messages because reply length is set by the prompt, the model, the card and the user —
 # a message count that suits one-paragraph replies crams 400-word ones into one entry.
-# Mirrored as BATCH_TARGET_TOKENS in static/js/summaries.js, which picks the run's end.
+# Older clients omit the exact batch boundaries now chosen by static/js/summaries.js.
 BATCH_TARGET_TOKENS = 3200
 
 THINKING_TAG_PAIRS = (

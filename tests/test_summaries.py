@@ -897,6 +897,8 @@ def test_overlong_reply_twice_is_trimmed_and_the_run_moves_on(
         'context_max_tokens': '500',
         'summary_cap_pct': '10',
     })
+    # Exercise the retry for a single batch, even with this tiny context.
+    _batch_every(monkeypatch, 2)
     over_cap = f"STORY SO FAR\n- {'important context ' * 100}"
     calls = []
 
@@ -969,6 +971,67 @@ def test_each_batch_becomes_one_entry_stamped_with_its_message_range(
     assert [(l['start_msg_id'], l['end_msg_id']) for l in story] == [
         (ids[0], ids[1]), (ids[2], ids[3]),
     ]
+
+
+def test_browser_batch_plan_checkpoints_every_message_once_even_after_a_retry(
+        client, sample_chat, monkeypatch):
+    cid = sample_chat['id']
+    client.put(f'/api/chats/{cid}', json={'summary_enabled': True})
+    ids = _add_messages(client, cid, 7)
+    plan = {'up_to_msg_id': ids[5], 'batch_end_ids': [ids[1], ids[2], ids[5]]}
+    jobs = []
+    monkeypatch.setattr(summaries, '_spawn_job', lambda *args: jobs.append(args))
+    calls = []
+
+    def complete(messages, cap_tokens=0, **_):
+        calls.append(messages[1]['content'].split('NEW MESSAGES TO FOLD IN:')[1])
+        if len(calls) in (2, 3):
+            raise RuntimeError('interrupted')
+        return f'STORY SO FAR\n- Event {len(calls)}.'
+
+    monkeypatch.setattr(summaries, 'call_summarizer', complete)
+    for status, end in [('error', ids[1]), ('idle', ids[5])]:
+        response = client.post(f'/api/chats/{cid}/summary/run', json=plan)
+        assert response.status_code == 202
+        chat, up_to, token, ends = jobs.pop()
+        summaries._run_summary_job(chat, up_to, True, token, ends)
+        row = _chat_row(cid)
+        assert row['summary_status'] == status
+        assert row['summary_up_to_msg_id'] == end
+
+    entries = parse_summary_json(row['summary_json'])['lines']
+    assert [(line['start_msg_id'], line['end_msg_id']) for line in entries] == [
+        (ids[0], ids[1]), (ids[2], ids[2]), (ids[3], ids[5]),
+    ]
+    assert [[i for i in range(7) if f'msg {i}' in prompt] for prompt in calls] == [
+        [0, 1], [2], [2], [2], [3, 4, 5],
+    ]
+
+
+def test_invalid_summary_plans_cannot_move_the_checkpoint(client, sample_chat):
+    cid = sample_chat['id']
+    client.put(f'/api/chats/{cid}', json={'summary_enabled': True})
+    first, second, last = _add_messages(client, cid, 3)
+    for ends in [[], 'bad', [True, second], [0, second], [second, second],
+                 [second, first, second], [first], [first, last]]:
+        response = client.post(f'/api/chats/{cid}/summary/run', json={
+            'up_to_msg_id': last if ends == [first, last] else second,
+            'batch_end_ids': ends,
+        })
+        assert response.status_code == 400
+    assert _chat_row(cid)['summary_up_to_msg_id'] is None
+
+
+def test_missing_batch_boundary_stops_before_any_messages_are_summarized(
+        client, sample_chat, monkeypatch):
+    cid = sample_chat['id']
+    ids = _add_messages(client, cid, 5)
+    assert client.delete(f'/api/messages/{ids[2]}').status_code in (200, 204)
+    monkeypatch.setattr(summaries, 'call_summarizer', lambda *a, **k: pytest.fail('stale plan'))
+    summaries._run_summary_job(cid, ids[3], batch_end_ids=[ids[1], ids[2], ids[3]])
+    row = _chat_row(cid)
+    assert row['summary_status'] == 'error'
+    assert row['summary_up_to_msg_id'] is None
 
 
 def test_multi_batch_job_reports_overall_progress(client, sample_chat, monkeypatch):
@@ -1172,7 +1235,7 @@ def test_disable_reenable_new_run_cannot_revive_old_worker(
     message_id = _add_messages(client, cid, 1)[0]
     spawned_tokens = []
 
-    def capture_spawn(chat_id, up_to_msg_id, job_token):
+    def capture_spawn(chat_id, up_to_msg_id, job_token, batch_end_ids):
         assert chat_id == cid and up_to_msg_id == message_id
         spawned_tokens.append(job_token)
 
@@ -1719,14 +1782,14 @@ def test_token_batches_carry_zero_size_messages_along():
 @pytest.mark.parametrize('context, expected', [
     ('32768', 3200),
     ('128000', 3200),
-    ('16384', 2048),
-    ('8192', 1024),
+    ('16384', 2846),
+    ('8192', 1372),
     ('4', 1),
     ('0', 3200),
     ('', 3200),
     ('not-a-number', 3200),
 ])
-def test_batch_target_is_capped_at_an_eighth_of_the_context(context, expected):
+def test_legacy_batch_target_reserves_space_for_reply_and_summary(context, expected):
     assert summaries._batch_target_tokens({'context_max_tokens': context}) == expected
 
 

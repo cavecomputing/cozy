@@ -211,17 +211,16 @@ def _completion_budget(settings, cap_tokens):
 
 
 def _batch_target_tokens(settings):
-    """Tokens of chat per story entry, mirroring ``batchTargetTokens`` in
-    static/js/summaries.js.
+    """Fallback for older clients without the browser's exact batch boundaries.
 
-    Never more than an eighth of the context: on a small window a full-size batch would
-    retire nearly all the recent chat at once. It reads the context *setting*, never how
-    full the window is — sizing batches from the window made them shrink as it filled.
+    Only the browser knows the final prompt and lore. Account for the reply
+    and reserve the configured story allowance when that measurement is absent.
     """
     ctx = _context_tokens(settings)
     if ctx <= 0:
         return BATCH_TARGET_TOKENS
-    return max(1, min(BATCH_TARGET_TOKENS, ctx // 8))
+    usable = ctx - _response_token_reserve(settings) - _cap_tokens(settings)
+    return max(1, min(BATCH_TARGET_TOKENS, usable // 5))
 
 
 # ── Job status helpers ──────────────────────────────────────────────────────
@@ -432,7 +431,7 @@ def _summarize_batch(chat_id, summary_obj, chunk, cap_tokens, batch_label,
         messages = [system, {**user, 'content': user['content'] + retry_note(problems)}]
 
 
-def _run_summary_job(chat_id, up_to_msg_id, require_running=False, job_token=None):
+def _run_summary_job(chat_id, up_to_msg_id, require_running=False, job_token=None, batch_end_ids=None):
     """Fold messages ``(watermark, up_to_msg_id]`` into the chat's running summary,
     one entry per batch. Persists after each batch. Never raises out — terminal state is
     written to ``summary_status`` (``idle`` on success, ``error`` on failure)."""
@@ -443,7 +442,6 @@ def _run_summary_job(chat_id, up_to_msg_id, require_running=False, job_token=Non
             chat_id, require_running=require_running, job_token=job_token
         )
         settings = get_settings()
-        target = _batch_target_tokens(settings)
         cap_tokens = _cap_tokens(settings)
 
         with get_db() as conn:
@@ -486,9 +484,8 @@ def _run_summary_job(chat_id, up_to_msg_id, require_running=False, job_token=Non
             # model never sees. Names are resolved and each line is labelled
             # with its speaker, as the chat view shows it.
             visible = strip_thinking_content(msg['content'])
-            # Sized before names are resolved: that is the text the browser measured
-            # when it picked where this run ends.
-            sizes.append(estimate_tokens(visible))
+            if batch_end_ids is None:
+                sizes.append(estimate_tokens(visible))
             content = resolve_names(visible, char_name, user_name)
             speaker = ((msg['persona_name'] or user_name) if msg['role'] == 'user'
                        else char_name)
@@ -501,7 +498,18 @@ def _run_summary_job(chat_id, up_to_msg_id, require_running=False, job_token=Non
             )
             return
 
-        bounds = token_batches(sizes, target)
+        if batch_end_ids is None:
+            bounds = token_batches(sizes, _batch_target_tokens(settings))
+        else:
+            # Always consume a contiguous prefix of the server's own messages.
+            # A job joined or finished since the page measured may already
+            # have covered some of the requested batches.
+            ends = {end for end in batch_end_ids if end > watermark}
+            stops = [i + 1 for i, mid in enumerate(ids) if mid in ends]
+            if len(stops) != len(ends) or not stops or stops[-1] != len(ids):
+                raise ValueError('Chat history changed. Cozy will try again.')
+            bounds = list(zip([0] + stops[:-1], stops))
+
         total = len(bounds)
         for bi, (start, stop) in enumerate(bounds):
             chunk = batch[start:stop]
@@ -605,11 +613,11 @@ def _run_summary_job(chat_id, up_to_msg_id, require_running=False, job_token=Non
         _release_job_generation(chat_id, job_token)
 
 
-def _spawn_job(chat_id, up_to_msg_id, job_token):
+def _spawn_job(chat_id, up_to_msg_id, job_token, batch_end_ids=None):
     """Start the worker in a daemon thread (indirection so tests can stub it out)."""
     threading.Thread(
         target=_run_summary_job,
-        args=(chat_id, up_to_msg_id, True, job_token),
+        args=(chat_id, up_to_msg_id, True, job_token, batch_end_ids),
         daemon=True,
     ).start()
 
@@ -620,8 +628,8 @@ def _spawn_job(chat_id, up_to_msg_id, job_token):
 def run_summary(chat_id):
     """Kick off a background summary run and return 202 immediately.
 
-    Body: ``{ "up_to_msg_id": <int> }`` — fold everything after the
-    watermark up to that id. A run already in flight is a no-op (409)."""
+    Fold through up_to_msg_id. The browser supplies batch_end_ids in
+    ascending order, including that final id. A concurrent run returns 409."""
     data = request.get_json(silent=True)
     if not isinstance(data, dict):
         return jsonify({'error': 'A JSON object body is required'}), 400
@@ -630,6 +638,15 @@ def run_summary(chat_id):
             or not isinstance(up_to_msg_id, int)
             or up_to_msg_id <= 0):
         return jsonify({'error': 'up_to_msg_id must be a positive integer'}), 400
+
+    batch_end_ids = data.get('batch_end_ids')
+    if batch_end_ids is not None and (
+        not isinstance(batch_end_ids, list) or not batch_end_ids
+        or any(type(end) is not int or end <= 0 for end in batch_end_ids)
+        or any(a >= b for a, b in zip(batch_end_ids, batch_end_ids[1:]))
+        or batch_end_ids[-1] != up_to_msg_id
+    ):
+        return jsonify({'error': 'Invalid summary batch boundaries'}), 400
 
     job_token = uuid.uuid4().hex
     with _job_tokens_lock:
@@ -648,6 +665,11 @@ def run_summary(chat_id):
                 return jsonify(
                     {'error': 'up_to_msg_id must identify a message in this chat'}
                 ), 400
+            if batch_end_ids and not conn.execute(
+                'SELECT 1 FROM messages WHERE chat_id=? AND id>? LIMIT 1',
+                (chat_id, up_to_msg_id),
+            ).fetchone():
+                return jsonify({'error': 'Keep the newest message in the chat context.'}), 400
             if not row['summary_enabled']:
                 return jsonify({'error': 'Auto Summaries are disabled for this chat'}), 409
             # Atomic claim: only start when not already running.
@@ -664,7 +686,7 @@ def run_summary(chat_id):
         return jsonify({'already_running': True, **_summary_state(row)}), 409
 
     try:
-        _spawn_job(chat_id, up_to_msg_id, job_token)
+        _spawn_job(chat_id, up_to_msg_id, job_token, batch_end_ids)
     except Exception as e:  # thread creation failure must not leave a permanent claim
         log.exception('Could not start summary job for chat %s', chat_id)
         _set_status(

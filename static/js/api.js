@@ -301,11 +301,11 @@ export const API = {
     },
 
     // Auto Summaries
-    async runSummary(chatId, { up_to_msg_id = null } = {}) {
+    async runSummary(chatId, { up_to_msg_id = null, batch_end_ids } = {}) {
         const r = await fetch(`/api/chats/${chatId}/summary/run`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ up_to_msg_id }),
+            body: JSON.stringify({ up_to_msg_id, batch_end_ids }),
         });
         // 202 = started. Only an explicitly already-running 409 is joinable;
         // other conflicts must remain visible to the caller.
