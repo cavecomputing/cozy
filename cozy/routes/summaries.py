@@ -92,7 +92,11 @@ def call_summarizer(messages, cap_tokens=0, after_cutoff=False):
     if anthropic:
         payload = to_anthropic(payload)
     try:
-        r = http_requests.post(url, json=payload, headers=headers, timeout=180)
+        # A redirect can forward the transcript and custom API key headers.
+        r = http_requests.post(url, json=payload, headers=headers, timeout=180,
+                               allow_redirects=False)
+        if r.is_redirect:
+            raise RuntimeError('Use the final summarizer endpoint URL.')
         r.raise_for_status()
     except http_requests.RequestException as e:
         raise RuntimeError(_error_detail(e)) from e

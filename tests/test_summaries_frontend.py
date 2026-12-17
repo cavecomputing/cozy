@@ -37,6 +37,21 @@ BASE_SETUP = r"""
 """
 
 
+def test_summary_key_hint_tracks_the_endpoint():
+    run_node_module(BASE_SETUP + r"""
+        import { showSummaryFallbacks } from './static/js/llm-settings.js';
+        el.apiKey = { value: '••••' };
+        el.summaryKey = {};
+        for (const [value, reuse] of [['', true], ['http://MAIN.example:80/v2', true],
+                ['https://main.example', false], ['http://main.example:8080', false],
+                ['http://other.example', false], ['incomplete', false]]) {
+            el.summaryEndpoint = { value };
+            showSummaryFallbacks();
+            assert.equal(el.summaryKey.placeholder, reuse ? 'Using main API key' : 'Optional API key');
+        }
+    """)
+
+
 def test_main_endpoint_fallback_triggers_on_first_aged_out_message():
     code = BASE_SETUP + r"""
         const calls = [];

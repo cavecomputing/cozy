@@ -1121,6 +1121,8 @@ class TestLLMProxy:
         captured = {}
 
         class ModelsResponse:
+            is_redirect = False
+
             def raise_for_status(self):
                 return None
 
@@ -1128,6 +1130,7 @@ class TestLLMProxy:
                 return {'data': [{'id': 'summary-model'}]}
 
         def fake_get(url, **kwargs):
+            assert not kwargs['allow_redirects']
             captured['url'] = url
             captured['headers'] = kwargs['headers']
             return ModelsResponse()
@@ -1147,10 +1150,12 @@ class TestLLMProxy:
         assert captured['url'] == 'http://summary.test/v1/models'
         assert captured['headers']['Authorization'] == 'Bearer summary-key'
 
-    def test_models_endpoint_summary_profile_falls_back_per_field(self, client, monkeypatch):
+    def test_summary_model_list_keeps_main_key_off_another_server(self, client, monkeypatch):
         captured = {}
 
         class ModelsResponse:
+            is_redirect = False
+
             def raise_for_status(self):
                 return None
 
@@ -1158,6 +1163,7 @@ class TestLLMProxy:
                 return {'data': []}
 
         def fake_get(url, **kwargs):
+            assert not kwargs['allow_redirects']
             captured['url'] = url
             captured['headers'] = kwargs['headers']
             return ModelsResponse()
@@ -1174,7 +1180,7 @@ class TestLLMProxy:
 
         assert r.status_code == 200
         assert captured['url'] == 'http://summary.test/v1/models'
-        assert captured['headers']['Authorization'] == 'Bearer main-key'
+        assert 'Authorization' not in captured['headers']
 
     def test_models_endpoint_rejects_invalid_profile(self, client):
         r = client.get('/api/llm/models?profile=unknown')
@@ -1421,7 +1427,8 @@ class TestClaudeEndpoint:
                     {'type': 'model', 'id': 'claude-haiku-5-5', 'max_input_tokens': 1000000},
                 ], 'has_more': False}
 
-        def fake_get(url, headers, params, timeout):
+        def fake_get(url, headers, params, timeout, allow_redirects):
+            assert allow_redirects
             captured.update(url=url, headers=headers, params=params)
             return Models()
 

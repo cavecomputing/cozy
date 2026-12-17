@@ -395,6 +395,8 @@ def test_call_summarizer_rejects_malformed_completion_body(client, monkeypatch, 
     })
 
     class FakeResponse:
+        is_redirect = False
+
         def raise_for_status(self):
             return None
 
@@ -420,6 +422,8 @@ def test_call_summarizer_bounds_single_response_with_headroom(
     captured = {}
 
     class FakeResponse:
+        is_redirect = False
+
         def raise_for_status(self):
             return None
 
@@ -447,6 +451,8 @@ def test_call_summarizer_rejects_length_truncated_completion(client, monkeypatch
     })
 
     class FakeResponse:
+        is_redirect = False
+
         def raise_for_status(self):
             return None
 
@@ -473,6 +479,8 @@ def test_call_summarizer_after_a_cutoff_sends_the_larger_allowance(
     captured = {}
 
     class FakeResponse:
+        is_redirect = False
+
         def raise_for_status(self):
             return None
 
@@ -500,6 +508,8 @@ def test_call_summarizer_speaks_claudes_api(client, monkeypatch, stop_reason, ou
     captured = {}
 
     class FakeResponse:
+        is_redirect = False
+
         def raise_for_status(self):
             return None
 
@@ -507,7 +517,8 @@ def test_call_summarizer_speaks_claudes_api(client, monkeypatch, stop_reason, ou
             return {'type': 'message', 'stop_reason': stop_reason,
                     'content': [{'type': 'text', 'text': CANNED}]}
 
-    def fake_post(url, json, headers, timeout):
+    def fake_post(url, json, headers, timeout, allow_redirects):
+        assert not allow_redirects
         captured.update(url=url, json=json, headers=headers)
         return FakeResponse()
 
@@ -1549,7 +1560,42 @@ def test_summary_llm_settings_fallback(client):
         'summary_api_endpoint': 'http://sum', 'summary_api_model': 'sum-model',
     })
     ep, key, model = summaries._summary_llm_settings()
-    assert ep == 'http://sum' and model == 'sum-model' and key == 'mainkey'
+    assert ep == 'http://sum' and model == 'sum-model' and key == ''
+
+
+@pytest.mark.parametrize('endpoint, inherited', [
+    ('', True), ('https://MAIN.test:443/other', True),
+    ('http://main.test/v1', False), ('https://main.test:444', False),
+    ('https://main.test.example', False), ('https://main.test:bad', False),
+    ('https://user@main.test', False), ('https://other.test/v1/messages', False),
+])
+def test_summary_key_matches_main_origin(client, endpoint, inherited):
+    client.put('/api/settings', json={
+        'api_endpoint': 'https://main.test/v1', 'api_key': 'main',
+        'summary_api_endpoint': endpoint,
+    })
+    assert summaries._summary_llm_settings()[1] == ('main' if inherited else '')
+    client.put('/api/settings', json={'summary_api_key': 'dedicated'})
+    assert summaries._summary_llm_settings()[1] == 'dedicated'
+
+
+def test_summary_does_not_forward_credentials_or_follow_redirects(client, monkeypatch):
+    client.put('/api/settings', json={
+        'api_endpoint': 'https://main.test', 'api_key': 'main', 'api_model': 'model',
+        'summary_api_endpoint': 'https://other.test/v1/messages',
+    })
+
+    def redirect(url, **kwargs):
+        assert not kwargs['allow_redirects']
+        assert 'x-api-key' not in kwargs['headers']
+        assert 'Authorization' not in kwargs['headers']
+        return type('Redirect', (), {'is_redirect': True})()
+
+    monkeypatch.setattr(summaries.http_requests, 'post', redirect)
+    monkeypatch.setattr(summaries.http_requests, 'get', redirect)
+    with pytest.raises(RuntimeError, match='final summarizer endpoint'):
+        summaries.call_summarizer([])
+    assert client.get('/api/llm/models?profile=summary').status_code == 502
 
 
 def test_config_defaults_seeded(client):

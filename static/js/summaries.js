@@ -60,8 +60,8 @@ export function summaryToText(obj) {
 
 // ── Config helpers ──────────────────────────────────────────────────────────
 export function summarizerConfigured() {
-    // The main endpoint lives in the settings input rather than state. Each
-    // blank dedicated field falls back independently on the server.
+    // The main endpoint lives in the settings input rather than state. The
+    // endpoint and model each fall back independently on the server.
     const ep = state.summaryApiEndpoint || el.apiEndpoint?.value;
     const model = state.summaryApiModel || state.apiModel;
     return !!(ep && model);

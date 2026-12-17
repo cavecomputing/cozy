@@ -223,14 +223,32 @@ def _llm_settings():
     return s.get('api_endpoint', ''), s.get('api_key', ''), s.get('api_model', '')
 
 
+def _api_origin(endpoint):
+    """Compare HTTP destinations, including the scheme and effective port."""
+    try:
+        parts = urlsplit(endpoint)
+        if (parts.scheme not in ('http', 'https') or not parts.hostname
+                or parts.username is not None or '\\' in parts.netloc):
+            return None
+        port = parts.port
+    except ValueError:
+        return None
+    if port is None:
+        port = 443 if parts.scheme == 'https' else 80
+    return parts.scheme, parts.hostname, port
+
+
 def _summary_llm_settings():
-    """Return summarizer settings, falling back to the main connection per field."""
+    """Only inherit the main credential for a request to the main origin."""
     s = get_settings()
-    return (
-        s.get('summary_api_endpoint') or s.get('api_endpoint', ''),
-        s.get('summary_api_key') or s.get('api_key', ''),
-        s.get('summary_api_model') or s.get('api_model', ''),
-    )
+    main = s.get('api_endpoint', '').strip()
+    endpoint = s.get('summary_api_endpoint', '').strip() or main
+    key = s.get('summary_api_key', '')
+    if not key:
+        origin = _api_origin(endpoint)
+        if origin and origin == _api_origin(main):
+            key = s.get('api_key', '')
+    return endpoint, key, s.get('summary_api_model') or s.get('api_model', '')
 
 
 def _listed_models(body):
@@ -264,7 +282,10 @@ def list_models():
     # Claude's list pages at 20 by default.
     params = {'limit': 1000} if is_anthropic(endpoint) else None
     try:
-        r = http_requests.get(url, headers=headers, params=params, timeout=10)
+        r = http_requests.get(url, headers=headers, params=params, timeout=10,
+                              allow_redirects=profile != 'summary')
+        if profile == 'summary' and r.is_redirect:
+            return jsonify({'ok': False, 'error': 'Use the final summarizer endpoint URL.'}), 502
         r.raise_for_status()
         data = _listed_models(r.json())
         models = sorted(m['id'] for m in data)

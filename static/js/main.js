@@ -868,6 +868,7 @@ function bindSettingsHandlers() {
     // Auto Summaries config — autosave while typing, flush on blur.
     el.summaryEndpoint?.addEventListener('input', () => {
         state.summaryApiEndpoint = el.summaryEndpoint.value;
+        showSummaryFallbacks();
         clearSummaryModelListCache();
         queueLLMSettingsSave({ summary_api_endpoint: el.summaryEndpoint.value });
         renderMemorySummaryCard();
@@ -875,6 +876,7 @@ function bindSettingsHandlers() {
     el.summaryEndpoint?.addEventListener('blur', flushLLMSettingsSave);
     el.summaryKey?.addEventListener('input', () => {
         state.summaryApiKeySet = !!el.summaryKey.value;
+        showSummaryFallbacks();
         clearSummaryModelListCache();
         queueLLMSettingsSave({ summary_api_key: el.summaryKey.value });
     });

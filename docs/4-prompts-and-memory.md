@@ -309,9 +309,13 @@ To use a different model for summaries, for example a cheaper or faster one:
 2. Under **Summarizer model**, fill in **Endpoint**, **API key** and
    **Model**.
 
-You can fill in only some of the three fields. A field you leave empty uses
-the value from **Settings → API**, which is shown there in grey. For example,
-to use another model on the same server, fill in only **Model**.
+To use another model on the same server, fill in only **Model**. A blank
+endpoint or model uses the value from **Settings → API**.
+
+A blank API key uses the main key only when the protocol, host and port
+match the main endpoint. For a different server, enter its own key or leave
+the field blank to send no key. Use the final endpoint URL. Cozy does not
+follow redirects for summaries or the summarizer model list.
 
 A small model is enough. It only has to write a few sentences.
 
