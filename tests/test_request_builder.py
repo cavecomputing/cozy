@@ -530,6 +530,14 @@ def test_the_summary_is_sent_once_in_its_own_tag():
     run_node_module(code)
 
 
+def test_saved_story_is_sent_literally():
+    run_node_module(BASE_NODE_SETUP + r"""
+        const text = 'The code is {{scenario}}. The note says {{date}} and {{random:a,b}}.';
+        state.activeChat = { summary_enabled: true, summary: { lines: [{ text }] } };
+        assert.ok(buildChatPayload().messages[0].content.includes(text));
+    """)
+
+
 def test_regen_payload_excludes_summarized_turn_but_keeps_first_live_turn():
     code = BASE_NODE_SETUP + r"""
         state.activeCharacter = { name: 'Mira' };

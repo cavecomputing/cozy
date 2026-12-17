@@ -217,7 +217,9 @@ function layoutValues(inputs, lorebookText, names) {
         lorebook: filled(lorebookText),
         scenario: filled(character.scenario),
         authorNote: filled(inputs.authorNote),
-        summary: filled(inputs.summaryText),
+        // A saved story is historical text. Expanding {{date}} or {{random}}
+        // here would make it change between the memory panel and the request.
+        summary: inputs.summaryText,
         postHistory: box(inputs.postHistoryText),
     };
 }
