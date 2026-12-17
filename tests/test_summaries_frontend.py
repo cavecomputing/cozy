@@ -268,15 +268,15 @@ def test_oversized_batch_clamps_and_keeps_the_newest_message_raw():
         el.settingsContextTokens.value = '2000';
         el.samplerMaxTokens.value = '10';
         // A watermark leaving 12 unsummarized messages (ids 14..25), and a
-        // newest turn too big for the window, so everything measures as aged
-        // out. The eleven older ~4-token turns come nowhere near the 250-token
+        // newest turn that fits alone with one token to spare.
+        // The eleven older ~4-token turns come nowhere near the 250-token
         // batch a 2000-token context allows.
         state.messages = Array.from({ length: 25 }, (_, i) => ({
             id: i + 1,
             role: i % 2 ? 'character' : 'user',
             text: `m-${i}-abcdefghij`,
         }));
-        state.messages[24].text = 'x'.repeat(12000);
+        state.messages[24].text = 'x'.repeat(1985 * 4);
         state.activeChat.summary_up_to_msg_id = 13;
         const calls = [];
         API.runSummary = async (chatId, options) => {
@@ -413,6 +413,31 @@ def test_untrusted_assessment_matrix():
         assert.equal(untrustedContextAssessment(assess(0, 0, 34, 10, 8000), 't'), false);
     """
     run_node_module(code)
+
+
+def test_oversized_prompt_or_latest_message_skips_background_and_send_updates():
+    run_node_module(BASE_SETUP + r"""
+        const notices = [];
+        globalThis.document = {
+            getElementById() { return { appendChild(node) { notices.push(node); } }; },
+            createElement() { return { setAttribute() {}, appendChild() {}, remove() {} }; },
+        };
+        const setTimer = globalThis.setTimeout;
+        globalThis.setTimeout = (fn, ms) => setTimer(fn, ms).unref();
+        let runs = 0;
+        API.runSummary = async () => { runs++; };
+        el.settingsContextTokens.value = '4096';
+        el.samplerMaxTokens.value = '1000';
+        for (const source of ['card', 'message']) {
+            state.activeCharacter = { description: source === 'card' ? 'x'.repeat(14000) : '' };
+            state.messages.at(-1).text = source === 'message' ? 'x'.repeat(14000) : 'hi';
+            await maybeTriggerSummary();
+            await ensureSummaryReadyForSend();
+        }
+        assert.equal(runs, 0);
+        assert.equal(notices.length, 4);
+        assert.equal(state.activeChat.summary_up_to_msg_id, null);
+    """)
 
 
 def test_unsatisfiable_reserve_never_retires_history():
@@ -1455,7 +1480,8 @@ def test_swipe_generation_waits_for_summary_at_regen_context_boundary():
 
         Object.assign(el, {
             apiEndpoint: { value: 'http://main.example/v1' },
-            settingsContextTokens: { value: '32' },
+            // Room for the prompt, summary and latest user turn, but not the preceding reply.
+            settingsContextTokens: { value: '128' },
             samplerMaxTokens: { value: '10' },
             sendBtn: {
                 disabled: false,

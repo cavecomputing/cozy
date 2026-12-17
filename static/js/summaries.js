@@ -118,25 +118,20 @@ const UNSATISFIABLE_BUDGET_TOAST = 'Memory update skipped: Max response tokens i
     + 'above Max context tokens, so no chat history can fit. Lower it in Settings → API → '
     + 'Context & generation. Chat history was not touched.';
 
-/**
- * True when the reply reserve alone consumes the whole context window.
- *
- * Nothing about the *measurement* is wrong here — the arithmetic is simply
- * unsatisfiable, because `maxTokens - responseTokens` is zero or negative before a
- * single message is considered. No amount of trimming can make such a request fit, so
- * every message reads as aged out and the whole transcript would be retired into the
- * summary to no benefit. Separate from the self-contradiction test below, which looks
- * for *leftover* space; this failure mode pins `unusedTokens` to exactly 0 and is
- * invisible to it.
- */
 function budgetUnsatisfiable(analysis) {
+    // Context analysis has already dropped every older message before
+    // reporting overflow. Adding a story entry cannot make that request fit.
     return !!analysis && analysis.maxTokens > 0
-        && analysis.responseTokens >= analysis.maxTokens;
+        && (analysis.responseTokens >= analysis.maxTokens || analysis.overflowTokens > 0);
 }
 
 export function untrustedContextAssessment({ candidates, agedOut, analysis }, label) {
     if (!analysis || agedOut.length === 0 || analysis.maxTokens <= 0) return false;
     if (budgetUnsatisfiable(analysis)) {
+        if (analysis.responseTokens < analysis.maxTokens) {
+            console.warn(`Cozy: ${label} skipped. Even the shortest request exceeds the context.`);
+            return true;
+        }
         console.warn(
             `Cozy: ${label} refused — Max response tokens (${analysis.responseTokens}) is at or `
             + `above Max context tokens (${analysis.maxTokens}), so the reply reserve alone fills `
@@ -177,9 +172,10 @@ export function untrustedContextAssessment({ candidates, agedOut, analysis }, la
 function windowMeasurementUntrusted(excludeLastN, label) {
     const assessment = windowAssessment(excludeLastN);
     if (!untrustedContextAssessment(assessment, label)) return '';
-    return budgetUnsatisfiable(assessment.analysis)
-        ? UNSATISFIABLE_BUDGET_TOAST
-        : UNTRUSTED_WINDOW_TOAST;
+    if (!budgetUnsatisfiable(assessment.analysis)) return UNTRUSTED_WINDOW_TOAST;
+    const { responseTokens, maxTokens, overflowTokens } = assessment.analysis;
+    if (responseTokens >= maxTokens) return UNSATISFIABLE_BUDGET_TOAST;
+    return `Memory update skipped. Even with only the latest message, the request is about ${overflowTokens.toLocaleString()} tokens over the limit. Shorten the prompt or message, or lower Max response tokens.`;
 }
 
 function agedOutUnsummarized(excludeLastN = 0) {
@@ -553,6 +549,11 @@ export async function ensureSummaryReadyForSend(signal, {
 
             const watermark = state.activeChat.summary_up_to_msg_id || 0;
             if (agedOutUnsummarized(excludeLastN).length === 0) return;
+            const reason = windowMeasurementUntrusted(excludeLastN, 'memory catch-up');
+            if (reason) {
+                showToast(reason, 'warning');
+                return;
+            }
             if (watermark <= previousWatermark) {
                 stalledRuns += 1;
                 if (stalledRuns >= 2) {

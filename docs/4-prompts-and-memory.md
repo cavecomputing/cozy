@@ -376,6 +376,11 @@ You do not need this part to use Auto Summaries. It explains the numbers.
 the context. When the oldest messages no longer fit, Cozy summarizes them one
 batch at a time.
 
+If the prompt, latest message and space for the reply already exceed the
+context limit, Cozy skips the update and warns you. Shorten the prompt or
+message, or lower **Max response tokens**. Cozy still tries to send the reply
+request, which your server may reject.
+
 **What a batch is.** A batch is an amount of text, not a number of messages:
 about 3,200 tokens of chat. A batch is never more than one eighth of **Max
 context tokens**, so with a context of 8,192 a batch is about 1,024 tokens.
