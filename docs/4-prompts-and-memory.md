@@ -340,9 +340,12 @@ Stopping does not change your chat messages.
 **Reset** (the circular arrows, next to the switch) deletes the summary and
 writes it again from the chat's messages. Cozy asks before it does this.
 
-Use it when the summary is out of date. Two things cause that: you edited or
-deleted an old message that was already summarized, or you changed **Max
-context tokens**.
+Use it if you change **Max context tokens** and want to start over.
+
+Editing or deleting a summarized message, or choosing a different version
+with different text, removes its entry and later entries. Those entries used
+the old story. Cozy keeps earlier complete entries and summarizes the rest
+as needed before your next reply. This can add API costs.
 
 The old summary is deleted when you confirm, and it cannot be brought back. If
 you might want it back, [download a backup](6-running-cozy.md#back-up-and-restore)
@@ -435,8 +438,7 @@ made from, and Auto Summary stays on in it.
   full.
 - The summary uses part of the context, so a little less of the chat itself
   fits.
-- Editing or deleting a message that was already summarized does not change
-  the summary. Use **Reset** to write the summary again.
+- Changing an old message can require several batches to update the summary.
 
 ---
 

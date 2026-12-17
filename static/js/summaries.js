@@ -276,6 +276,7 @@ export function applySummaryState(st, expectedChatId = st?.id ?? state.activeCha
     const chat = state.activeChat?.id === expectedChatId ? state.activeChat : null;
     const previousSummaryText = chat ? summaryToText(chat.summary) : '';
     const wasActive = chat ? summariesActive(chat) : false;
+    const previousWatermark = chat?.summary_up_to_msg_id;
     for (const k of SUMMARY_KEYS) {
         if (chat && k in st) chat[k] = st[k];
     }
@@ -284,9 +285,31 @@ export function applySummaryState(st, expectedChatId = st?.id ?? state.activeCha
     if (chat) {
         renderMemorySummaryCard();
         const budgetChanged = previousSummaryText !== summaryToText(chat.summary)
-            || wasActive !== summariesActive(chat);
+            || wasActive !== summariesActive(chat)
+            || previousWatermark !== chat.summary_up_to_msg_id;
         if (budgetChanged) summaryBudgetChangeHandler?.();
     }
+}
+
+// Edits and swipe changes save asynchronously. A send that follows one
+// immediately must wait for any change to the stored summary too.
+const historySaves = new Map();
+
+export function trackHistorySave(request) {
+    const chatId = state.activeChat?.id;
+    const saved = request.then(result => {
+        applyHistoryChange(result);
+        return result;
+    }).finally(() => historySaves.delete(saved));
+    historySaves.set(saved, chatId);
+    return saved;
+}
+
+export function applyHistoryChange(result) {
+    const memory = result?.memory;
+    if (!memory) return;
+    if (memory.id === state.activeChat?.id) stopStatusPolling();
+    applySummaryState(memory);
 }
 
 function scheduleStatusPoll(epoch, chatId) {
@@ -493,6 +516,11 @@ export async function ensureSummaryReadyForSend(signal, {
 } = {}) {
     const chat = state.activeChat;
     if (!summariesActive(chat)) return;
+    if (historySaves.size) {
+        const pending = [...historySaves.keys()].filter(save => historySaves.get(save) === chat.id);
+        await Promise.allSettled(pending);
+        assertSendStillActive(chat.id, signal);
+    }
     if (agedOutUnsummarized(excludeLastN).length === 0) return;
     // After a failed run a send stops waiting on memory. The retry that starts after
     // each reply would most likely fail the same way, and waiting on it held every

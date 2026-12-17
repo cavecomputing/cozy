@@ -653,6 +653,58 @@ def _chat_row(chat_id):
         return conn.execute('SELECT * FROM chats WHERE id=?', (chat_id,)).fetchone()
 
 
+@pytest.mark.parametrize('action', ['edit', 'delete', 'select', 'add'])
+def test_changed_history_rewinds_to_last_unaffected_batch(client, sample_chat, action):
+    cid = sample_chat['id']
+    ids = _add_messages(client, cid, 6)
+    url = f'/api/messages/{ids[3]}'
+    if action == 'select':
+        client.post(url + '/swipes', json={'content': 'second version'})
+    lines = [{'text': f'Entry {i}', 'start_msg_id': ids[i], 'end_msg_id': ids[i+1]}
+             for i in (0, 2, 4)]
+    _store_summary(cid, {'lines': lines}, ids[-1])
+    if action == 'delete':
+        result = client.delete(url)
+    elif action == 'add':
+        result = client.post(url + '/swipes', json={'content': 'another version'})
+    elif action == 'select':
+        result = client.put(url, json={'swipe_index': 0})
+    else:
+        result = client.put(url, json={'swipe_index': 0, 'content': 'corrected'})
+    assert result.get_json()['memory']['summary_up_to_msg_id'] == ids[1]
+    assert parse_summary_json(_chat_row(cid)['summary_json'])['lines'] == lines[:1]
+    fork = client.post(f'/api/chats/{cid}/fork?message_id={ids[-1]}').get_json()
+    assert [e['text'] for e in fork['summary']['lines']] == ['Entry 0']
+
+
+def test_unchanged_text_and_edits_after_summary_keep_memory(client, sample_chat):
+    cid = sample_chat['id']
+    ids = _add_messages(client, cid, 3)
+    _store_summary(cid, {'lines': [{'text': 'Keep me.'}]}, ids[1])
+    for index in (0, 2):
+        text = 'msg 0' if index == 0 else 'changed'
+        result = client.put(f'/api/messages/{ids[index]}', json={'swipe_index': 0, 'content': text})
+        assert result.get_json() == {'success': True}
+    assert _chat_row(cid)['summary_up_to_msg_id'] == ids[1]
+
+
+def test_edit_during_model_call_cannot_publish_stale_story(client, sample_chat, monkeypatch):
+    cid = sample_chat['id']
+    ids = _add_messages(client, cid, 2)
+
+    def edit(messages, *args, **kwargs):
+        client.put(f'/api/messages/{ids[0]}', json={'swipe_index': 0, 'content': 'changed'})
+        return CANNED
+
+    monkeypatch.setattr(summaries, 'call_summarizer', edit)
+    summaries._run_summary_job(cid, ids[-1])
+    row = _chat_row(cid)
+    assert row['summary_status'] == 'error'
+    assert 'Messages changed' in row['summary_status_detail']
+    assert row['summary_up_to_msg_id'] is None
+    assert not parse_summary_json(row['summary_json'])['lines']
+
+
 def test_run_job_error_sets_error_status(client, sample_chat, monkeypatch):
     calls = []
 

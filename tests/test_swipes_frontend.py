@@ -172,6 +172,29 @@ def test_next_on_the_last_greeting_does_nothing():
     """)
 
 
+def test_immediate_send_waits_for_memory_to_reflect_a_swipe_change():
+    run_node_module(SETUP + r"""
+        import { ensureSummaryReadyForSend, activeSummaryText } from './static/js/summaries.js';
+        Object.assign(state.activeChat, {
+            summary_enabled: true, summary_up_to_msg_id: 2,
+            summary: { lines: [{ text: 'second take' }] },
+        });
+        let finish;
+        API.selectSwipe = () => new Promise(resolve => { finish = resolve; });
+        await handleSwipeAction(replyEl, true);
+        let ready = false;
+        const send = ensureSummaryReadyForSend().then(() => { ready = true; });
+        await settle();
+        assert.equal(ready, false);
+        finish({ memory: {
+            id: 7, summary: { lines: [] }, summary_up_to_msg_id: null, summary_status: 'idle',
+        } });
+        await send;
+        assert.equal(activeSummaryText(), '');
+        assert.equal(state.activeChat.summary_up_to_msg_id, null);
+    """)
+
+
 def test_an_edit_rewrites_the_swipe_on_screen_and_names_it_to_the_server():
     run_node_module(SETUP + r"""
         startEditing(replyEl);

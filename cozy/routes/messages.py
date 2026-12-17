@@ -9,7 +9,7 @@ from cozy.routes.chats import (
     remove_speaker_from_scene,
 )
 from cozy.shared import get_db, json_body, not_found, text_field
-from cozy.summarizer import fork_summary
+from cozy.summarizer import dump_summary_json, fork_summary, parse_summary_json
 
 messages_bp = Blueprint('messages', __name__)
 
@@ -201,18 +201,50 @@ def insert_message(conn, chat_id, role, content, persona_id=None, output_tokens=
     return _message_to_dict(row, [{'content': content, 'edited_at': None, 'output_tokens': output_tokens}])
 
 
+def _rewind_summary(conn, msg_id, replacement=None):
+    """Retain only complete batches before a changed message.
+
+    Called within the write transaction, before the old content disappears.
+    Later batches saw the old story too. An entry without a source range
+    cannot be proven to precede this change.
+    """
+    row = conn.execute(
+        'SELECT c.id, c.summary_json, m.content FROM messages m '
+        'JOIN chats c ON c.id=m.chat_id WHERE m.id=? AND m.id<=c.summary_up_to_msg_id',
+        (msg_id,),
+    ).fetchone()
+    if not row or row['content'] == replacement:
+        return {}
+    kept = []
+    for line in parse_summary_json(row['summary_json'])['lines']:
+        if 'end_msg_id' not in line or line['end_msg_id'] >= msg_id:
+            break
+        kept.append(line)
+    summary = {'lines': kept}
+    through = kept[-1]['end_msg_id'] if kept else None
+    # An in-flight worker that used the old story must not publish over us.
+    conn.execute(
+        "UPDATE chats SET summary_json=?, summary_up_to_msg_id=?, "
+        "summary_status='idle', summary_status_detail='' WHERE id=?",
+        (dump_summary_json(summary) if kept else '', through, row['id']),
+    )
+    return {'memory': {'id': row['id'], 'summary': summary, 'summary_up_to_msg_id': through,
+                       'summary_status': 'idle', 'summary_status_detail': ''}}
+
+
 def insert_swipe(conn, msg_id, content, output_tokens=None):
     """Add a swipe to a message and put it on show."""
     cur = conn.execute(
         'INSERT INTO message_swipes (message_id, content, output_tokens) VALUES (?,?,?)',
         (msg_id, content, output_tokens),
     )
+    changes = _rewind_summary(conn, msg_id, content)
     conn.execute(
         'UPDATE messages SET content=?, selected_swipe_id=? WHERE id=?',
         (content, cur.lastrowid, msg_id),
     )
     row = conn.execute('SELECT * FROM message_swipes WHERE id=?', (cur.lastrowid,)).fetchone()
-    return dict(row)
+    return {**dict(row), **changes}
 
 
 @messages_bp.route('/api/chats/<int:chat_id>/messages', methods=['POST'])
@@ -268,6 +300,7 @@ def update_message(msg_id):
     if 'content' in data and not content:
         return jsonify({'error': 'content required'}), 400
     with get_db() as conn:
+        conn.execute('BEGIN IMMEDIATE')
         if not conn.execute('SELECT id FROM messages WHERE id=?', (msg_id,)).fetchone():
             return not_found('Message')
         swipe = conn.execute(
@@ -288,18 +321,21 @@ def update_message(msg_id):
             )
         # The message carries a copy of the text on show, for everything that
         # reads a chat without its swipes. These two routes are what write it.
+        changes = _rewind_summary(conn, msg_id, content or swipe['content'])
         conn.execute(
             'UPDATE messages SET content=?, selected_swipe_id=? WHERE id=?',
             (content or swipe['content'], swipe['id'], msg_id),
         )
-        return jsonify({'success': True})
+        return jsonify({'success': True, **changes})
 
 
 @messages_bp.route('/api/messages/<int:msg_id>', methods=['DELETE'])
 def delete_message(msg_id):
     with get_db() as conn:
+        conn.execute('BEGIN IMMEDIATE')
         row = conn.execute('SELECT id FROM messages WHERE id=?', (msg_id,)).fetchone()
         if not row:
             return not_found('Message')
+        changes = _rewind_summary(conn, msg_id)
         conn.execute('DELETE FROM messages WHERE id=?', (msg_id,))
-        return jsonify({'success': True})
+        return jsonify({'success': True, **changes})

@@ -297,7 +297,7 @@ def _set_status(chat_id, status=None, detail=None, require_running=False,
 
 
 def _persist_summary(chat_id, candidate, watermark, cap_tokens,
-                     require_running=False, job_token=None):
+                     require_running=False, job_token=None, source=None):
     """Publish one worker checkpoint, but only while the job is still the live one."""
     with _job_tokens_lock:
         _require_job_generation(chat_id, job_token)
@@ -312,6 +312,15 @@ def _persist_summary(chat_id, candidate, watermark, cap_tokens,
             if not row:
                 raise RuntimeError('Chat was deleted while its summary was running')
             _check_job_active(row, require_running)
+            if source:
+                # The job read the transcript before the network call. The
+                # selected swipe may have changed or a message may be gone.
+                current = conn.execute(
+                    'SELECT id, content FROM messages WHERE chat_id=? AND id BETWEEN ? AND ? '
+                    'ORDER BY id', (chat_id, source[0]['id'], watermark),
+                )
+                if [tuple(m) for m in current] != [(m['id'], m['content']) for m in source]:
+                    raise ValueError('Messages changed during the update. Cozy will try again.')
             candidate, warning = enforce_cap(candidate, cap_tokens)
             conn.execute(
                 'UPDATE chats SET summary_json=?, summary_up_to_msg_id=? WHERE id=?',
@@ -517,6 +526,7 @@ def _run_summary_job(chat_id, up_to_msg_id, require_running=False, job_token=Non
                     summary_obj,
                     chunk_ids[-1],
                     cap_tokens,
+                    source=msgs[start:stop],
                     require_running=require_running,
                     job_token=job_token,
                 )
@@ -543,6 +553,7 @@ def _run_summary_job(chat_id, up_to_msg_id, require_running=False, job_token=Non
                 candidate,
                 chunk_ids[-1],
                 cap_tokens,
+                source=msgs[start:stop],
                 require_running=require_running,
                 job_token=job_token,
             )

@@ -45,7 +45,7 @@ import { dialogueStart, matchDialogue } from './rp-dialogue.js';
 import { confirmDialog } from './confirm.js';
 import { initStorageStats, loadStorageStats } from './storage-stats.js';
 import {
-    initSummaryHandlers, renderMemorySummaryCard, setSummaryBudgetChangeHandler,
+    initSummaryHandlers, renderMemorySummaryCard, setSummaryBudgetChangeHandler, trackHistorySave,
 } from './summaries.js';
 
 // Configure markdown renderer — GFM + line-break-to-<br> like most chat apps
@@ -1551,7 +1551,8 @@ function bindMessageHandlers() {
                 // catch-up. The bin is busy meanwhile, against a second click.
                 if (msg.id) {
                     try {
-                        await withBusy(e.target.closest('.delete-msg-btn'), null, () => API.deleteMessage(msg.id));
+                        await withBusy(e.target.closest('.delete-msg-btn'), null,
+                            () => trackHistorySave(API.deleteMessage(msg.id)));
                     } catch (err) {
                         console.error('Message delete failed:', err);
                         showToast('Could not delete message: ' + err.message);

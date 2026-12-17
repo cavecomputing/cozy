@@ -13,7 +13,7 @@ import { noteChatActivity } from './characters.js';
 import { showRecoveredReply } from './chats.js';
 import { chatParticipants } from './context-budget.js';
 import { generateResponse } from './request-builder.js';
-import { ensureSummaryReadyForSend, maybeTriggerSummary } from './summaries.js';
+import { applyHistoryChange, ensureSummaryReadyForSend, maybeTriggerSummary, trackHistorySave } from './summaries.js';
 import { flushLLMSettingsSave } from './llm-settings.js';
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -308,6 +308,7 @@ export async function receiveSwipe(msgEl, followed = null) {
         renderSwipeBody(msgBody, contentEl, msg.text);
         return false;
     }
+    applyHistoryChange(saved);
     msg.swipes.push(saved);
     setActiveSwipe(msg, msg.swipes.length - 1);
     renderSwipeBody(msgBody, contentEl, msg.text);
@@ -325,7 +326,7 @@ function showSwipe(msgEl, msg, idx) {
     setActiveSwipe(msg, idx);
     renderSwipeBody(msgEl.querySelector('.msg-body'), msgEl.querySelector('.message-content'), msg.text);
     if (msg.id) {
-        API.selectSwipe(msg.id, idx).catch(err => {
+        trackHistorySave(API.selectSwipe(msg.id, idx)).catch(err => {
             console.error('Failed to persist swipe selection:', err);
             showToast('Could not save the swipe selection: ' + err.message);
         });
@@ -843,7 +844,7 @@ export function finishEditing(save) {
             setActiveSwipe(msg, idx);
         }
         if (msg.id) {
-            API.updateMessage(msg.id, rawText, idx).catch(err => {
+            trackHistorySave(API.updateMessage(msg.id, rawText, idx)).catch(err => {
                 console.error('Edit save failed:', err);
                 showToast('Could not save the edit: ' + err.message);
                 // The server still has the old text, and the next catch-up
