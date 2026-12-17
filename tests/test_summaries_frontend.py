@@ -525,6 +525,22 @@ def test_backlog_drains_in_batches_and_dam_damage_is_bounded():
     run_node_module(code)
 
 
+def test_background_batch_stops_before_an_oversized_message():
+    run_node_module(BASE_SETUP + r"""
+        el.settingsContextTokens.value = '400';
+        state.messages[0].text = 'small';
+        state.messages[1].text = 'x'.repeat(2000);
+        const calls = [];
+        API.runSummary = async (id, { up_to_msg_id }) => {
+            calls.push(up_to_msg_id);
+            return { ...state.activeChat, summary_up_to_msg_id: up_to_msg_id };
+        };
+        await maybeTriggerSummary();
+        await maybeTriggerSummary();
+        assert.deepEqual(calls, [1, 2]);
+    """)
+
+
 def test_message_target_waits_for_context_pressure_then_creates_headroom():
     code = BASE_SETUP + r"""
         el.settingsContextTokens.value = '202';

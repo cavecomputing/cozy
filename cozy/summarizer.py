@@ -78,20 +78,22 @@ def estimate_tokens(text):
 def token_batches(sizes, target):
     """Split per-message token sizes, oldest first, into ``(start, stop)`` index ranges.
 
-    A batch closes on the message that brings it to ``target``, so a message larger than
-    the target is a batch of its own. A trailing group under half the target joins the
-    batch before it: the browser picks the run's end with its own estimate, and a small
-    disagreement must not turn the last message or two into an entry of their own.
+    Close a batch when it reaches the target. Keep a message larger than the
+    target separate from both its neighbours. Otherwise a trailing group under
+    half the target joins the batch before it to absorb small measurement drift.
     """
     bounds = []
     start = total = 0
     for i, size in enumerate(sizes):
+        if size > target and total:
+            bounds.append((start, i))
+            start, total = i, 0
         total += size
         if total >= target:
             bounds.append((start, i + 1))
             start, total = i + 1, 0
     if start < len(sizes):
-        if bounds and total * 2 < target:
+        if bounds and sizes[start - 1] <= target and total * 2 < target:
             bounds[-1] = (bounds[-1][0], len(sizes))
         else:
             bounds.append((start, len(sizes)))

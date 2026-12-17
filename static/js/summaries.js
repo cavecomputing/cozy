@@ -233,7 +233,9 @@ function oldestRetirableId(candidates, coverCount) {
     const target = batchTargetTokens();
     let total = 0;
     for (let i = 0; i < persisted.length - 1; i += 1) {
-        total += estimateTextTokens(parseThinkingContent(persisted[i].text).response);
+        const size = estimateTextTokens(parseThinkingContent(persisted[i].text).response);
+        if (size > target && total && i >= coverCount) return persisted[i - 1].id;
+        total += size;
         if (total < target) continue;
         if (i + 1 >= coverCount) return persisted[i].id;
         total = 0;

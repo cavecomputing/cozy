@@ -1670,7 +1670,8 @@ def test_token_batches_close_on_the_message_that_reaches_the_target():
 
 
 def test_token_batches_give_an_oversized_message_a_batch_of_its_own():
-    assert token_batches([2, 50, 2, 2, 2, 2], 10) == [(0, 2), (2, 6)]
+    assert token_batches([2, 50, 2, 2, 2, 2], 10) == [(0, 1), (1, 2), (2, 6)]
+    assert token_batches([3100, 5000, 1500], 3200) == [(0, 1), (1, 2), (2, 3)]
     assert token_batches([50, 50], 10) == [(0, 1), (1, 2)]
 
 

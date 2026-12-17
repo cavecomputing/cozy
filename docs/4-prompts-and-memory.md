@@ -384,9 +384,9 @@ context limit, Cozy skips the update and warns you. Shorten the prompt or
 message, or lower **Max response tokens**. Cozy still tries to send the reply
 request, which your server may reject.
 
-**What a batch is.** A batch is an amount of text, not a number of messages:
-about 3,200 tokens of chat. A batch is never more than one eighth of **Max
-context tokens**, so with a context of 8,192 a batch is about 1,024 tokens.
+**What a batch is.** Cozy measures each batch in tokens. It targets 3,200 tokens or one eighth of **Max context tokens**, whichever
+is smaller. With a context of 8,192 the target is 1,024 tokens. Cozy keeps
+messages whole, so a batch can exceed its target.
 Long messages fill a batch sooner than short ones. One message that is longer
 than a batch is a batch by itself.
 
