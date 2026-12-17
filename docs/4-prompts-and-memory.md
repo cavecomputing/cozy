@@ -286,9 +286,10 @@ service, this costs money. With a model on your own computer, it takes time.
 
 While Auto Summary is on, the **Auto Summary** part of the memory panel shows:
 
-- **A status line.** For example: "Up to date · 24 messages summarized ·
-  ≈ 310 / 6,553 tokens". The two numbers are the size of the summary and the
-  largest size it may have. The sign ≈ means the numbers are estimates.
+- **A status line.** “Up to date · 24 messages processed · ≈ 310 / 6,553 tokens”
+  means Cozy has processed the first 24 messages. Some earlier entries may
+  already have rolled off. The token counts show the estimated summary size
+  and its limit.
 - **Story so far.** A list of entries, oldest first. Each entry is a few
   sentences about one stretch of the chat. The label at the end of an entry,
   such as "messages 1–12", says which messages it covers. An entry also

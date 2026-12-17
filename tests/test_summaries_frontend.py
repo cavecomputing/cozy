@@ -1266,6 +1266,20 @@ def test_unlimited_context_summary_status_does_not_show_zero_cap():
     run_node_module(code)
 
 
+def test_status_distinguishes_processed_messages_from_retained_entries():
+    run_node_module(BASE_SETUP + r"""
+        const { renderMemorySummaryCard } = await import('./static/js/summaries.js');
+        el.settingsContextTokens.value = '8192';
+        el.summaryToggle = {};
+        el.summaryStatus = {};
+        state.activeChat.summary_up_to_msg_id = 2;
+        state.activeChat.summary = { lines: [{ text: 'Retained', start_msg_id: 2, end_msg_id: 2 }] };
+        renderMemorySummaryCard();
+        assert.match(el.summaryStatus.textContent, /2 messages processed/);
+        assert.doesNotMatch(el.summaryStatus.textContent, /2 messages summarized/);
+    """)
+
+
 def test_empty_summary_with_a_backlog_says_so():
     """After a Reset the card claimed nothing had aged out while dozens of messages had."""
     code = BASE_SETUP + r"""

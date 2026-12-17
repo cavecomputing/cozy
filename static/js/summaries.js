@@ -243,7 +243,7 @@ function oldestRetirableId(candidates, coverCount) {
     return persisted.length > 1 ? persisted[persisted.length - 2].id : null;
 }
 
-function summarizedCount() {
+function processedCount() {
     const wm = state.activeChat?.summary_up_to_msg_id || 0;
     if (!wm) return 0;
     return state.messages.filter(m => (m.id || 0) <= wm).length;
@@ -779,7 +779,7 @@ function renderStatus() {
                 : 'No aged-out history yet. The summary fills in as the chat grows.';
         }
     } else {
-        const count = summarizedCount();
+        const count = processedCount();
         const toks = estimateTextTokens(summaryToText(chat.summary));
         const cap = capTokens();
         const size = cap > 0
@@ -791,7 +791,7 @@ function renderStatus() {
         const state_ = pending > 0
             ? `${pending} message${pending === 1 ? '' : 's'} still to summarize`
             : 'Up to date';
-        box.textContent = `${state_} · ${count} message${count === 1 ? '' : 's'} summarized · ${size}`;
+        box.textContent = `${state_} · ${count} message${count === 1 ? '' : 's'} processed · ${size}`;
     }
     if (chat.summary_status_detail) {
         // A non-empty detail on idle is a cap warning.
