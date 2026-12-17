@@ -758,10 +758,9 @@ def test_run_job_rejects_invalid_model_content_without_advancing(
     assert 'YOUR PREVIOUS REPLY WAS REJECTED' in calls[1][1]['content']
 
 
-def test_run_job_asks_again_for_a_missing_story_line_then_moves_on(
+def test_run_job_retries_a_missing_story_line_without_skipping_messages(
         client, sample_chat, monkeypatch):
-    """A heading with nothing under it gets one retry. A second empty reply retires the
-    batch without an entry rather than stalling the chat on it forever."""
+    """A heading without a story must not remove messages from raw history."""
     calls = []
     monkeypatch.setattr(summaries, 'call_summarizer',
                         lambda messages, cap_tokens=0, **_: calls.append(messages)
@@ -773,12 +772,16 @@ def test_run_job_asks_again_for_a_missing_story_line_then_moves_on(
     assert len(calls) == 2
     assert 'no story line' in calls[1][1]['content']
     row = _chat_row(sample_chat['id'])
-    assert row['summary_status'] == 'idle'
-    assert row['summary_up_to_msg_id'] == ids[-1]
+    assert row['summary_status'] == 'error'
+    assert row['summary_up_to_msg_id'] is None
     assert parse_summary_json(row['summary_json'])['lines'] == []
-    # The status says the batch has no entry, not that Cozy "kept what fit".
     assert 'no story entry for batch 1/1' in row['summary_status_detail']
-    assert 'kept what fit' not in row['summary_status_detail']
+
+    monkeypatch.setattr(summaries, 'call_summarizer', lambda *a, **kw: CANNED)
+    summaries._run_summary_job(sample_chat['id'], ids[-1])
+    row = _chat_row(sample_chat['id'])
+    assert row['summary_up_to_msg_id'] == ids[-1]
+    assert parse_summary_json(row['summary_json'])['lines'][0]['start_msg_id'] == ids[0]
 
 
 def test_overlong_entry_is_sent_back_with_a_note_and_the_corrected_reply_is_kept(

@@ -1263,6 +1263,11 @@ def test_empty_summary_with_a_backlog_says_so():
         el.settingsContextTokens.value = '100000';
         renderMemorySummaryCard();
         assert.match(el.summaryStatus.textContent, /^No aged-out history yet/);
+        el.summaryResetBtn = {};
+        state.activeChat.summary_up_to_msg_id = 1;
+        renderMemorySummaryCard();
+        assert.match(el.summaryStatus.textContent, /without a story entry/);
+        assert.equal(el.summaryResetBtn.disabled, false);
     """
     run_node_module(code)
 

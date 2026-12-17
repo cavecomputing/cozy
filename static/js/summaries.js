@@ -740,10 +740,14 @@ function renderStatus() {
         // An empty summary can still have history waiting — after a Reset, say — and
         // "nothing aged out yet" then hid a backlog the next send would stop to fold in.
         const waiting = agedOutUnsummarized().length;
-        box.textContent = waiting === 0
-            ? 'No aged-out history yet. The summary fills in as the chat grows.'
-            : `${waiting} older message${waiting === 1 ? '' : 's'} not summarized yet`
+        if (waiting) {
+            box.textContent = `${waiting} older message${waiting === 1 ? '' : 's'} not summarized yet`
                 + (summarizerConfigured() ? ', folded in before your next message.' : '.');
+        } else {
+            box.textContent = chat.summary_up_to_msg_id
+                ? 'Older messages were processed without a story entry. Reset to try again.'
+                : 'No aged-out history yet. The summary fills in as the chat grows.';
+        }
     } else {
         const count = summarizedCount();
         const toks = estimateTextTokens(summaryToText(chat.summary));
@@ -842,7 +846,7 @@ export function renderMemorySummaryCard() {
     if (el.summaryCancelBtn) el.summaryCancelBtn.hidden = !enabled || !busy;
     if (el.summaryResetBtn) {
         el.summaryResetBtn.hidden = !enabled;
-        el.summaryResetBtn.disabled = busy || !(chat?.summary?.lines?.length);
+        el.summaryResetBtn.disabled = busy || !(chat?.summary?.lines?.length || chat?.summary_up_to_msg_id);
     }
     renderStatus();
     renderLines(enabled);

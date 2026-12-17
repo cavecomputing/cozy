@@ -347,10 +347,8 @@ def append_entry_problems(obj, entry_tokens):
 def fit_append_entries(obj, entry_tokens):
     """Force a batch delta inside the per-batch limit once the model has missed twice.
 
-    Failing the batch instead stalls the whole chat: every later run resends the same
-    messages to the same model, and sending waits on the summary. So an over-long line
-    keeps the longest prefix that fits. A missing story line stays missing; the batch
-    simply adds no entry.
+    Keep the longest prefix that fits. The worker rejects a missing line before
+    trimming, so it can never mark visible history covered with an empty entry.
     """
     obj = {'lines': [dict(line) for line in summary_lines(obj)]}
     for line in obj['lines']:
