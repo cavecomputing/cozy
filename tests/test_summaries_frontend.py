@@ -128,16 +128,57 @@ def test_story_replies_keep_exchanges_together_with_both_reply_reserves():
         for (const reserve of [2048, 6144]) {
             el.samplerMaxTokens.value = String(reserve);
             // 100-token user turns, 800/1000/1200-token replies. Three
-            // exchanges exceed 3200, though the third user message fits.
+            // exchanges fit in 4000, but a fourth would split a pair.
             history(66, i => 'x'.repeat(4 * (i % 2 ? [800, 1000, 1200][(i >> 1) % 3] : 100)));
             await ensureSummaryReadyForSend();
             const ends = calls.at(-1);
-            assert.equal(ends[0], 4);
-            assert.ok(ends.every((end, i) => end === 4 * (i + 1)));
+            assert.equal(ends[0], 6);
+            assert.ok(ends.every((end, i) => end === 6 * (i + 1)));
             assert.ok(ends.at(-1) < 66);
         }
         assert.equal(calls.length, 2);
         assert.ok(calls[1].length > calls[0].length);
+    """)
+
+
+def test_four_exchanges_fit_exactly_at_the_token_target():
+    run_node_module(BATCH_SETUP + r"""
+        el.settingsContextTokens.value = '32768';
+        // Each pair includes eight tokens of overhead. One extra token
+        // per reply makes the fourth exchange wait for the next entry.
+        for (const reply of [892, 893]) {
+            history(80, i => 'x'.repeat(4 * (i % 2 ? reply : 100)));
+            await maybeTriggerSummary();
+        }
+        assert.deepEqual(calls.map(ends => ends[0]), [8, 6]);
+    """)
+
+
+def test_short_dialogue_stops_at_six_exchanges_and_waits_for_pressure():
+    run_node_module(BATCH_SETUP + r"""
+        el.settingsContextTokens.value = '32768';
+        el.samplerMaxTokens.value = '2048';
+        history(60, () => 'Hi');
+        await maybeTriggerSummary();
+        assert.deepEqual(calls, []);
+
+        // The last message leaves room for just the most recent dialogue.
+        state.messages.at(-1).text = 'x'.repeat(30600 * 4);
+        await ensureSummaryReadyForSend();
+        assert.deepEqual(calls, [[12, 24, 36, 48]]);
+        await maybeTriggerSummary();
+        assert.equal(calls.length, 1);
+    """)
+
+
+def test_unpaired_greeting_uses_one_exchange_without_splitting_the_sixth():
+    run_node_module(BATCH_SETUP + r"""
+        el.settingsContextTokens.value = '4096';
+        history(26, () => 'Hi');
+        state.messages.shift();  // starts on character id 2, then pairs 3..4, 5..6, ...
+        state.messages.at(-1).text = 'x'.repeat(3980 * 4);
+        await maybeTriggerSummary();
+        assert.deepEqual(calls, [[12]]);
     """)
 
 

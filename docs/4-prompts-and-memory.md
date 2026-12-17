@@ -385,17 +385,20 @@ context limit, Cozy skips the update and warns you. Shorten the prompt or
 message, or lower **Max response tokens**. Cozy still tries to send the reply
 request, which your server may reject.
 
-**How much Cozy summarizes.** A batch targets 20% of the space available
-for conversation, up to 3,200 tokens. Cozy first sets aside room for the
-reply, prompt, character, lore, Author's Note and current summary. If that
-leaves 5,000 tokens for conversation, the target is 1,000 tokens.
+**How much Cozy summarizes.** Each entry covers up to six exchanges.
+Your message and the character's reply count as one exchange. A message
+on its own, such as a greeting, also counts as one.
 
-Cozy starts with the oldest messages and keeps your message and the reply
-together when practical. A message larger than the target gets its own entry.
-Cozy keeps the newest saved message in the conversation. If several batches
-fall outside the window at once, Cozy works through them in order and saves each one
-as it finishes. Before sending, it checks again in case the new summary
-has pushed more messages out.
+Long replies can fill a batch sooner. Cozy aims for 4,000 tokens or 20% of
+the space available for conversation, whichever is smaller. If the prompt,
+character, lore, Author's Note, current summary and reply allowance leave
+5,000 tokens for conversation, the target is 1,000 tokens.
+
+Cozy starts with the oldest messages and keeps exchanges together when
+practical. A message larger than the target gets its own entry. The newest
+saved message stays in the conversation. If several batches fall outside
+the window at once, Cozy saves them in order. Before sending, it checks
+again in case the new summary has pushed more messages out.
 
 **What a batch becomes.** Each batch adds one **Story so far** entry.
 Cozy asks the summarizer to focus on what characters learn about each other,

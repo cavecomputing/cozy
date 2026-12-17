@@ -29,11 +29,10 @@ STORY_HEADING = 'STORY SO FAR'
 STORY_ENTRY_TARGET_TOKENS = 150
 STORY_ENTRY_MAX_TOKENS = 300
 
-# How much chat one story entry covers, in estimated tokens. Measured in text rather than
-# messages because reply length is set by the prompt, the model, the card and the user —
-# a message count that suits one-paragraph replies crams 400-word ones into one entry.
-# Older clients omit the exact batch boundaries now chosen by static/js/summaries.js.
-BATCH_TARGET_TOKENS = 3200
+# Match static/js/summaries.js for older clients. The token target limits long
+# scenes and the exchange limit keeps rapid dialogue from filling one entry.
+BATCH_TARGET_TOKENS = 4000
+MAX_BATCH_EXCHANGES = 6
 
 THINKING_TAG_PAIRS = (
     ('<think>', '</think>'),
@@ -94,6 +93,22 @@ def token_batches(sizes, target):
         else:
             bounds.append((start, len(sizes)))
     return bounds
+
+
+def limit_batch_exchanges(messages, bounds):
+    """Split older clients' long batches without separating a user turn from its reply."""
+    for start, stop in bounds:
+        exchanges = 0
+        for i in range(start, stop):
+            if (i > start and messages[i - 1]['role'] == 'user'
+                    and messages[i]['role'] == 'character'):
+                continue
+            if exchanges == MAX_BATCH_EXCHANGES:
+                yield start, i
+                start = i
+                exchanges = 0
+            exchanges += 1
+        yield start, stop
 
 
 def _norm_heading(line):

@@ -567,6 +567,22 @@ def test_run_job_batches_by_tokens(client, sample_chat, monkeypatch):
     assert len(calls) == 3
 
 
+@pytest.mark.parametrize('with_boundaries', [False, True])
+def test_older_clients_cannot_pack_seven_exchanges_into_one_entry(
+        client, sample_chat, monkeypatch, with_boundaries):
+    cid = sample_chat['id']
+    ids = _add_messages(client, cid, 14)
+    replies = iter(('First.', 'Second.'))
+    monkeypatch.setattr(summaries, 'call_summarizer',
+                        lambda *a, **kw: 'STORY SO FAR\n- ' + next(replies))
+    ends = [ids[-1]] if with_boundaries else None
+    summaries._run_summary_job(cid, ids[-1], batch_end_ids=ends)
+    entries = parse_summary_json(_chat_row(cid)['summary_json'])['lines']
+    assert [(line['start_msg_id'], line['end_msg_id']) for line in entries] == [
+        (ids[0], ids[11]), (ids[12], ids[13]),
+    ]
+
+
 def test_run_job_folds_a_trailing_sliver_into_the_last_batch(
         client, sample_chat, monkeypatch):
     """Under half a batch left at the end joins the batch before it, not an entry of its own."""
@@ -1780,14 +1796,14 @@ def test_token_batches_carry_zero_size_messages_along():
 
 
 @pytest.mark.parametrize('context, expected', [
-    ('32768', 3200),
-    ('128000', 3200),
+    ('32768', 4000),
+    ('128000', 4000),
     ('16384', 2846),
     ('8192', 1372),
     ('4', 1),
-    ('0', 3200),
-    ('', 3200),
-    ('not-a-number', 3200),
+    ('0', 4000),
+    ('', 4000),
+    ('not-a-number', 4000),
 ])
 def test_legacy_batch_target_reserves_space_for_reply_and_summary(context, expected):
     assert summaries._batch_target_tokens({'context_max_tokens': context}) == expected

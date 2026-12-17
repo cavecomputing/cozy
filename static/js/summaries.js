@@ -24,7 +24,8 @@ const POLL_MS = 2500;
 // got past "Starting…". The status request is a single-row read.
 const WAIT_POLL_MS = 500;
 const MAX_SEND_POLL_FAILURES = 3;
-const BATCH_TARGET_TOKENS = 3200;
+const BATCH_TARGET_TOKENS = 4000;
+const MAX_BATCH_EXCHANGES = 6;
 let pollEpoch = 0;
 let summaryBudgetChangeHandler = null;
 
@@ -203,7 +204,8 @@ function automaticRunPlan(excludeLastN) {
     while (i < required && i < last) {
         const start = i;
         let total = 0;
-        while (i < last && total < target) {
+        let exchanges = 0;
+        while (i < last && total < target && exchanges < MAX_BATCH_EXCHANGES) {
             const message = persisted[i];
             const next = persisted[i + 1];
             let size = cost(message);
@@ -226,6 +228,8 @@ function automaticRunPlan(excludeLastN) {
             if (i > start && total + size > target) break;
             total += size;
             i += count;
+            // A greeting or other unpaired message takes one slot too.
+            exchanges += 1;
         }
         ends.push(persisted[i - 1].id);
     }

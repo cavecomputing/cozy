@@ -36,6 +36,7 @@ from cozy.summarizer import (
     entry_token_limit,
     estimate_tokens,
     fit_append_entries,
+    limit_batch_exchanges,
     parse_summary_json,
     parse_summarizer_output,
     resolve_names,
@@ -510,6 +511,8 @@ def _run_summary_job(chat_id, up_to_msg_id, require_running=False, job_token=Non
                 raise ValueError('Chat history changed. Cozy will try again.')
             bounds = list(zip([0] + stops[:-1], stops))
 
+        # Older pages may omit boundaries or supply token-only batches.
+        bounds = list(limit_batch_exchanges(batch, bounds))
         total = len(bounds)
         for bi, (start, stop) in enumerate(bounds):
             chunk = batch[start:stop]
