@@ -54,10 +54,102 @@ def _version_into_prompt_name(conn):
     conn.execute('ALTER TABLE system_prompts DROP COLUMN description')
 
 
+def _split_persona_versions(conn):
+    """Keep speaker ids stable for chats, messages and browser preferences."""
+    old_columns = {row['name'] for row in conn.execute('PRAGMA table_info(personas)')}
+    if 'family_id' in old_columns:
+        # Treating a pre-release backup as a release would split its families.
+        raise RuntimeError('This dev database needs Cozy at commit b5e451a to upgrade its persona versions first.')
+    if old_columns:
+        conn.execute('ALTER TABLE personas RENAME TO legacy_personas')
+
+    conn.execute('''CREATE TABLE personas (
+        id          INTEGER PRIMARY KEY AUTOINCREMENT,
+        name        TEXT NOT NULL,
+        avatar_path TEXT DEFAULT NULL,
+        created_at  DATETIME DEFAULT CURRENT_TIMESTAMP,
+        updated_at  DATETIME DEFAULT CURRENT_TIMESTAMP
+    )''')
+    conn.execute('''CREATE TABLE persona_versions (
+        id           INTEGER PRIMARY KEY AUTOINCREMENT,
+        persona_id   INTEGER NOT NULL REFERENCES personas(id) ON DELETE CASCADE,
+        version_name TEXT NOT NULL DEFAULT '' COLLATE NOCASE,
+        tagline      TEXT DEFAULT '',
+        description  TEXT DEFAULT '',
+        is_default   INTEGER NOT NULL DEFAULT 0 CHECK (is_default IN (0, 1)),
+        created_at   DATETIME DEFAULT CURRENT_TIMESTAMP,
+        updated_at   DATETIME DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE (persona_id, version_name)
+    )''')
+    conn.execute('CREATE UNIQUE INDEX idx_default_persona_version ON persona_versions(is_default) WHERE is_default=1')
+    conn.execute('''CREATE TABLE chat_scene_versions (
+        chat_id    INTEGER NOT NULL REFERENCES chats(id) ON DELETE CASCADE,
+        version_id INTEGER NOT NULL REFERENCES persona_versions(id) ON DELETE CASCADE,
+        position   INTEGER NOT NULL,
+        PRIMARY KEY (chat_id, version_id)
+    )''')
+    # The API has always called the speaker id "id" and the shared identity "family_id".
+    conn.execute('''CREATE VIEW persona_profiles AS
+        SELECT v.id, v.persona_id AS family_id, p.name, p.avatar_path,
+               v.version_name, v.tagline, v.description, v.is_default, v.created_at,
+               MAX(p.updated_at, v.updated_at) AS updated_at
+        FROM persona_versions v JOIN personas p ON p.id=v.persona_id''')
+    if not old_columns:
+        return
+
+    # The release has exactly one speaker per persona.
+    conn.execute("""INSERT INTO personas (id, name, avatar_path, created_at, updated_at)
+        SELECT id, name, avatar_path, created_at, updated_at FROM legacy_personas""")
+    conn.execute("""INSERT INTO persona_versions
+        (id, persona_id, tagline, description, is_default, created_at, updated_at)
+        SELECT id, id, tagline, description, COALESCE(is_default, 0), created_at, updated_at
+        FROM legacy_personas""")
+
+    # A deleted speaker may have had the highest id. Reusing it would silently
+    # attribute old messages to the next persona created.
+    sequence = conn.execute("SELECT seq FROM sqlite_sequence WHERE name='legacy_personas'").fetchone()
+    if sequence:
+        for table in ('personas', 'persona_versions'):
+            conn.execute('DELETE FROM sqlite_sequence WHERE name=?', (table,))
+            conn.execute('INSERT INTO sqlite_sequence (name, seq) VALUES (?,?)', (table, sequence['seq']))
+    conn.execute('DROP TABLE legacy_personas')
+
+    # Keep the public chat field name, but require a live version for the speaker.
+    conn.execute('ALTER TABLE chats RENAME COLUMN persona_id TO old_speaker')
+    conn.execute('ALTER TABLE chats ADD COLUMN persona_id INTEGER DEFAULT NULL REFERENCES persona_versions(id) ON DELETE SET NULL')
+    conn.execute('UPDATE chats SET persona_id=old_speaker WHERE old_speaker IN (SELECT id FROM persona_versions)')
+    conn.execute('ALTER TABLE chats DROP COLUMN old_speaker')
+
+    # The old JSON scene list can still name versions since deleted.
+    # Older databases that predate scenes have no such column.
+    if 'scene_persona_ids' in {row['name'] for row in conn.execute('PRAGMA table_info(chats)')}:
+        live = {row['id'] for row in conn.execute('SELECT id FROM persona_versions')}
+        for chat in conn.execute("SELECT id, scene_persona_ids FROM chats WHERE scene_persona_ids != '[]'"):
+            scene = dict.fromkeys(json.loads(chat['scene_persona_ids']))
+            conn.executemany('INSERT INTO chat_scene_versions (chat_id, version_id, position) VALUES (?,?,?)',
+                             [(chat['id'], v, i) for i, v in enumerate(scene) if v in live])
+        conn.execute('ALTER TABLE chats DROP COLUMN scene_persona_ids')
+
+
+def _track_replies(conn):
+    conn.execute('''CREATE TABLE reply_generations (
+        id        TEXT PRIMARY KEY NOT NULL,
+        chat_id   INTEGER NOT NULL REFERENCES chats(id) ON DELETE CASCADE,
+        sent_id   INTEGER,
+        swipe_of  INTEGER,
+        saved_id  INTEGER,
+        status    TEXT NOT NULL DEFAULT 'running',
+        notified  INTEGER NOT NULL DEFAULT 0
+    )''')
+    conn.execute('CREATE INDEX idx_reply_chat ON reply_generations(chat_id)')
+
+
 # (version, name, function taking the connection), numbered from the baseline up.
 MIGRATIONS = (
     (22, 'drop_summary_bonds', _drop_summary_bonds),
     (23, 'version_into_prompt_name', _version_into_prompt_name),
+    (24, 'split_persona_versions', _split_persona_versions),
+    (25, 'track_replies', _track_replies),
 )
 
 
@@ -180,8 +272,7 @@ def init_db():
                 summary_up_to_msg_id INTEGER DEFAULT NULL,
                 summary_status TEXT NOT NULL DEFAULT 'idle',
                 summary_status_detail TEXT NOT NULL DEFAULT '',
-                persona_id INTEGER DEFAULT NULL,
-                scene_persona_ids TEXT NOT NULL DEFAULT '[]',
+                persona_id INTEGER DEFAULT NULL REFERENCES persona_versions(id) ON DELETE SET NULL,
                 parent_chat_id INTEGER DEFAULT NULL,
                 parent_msg_id INTEGER DEFAULT NULL,
                 fork_msg_id INTEGER DEFAULT NULL,
@@ -209,17 +300,6 @@ def init_db():
                 edited_at  DATETIME DEFAULT NULL,
                 output_tokens INTEGER DEFAULT NULL,
                 FOREIGN KEY (message_id) REFERENCES messages(id) ON DELETE CASCADE
-            );
-
-            CREATE TABLE IF NOT EXISTS personas (
-                id          INTEGER PRIMARY KEY AUTOINCREMENT,
-                name        TEXT    NOT NULL,
-                tagline     TEXT    DEFAULT '',
-                description TEXT    DEFAULT '',
-                avatar_path TEXT    DEFAULT NULL,
-                is_default  INTEGER DEFAULT 0,
-                created_at  DATETIME DEFAULT CURRENT_TIMESTAMP,
-                updated_at  DATETIME DEFAULT CURRENT_TIMESTAMP
             );
 
             CREATE TABLE IF NOT EXISTS settings (
@@ -278,9 +358,6 @@ def init_db():
         swipe_columns = {row[1] for row in conn.execute('PRAGMA table_info(message_swipes)')}
         if 'output_tokens' not in swipe_columns:
             conn.execute('ALTER TABLE message_swipes ADD COLUMN output_tokens INTEGER DEFAULT NULL')
-        chat_columns = {row[1] for row in conn.execute('PRAGMA table_info(chats)')}
-        if 'scene_persona_ids' not in chat_columns:
-            conn.execute("ALTER TABLE chats ADD COLUMN scene_persona_ids TEXT NOT NULL DEFAULT '[]'")
 
         # A server restart kills any in-flight summary thread; clear stale state so
         # a chat isn't stuck showing "running" forever. Partial progress is safe:
@@ -296,6 +373,8 @@ def init_db():
                 (BASELINE_VERSION,),
             )
         applied = _run_migrations(conn)
+        # The model connection belonged to the previous process.
+        conn.execute("UPDATE reply_generations SET status='interrupted' WHERE status='running'")
         if fresh_install:
             log.info('Created the database at %s', shared.DATABASE)
         elif applied:
@@ -324,10 +403,9 @@ def init_db():
 
         # Seed a default persona if the table is empty
         if conn.execute('SELECT COUNT(*) FROM personas').fetchone()[0] == 0:
-            conn.execute(
-                "INSERT INTO personas (name, tagline, description, is_default) VALUES (?, ?, ?, 1)",
-                ('User', 'Change me!', '')
-            )
+            persona_id = conn.execute("INSERT INTO personas (name) VALUES ('User')").lastrowid
+            conn.execute("INSERT INTO persona_versions (persona_id, tagline, is_default) VALUES (?, 'Change me!', 1)",
+                         (persona_id,))
 
         # Bundled prompts have no flag of their own — seed_default_prompts()
         # restores whatever is missing on every start.

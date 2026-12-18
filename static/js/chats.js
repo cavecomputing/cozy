@@ -1,4 +1,4 @@
-import { state, el, icons, llm } from './state.js';
+import { state, el, icons, llm, applyChatFields } from './state.js';
 import { API } from './api.js';
 import {
     chatStamp, displayChatName, DEFAULT_CHAT_NAME_RE, downloadUrl, showToast, updateComposerState, savePrefs,
@@ -9,8 +9,8 @@ import { confirmDialog } from './confirm.js';
 import { renderMessages, flushEdit, revealMessage, refreshBranchPills, receiveSwipe } from './messages.js';
 import { receiveReply, showReplyFailure } from './send.js';
 import { renderLorebookFlyout, loadAuthorNote, flushAuthorNote } from './lorebooks.js';
-import { clearDraft, restoreDraft, saveDraft } from './drafts.js';
-import { renderPersonaList, updateUserProfile } from './personas.js';
+import { clearDraft, restoreDraft, saveDraft, checkPendingDraft } from './drafts.js';
+import { getChatsWithSelections, restoreChatPersonas } from './personas.js';
 import { updateContextViews } from './context-meter.js';
 import { onChatSelected } from './summaries.js';
 
@@ -44,8 +44,8 @@ function lastUsedFirst() {
 export async function refreshChats() {
     const charId = state.activeCharacter?.id;
     if (!charId) return;
-    const listed = chats => JSON.stringify(chats.map(c => [c.id, c.name, c.updated_at]));
-    const chats = await API.getChats(charId);
+    const listed = chats => JSON.stringify(chats.map(c => [c.id, c.name, c.updated_at, c.persona_id, c.scene_persona_ids]));
+    const chats = await getChatsWithSelections(charId);
     // A redraw would close a rename in progress, and an unchanged list needs none.
     if (state.activeCharacter?.id !== charId || listed(chats) === listed(state.chats)
         || el.flyoutChatList.querySelector('.chat-rename-input')) return;
@@ -176,9 +176,7 @@ export function startChatRename(li, chat) {
         if (save && finalName !== original) {
             try {
                 const updated = await API.renameChat(chat.id, finalName);
-                const idx = state.chats.findIndex(c => c.id === chat.id);
-                if (idx >= 0) state.chats[idx] = updated;
-                if (state.activeChat?.id === chat.id) state.activeChat = updated;
+                applyChatFields(updated, 'name');
                 li.dataset.chatId = updated.id;
                 newButton.setAttribute('aria-label', `Select chat ${displayChatName(updated)}`);
                 updateComposerState();
@@ -206,7 +204,7 @@ export function startChatRename(li, chat) {
 
 export async function loadChats(charId) {
     try {
-        const chats = await API.getChats(charId);
+        const chats = await getChatsWithSelections(charId);
         // Another character picked while these were on their way owns the
         // screen now; opening one of these chats would put it under them.
         if (state.activeCharacter?.id !== charId) return;
@@ -237,25 +235,22 @@ export async function selectChat(chat) {
     // the chat, where coming back finds it.
     if (llm.abortController) llm.abortController.abort();
 
+    // A second visit to the same chat can overtake the first load.
+    const load = checkPendingDraft(chat.id).then(checked =>
+        API.getMessages(chat.id, checked ? AbortSignal.timeout(30000) : undefined));
+    state.loadingChat = load;
+    const superseded = () => state.loadingChat !== load || state.activeChat !== chat;
+    state.messages = [];
+    el.chatHistory.querySelectorAll('.message-container').forEach(c => c.remove());
     state.activeChat = chat;
-    API.markChatOpened(chat.id)
+    const needsSpeaker = !chat.persona_id;
+    restoreChatPersonas(chat);
+    API.markChatOpened(chat.id, needsSpeaker ? chat.persona_id : undefined)
         .then(({ opened_at }) => { chat.opened_at = opened_at; })
         .catch(err => console.error('Could not record the open chat:', err));
     loadAuthorNote();
     restoreDraft();
     updateComposerState();
-
-    // Speak as whoever this chat was last spoken by. The persona lives on the
-    // chat row precisely so a second machine doesn't answer as whatever persona
-    // it last selected; the local preference is only the fallback for chats
-    // that have never recorded one, and a persona since deleted falls back too.
-    const chatPersona = chat.persona_id
-        ? state.personas.find(p => p.id === chat.persona_id)
-        : null;
-    if (chatPersona) state.activePersona = chatPersona;
-    // Whoever else is in this chat, on the card and in the ticks.
-    updateUserProfile();
-    renderPersonaList();
 
     // Highlight active item
     document.querySelectorAll('.chat-item').forEach(i => {
@@ -267,23 +262,24 @@ export async function selectChat(chat) {
     activeItem?.querySelector('.chat-select-btn')?.setAttribute('aria-current', 'true');
 
     // Load messages from DB
-    let messagesLoaded = false;
     try {
-        const rows = await API.getMessages(chat.id);
+        const rows = await load;
         // A chat picked while these were on their way owns the screen now.
         // Drawn under it, they would also be sent as its history.
-        if (state.activeChat?.id !== chat.id) return;
+        if (superseded()) return;
         state.messages = messagesFromRows(rows);
-        messagesLoaded = true;
     } catch (err) {
-        if (state.activeChat?.id !== chat.id) return;
-        state.messages = [];
+        if (superseded()) return;
         console.error('Could not load messages:', err);
-        showToast('Could not load messages: ' + err.message);
+        showToast('Could not load messages: ' + err.message, 'error', 8000, {
+            label: 'Retry',
+            onClick: () => { if (!superseded()) selectChat(chat); },
+        });
+        return;
     }
 
     // Seed the character's greeting into the DB if the chat is brand-new
-    if (messagesLoaded && state.messages.length === 0 && state.activeCharacter) {
+    if (state.messages.length === 0 && state.activeCharacter) {
         const char = state.activeCharacter;
         const greeting = char.first_mes;
         if (greeting) {
@@ -298,7 +294,7 @@ export async function selectChat(chat) {
                 if (altGreetings.length > 0) {
                     await API.selectSwipe(saved.id, 0).catch(() => {});
                 }
-                if (state.activeChat?.id !== chat.id) return;
+                if (superseded()) return;
                 const swipes = [{ content: greeting }, ...altGreetings.map(ag => ({ content: ag }))];
                 state.messages.push({
                     role: saved.role, text: greeting, id: saved.id,
@@ -312,13 +308,15 @@ export async function selectChat(chat) {
         }
     }
 
+    if (superseded()) return;
+    state.loadingChat = null;
     renderMessages();
     updateComposerState();
     renderLorebookFlyout();
     updateContextViews();
     onChatSelected();
     savePrefs();
-    followReply().catch(err => console.error('Could not rejoin the reply:', err));
+    refreshOpenChat(true);
     // Land in the composer, ready to type, as chat apps do on a switch and at
     // startup. Not on touch shells, where focusing throws up the keyboard over
     // the conversation before the user has asked for it.
@@ -333,7 +331,7 @@ function messagesFromRows(rows) {
         // A message nobody has swiped or edited comes without its one swipe.
         const swipes = r.swipes || [{ content: r.content, output_tokens: r.output_tokens }];
         // Build persona snapshot from DB join data
-        const persona = r.persona_id ? { name: r.persona_name || 'You' } : null;
+        const persona = r.persona_id ? { id: r.persona_id, name: r.persona_name || 'You' } : null;
         return {
             role: r.role, text: r.content, id: r.id,
             created_at: r.created_at, swipes, activeSwipeIndex: r.swipe_index || 0,
@@ -342,62 +340,84 @@ function messagesFromRows(rows) {
     });
 }
 
+/** Land a finished generation from a fresh transcript, including later
+ * swipes or messages from other devices. The old stream has no more say. */
+export function showRecoveredReply(chatId, result) {
+    if (state.activeChat?.id !== chatId || state.loadingChat) return;
+    const top = state.autoScroll ? null : el.chatHistory.scrollTop;
+    state.messages = messagesFromRows(result.history);
+    renderMessages();
+    if (top !== null) {
+        state.autoScroll = false;
+        el.chatHistory.scrollTop = top;
+    }
+    updateContextViews();
+    if (result.error) {
+        llm.failureShownFor = chatId;
+        showReplyFailure(chatId, `Chat API: ${result.error}`, !!(result.saved_id || result.swipe_of), !!result.saved_id);
+    } else if (result.status === 'empty') showToast('The model returned no text');
+}
+
 /**
  * Load the open chat again and redraw it if it has changed. Left alone while a
  * reply is running, an edit is open, or a message that never got saved is on
  * screen, since the redraw would take those away.
  */
-async function reloadOpenChat() {
+async function reloadOpenChat(signal) {
     const chatId = state.activeChat?.id;
     const busy = () => state.activeChat?.id !== chatId || llm.generationActive
         || state.currentEdit || state.messages.some(m => !m.id);
-    if (!chatId || busy()) return;
-    const rows = await API.getMessages(chatId);
+    if (!chatId || state.loadingChat || busy()) return;
+    const rows = await API.getMessages(chatId, signal);
+    signal.throwIfAborted();
     const current = rows.length === state.messages.length
-        && rows.every((r, i) => r.id === state.messages[i].id && r.content === state.messages[i].text);
+        && rows.every((r, i) => r.id === state.messages[i].id && r.content === state.messages[i].text
+            && (r.swipe_index || 0) === state.messages[i].activeSwipeIndex
+            && (r.swipes?.length || 1) === state.messages[i].swipes.length);
     if (current || busy()) return;
     state.messages = messagesFromRows(rows);
     renderMessages();
     updateContextViews();
 }
 
-/**
- * Catch the open chat up with what happened to it while this page was in the
- * background or out of touch, where nothing told it: what another device or
- * window did, and the reply the server finished or is still writing. A page
- * that kept its old copy would also send it as the history of the next message.
- * `lostReply` is for a page that was showing a reply when the connection went:
- * that one has to hear it if the reply can't be found again.
- */
-export async function refreshOpenChat(lostReply = false) {
-    try {
-        await reloadOpenChat();
-        await followReply();
-    } catch (err) {
-        console.error('Could not refresh the open chat:', err);
-        if (lostReply) {
-            showToast('Lost the connection mid-reply: ' + err.message, 'error', 8000, {
-                label: 'Retry',
-                onClick: () => refreshOpenChat(true),
-            });
-        }
-    }
-}
-
-/**
- * Show the reply the server is writing for the open chat, if there is one
- * this page isn't already showing: one it was sent away from, or one another
- * device asked for. Asked after the chat's messages were loaded, so that
- * whatever the reply comes to is not among them yet.
- */
-async function followReply() {
+// A page just opened has fresh history already. On later returns refresh
+// it first. Once attached, followGeneration handles further reconnects.
+let discovery;
+let retry;
+export async function refreshOpenChat(loaded = false) {
+    discovery?.abort();
+    clearTimeout(retry);
     const chatId = state.activeChat?.id;
-    if (!chatId || llm.generationActive) return;
+    if (!chatId || state.loadingChat || llm.generationActive) return;
     const controller = new AbortController();
-    const reply = await API.followReply(chatId, controller.signal);
+    discovery = controller;
+    const { signal } = controller;
+    const timeout = setTimeout(() => controller.abort(), 15000);
+    let reply;
+    try {
+        if (!loaded) await reloadOpenChat(signal);
+        if (state.activeChat?.id !== chatId || state.loadingChat || llm.generationActive) return;
+        reply = await API.followReply(chatId, signal);
+        signal.throwIfAborted();
+        // A send on another device may have landed just after our history read.
+        // Fetch its user turn before putting the streaming reply beneath it.
+        if (loaded && reply?.sentId && !state.messages.some(m => m.id === reply.sentId)) {
+            controller.abort();
+            if (!state.currentEdit) retry = setTimeout(() => refreshOpenChat(), 0);
+            return;
+        }
+        if (reply && !reply.read) await reloadOpenChat(signal);
+    } catch (err) {
+        if (controller !== discovery || state.activeChat?.id !== chatId) return;
+        console.error('Could not refresh the open chat:', err);
+        if (!document.hidden) retry = setTimeout(() => refreshOpenChat(), 5000);
+        return;
+    } finally {
+        clearTimeout(timeout);
+        if (controller === discovery) discovery = null;
+    }
     if (!reply) return;
     if (!reply.read) {
-        await reloadOpenChat();
         // The server kept this for a page that wasn't there when it happened.
         // One that was has said so already, and has now taken it back.
         const { failure } = reply;
@@ -446,7 +466,7 @@ export async function createNewChat(autoSelect = true, silent = false) {
     if (!state.activeCharacter) return;
     // A chat nobody has written in is the new chat being asked for. Making
     // another stacked up chats that differ only in the minute they were made.
-    if (state.activeChat && state.messages.length <= 1 && state.messages.every(m => m.role === 'character')) {
+    if (!state.loadingChat && state.activeChat && state.messages.length <= 1 && state.messages.every(m => m.role === 'character')) {
         Flyouts.closeAllExcept(null);
         if (!window.matchMedia('(pointer: coarse)').matches) el.userInput.focus({ preventScroll: true });
         return state.activeChat;
@@ -472,12 +492,12 @@ export async function handleChatImportFile() {
     if (!file || !state.activeCharacter) return;
     try {
         const imported = await API.importChat(state.activeCharacter.id, file);
-        state.chats = await API.getChats(state.activeCharacter.id);
+        state.chats = await getChatsWithSelections(state.activeCharacter.id);
         renderChats();
         const chat = state.chats.find(c => c.id === imported.id) || imported;
         await selectChat(chat);
         if (imported.warnings?.length) {
-            showToast(`Imported with warnings:\n${imported.warnings.join('\n')}`, 'error', 9000);
+            showToast(`Imported with warnings:\n${imported.warnings.join('\n')}`, 'warning', 9000);
         } else {
             showToast('Chat imported', 'success');
         }

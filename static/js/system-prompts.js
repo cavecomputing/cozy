@@ -196,7 +196,7 @@ export async function handleSystemPromptImportFile(e) {
 
 export async function exportSystemPrompt() {
     if (!state.activeSystemPromptId) {
-        showToast('No prompt selected');
+        showToast('No prompt selected', 'warning');
         return;
     }
     // Persist any unsaved editor edits so the export reflects both the

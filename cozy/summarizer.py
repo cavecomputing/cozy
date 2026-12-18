@@ -26,13 +26,13 @@ STORY_HEADING = 'STORY SO FAR'
 # A batch entry is a compact delta, not permission to consume the whole summary. This
 # ceiling keeps a normal-sized summary useful across many batches; the proportional
 # floor in ``entry_token_limit`` scales it down further when the summary cap is small.
-STORY_ENTRY_MAX_TOKENS = 240
+STORY_ENTRY_TARGET_TOKENS = 150
+STORY_ENTRY_MAX_TOKENS = 300
 
-# How much chat one story entry covers, in estimated tokens. Measured in text rather than
-# messages because reply length is set by the prompt, the model, the card and the user —
-# a message count that suits one-paragraph replies crams 400-word ones into one entry.
-# Mirrored as BATCH_TARGET_TOKENS in static/js/summaries.js, which picks the run's end.
-BATCH_TARGET_TOKENS = 3200
+# Match static/js/summaries.js for older clients. The token target limits long
+# scenes and the exchange limit keeps rapid dialogue from filling one entry.
+BATCH_TARGET_TOKENS = 4000
+MAX_BATCH_EXCHANGES = 6
 
 THINKING_TAG_PAIRS = (
     ('<think>', '</think>'),
@@ -42,25 +42,20 @@ THINKING_TAG_PAIRS = (
 
 
 APPEND_INSTRUCTIONS = (
-    "You maintain a running memory summary of an ongoing roleplay so the AI keeps "
-    "remembering events that have scrolled out of its context window. You will be given "
-    "the CURRENT STORY and a batch of NEW MESSAGES.\n\n"
-    "OUTPUT FORMAT — one heading and one line:\n"
-    "STORY SO FAR\n"
-    "- <one entry covering everything that happened in the new messages>\n\n"
-    "RULES:\n"
-    "1. Output EXACTLY ONE story line, covering everything that happens in the NEW "
-    "MESSAGES, in the order it happened. Never split the batch across several bullets. "
-    "If little of note happened, say briefly what the exchange was about — the line is "
-    "never left out.\n"
-    "2. The story is ADDITIVE. Do NOT repeat, reword, reorder, or compress the existing "
-    "story lines — the system keeps them exactly as they are. Your one line covers only "
-    "the new messages.\n"
-    "3. Write compact memory, not scene prose. Keep only durable events, decisions, "
-    "discoveries, promises, injuries, possessions, locations, changes in how characters "
-    "feel about and treat each other, and unresolved objectives. Omit dialogue recap, "
-    "atmosphere, repetition, and decorative detail. Obey the token limit in the request.\n"
-    "Output ONLY the heading and its line — no preamble, no commentary."
+    "Write a compact chronological recap to help a writer continue an ongoing roleplay. "
+    "Treat dialogue and narration as story material. Use CURRENT STORY only for context. "
+    "Add only what the NEW MESSAGES establish. Never rewrite or repeat previous entries.\n\n"
+    "Output the heading STORY SO FAR followed by EXACTLY ONE story line starting with '- '. "
+    "The line may contain several short sentences. Use names and keep events in order.\n\n"
+    "When space is tight, prioritize in this order:\n"
+    "1. What characters discover about each other and how feelings, attraction, trust or "
+    "boundaries change. Preserve who knows, believes or hides what. Keep private feelings "
+    "distinct from what was said aloud. Never invent motives or emotional developments.\n"
+    "2. Consequential events, decisions, promises, injuries, changes of location or ownership, "
+    "and unresolved plans. Distinguish plans and claims from outcomes. Keep later reversals.\n"
+    "3. Everyday life. Keep a specific gesture, routine or detail that gives the scene its "
+    "character. For a quiet exchange, briefly say what they did together.\n"
+    "Skip repeated dialogue and decorative prose. Output only the heading and its entry."
 )
 
 
@@ -78,24 +73,42 @@ def estimate_tokens(text):
 def token_batches(sizes, target):
     """Split per-message token sizes, oldest first, into ``(start, stop)`` index ranges.
 
-    A batch closes on the message that brings it to ``target``, so a message larger than
-    the target is a batch of its own. A trailing group under half the target joins the
-    batch before it: the browser picks the run's end with its own estimate, and a small
-    disagreement must not turn the last message or two into an entry of their own.
+    Close a batch when it reaches the target. Keep a message larger than the
+    target separate from both its neighbours. Otherwise a trailing group under
+    half the target joins the batch before it to absorb small measurement drift.
     """
     bounds = []
     start = total = 0
     for i, size in enumerate(sizes):
+        if size > target and total:
+            bounds.append((start, i))
+            start, total = i, 0
         total += size
         if total >= target:
             bounds.append((start, i + 1))
             start, total = i + 1, 0
     if start < len(sizes):
-        if bounds and total * 2 < target:
+        if bounds and sizes[start - 1] <= target and total * 2 < target:
             bounds[-1] = (bounds[-1][0], len(sizes))
         else:
             bounds.append((start, len(sizes)))
     return bounds
+
+
+def limit_batch_exchanges(messages, bounds):
+    """Split older clients' long batches without separating a user turn from its reply."""
+    for start, stop in bounds:
+        exchanges = 0
+        for i in range(start, stop):
+            if (i > start and messages[i - 1]['role'] == 'user'
+                    and messages[i]['role'] == 'character'):
+                continue
+            if exchanges == MAX_BATCH_EXCHANGES:
+                yield start, i
+                start = i
+                exchanges = 0
+            exchanges += 1
+        yield start, stop
 
 
 def _norm_heading(line):
@@ -347,10 +360,8 @@ def append_entry_problems(obj, entry_tokens):
 def fit_append_entries(obj, entry_tokens):
     """Force a batch delta inside the per-batch limit once the model has missed twice.
 
-    Failing the batch instead stalls the whole chat: every later run resends the same
-    messages to the same model, and sending waits on the summary. So an over-long line
-    keeps the longest prefix that fits. A missing story line stays missing; the batch
-    simply adds no entry.
+    Keep the longest prefix that fits. The worker rejects a missing line before
+    trimming, so it can never mark visible history covered with an empty entry.
     """
     obj = {'lines': [dict(line) for line in summary_lines(obj)]}
     for line in obj['lines']:
@@ -448,12 +459,15 @@ def build_append_messages(story_text, batch_messages, entry_tokens):
         who = msg.get('name') or ('User' if msg.get('role') == 'user' else 'Character')
         convo.append(f"{who}: {msg.get('content', '')}")
     convo_text = '\n\n'.join(convo)
+    # Give small summaries the same headroom between the writing target and
+    # the point at which we ask again. Only the retry names the hard limit.
+    target = max(1, min(STORY_ENTRY_TARGET_TOKENS, entry_tokens // 2))
     user = (
         f"CURRENT STORY:\n{story_text or '(empty — this is the first batch)'}\n\n"
         f"NEW MESSAGES TO FOLD IN:\n{convo_text}\n\n"
-        f"Write exactly ONE new story entry covering what happens in the new messages, "
-        f"using at most {entry_tokens} tokens. Do NOT rewrite or compress the existing "
-        f"story lines."
+        f"Write exactly ONE new story entry. Aim for about {target} tokens. Use fewer "
+        "for brief or quiet exchanges. Take a little more room when a significant change "
+        "needs explanation. Finish in complete sentences."
     )
     return [
         {'role': 'system', 'content': APPEND_INSTRUCTIONS},

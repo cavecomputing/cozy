@@ -1,5 +1,6 @@
 """Tests for backend API routes."""
 
+import gzip
 import json
 import os
 import re
@@ -349,6 +350,29 @@ class TestSystemPrompts:
 
 
 class TestMessages:
+    def test_only_large_history_reads_use_gzip(self, client, sample_chat):
+        url = f'/api/chats/{sample_chat["id"]}/messages'
+        headers = {'Accept-Encoding': 'br, gzip'}
+        client.post(url, json={'role': 'user', 'content': 'a' * 1000})
+        assert 'Content-Encoding' not in client.get(url, headers=headers).headers
+        posted = client.post(url, headers=headers, json={
+            'role': 'character', 'content': 'Hello 世界! ' * 600,
+        })
+        assert posted.status_code == 201
+        assert 'Content-Encoding' not in posted.headers
+
+        plain = client.get(url)
+        zipped = client.get(url, headers=headers)
+        assert 'Accept-Encoding' in plain.vary and 'Accept-Encoding' in zipped.vary
+        assert zipped.headers['Content-Encoding'] == 'gzip'
+        assert zipped.mimetype == plain.mimetype == 'application/json'
+        assert zipped.content_length == len(zipped.data) < len(plain.data)
+        assert gzip.decompress(zipped.data) == plain.data
+        for value in ('identity', 'br', 'gzip;q=0, *;q=1', 'gzip;q=0.5, identity;q=1'):
+            response = client.get(url, headers={'Accept-Encoding': value})
+            assert 'Content-Encoding' not in response.headers
+            assert response.data == plain.data
+
     def test_add_message_creates_swipe(self, client, sample_chat):
         chat_id = sample_chat['id']
         r = client.post(f'/api/chats/{chat_id}/messages', json={
@@ -1097,6 +1121,8 @@ class TestLLMProxy:
         captured = {}
 
         class ModelsResponse:
+            is_redirect = False
+
             def raise_for_status(self):
                 return None
 
@@ -1104,6 +1130,7 @@ class TestLLMProxy:
                 return {'data': [{'id': 'summary-model'}]}
 
         def fake_get(url, **kwargs):
+            assert not kwargs['allow_redirects']
             captured['url'] = url
             captured['headers'] = kwargs['headers']
             return ModelsResponse()
@@ -1123,10 +1150,12 @@ class TestLLMProxy:
         assert captured['url'] == 'http://summary.test/v1/models'
         assert captured['headers']['Authorization'] == 'Bearer summary-key'
 
-    def test_models_endpoint_summary_profile_falls_back_per_field(self, client, monkeypatch):
+    def test_summary_model_list_keeps_main_key_off_another_server(self, client, monkeypatch):
         captured = {}
 
         class ModelsResponse:
+            is_redirect = False
+
             def raise_for_status(self):
                 return None
 
@@ -1134,6 +1163,7 @@ class TestLLMProxy:
                 return {'data': []}
 
         def fake_get(url, **kwargs):
+            assert not kwargs['allow_redirects']
             captured['url'] = url
             captured['headers'] = kwargs['headers']
             return ModelsResponse()
@@ -1150,7 +1180,7 @@ class TestLLMProxy:
 
         assert r.status_code == 200
         assert captured['url'] == 'http://summary.test/v1/models'
-        assert captured['headers']['Authorization'] == 'Bearer main-key'
+        assert 'Authorization' not in captured['headers']
 
     def test_models_endpoint_rejects_invalid_profile(self, client):
         r = client.get('/api/llm/models?profile=unknown')
@@ -1397,7 +1427,8 @@ class TestClaudeEndpoint:
                     {'type': 'model', 'id': 'claude-haiku-5-5', 'max_input_tokens': 1000000},
                 ], 'has_more': False}
 
-        def fake_get(url, headers, params, timeout):
+        def fake_get(url, headers, params, timeout, allow_redirects):
+            assert allow_redirects
             captured.update(url=url, headers=headers, params=params)
             return Models()
 

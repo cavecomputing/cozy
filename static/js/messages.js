@@ -3,16 +3,17 @@ import { API } from './api.js';
 import {
     applyAvatar, AVATAR, resolveTemplateVariables, showToast, showApiNotice,
     scrollToBottom, maybeScrollToBottom, glideToBottom, showEmptyState, hideEmptyState,
-    updateComposerState, setSendButtonMode, beginGeneration, endGeneration, whenGenerationEnds,
+    updateComposerState, setSendButtonMode, beginGeneration, endGeneration,
     branchesAt, displayChatName, parseDbStamp, fullStamp, shortStamp,
 } from './utils.js';
 import { parseThinkingContent, renderThinkingBlock, revealPastThinkingTag } from './thinking.js';
 import { estimateTextTokens } from './tokenizer.js';
 import { updateContextViews, updateContextBoundary, placeContextBoundary } from './context-meter.js';
 import { noteChatActivity } from './characters.js';
-import { refreshOpenChat } from './chats.js';
+import { showRecoveredReply } from './chats.js';
+import { chatParticipants } from './context-budget.js';
 import { generateResponse } from './request-builder.js';
-import { ensureSummaryReadyForSend, maybeTriggerSummary } from './summaries.js';
+import { applyHistoryChange, ensureSummaryReadyForSend, maybeTriggerSummary, trackHistorySave } from './summaries.js';
 import { flushLLMSettingsSave } from './llm-settings.js';
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -152,8 +153,10 @@ export function streamInto(msgBody, contentEl) {
         if (shown < text.length) frame = requestAnimationFrame(draw);
     };
     return {
-        onToken(accumulated) {
+        onToken(accumulated, snapshot = false) {
+            if (snapshot && text === accumulated) return;
             text = accumulated;
+            if (snapshot) shown = text.length - 1;
             if (!frame) frame = requestAnimationFrame(draw);
         },
         get text() { return text; },
@@ -236,6 +239,8 @@ export async function generateSwipe(msgEl) {
  * False when none came of it.
  */
 export async function receiveSwipe(msgEl, followed = null) {
+    const chat = state.activeChat;
+    const participants = chatParticipants();
     if (!followed) {
         try {
             await flushLLMSettingsSave({ strict: true });
@@ -246,7 +251,8 @@ export async function receiveSwipe(msgEl, followed = null) {
         }
     }
     const msg = drawnMessages.get(msgEl);
-    const chatId = state.activeChat.id;
+    if (state.activeChat !== chat || state.loadingChat) return false;
+    const chatId = chat.id;
     const contentEl = msgEl.querySelector('.message-content');
     const msgBody = msgEl.querySelector('.msg-body');
     const prevThinkBlock = msgBody.querySelector('.thinking-block');
@@ -263,7 +269,7 @@ export async function receiveSwipe(msgEl, followed = null) {
 
     let saved = null;
     const stream = streamInto(msgBody, contentEl);
-    const read = followed || (onToken => generateResponse(1, onToken, regenSignal, chatId, { swipeOf: msg.id }));
+    const read = followed || (onToken => generateResponse(1, onToken, regenSignal, chatId, { swipeOf: msg.id, participants }));
     // The memory update and the reply can be pointed at different endpoints, so
     // an upstream error is only actionable if the toast says which one failed.
     let source = 'Auto Summaries API';
@@ -271,6 +277,11 @@ export async function receiveSwipe(msgEl, followed = null) {
         if (!followed) await ensureSummaryReadyForSend(regenSignal, { excludeLastN: 1 });
         source = 'Chat API';
         saved = await read(stream.onToken);
+        if (saved?.history) {
+            showRecoveredReply(chatId, saved);
+            if (saved.saved_id) maybeTriggerSummary();
+            return !!saved.saved_id;
+        }
         await stream.settle(regenSignal);
     } catch (err) {
         // The server keeps what it had of a swipe that an error cut off, as it
@@ -278,9 +289,7 @@ export async function receiveSwipe(msgEl, followed = null) {
         // reachable by swiping left. A lost connection ends neither the swipe
         // nor this page's interest in it.
         saved = err.saved;
-        if (err.dropped || regenSignal.reason?.dropped) {
-            whenGenerationEnds(() => refreshOpenChat(true));
-        } else if (err.name !== 'AbortError') {
+        if (err.name !== 'AbortError') {
             console.error('Regen error:', err);
             showToast(`${saved ? 'Reply cut short. ' : ''}${source}: ${err.message}`);
             llm.failureShownFor = chatId;
@@ -299,6 +308,7 @@ export async function receiveSwipe(msgEl, followed = null) {
         renderSwipeBody(msgBody, contentEl, msg.text);
         return false;
     }
+    applyHistoryChange(saved);
     msg.swipes.push(saved);
     setActiveSwipe(msg, msg.swipes.length - 1);
     renderSwipeBody(msgBody, contentEl, msg.text);
@@ -316,7 +326,7 @@ function showSwipe(msgEl, msg, idx) {
     setActiveSwipe(msg, idx);
     renderSwipeBody(msgEl.querySelector('.msg-body'), msgEl.querySelector('.message-content'), msg.text);
     if (msg.id) {
-        API.selectSwipe(msg.id, idx).catch(err => {
+        trackHistorySave(API.selectSwipe(msg.id, idx)).catch(err => {
             console.error('Failed to persist swipe selection:', err);
             showToast('Could not save the swipe selection: ' + err.message);
         });
@@ -345,21 +355,21 @@ export async function handleSwipeAction(msgEl, isPrev) {
 
 export async function regenerateLastAssistantMessage() {
     if (!state.activeChat) {
-        showToast('Select a chat first');
+        showToast('Select a chat first', 'warning');
         return;
     }
     const last = [...state.messages].reverse().find(m => m.role === 'character');
     if (!last?.id) {
-        showToast('No assistant message to retry yet');
+        showToast('No assistant message to retry yet', 'warning');
         return;
     }
     if (last !== state.messages.at(-1)) {
-        showToast('Your last message has no reply yet. Press Send to get one.');
+        showToast('Your last message has no reply yet. Press Send to get one.', 'warning');
         return;
     }
     const msgEl = el.chatHistory.querySelector(`.message.character[data-msg-id="${last.id}"]`);
     if (!msgEl || msgEl.dataset.isGreeting === 'true') {
-        showToast('No assistant message to retry yet');
+        showToast('No assistant message to retry yet', 'warning');
         return;
     }
     while (last.activeSwipeIndex < last.swipes.length - 1) {
@@ -601,19 +611,19 @@ function buildMessageRange(start, end) {
 }
 
 /**
- * Draw the page of messages just above the oldest one on screen, holding the
- * view still. Returns false when there is nothing older left to draw.
+ * Prepend one page for scrolling, or everything back to a requested index.
+ * Hold the view still with one anchor adjustment for the entire batch.
  */
-export function drawOlderMessages() {
+export function drawOlderMessages(start = drawnFrom - OLDER_PAGE) {
     // A chat switch replaces the array; what is on screen is about to go.
-    if (drawnList !== state.messages || drawnFrom <= 0) return false;
+    start = Math.max(0, start);
+    if (drawnList !== state.messages || start >= drawnFrom) return false;
     const scroller = el.chatHistory;
-    const start = Math.max(0, drawnFrom - OLDER_PAGE);
     const anchor = scroller.querySelector('.message-container');
     const anchorTop = anchor?.getBoundingClientRect().top ?? 0;
     scroller.prepend(buildMessageRange(start, drawnFrom));
     drawnFrom = start;
-    // Before measuring: a separator landing in the new page pushes the view down too.
+    // A separator in the new batch pushes the view down too.
     placeContextBoundary();
     // Measured rather than assumed from scrollHeight: browsers with scroll
     // anchoring have already compensated by now, and adding the height again
@@ -622,15 +632,22 @@ export function drawOlderMessages() {
     return true;
 }
 
+/** Jump in whole pages without forcing a layout after each one. */
+export function drawThroughMessage(id) {
+    const index = state.messages.findIndex(message => message.id === id);
+    if (index < 0 || index >= drawnFrom) return;
+    const pages = Math.ceil((drawnFrom - index) / OLDER_PAGE);
+    drawOlderMessages(drawnFrom - pages * OLDER_PAGE);
+}
+
 /**
  * Scroll message `id` to `offset` px below the top of the transcript, drawing
  * older pages down to it first. False when this chat has no such message.
  */
 export function revealMessage(id, offset = 0) {
     const scroller = el.chatHistory;
-    const drawn = () => scroller.querySelector(`.message[data-msg-id="${id}"]`);
-    while (!drawn() && drawOlderMessages()) { /* next page */ }
-    const msgEl = drawn();
+    drawThroughMessage(id);
+    const msgEl = scroller.querySelector(`.message[data-msg-id="${id}"]`);
     if (!msgEl) return false;
     scroller.scrollTop += msgEl.getBoundingClientRect().top - scroller.getBoundingClientRect().top - offset;
     // As jumpToContextBoundary: an arriving token must not pull the view back down.
@@ -653,9 +670,10 @@ export function drawOlderNearTop() {
  */
 export function rerenderMessageText() {
     el.chatHistory.querySelectorAll('.message').forEach(messageEl => {
+        const { text, persona } = drawnMessages.get(messageEl);
+        if (persona) messageEl.querySelector('.msg-name').textContent = persona.name;
         // An open edit is showing raw text in a contenteditable, not a render.
         if (messageEl.classList.contains('editing')) return;
-        const { text } = drawnMessages.get(messageEl);
         renderMarkdown(
             messageEl.querySelector('.message-content'),
             parseThinkingContent(text).response,
@@ -717,12 +735,11 @@ export function markSaved(chat, msg, bubble, saved) {
  * as it does a reply. A message being sent has none yet: the request for its
  * reply saves it. Resolves with its container.
  */
-export function appendMessage(role, text, listed = true, saved = null) {
+export function appendMessage(role, text, { listed = true, saved = null, persona } = {}) {
     hideEmptyState();
-    const persona = role === 'user' ? state.activePersona : null;
     const msg = {
         role, text, swipes: [{ content: text, output_tokens: saved?.output_tokens }], activeSwipeIndex: 0,
-        persona: persona ? { name: persona.name } : null,
+        persona: persona ? { id: persona.id, name: persona.name } : null,
     };
     const { container, message } = buildMessageEl(msg);
     el.chatHistory.appendChild(container);
@@ -827,7 +844,7 @@ export function finishEditing(save) {
             setActiveSwipe(msg, idx);
         }
         if (msg.id) {
-            API.updateMessage(msg.id, rawText, idx).catch(err => {
+            trackHistorySave(API.updateMessage(msg.id, rawText, idx)).catch(err => {
                 console.error('Edit save failed:', err);
                 showToast('Could not save the edit: ' + err.message);
                 // The server still has the old text, and the next catch-up

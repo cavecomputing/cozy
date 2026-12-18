@@ -3,17 +3,22 @@
 // ═══════════════════════════════════════════════════════════════════════════
 export const state = {
     theme:            'cozy',
+    chatSize:         'medium',
+    sendWithEnter:    true,
     themes:           [],
     characters:       [],
     activeCharacter:  null,     // full character object
     chats:            [],       // chats for the active character
     activeChat:       null,     // full chat object
+    loadingChat:      null,     // current history request, until the transcript is ready
     messages:         [],       // client-side cache of current chat's messages
     currentEdit:      null,
     _savedActiveId:   null,     // what this browser last had open: a prefetch guess only
     _savedChatId:     null,
     personas:         [],
     activePersona:    null,
+    openFamilies:     [],       // family ids whose versions are open in the persona menu
+    lastVersions:     {},       // family id → last version chosen for that persona
     _savedPersonaId:  null,
     apiModel:         '',
     systemPrompts:       [],
@@ -38,6 +43,16 @@ export const state = {
     _summaryPollTimer:   null,   // interval id while a run is polling
 };
 
+// A chat update returns the whole row. Only its own fields are current:
+// the user may have picked a different speaker while the save was in flight.
+export function applyChatFields(updated, ...fields) {
+    for (const chat of [state.activeChat, state.chats.find(c => c.id === updated.id)]) {
+        if (chat?.id !== updated.id) continue;
+        for (const field of fields) chat[field] = updated[field];
+        chat.updated_at = updated.updated_at;
+    }
+}
+
 // Active LLM request controller — mutable ref shared across modules.
 // Aborting it only stops this page listening: a reply the server has been
 // asked for is written and saved there regardless, and `stopRequested` marks
@@ -48,6 +63,8 @@ export const llm = {
     // The chat whose reply the server is writing for this page to follow, from
     // the moment it is asked for.
     replyChatId: null,
+    generationId: null,
+    reconnect: null,
     // Claimed synchronously before any send/regen preflight can yield. The
     // controller alone cannot guard that earlier window because it does not
     // exist yet for an ordinary send.
@@ -104,6 +121,8 @@ export function initElements() {
         settingsShell:     document.getElementById('settings-shell'),
         settingsNav:       document.getElementById('settings-nav'),
         settingsPane:      document.getElementById('settings-pane'),
+        chatSize:          document.getElementById('settings-chat-size'),
+        sendWithEnter:     document.getElementById('settings-send-enter'),
         settingsThemeSelect: document.getElementById('settings-theme-select'),
         backupBtn:         document.getElementById('about-backup-btn'),
         backupMenu:        document.getElementById('about-backup-menu'),
@@ -241,6 +260,8 @@ export const icons = {
     MORE:       `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1"></circle><circle cx="19" cy="12" r="1"></circle><circle cx="5" cy="12" r="1"></circle></svg>`,
     CHEVLEFT:   `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>`,
     CHEVRIGHT:  `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>`,
+    CHEVDOWN:   `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>`,
+    PLUS:       `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>`,
     ARROWUP:    `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="19" x2="12" y2="5"></line><polyline points="5 12 12 5 19 12"></polyline></svg>`,
     FORK:       `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><line x1="6" y1="3" x2="6" y2="15"></line><circle cx="18" cy="6" r="3"></circle><circle cx="6" cy="21" r="3"></circle><path d="M18 9a9 9 0 0 1-9 9"></path></svg>`,
 };

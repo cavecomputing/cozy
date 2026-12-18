@@ -245,7 +245,7 @@ Cozy colors the text of a message by its Markdown formatting.
 
 | Variable | What it colors |
 |---|---|
-| `--rp-dialogue-color` | Speech in quotation marks. |
+| `--rp-dialogue-color` | Speech in quotation marks. In the Personas menu, the **Speaking** label, selected versions and checked boxes. |
 | `--rp-action-color` | `*Italic*` text, usually actions and thoughts. |
 | `--rp-emphasis-color` | `**Bold**` text. Also used for warnings. |
 | `--rp-intense-color` | `***Bold italic***` text. |
@@ -387,7 +387,7 @@ Do not write anything private in a theme file.
 Check each of these, in order:
 
 1. The file is in the right folder. It must be `data/themes/`, or `themes/`
-   inside your `COZY_DATA_DIR`. **Settings → About → Storage → Custom themes**
+   inside your `COZY_DATA_DIR`. **Settings → General → Storage → Custom themes**
    shows how many files are in that folder. If it says 0 files, your file is
    somewhere else.
 2. The file name follows the [File name rules](#file-name-rules). On Windows,

@@ -79,6 +79,27 @@ def texts(client, chat):
     return [m['content'] for m in client.get(f'/api/chats/{chat["id"]}/messages').get_json()]
 
 
+def test_gzip_clients_receive_live_tokens_before_the_reply_finishes(client, sample_chat, model):
+    upstream = model(said('Hel'), HOLD, said('lo'), '[DONE]')
+    url = f'/api/llm/chat?chat_id={sample_chat["id"]}'
+    headers = {'Accept-Encoding': 'gzip'}
+    try:
+        started = client.post(url, json=PAYLOAD, headers=headers, buffered=False)
+        followed = client.get(url, headers=headers, buffered=False)
+        for response in (started, followed):
+            assert response.mimetype == 'text/event-stream'
+            assert 'Content-Encoding' not in response.headers
+            assert response.headers['X-Accel-Buffering'] == 'no'
+            chunks = iter(response.response)
+            assert next(chunks) == b': following\n\n'
+            assert b'Hel' in next(chunks)
+            assert not upstream.closed.is_set()
+    finally:
+        upstream.release.set()
+    for response in (started, followed):
+        assert events(response)[-1]['saved']['content'] == 'Hello'
+
+
 def test_a_reply_is_saved_though_the_page_never_reads_it(client, sample_chat, model):
     upstream = model(said('Hel'), HOLD, said('lo'), '[DONE]')
     # The page asks, and is gone before the first word.
@@ -181,11 +202,11 @@ def test_stop_keeps_what_arrived_and_ends_the_stream(client, sample_chat, model)
 
     assert client.delete(url).get_json() == {'ok': True}
 
-    *chunks, saved, done = events(reading)
+    *chunks, saved = events(reading)
     assert chunks == [thought('Hmm.'), said('Hel')]
     assert saved['saved']['content'] == '<think>Hmm.</think>Hel'
     # An ending the page can tell from a dropped connection.
-    assert done == '[DONE]'
+    assert saved['status'] == 'stopped'
     assert texts(client, sample_chat) == ['<think>Hmm.</think>Hel']
 
     # The model's next chunk finds nobody waiting, and the request to it is closed.
@@ -203,7 +224,9 @@ def test_stop_mid_reasoning_keeps_nothing(client, sample_chat, model):
 
     client.delete(url)
 
-    assert events(reading) == [thought('still weighing it up'), '[DONE]']
+    first, end = events(reading)
+    assert first == thought('still weighing it up')
+    assert end['status'] == 'stopped' and 'saved' not in end
     assert texts(client, sample_chat) == []
     upstream.release.set()
 
@@ -212,11 +235,10 @@ def test_a_reply_the_provider_gave_up_on_keeps_its_partial(client, sample_chat, 
     model(said('Hel'), {'error': {'message': 'Provider returned error', 'code': 502}}, said('lo'))
     reading = client.post(f'/api/llm/chat?chat_id={sample_chat["id"]}', json=PAYLOAD)
 
-    chunk, saved, error = events(reading)
+    chunk, end = events(reading)
     assert chunk == said('Hel')
-    # What was kept comes ahead of the error, which is where the page stops reading.
-    assert saved['saved']['content'] == 'Hel'
-    assert error == {'error': 'Provider returned error'}
+    assert end['saved']['content'] == 'Hel'
+    assert end['status'] == 'failed' and end['error'] == 'Provider returned error'
     assert texts(client, sample_chat) == ['Hel']
 
 
@@ -224,7 +246,8 @@ def test_a_reply_that_fails_before_any_text_saves_nothing(client, sample_chat, m
     model({'error': 'overloaded'})
     reading = client.post(f'/api/llm/chat?chat_id={sample_chat["id"]}', json=PAYLOAD)
 
-    assert events(reading) == [{'error': 'overloaded'}]
+    [end] = events(reading)
+    assert end['status'] == 'failed' and end['error'] == 'overloaded' and 'saved' not in end
     assert texts(client, sample_chat) == []
 
 
@@ -388,6 +411,16 @@ def test_the_message_sent_is_saved_with_its_reply_and_named_first(client, sample
     assert texts(client, sample_chat) == ['Hello', 'Hi back']
 
 
+def test_a_deleted_speaker_cannot_send_from_a_stale_tab(client, sample_chat, sample_persona, model):
+    model('[DONE]')
+    client.delete(f'/api/personas/{sample_persona["id"]}')
+    sent = {'content': 'Hello', 'persona_id': sample_persona['id']}
+    refused = client.post(f'/api/llm/chat?chat_id={sample_chat["id"]}', json={**PAYLOAD, 'user_message': sent})
+    assert refused.status_code == 404
+    assert texts(client, sample_chat) == []
+    assert sample_chat['id'] not in llm._replies
+
+
 def test_a_message_sent_into_a_busy_chat_is_not_saved(client, sample_chat, model):
     upstream = model(HOLD, said('first'), '[DONE]')
     client.post(f'/api/llm/chat?chat_id={sample_chat["id"]}', json=PAYLOAD).close()
@@ -408,3 +441,114 @@ def test_the_message_sent_is_not_passed_to_the_model(client, sample_chat, monkey
                 json={**PAYLOAD, 'user_message': {'content': 'hi'}}).close()
     wait_for(lambda: asked)
     assert 'user_message' not in asked
+
+
+def test_delayed_send_does_not_replace_a_newer_speaker(client, sample_chat, sample_persona, model):
+    model(said('OK'), '[DONE]')
+    chat_id = sample_chat['id']
+    other = client.post('/api/personas', json={'name': 'Nell'}).get_json()
+    selection = {'persona_id': other['id'], 'scene_persona_ids': [sample_persona['id']]}
+    client.put(f'/api/chats/{chat_id}', json=selection)
+    sent = {'content': 'Hi', 'persona_id': sample_persona['id']}
+    reply = client.post(f'/api/llm/chat?chat_id={chat_id}', json={**PAYLOAD, 'user_message': sent}, buffered=True)
+    assert reply.status_code == 200
+    assert client.get(f'/api/chats/{chat_id}/messages').get_json()[0]['persona_id'] == sample_persona['id']
+    chats = client.get(f'/api/characters/{sample_chat["character_id"]}/chats').get_json()
+    assert chats[0]['persona_id'] == other['id']
+    assert chats[0]['scene_persona_ids'] == [sample_persona['id']]
+
+
+def test_generation_rejoins_without_reposting_or_replaying_old_chunks(client, sample_chat, model):
+    upstream = model(thought('Hmm'), said('Hel'), HOLD, said('lo'), '[DONE]')
+    chat_id = sample_chat['id']
+    generation = 'a' * 32
+    url = f'/api/llm/chat?chat_id={chat_id}&generation_id={generation}'
+    send = {**PAYLOAD, 'user_message': {'content': 'hi'}}
+    client.post(url, json=send).close()
+    wait_for(lambda: len(llm._replies[chat_id].events) == 3)
+    assert client.get(url + '&status=1').get_json()['status'] == 'running'
+    # Retry the same submission while still running.
+    duplicate = client.post(url, json=send)
+    assert duplicate.headers['X-Generation-Id'] == generation
+    duplicate.close()
+    reader = client.get(url)
+    stream = iter(reader.response)
+    assert next(stream) == b': following\n\n'
+    snapshot = json.loads(next(stream)[6:])
+    assert snapshot['reasoning'] == 'Hmm' and snapshot['content'] == 'Hel'
+    assert snapshot['sent']['content'] == 'hi'
+    upstream.release.set()
+    tail, done, end = events(reader)
+    assert tail == said('lo') and done == '[DONE]'
+    assert end['status'] == 'completed' and end['generation_id'] == generation
+    llm._forget(llm._replies[chat_id])
+    status = client.get(url).get_json()
+    assert status['saved_id'] == end['saved']['id']
+    assert status['sent_id'] == snapshot['sent']['id']
+    assert client.post(url, json=send).get_json() == status
+    assert texts(client, sample_chat) == ['hi', '<think>Hmm</think>Hello']
+
+
+def test_old_generation_cannot_stop_or_claim_a_new_swipe(client, sample_chat, model):
+    chat_id = sample_chat['id']
+    url = f'/api/llm/chat?chat_id={chat_id}&generation_id='
+    old, new = url + 'a' * 32, url + 'b' * 32
+    model(said('original'), '[DONE]')
+    msg = events(client.post(old, json=PAYLOAD))[-1]['saved']
+    upstream = model(said('again'), HOLD, '[DONE]')
+    reading = client.post(new + f'&message_id={msg["id"]}', json=PAYLOAD)
+    client.delete(old)
+    assert client.get(old).get_json()['saved_id'] == msg['id']
+    assert client.get(new + '&status=1').get_json()['status'] == 'running'
+    upstream.release.set()
+    end = events(reading)[-1]
+    outcome = client.get(new).get_json()
+    assert outcome['swipe_of'] == msg['id']
+    assert outcome['saved_id'] == end['saved']['id']
+    assert outcome['status'] == 'completed'
+
+
+def test_restart_keeps_the_turn_and_reports_the_interrupted_generation(client, sample_chat, model):
+    from cozy import schema
+    chat_id = sample_chat['id']
+    url = f'/api/llm/chat?chat_id={chat_id}'
+    named = url + '&generation_id=' + 'c' * 32
+    upstream = model(HOLD, said('stale'), '[DONE]')
+    reading = client.post(named, json={**PAYLOAD, 'user_message': {'content': 'hi'}})
+    llm._replies.clear()
+    schema.init_db()
+    assert client.get(named).get_json()['status'] == 'interrupted'
+    assert 'restarted' in client.get(url).get_json()['error']
+    assert client.get(url).status_code == 204
+    upstream.release.set()
+    reading.get_data()
+    assert texts(client, sample_chat) == ['hi']
+    assert client.get(named).get_json()['status'] == 'interrupted'
+
+
+def test_empty_reply_has_an_explicit_ending(client, sample_chat, model):
+    model('[DONE]')
+    url = f'/api/llm/chat?chat_id={sample_chat["id"]}&generation_id=' + 'd' * 32
+    done, end = events(client.post(url, json=PAYLOAD))
+    assert done == '[DONE]' and end['status'] == 'empty'
+    assert client.get(url).get_json()['status'] == 'empty'
+
+
+def test_failed_swipe_keeps_a_durable_result_without_copying_private_text(client, sample_chat, model):
+    from cozy.shared import get_db
+    chat_id = sample_chat['id']
+    message = client.post(f'/api/chats/{chat_id}/messages', json={
+        'role': 'character', 'content': 'original',
+    }).get_json()
+    model(said('partial'), {'error': 'private detail'})
+    url = f'/api/llm/chat?chat_id={chat_id}&generation_id=' + 'e' * 32
+    end = events(client.post(url + f'&message_id={message["id"]}', json=PAYLOAD))[-1]
+    assert end['status'] == 'failed'
+    assert client.get(url).get_json()['error'] == 'private detail'
+    llm._forget(llm._replies[chat_id])
+    result = client.get(url).get_json()
+    assert result['status'] == 'failed' and result['saved_id'] == end['saved']['id']
+    assert 'private detail' not in result['error']
+    client.delete(f'/api/chats/{chat_id}')
+    with get_db() as conn:
+        assert not conn.execute('SELECT * FROM reply_generations').fetchall()

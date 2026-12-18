@@ -70,7 +70,8 @@ Do this:
 5. Set the **Model**. Click **Browse** to list the models the server reports,
    and click one. If the list is empty, type the model's name by hand. Some
    servers do not provide a list, and that is normal.
-6. Click **Test connection** at the top right of the page.
+6. Click **Test connection** below the page list in the Settings sidebar.
+   On a phone, tap **Test connection** at the top of the page.
    - If the test succeeds, go on to step 7.
    - If it fails, see
      [Connection test fails](7-troubleshooting.md#connection-test-fails).
@@ -261,15 +262,69 @@ instead of **User**.
 
 To keep more than one persona, click **New persona** in the same list. To
 switch, click your name at the bottom of the sidebar and pick another one.
+The list stays open when you choose a persona or version, so you can keep
+editing. Click your name again, click outside the list or press Escape to close it.
+A small star beside a name marks the default persona.
 
-To play more than one persona in a chat, click the circle at the end of each
-extra persona's row. A filled circle means that persona is in the chat, and
-the AI gets every one of their descriptions. The persona you picked is the
-one speaking, and its circle is always filled. Each of your messages tells
-the AI which persona sent it, so switch to whoever speaks next before you
-write. The others stay in the chat until you click their circle again. The
-bottom of the sidebar names them under your name, and a new chat starts with
-only you.
+To play more than one persona in a chat, check the box beside each extra
+persona. **Speaking** marks the one who sends your next message. Click another
+name to switch speakers. The AI gets a description of everyone in the chat
+and the name of the persona who sent each of your messages. Uncheck a persona
+to remove them from the chat. The speaker always stays checked.
+
+If you switch speakers while playing alone, the new persona replaces the
+previous one. If you have other participants, the previous speaker stays
+checked. The bottom of the sidebar lists the other participants under your name.
+
+Cozy saves the speaker and participants with the chat as soon as you choose
+them, even before you send a message. Reopen the chat on another device to
+use the same choices. A new chat starts with only the current speaker, using
+the same version.
+
+### Keep several versions of one persona
+
+To play the same persona in different stories, give each version a label and
+a description. All versions share the same name and picture. The label helps
+you pick a version. Only you see the label. The AI gets the description of
+the version you use. Each persona can use one version at a time in a chat.
+
+1. Click your name at the bottom of the sidebar.
+2. Click **⋯** on the persona or version you want to copy, then
+   **Duplicate as version**. The description is filled in and the label is blank.
+3. Enter a **Version label**, such as `Royal guard`. In **Description**, write
+   what the AI should know about this version. Use a different label for each
+   version of the same persona.
+4. Click **Create version**. The first version keeps its tagline as its label.
+   If it had no tagline, Cozy calls it **Original**. Creating or editing a
+   version leaves the speaker unchanged.
+
+Click the label under the persona's name to show its versions. A check beside
+a version marks the current choice. Click the version count to hide the list.
+Your browser remembers which lists you left open.
+
+- **To edit one version**, click **⋯** beside its label, then **Edit version**.
+  Change the label or description and click **Save**. This edits the version
+  in every chat that uses it. To change it for just one story, duplicate it
+  first and select the copy in that chat.
+- **To change the name or picture for every version**, click **⋯** on the
+  persona's main row, then **Edit name and picture**.
+- **To choose a version**, click its label in the list. This changes which
+  description the persona uses. The speaker and the participants stay the same.
+  The chat remembers each participant's version. If the persona is unchecked,
+  your browser remembers the choice without adding them to the chat.
+- **To speak as that persona**, click the persona's name.
+- **To remove a version**, click **⋯** on its row, then **Delete version**.
+  If that version was speaking, the oldest remaining version takes its place.
+  If it was another participant, Cozy removes that persona from the chat.
+  Check the box beside their name to bring them back.
+- **To delete the whole persona**, click **⋯** on its main row, then **Delete**.
+  This removes all its versions and its picture. Past messages keep the
+  speaker's name. You cannot delete the default persona.
+- **To copy a persona into a separate persona**, click the **⋯** on its row,
+  then **Duplicate as new persona**. The copy starts with the same picture,
+  tagline and description, and shares nothing with the original afterwards.
+
+With one version left, the persona's row shows its tagline again, if it has one.
 
 ## Start chatting
 

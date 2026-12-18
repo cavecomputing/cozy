@@ -2,7 +2,7 @@
 // ENTRY POINT — orchestrates all modules
 // ═══════════════════════════════════════════════════════════════════════════
 import { state, el, llm, icons, initElements } from './state.js';
-import { API, prefetchSelection, dropPrefetched, serverBuild, replyHeardAt } from './api.js';
+import { API, prefetchSelection, dropPrefetched, serverBuild } from './api.js';
 import {
     autoResize, scrollToBottom, showToast, Flyouts, savePrefs, closeMobileSidebar,
     debounce, updateComposerState, atGlidePosition, copyText, stopGeneration, MOBILE_SHELL_QUERY,
@@ -45,7 +45,7 @@ import { dialogueStart, matchDialogue } from './rp-dialogue.js';
 import { confirmDialog } from './confirm.js';
 import { initStorageStats, loadStorageStats } from './storage-stats.js';
 import {
-    initSummaryHandlers, renderMemorySummaryCard, setSummaryBudgetChangeHandler,
+    initSummaryHandlers, renderMemorySummaryCard, setSummaryBudgetChangeHandler, trackHistorySave,
 } from './summaries.js';
 
 // Configure markdown renderer — GFM + line-break-to-<br> like most chat apps
@@ -81,9 +81,13 @@ function loadPrefs() {
     try {
         const p = JSON.parse(localStorage.getItem('cozy/prefs') || '{}');
         state.theme            = p.theme             || 'cozy';
+        state.chatSize         = p.chatSize         || 'medium';
+        state.sendWithEnter    = p.sendWithEnter !== false;
         state._savedActiveId   = p.activeCharId     || null;
         state._savedChatId     = p.activeChatId     || null;
         state._savedPersonaId  = p.activePersonaId  || null;
+        state.openFamilies     = p.openFamilies     || [];
+        state.lastVersions     = p.lastVersions     || {};
         state.settingsSection  = p.settingsSection  || 'general';
     } catch { /* ignore */ }
 }
@@ -112,7 +116,7 @@ function applySettingsSection(key, { drillIntoOnMobile = false } = {}) {
     }
     el.settingsPane.scrollTop = 0;
     updateSettingsHeader();
-    if (key === 'about' && !el.settingsFlyout.hidden) {
+    if (key === 'general' && !el.settingsFlyout.hidden) {
         void loadStorageStats();
     }
     if (key === 'summaries') showSummaryFallbacks();
@@ -143,7 +147,7 @@ function closeOpenSettingsMenu() {
     return true;
 }
 
-// ── Backup and restore (About → Storage) ─────────────────────────────────
+// ── Backup and restore (General → Storage) ─────────────────────────────────
 // Download is a plain navigation so the browser streams the zip straight to
 // disk. Restore replaces the whole data directory, so it asks first and
 // reloads afterwards: every list on screen belongs to the database that just
@@ -152,7 +156,7 @@ function bindBackupHandlers() {
     const closeMenu = bindExportMenu(el.backupBtn, el.backupMenu);
     el.backupExport?.addEventListener('click', () => {
         closeMenu();
-        showToast('Preparing backup…', 'success', 2000);
+        showToast('Preparing backup…', 'info', 2000);
         window.location.href = '/api/backup';
     });
     el.backupRestore?.addEventListener('click', () => { closeMenu(); el.backupFile?.click(); });
@@ -179,21 +183,38 @@ function bindBackupHandlers() {
 }
 
 function updateSettingsHeader() {
-    const detail = isMobileSettings() && el.settingsShell.classList.contains('in-detail');
+    const mobile = isMobileSettings();
+    const detail = mobile && el.settingsShell.classList.contains('in-detail');
+    const title = document.getElementById('settings-title');
     const page = el.settingsPane.querySelector('.settings-section:not([hidden])');
-    document.getElementById('settings-title').textContent = detail
-        ? page.querySelector('h3').textContent
+    title.textContent = detail
+        ? document.getElementById(page.getAttribute('aria-labelledby')).textContent
         : 'Settings';
     // The phone's back arrow leaves a page for the list, and the list for the chat.
     el.settingsBackBtn.setAttribute('aria-label', detail ? 'Back to settings list' : 'Back to chat');
-    // The page's own help button, in the top bar beside its title.
-    const pageHelp = detail && page.querySelector('.settings-page-header [data-help]');
-    const topHelp = document.getElementById('settings-page-help');
-    topHelp.hidden = !pageHelp;
-    if (pageHelp) {
-        topHelp.dataset.help = pageHelp.dataset.help;
-        topHelp.title = pageHelp.title;
-        topHelp.setAttribute('aria-label', pageHelp.getAttribute('aria-label'));
+
+    // The same actions sit below the desktop menu or above the phone's fields.
+    // On the phone Help belongs in the title bar, even on a page with no preview.
+    const actions = document.getElementById('settings-actions');
+    const help = document.getElementById('settings-page-help');
+    const { section, helpModal } = page.dataset;
+    actions.dataset.section = section;
+    el.testApi.hidden = section !== 'api';
+    el.syspromptPreview.hidden = section !== 'api';
+    el.promptRenderedBtn.hidden = section !== 'prompt';
+    help.dataset.help = helpModal || '';
+    if (mobile) {
+        title.after(help);
+        actions.prepend(el.syspromptPreview);
+        help.hidden = !detail || !helpModal;
+        actions.hidden = !detail || (el.syspromptPreview.hidden && el.promptRenderedBtn.hidden);
+        if (!actions.hidden) page.prepend(actions);
+    } else {
+        el.settingsNav.after(actions);
+        actions.prepend(el.testApi);
+        actions.append(help);
+        help.hidden = !helpModal;
+        actions.hidden = !helpModal;
     }
 }
 
@@ -568,6 +589,11 @@ function bindSwipeToClose() {
  * screen around and held the gestures after it until it settled, so the
  * chat would not scroll. Refusing the touch itself holds wherever the
  * browser would have sent it, which a style can't promise.
+ *
+ * A finger shifts a little even in a tap, and that much is left alone: an
+ * iPhone sends no click for a tap whose movement was refused. A button with
+ * nowhere to scroll went dead to every tap that was not perfectly still:
+ * Send, or Save and Cancel under an edit at the end of the chat.
  */
 function bindPageScrollLock() {
     const POPUPS = '#sheet-backdrop, #mobile-backdrop, .chat-flyout, .dropup-content, .confirm-overlay,'
@@ -586,7 +612,7 @@ function bindPageScrollLock() {
             || e.target.matches('textarea, input:not([type="checkbox"])')
             || window.visualViewport?.scale > 1) return;
         const dx = e.touches[0].clientX - startX, dy = e.touches[0].clientY - startY;
-        if (Math.abs(dx) > Math.abs(dy)) return;
+        if (Math.hypot(dx, dy) < DRAG_SLOP_PX || Math.abs(dx) > Math.abs(dy)) return;
         const end = popup ? popup.parentElement : document.documentElement;
         for (let box = e.target; box && box !== end; box = box.parentElement) {
             const room = box.scrollHeight - box.clientHeight;
@@ -751,6 +777,7 @@ function bindSettingsHandlers() {
     el.settingsNav?.addEventListener('click', e => {
         const btn = e.target.closest('.settings-nav-item');
         if (!btn) return;
+        closeSettingsSubmodal(settingsSubmodal);
         applySettingsSection(btn.dataset.section, { drillIntoOnMobile: true });
     });
     // Done closes the phone's full-screen editor, which is a long text field
@@ -817,8 +844,22 @@ function bindSettingsHandlers() {
     el.settingsThemeSelect?.addEventListener('change', () => {
         applyTheme(el.settingsThemeSelect.value);
         savePrefs();
-        // The only General control that persists to localStorage rather than
-        // the settings row, so it needs its own tick.
+        flashSettingsSavedTick();
+    });
+    el.chatSize.addEventListener('change', () => {
+        state.chatSize = el.chatSize.value;
+        document.documentElement.dataset.chatSize = state.chatSize;
+        savePrefs();
+        flashSettingsSavedTick();
+    });
+    const showEnterPreference = () => {
+        document.getElementById('send-enter-row').hidden = coarsePointer.matches;
+    };
+    showEnterPreference();
+    coarsePointer.addEventListener('change', showEnterPreference);
+    el.sendWithEnter.addEventListener('change', () => {
+        state.sendWithEnter = el.sendWithEnter.checked;
+        savePrefs();
         flashSettingsSavedTick();
     });
     el.settingsContextMeterToggle?.addEventListener('change', () => {
@@ -827,6 +868,7 @@ function bindSettingsHandlers() {
     // Auto Summaries config — autosave while typing, flush on blur.
     el.summaryEndpoint?.addEventListener('input', () => {
         state.summaryApiEndpoint = el.summaryEndpoint.value;
+        showSummaryFallbacks();
         clearSummaryModelListCache();
         queueLLMSettingsSave({ summary_api_endpoint: el.summaryEndpoint.value });
         renderMemorySummaryCard();
@@ -834,6 +876,7 @@ function bindSettingsHandlers() {
     el.summaryEndpoint?.addEventListener('blur', flushLLMSettingsSave);
     el.summaryKey?.addEventListener('input', () => {
         state.summaryApiKeySet = !!el.summaryKey.value;
+        showSummaryFallbacks();
         clearSummaryModelListCache();
         queueLLMSettingsSave({ summary_api_key: el.summaryKey.value });
     });
@@ -1213,32 +1256,25 @@ function reloadAfterUpdate() {
     location.reload();
 }
 
-// How long a reply's stream may stay silent once the page is back in front.
-const SILENT_STREAM_MS = 2000;
-
 function bindChatHandlers() {
-    // Back in front: another device or window may have used this chat since,
-    // or changed what it is sent with.
-    document.addEventListener('visibilitychange', async () => {
+    // A queued byte tells us nothing about the connection after a lock.
+    // Coalesce simultaneous return signals and replace only the listener.
+    let wake;
+    const resume = () => {
         if (document.hidden) return;
-        // A reply's stream can come back from a locked phone as a connection
-        // that died without a word, and would wait on it forever. A live one
-        // brings the words written meanwhile at once, so one still silent is
-        // let go and the reply read again from the server, which keeps it
-        // from its first word. One silent because the model is still thinking
-        // costs only that. The reason is marked as a lost connection, and read
-        // off the signal, since WebKit tells the stream only that it was aborted.
-        const listening = llm.replyChatId && llm.abortController;
-        const back = performance.now();
-        if (listening) setTimeout(() => {
-            if (llm.abortController !== listening || replyHeardAt > back) return;
-            listening.abort(Object.assign(new Error('No word from the server'), { dropped: true }));
-        }, SILENT_STREAM_MS);
-        updateTabTitle();
-        refreshOpenChat();
-        await refreshSettings();
-        reloadAfterUpdate();
-    });
+        clearTimeout(wake);
+        wake = setTimeout(async () => {
+            if (document.hidden) return;
+            updateTabTitle();
+            if (llm.reconnect) llm.reconnect();
+            else refreshOpenChat();
+            await refreshSettings();
+            reloadAfterUpdate();
+        }, 0);
+    };
+    document.addEventListener('visibilitychange', resume);
+    window.addEventListener('pageshow', e => { if (e.persisted) resume(); });
+    window.addEventListener('online', resume);
 
     // Chat flyout — toggle open/close
     el.chatFlyoutBtn.addEventListener('click', e => {
@@ -1515,7 +1551,8 @@ function bindMessageHandlers() {
                 // catch-up. The bin is busy meanwhile, against a second click.
                 if (msg.id) {
                     try {
-                        await withBusy(e.target.closest('.delete-msg-btn'), null, () => API.deleteMessage(msg.id));
+                        await withBusy(e.target.closest('.delete-msg-btn'), null,
+                            () => trackHistorySave(API.deleteMessage(msg.id)));
                     } catch (err) {
                         console.error('Message delete failed:', err);
                         showToast('Could not delete message: ' + err.message);
@@ -1662,9 +1699,10 @@ function bindComposerHandlers() {
                 return;
             }
         }
-        // On touch shells Enter is the on-screen keyboard's line-break key, not
-        // a submit shortcut, so leave it alone there; desktop keeps Enter-to-send.
-        if (e.key === 'Enter' && !e.shiftKey && !window.matchMedia('(pointer: coarse)').matches) {
+        // The on-screen keyboard always keeps Enter for line breaks.
+        if (e.key === 'Enter' && !e.shiftKey && !e.isComposing
+            && (state.sendWithEnter || e.metaKey || e.ctrlKey)
+            && !coarsePointer.matches) {
             e.preventDefault();
             handleSend();
         }
@@ -1704,9 +1742,10 @@ function bindPersonaHandlers() {
         }
     });
     document.addEventListener('click', e => {
-        if (!e.target.closest('#persona-dropup, #persona-row-menu') && e.target !== el.userProfile) {
-            closePersonaDropup();
-        }
+        // Selecting a speaker replaces the clicked row before the click
+        // reaches document. Its original path still goes through the picker.
+        const path = e.composedPath();
+        if (!path.includes(el.personaDropup) && !path.includes(el.personaRowMenu)) closePersonaDropup();
     });
 
     // Row menu — acts on the persona it was opened from. As the chat rows':
@@ -1715,11 +1754,15 @@ function bindPersonaHandlers() {
     el.personaRowMenu.addEventListener('click', e => {
         const action = e.target.closest('[data-action]')?.dataset.action;
         if (!action) return;
-        const persona = state.personas.find(p => p.id === Number(el.personaRowMenu.dataset.personaId));
+        // "v" and an id is the row of one version, an id alone the persona's own.
+        const key = el.personaRowMenu.dataset.personaId;
+        const persona = state.personas.find(p => p.id === Number(key.replace('v', '')));
         closePersonaMenu();
         if (!persona) return;
-        if (action === 'edit') showPersonaForm(persona);
-        else deletePersona(persona);
+        if (action === 'edit') showPersonaForm(persona, { editVersion: key.startsWith('v') });
+        else if (action === 'version') showPersonaForm(null, { versionOf: persona });
+        else if (action === 'copy') showPersonaForm(null, { copyOf: persona });
+        else deletePersona(persona, key.startsWith('v'));
     });
     document.addEventListener('click', e => {
         if (!e.target.closest('#persona-row-menu, .persona-menu-btn')) closePersonaMenu();
@@ -1780,7 +1823,7 @@ function bindScrollHandlers() {
         // opens with its last page. Draw the rest as Find opens, so that it
         // reaches the whole chat.
         if ((e.metaKey || e.ctrlKey) && e.key === 'f') {
-            while (drawOlderMessages()) { /* next page */ }
+            drawOlderMessages(0);
         }
     });
     let mouseHeld = false;
@@ -1886,11 +1929,10 @@ async function init() {
     setSummaryBudgetChangeHandler(updateContextViews);
     initTooltips();
     initContextMeter();
-    // Lift the pinned settings header off the cards once the pane scrolls.
-    el.settingsPane?.addEventListener('scroll', () => {
-        el.settingsPane.classList.toggle('has-scrolled', el.settingsPane.scrollTop > 0);
-    }, { passive: true });
     loadPrefs();
+    el.chatSize.value = state.chatSize;
+    document.documentElement.dataset.chatSize = state.chatSize;
+    el.sendWithEnter.checked = state.sendWithEnter;
     // Only the responses come early: loadCharacters() still waits for the
     // group below, as the comment there requires, and the prompts and presets
     // are still applied after the settings. The ids are what this browser

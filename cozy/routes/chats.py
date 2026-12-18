@@ -16,7 +16,7 @@ log = logging.getLogger('cozy')
 chats_bp = Blueprint('chats', __name__)
 
 
-def chat_to_dict(row):
+def chat_to_dict(row, scene=()):
     """Coerce the SQLite Row into a plain dict with normalised lorebook flags."""
     d = dict(row)
     d['active_lorebook_embedded'] = bool(d.get('active_lorebook_embedded') or 0)
@@ -24,8 +24,24 @@ def chat_to_dict(row):
     # Expose a structured companion to the stored JSON. The summary is written by
     # the background worker alone; generic chat updates never accept this field.
     d['summary'] = parse_summary_json(d.get('summary_json'))
-    d['scene_persona_ids'] = json.loads(d.get('scene_persona_ids') or '[]')
+    d['scene_persona_ids'] = list(scene)
     return d
+
+
+def chat_with_scene(conn, chat_id):
+    row = conn.execute('SELECT * FROM chats WHERE id=?', (chat_id,)).fetchone()
+    scene = conn.execute('SELECT version_id FROM chat_scene_versions WHERE chat_id=? ORDER BY position',
+                         (chat_id,))
+    return chat_to_dict(row, (v['version_id'] for v in scene))
+
+
+def remove_speaker_from_scene(conn, chat_id, version_id):
+    """A speaker cannot also appear as a second version of themselves."""
+    conn.execute(
+        'DELETE FROM chat_scene_versions WHERE chat_id=? AND version_id IN '
+        '(SELECT id FROM persona_versions WHERE persona_id=(SELECT persona_id FROM persona_versions WHERE id=?))',
+        (chat_id, version_id)
+    )
 
 
 def _character_has_lorebook(conn, char_id):
@@ -77,7 +93,7 @@ def _default_user_name(conn, chat_id):
     row = conn.execute('''
         SELECT COALESCE(p.name, m.persona_name) AS name
         FROM messages m
-        LEFT JOIN personas p ON m.persona_id = p.id
+        LEFT JOIN persona_profiles p ON m.persona_id = p.id
         WHERE m.chat_id=? AND m.role='user' AND COALESCE(p.name, m.persona_name) IS NOT NULL
         ORDER BY m.id ASC
         LIMIT 1
@@ -85,17 +101,51 @@ def _default_user_name(conn, chat_id):
     if row and row['name']:
         return row['name']
     row = conn.execute(
-        'SELECT name FROM personas WHERE is_default=1 ORDER BY id ASC LIMIT 1'
+        'SELECT name FROM persona_profiles WHERE is_default=1 ORDER BY id ASC LIMIT 1'
     ).fetchone()
     return row['name'] if row and row['name'] else 'User'
 
 
-def _chat_jsonl(conn, chat_id):
-    chat = conn.execute('SELECT * FROM chats WHERE id=?', (chat_id,)).fetchone()
-    if not chat:
-        return None, None
+# The name is the persona's while it exists, and after that the copy
+# delete_persona() left on the message.
+MESSAGE_WITH_PERSONA_SQL = '''
+    SELECT m.id, m.chat_id, m.role, m.content, m.persona_id, m.created_at,
+           m.selected_swipe_id, COALESCE(p.name, m.persona_name) AS persona_name
+    FROM messages m
+    LEFT JOIN persona_profiles p ON m.persona_id = p.id
+'''
 
-    char_name = character_name(conn, chat['character_id'])
+
+def messages_with_swipes(conn, chat_id):
+    """Read a chat in order, keeping swipes with the message they belong to."""
+    rows = conn.execute(MESSAGE_WITH_PERSONA_SQL + '''
+        WHERE m.chat_id=?
+        ORDER BY m.id ASC
+    ''', (chat_id,)).fetchall()
+    if not rows:
+        return
+    swipes_by_message = {}
+    for swipe in conn.execute('''
+        SELECT s.id, s.message_id, s.content, s.created_at, s.edited_at, s.output_tokens
+        FROM message_swipes s
+        JOIN messages m ON m.id = s.message_id
+        WHERE m.chat_id=?
+        ORDER BY s.message_id ASC, s.id ASC
+    ''', (chat_id,)):
+        swipes_by_message.setdefault(swipe['message_id'], []).append(swipe)
+
+    for row in rows:
+        swipes = swipes_by_message.pop(row['id'], ())
+        # Equal texts can be different swipes. No recorded selection means the first.
+        index = 0
+        if len(swipes) > 1:
+            selected = row['selected_swipe_id']
+            index = next((i for i, swipe in enumerate(swipes) if swipe['id'] == selected), 0)
+        yield row, swipes, index
+
+
+def _chat_jsonl(conn, chat, char_name):
+    chat_id = chat['id']
     user_name = _default_user_name(conn, chat_id)
     lines = [{
         'user_name': user_name,
@@ -104,50 +154,20 @@ def _chat_jsonl(conn, chat_id):
         'chat_metadata': {},
     }]
 
-    rows = conn.execute('''
-        SELECT m.id, m.role, m.content, m.created_at, m.selected_swipe_id,
-               COALESCE(p.name, m.persona_name) AS persona_name
-        FROM messages m
-        LEFT JOIN personas p ON m.persona_id = p.id
-        WHERE m.chat_id=?
-        ORDER BY m.id ASC
-    ''', (chat_id,)).fetchall()
-    swipes_by_message = {}
-    if rows:
-        swipes = conn.execute(
-            '''
-            SELECT s.id, s.message_id, s.content
-            FROM message_swipes s
-            JOIN messages m ON m.id = s.message_id
-            WHERE m.chat_id=?
-            ORDER BY s.message_id ASC, s.id ASC
-            ''',
-            (chat_id,),
-        ).fetchall()
-        for swipe in swipes:
-            swipes_by_message.setdefault(swipe['message_id'], []).append(swipe)
-
-    for row in rows:
+    for row, swipes, swipe_id in messages_with_swipes(conn, chat_id):
         is_user = row['role'] == 'user'
-        swipes = swipes_by_message.get(row['id'], ())
-        swipe_texts = [swipe['content'] for swipe in swipes] or [row['content']]
-        swipe_id = next(
-            (index for index, swipe in enumerate(swipes) if swipe['id'] == row['selected_swipe_id']), 0
-        )
-
         item = {
             'name': (row['persona_name'] if is_user else char_name) or user_name,
             'is_user': is_user,
             'send_date': _ensure_utc_iso(row['created_at']),
             'mes': row['content'],
         }
-        if len(swipe_texts) > 1:
+        if len(swipes) > 1:
             item['swipe_id'] = swipe_id
-            item['swipes'] = swipe_texts
+            item['swipes'] = [swipe['content'] for swipe in swipes]
         lines.append(item)
 
-    body = '\n'.join(json.dumps(line, ensure_ascii=False) for line in lines) + '\n'
-    return chat, body
+    return '\n'.join(json.dumps(line, ensure_ascii=False) for line in lines) + '\n'
 
 
 def _parse_jsonl(raw):
@@ -201,7 +221,13 @@ def list_chats(char_id):
         rows = conn.execute(
             'SELECT * FROM chats WHERE character_id=? ORDER BY created_at ASC, id ASC', (char_id,)
         ).fetchall()
-        return jsonify([chat_to_dict(r) for r in rows])
+        scenes = {}
+        for member in conn.execute(
+            'SELECT s.chat_id, s.version_id FROM chat_scene_versions s JOIN chats c ON c.id=s.chat_id '
+            'WHERE c.character_id=? ORDER BY s.position', (char_id,)
+        ):
+            scenes.setdefault(member['chat_id'], []).append(member['version_id'])
+        return jsonify([chat_to_dict(r, scenes.get(r['id'], ())) for r in rows])
 
 
 @chats_bp.route('/api/characters/<int:char_id>/chats', methods=['POST'])
@@ -224,14 +250,16 @@ def create_chat(char_id):
 @chats_bp.route('/api/chats/<int:chat_id>/export', methods=['GET'])
 def export_chat(chat_id):
     with get_db() as conn:
-        chat, body = _chat_jsonl(conn, chat_id)
+        chat = conn.execute('SELECT * FROM chats WHERE id=?', (chat_id,)).fetchone()
         if chat is None:
             return not_found('Chat')
+        char_name = character_name(conn, chat['character_id'])
+        body = _chat_jsonl(conn, chat, char_name)
         # The character first: an unrenamed chat is named for a moment, which
         # says nothing among other characters' exports. That name's colon
         # becomes a space, since a safe name has none and would run the date
         # into the time.
-        parts = (character_name(conn, chat['character_id']), chat['name'].replace(':', ' '))
+        parts = (char_name, chat['name'].replace(':', ' '))
         stem = ' - '.join(filter(None, (safe_download_name(part, '') for part in parts)))
         filename = f"{stem or 'chat'}.jsonl"
         return Response(
@@ -327,10 +355,14 @@ def update_chat(chat_id):
         return jsonify({'error': 'A JSON object body is required'}), 400
 
     with get_db() as conn:
+        # Keep the version lookup and chat write together. Other patches can
+        # still run alongside the summary worker until the actual write.
+        if 'persona_id' in data or 'scene_persona_ids' in data:
+            conn.execute('BEGIN IMMEDIATE')
         # Do not load the generated summary into this read/modify/write path. Summary
         # content is worker-owned and has its own endpoints under /summary.
         row = conn.execute(
-            'SELECT active_lorebook_id, active_lorebook_embedded FROM chats WHERE id=?',
+            'SELECT active_lorebook_id, active_lorebook_embedded, persona_id FROM chats WHERE id=?',
             (chat_id,),
         ).fetchone()
         if not row:
@@ -376,12 +408,10 @@ def update_chat(chat_id):
             updates.append('author_note=?')
             params.append(str(data['author_note'] or ''))
 
-        # `persona_id`: which persona this conversation is being spoken by, so
-        # another browser opens the chat as the right person. Sending a message
-        # records it too; this covers switching persona without sending.
+        # The selected speaker belongs to the chat, even before the next send.
         if 'persona_id' in data:
             new_persona, err = _parse_optional_fk(
-                conn, data['persona_id'], 'persona_id', 'personas', 'Persona'
+                conn, data['persona_id'], 'persona_id', 'persona_versions', 'Persona'
             )
             if err:
                 return err
@@ -394,9 +424,19 @@ def update_chat(chat_id):
             scene = data['scene_persona_ids']
             if not isinstance(scene, list) or not all(type(i) is int for i in scene):
                 return jsonify({'error': 'scene_persona_ids must be a list of persona ids'}), 400
-            known = {row[0] for row in conn.execute('SELECT id FROM personas')}
-            updates.append('scene_persona_ids=?')
-            params.append(json.dumps([i for i in dict.fromkeys(scene) if i in known]))
+            # Only one version of each persona belongs in a chat.
+            families = dict(conn.execute('SELECT id, persona_id FROM persona_versions'))
+            speaker = new_persona if 'persona_id' in data else row['persona_id']
+            seen = {families.get(speaker)}
+            conn.execute('DELETE FROM chat_scene_versions WHERE chat_id=?', (chat_id,))
+            for position, version_id in enumerate(scene):
+                family = families.get(version_id)
+                if family is not None and family not in seen:
+                    conn.execute('INSERT INTO chat_scene_versions (chat_id, version_id, position) VALUES (?,?,?)',
+                                 (chat_id, version_id, position))
+                    seen.add(family)
+        elif 'persona_id' in data and new_persona is not None:
+            remove_speaker_from_scene(conn, chat_id, new_persona)
 
         # The generic chat patch may toggle enablement, but generated content,
         # watermark, and job status remain server-managed.
@@ -412,8 +452,7 @@ def update_chat(chat_id):
         updates.append('updated_at=CURRENT_TIMESTAMP')
         params.append(chat_id)
         conn.execute(f"UPDATE chats SET {', '.join(updates)} WHERE id=?", params)
-        row = conn.execute('SELECT * FROM chats WHERE id=?', (chat_id,)).fetchone()
-        return jsonify(chat_to_dict(row))
+        return jsonify(chat_with_scene(conn, chat_id))
 
 
 @chats_bp.route('/api/chats/<int:chat_id>/opened', methods=['POST'])
@@ -422,8 +461,20 @@ def mark_chat_opened(chat_id):
     Its own time, not updated_at: opening a chat isn't using it, and the chat
     list's "2 hours ago" reads updated_at."""
     with get_db() as conn:
-        if conn.execute('UPDATE chats SET opened_at=CURRENT_TIMESTAMP WHERE id=?', (chat_id,)).rowcount == 0:
+        # A user can open two chats within one second and then reload.
+        if conn.execute("""UPDATE chats SET opened_at=strftime('%Y-%m-%d %H:%M:%f','now')
+                           WHERE id=?""", (chat_id,)).rowcount == 0:
             return not_found('Chat')
+        # Remember the first speaker without changing updated_at. A late
+        # open must never replace a selection already saved on this chat.
+        speaker = json_body().get('persona_id')
+        if type(speaker) is int and 0 < speaker < 2**63:
+            changed = conn.execute(
+                'UPDATE chats SET persona_id=? WHERE id=? AND persona_id IS NULL '
+                'AND EXISTS (SELECT 1 FROM persona_versions WHERE id=?)', (speaker, chat_id, speaker)
+            )
+            if changed.rowcount:
+                remove_speaker_from_scene(conn, chat_id, speaker)
         row = conn.execute('SELECT opened_at FROM chats WHERE id=?', (chat_id,)).fetchone()
         return jsonify({'opened_at': row['opened_at']})
 

@@ -1,6 +1,7 @@
 # CLAUDE.md
 
 This file provides guidance to Claude Code (claude.ai/code) and any other agent harness when working with code in this repository.
+
 ## Git workflow
 
 The repository is **public and has users**, and `main` is what they run, so **`main` always
@@ -8,14 +9,19 @@ matches the most recent release**. All work happens on `dev`. The user reviews c
 after they land rather than before, so the verification below is what keeps `dev` ready to release.
 
 **Work on `dev`.** A fresh checkout starts on `main`, so begin with
-`git fetch origin dev && git checkout -B dev origin/dev`. `dev` is the one working branch: no
-feature branches or PRs.
+`git fetch origin dev && git checkout -B dev origin/dev`. `dev` is the one working branch for the
+app: no feature branches or PRs. The only other branch is the website's `gh-pages` (below).
 
 **Commit and push finished work to `dev` without waiting to be asked.** When a task is done and
 verified, commit it to `dev` and push (`git push origin HEAD:dev`). Then report what changed, how it
 was verified, and the commit hashes, so the user can review or revert it. Only include files
 belonging to the task — leave unrelated pre-existing changes and stray untracked files alone. Don't
 commit work that is half done or has failing tests.
+
+**A change of design direction is shown before it is built.** Where a request leaves the look or
+the behaviour open (a restyle, a new layout, a choice between ways a thing could work), mock the
+options, show them as pictures and let the user pick, then build the pick. A bug fix, or a design
+the user has already described, goes straight to `dev` as above.
 
 **Nothing that changes code reaches `main` except a release, and a release is the user's call.**
 The release number is `version` in [pyproject.toml](pyproject.toml), and the user picks it.
@@ -27,10 +33,18 @@ Versions follow Semantic Versioning (`MAJOR.MINOR.PATCH`), starting at `1.0.0`. 
    `git fetch origin && git checkout -B main origin/main && git merge --no-ff origin/dev -m "Release v<version>" && git push origin main`.
    A merge rather than a fast-forward, because `main` can hold docs commits that `dev` lacks under
    their own hashes (below), and Git refuses to fast-forward over those.
-3. Nothing by hand after that. The push changes the version on `main`, which makes
+3. No tag or release made by hand. The push changes the version on `main`, which makes
    [release.yml](.github/workflows/release.yml) tag the merge commit `v<version>` and publish its
    GitHub release. The workflow fails on a version that isn't Semantic Versioning or was released
-   already. Nothing else bumps the version.
+   already, and publishes one with a prerelease part, such as `2.0.0-rc.1`, marked as a prerelease.
+   Nothing else bumps the version.
+4. The release notes, which are written by hand. The workflow asks GitHub to generate them from
+   merged pull requests, and this repository has none to build them from. Once the release exists,
+   put the notes on it (`gh release edit v<version> --notes-file <file>`): what changed for a user
+   since the last release, then how to update and what the update does to their data, such as a
+   database migration or a new bundled preset. The
+   [v1.0.0 release](https://github.com/cavecomputing/cozy/releases/tag/v1.0.0) is the pattern.
+   Report the release's link with the rest.
 
 **Docs are the one exception.** A commit that changes only text for readers, such as
 [README.md](README.md), [docs/](docs/) or this file, may also go to `main` between releases, as long
@@ -40,6 +54,13 @@ release. Commit it on `dev` first as usual, then copy it onto `main` with
 hashes. Such a commit has to touch nothing but those files, so split a change that also touches code.
 A code fix that can't wait for a release still lands on `dev` first; ask the user before it reaches
 `main`, because it means a release.
+
+**The website is a branch of its own.** <https://cavecomputing.github.io/cozy/> is served by GitHub
+Pages from the root of `gh-pages`, an orphan branch: it shares no history with `dev` and is never
+merged with it. Change it from a worktree of its own
+(`git fetch origin gh-pages:gh-pages && git worktree add ../cozy-site gh-pages`), add files by name,
+commit, and `git push origin gh-pages`. A push is live at once, so the website follows the docs
+rule: it says and shows only what the release on `main` has.
 
 **One commit, one concern.** A commit has to be reviewable on its own and safe to revert on its own,
 so split unrelated work rather than bundling it: a bug fix and a docs correction that happened to
@@ -94,6 +115,18 @@ or does — long enough to be unambiguous where it is *used*, short enough to re
 Renaming existing code is its own task. Don't fold a rename into an unrelated change, where it
 buries the real diff under noise.
 
+## Writing for readers
+
+The README, [docs/](docs/) and the help pages in the app are read by strangers, so they are written
+literally and answer first.
+
+- Open each page and each section with its answer or the one thing to do. Then the detail, then the
+  edge cases.
+- Say things literally: no idiom and no implied step. Name the exact button, file and value, say
+  what happens next and how to tell that it worked.
+- No em-dashes. Use two sentences, a comma, a colon or brackets.
+- Few pages. A new subject goes into the guide it belongs to (see Things that must change together).
+
 ## Run / test
 
 ```bash
@@ -121,7 +154,7 @@ Match the effort to the change; a public repo makes a broken release everyone's 
 not make every edit worth a full boot-and-click cycle.
 
 Run the tests that cover what was touched, and the full suite before every
-commit. `uv run pytest` is fast, so when in doubt run all of it. If a change is in a module with
+commit. `uv run pytest` takes about a minute, so when in doubt run all of it. If a change is in a module with
 node-backed tests, confirm they actually ran rather than skipped (see Testing gotchas).
 
 **Booting the dev server is not required after every change.** Start it when the change can only be
@@ -129,6 +162,13 @@ confirmed in a browser — layout, theming, flyout and mobile behaviour, streami
 tests can't tell you whether it looks or feels right — or when asked. For backend logic, pure
 frontend helpers with test coverage, docs and comments, skip it and say so; a server that proves
 nothing is just noise. Never claim a change was verified in the app when it wasn't.
+
+**A phone change is verified by using it.** For anything in mobile.css, and for a drawer, sheet or
+field that the on-screen keyboard can cover: open it at a phone-sized viewport, drive it by touch,
+shrink the viewport the way the keyboard does where a field is involved, and look at it before and
+after. The owner uses Cozy in Safari, on a Mac and as an app installed on an iPhone, so check in
+WebKit as well as Chromium where one is available. Neither is an iPhone: say that iPhone behaviour
+is untested instead of implying it was checked.
 
 ## Architecture
 
@@ -144,7 +184,7 @@ follows is the map, plus the rules the code cannot tell you on its own.
 | [cozy/defaults.py](cozy/defaults.py) | The two seeders, and `plain_prompt()`, which turns an imported template from the old editor into plain text. |
 | [cozy/card_store.py](cozy/card_store.py) | Character-card reads/writes — the layer routes actually call. [cozy/png_utils.py](cozy/png_utils.py) is the raw tEXt-chunk reader beneath it. |
 | [cozy/thumbs.py](cozy/thumbs.py) | `/thumbs/...` WebP avatars, keyed by image content. Pure cache, safe to delete wholesale. |
-| [cozy/summarizer.py](cozy/summarizer.py) | Auto Summaries logic. **Keep it free of Flask, DB and network** so `cozy/routes/chats.py` and `cozy/routes/summaries.py` can both import it. |
+| [cozy/summarizer.py](cozy/summarizer.py) | Auto Summaries logic. **Keep it free of Flask, DB and network** so any route module can import it. |
 | [templates/index.html](templates/index.html) | The entire SPA. JS modules in [static/js/](static/js/), entry [main.js](static/js/main.js). |
 | [static/css/](static/css/) | [style.css](static/css/style.css) is every width; [mobile.css](static/css/mobile.css) is the phone layer on top of it, loaded only by the media query on its `<link>` (the same query as `MOBILE_SHELL_QUERY` in [utils.js](static/js/utils.js)). A phone-only change goes in mobile.css and leaves desktop rules alone. |
 
@@ -207,8 +247,11 @@ A seeded prompt is a copy of a file that outranks it.
 On 2026-11-14 the owner had the 21 migrations and every column upgrade removed, since theirs was
 the only install. `BASELINE_VERSION` (21) is what a new database is created at and the oldest one
 `init_db()` opens: on an older one it raises, before touching it, and names `LAST_UPGRADING_COMMIT`,
-the last build that can still upgrade it. The column upgrades are `message_swipes.output_tokens` and `chats.scene_persona_ids`; `MIGRATIONS` holds
-22 and 23, and the next migration is 24.
+the last build that can still upgrade it. The remaining column upgrade is `message_swipes.output_tokens`.
+`MIGRATIONS` holds 22 through 25, and the next migration is 26. Migration 24 separates
+`personas` from `persona_versions` and moves the former JSON scene list to
+`chat_scene_versions`. The API's `family_id` is the shared persona id. A speaker id,
+including `chats.persona_id` and `messages.persona_id`, is a version id.
 
 ### The database version, and backups
 
@@ -303,30 +346,27 @@ and nothing changes.
 ### LLM proxy and streaming
 
 [cozy/routes/llm.py](cozy/routes/llm.py) proxies OpenAI-compatible endpoints and Anthropic's Claude Messages API, and `/api/llm/chat`
-always streams SSE — so **never introduce middleware that buffers responses**. That is also why
+streams active replies over SSE. **Never introduce middleware that buffers responses**. That is also why
 `app.py` uses Flask's dev server directly instead of `livereload.Server`, which buffered SSE.
 
-**The server owns a reply, not the page.** `POST /api/llm/chat?chat_id=…` starts a thread
-(`_write_reply()`) that reads the model's stream to its end and saves the reply itself, as a new
-message or as a new swipe of `message_id`, so a locked phone or a closed tab loses nothing. The
-response to that POST only *follows* the reply, and so does a `GET` of the same URL from a page that
-comes back or from another device; each is played the reply from its first event. A closed
-connection therefore means nothing, and nor does a dead one: iOS can hand a woken page back a stream
-whose connection died without an error, so a page back in front that hears nothing on it for
-`SILENT_STREAM_MS` ([main.js](static/js/main.js)) lets it go and follows the reply again. Only `DELETE` ends a reply, which is what the Stop button sends,
-and `_finish()` holds the one rule for what a reply cut short keeps: the part that arrived, unless
-that was reasoning alone. The stream ends by saying what was saved (`{"saved": row}`), and that row
-is what the page shows; **the page never posts a reply**. Nor does it save the message it sends
-on its own: that travels in the same POST as `user_message`, is saved by `llm_chat()` before the
-reply starts, and comes back first on the stream as `{"sent": row}`. Saved by a request of its own,
-a phone locked straight after Send kept the message and never asked for the reply; a message the
-server never named goes back into the composer (`takeBack()` in [send.js](static/js/send.js)). In the page, aborting
-`llm.abortController` only stops listening, as leaving a chat does, and `stopGeneration()` is what
-asks the server to stop. A reply that **failed** stays in `_replies` until the next `GET` for its
-chat, which is answered once with why as JSON, or until the chat is sent another: the page that
-asked may have been gone when it failed, and would come back to no reply and no reason. Replies
-live in memory (`_replies`, one per chat), as the summary jobs do, so both need the **single
-gunicorn worker** Docker runs, and a restart loses a reply in flight.
+**The server owns a reply.** `POST /api/llm/chat?chat_id=…&generation_id=…` saves the
+`user_message` and its generation id together, then starts `_write_reply()`. A duplicate id
+resumes the same generation. `_finish()` saves the new message or swipe and the outcome in
+one transaction. A Stop or error keeps partial output unless it was reasoning alone. Only
+the final event naming the generation and its status confirms the outcome. A provider's
+`[DONE]` comes before the commit. The page never posts the reply.
+
+A chat GET discovers a live reply or reports its latest failure once. A GET naming the
+generation returns a snapshot and live stream, or the recorded outcome as JSON. On return
+to the foreground [api.js](static/js/api.js) replaces the listener in the same bubble.
+A missing end event or a silent listener also triggers another GET. Never retry generation
+with a new POST on wake. Leaving the chat aborts the listener. Only Stop sends DELETE,
+naming the generation. A pending draft keeps its id until acknowledged so a cold launch
+can check acceptance without comparing message text.
+
+Migration 25 adds `reply_generations`. The live model connections still belong to one
+process (`_replies`, one per chat), so replies and summaries need the **single gunicorn
+worker** Docker runs. Startup marks unfinished generations interrupted.
 
 ### Context analysis
 
@@ -335,7 +375,7 @@ sees, and the meter, the context separator, the summary check and the request al
 back the analysis it already has when a call's inputs equal the last call's, so those four share
 one. That is only safe because `contextInputs()` in
 [context-budget.js](static/js/context-budget.js) is the **single place the analysis reads the app
-from**: context-analysis.js does not import `state.js`, and a test fails if it starts to. Anything
+from**: context-analysis.js never imports `state.js` itself, and a test fails if it starts to. Anything
 new the analysis needs goes into `contextInputs()`, where the comparison sees it — read around it
 and a changed chat is answered with a stale context, with nothing on screen to show it. The result
 is frozen because its callers share it, and it is dropped when the browser next takes a turn,
@@ -382,7 +422,14 @@ script and `applyTheme()` both use it, because two spellings of it would fetch t
 - **Acknowledgements** appear in the `## Acknowledgements`
   section of [README.md](README.md) *and* on the About page (`data-section="about"` in
   [templates/index.html](templates/index.html)); the wording is meant to match, so changing an
-  attribution means changing both. The requirement itself lives in [NOTICE](NOTICE).
+  attribution means changing both. [NOTICE](NOTICE) is not a third copy: it is Cozy's own
+  attribution under the Apache license and names none of them. The website repeats the Sasha
+  credit under its pictures, so a change to that one reaches `gh-pages` too.
+- **Pictures of the app** are taken by hand, so they go stale silently: `assets/5.png` (the chat)
+  and `assets/6.png` (API settings) in the README, and the four `desk-*` and `phone-*` pictures in
+  `assets/` on `gh-pages`. A change to what one of them shows means taking it again: the README's
+  on `dev` with the change, the website's once the release that carries the change is out. The
+  website also repeats the README's Quick start commands.
 - **[docs/](docs/)** is a hand-maintained user manual, so it goes stale silently. Its seven
   guides are numbered in the order a user needs them and each ends by linking the next, so a new
   subject goes into the guide it belongs to rather than onto a page of its own.
@@ -415,6 +462,6 @@ That fixture patches attributes **on the `cozy.shared` module object**, which is
 
 When creating a character in tests, use `make_minimal_png()` from [cozy/png_utils.py](cozy/png_utils.py) — anything smaller is rejected by Pillow.
 
-Eighteen test files exercise frontend modules by shelling out to `node`: `test_request_builder.py`, `test_rp_dialogue.py`, and the sixteen `test_*_frontend.py` files. Every one of them **skips** (not fails) when `node` isn't on PATH, so a green run on a machine without Node is covering none of that JS — check for skips before trusting a pass.
+Nineteen test files exercise frontend modules by shelling out to `node`: `test_request_builder.py`, `test_rp_dialogue.py`, and the seventeen `test_*_frontend.py` files. Every one of them **skips** (not fails) when `node` isn't on PATH, so a green run on a machine without Node is covering none of that JS — check for skips before trusting a pass.
 
-That testability is why [rp-dialogue.js](static/js/rp-dialogue.js) exists as a separate module at all. Frontend logic that needs coverage has to be importable under bare `node`: no `./state.js`, no DOM, and no page globals such as `marked` (a classic script from [static/vendor/](static/vendor/), not a module). Put new pure logic in its own module and keep the DOM wiring in the caller.
+That testability is why [rp-dialogue.js](static/js/rp-dialogue.js) exists as a separate module at all. Frontend logic that needs coverage has to be importable under bare `node`, where there is no DOM and no page global such as `marked` (a classic script from [static/vendor/](static/vendor/), not a module): a module must not reach for either while it is being imported. [state.js](static/js/state.js) is safe to import, since `el` stays empty until `initElements()` runs, and a test that calls a function needing `document` or `marked` sets a stand-in on `globalThis` first. Put new pure logic in its own module and keep the DOM wiring in the caller.

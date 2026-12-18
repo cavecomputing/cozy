@@ -11,7 +11,6 @@
 import { state, el } from './state.js';
 import { API } from './api.js';
 import { estimateMessageTokens, estimateTextTokens } from './tokenizer.js';
-import { parseThinkingContent } from './thinking.js';
 import { getContextTokenBudget, getRawHistoryMessages } from './context-budget.js';
 import { analyzeContext } from './context-analysis.js';
 import { flushLLMSettingsSave } from './llm-settings.js';
@@ -25,9 +24,8 @@ const POLL_MS = 2500;
 // got past "Starting…". The status request is a single-row read.
 const WAIT_POLL_MS = 500;
 const MAX_SEND_POLL_FAILURES = 3;
-// Tokens of chat per story entry. Mirrors BATCH_TARGET_TOKENS in cozy/summarizer.py,
-// which splits the run this module picks the end of.
-const BATCH_TARGET_TOKENS = 3200;
+const BATCH_TARGET_TOKENS = 4000;
+const MAX_BATCH_EXCHANGES = 6;
 let pollEpoch = 0;
 let summaryBudgetChangeHandler = null;
 
@@ -60,8 +58,8 @@ export function summaryToText(obj) {
 
 // ── Config helpers ──────────────────────────────────────────────────────────
 export function summarizerConfigured() {
-    // The main endpoint lives in the settings input rather than state. Each
-    // blank dedicated field falls back independently on the server.
+    // The main endpoint lives in the settings input rather than state. The
+    // endpoint and model each fall back independently on the server.
     const ep = state.summaryApiEndpoint || el.apiEndpoint?.value;
     const model = state.summaryApiModel || state.apiModel;
     return !!(ep && model);
@@ -73,11 +71,14 @@ function capTokens() {
     return ctx > 0 ? Math.floor(ctx * pct / 100) : 0;
 }
 
-/** Mirrors ``_batch_target_tokens`` in cozy/routes/summaries.py: at most an eighth of the context. */
-function batchTargetTokens() {
-    const ctx = getContextTokenBudget();
-    if (ctx <= 0) return BATCH_TARGET_TOKENS;
-    return Math.max(1, Math.min(BATCH_TARGET_TOKENS, Math.floor(ctx / 8)));
+// The room available for dialogue includes both the messages that fit and the
+// unused space. The meter already accounts for the reply, lore and saved story.
+export function batchTargetTokens(analysis) {
+    let usable = analysis.unusedTokens;
+    for (const { id, tokens } of analysis.segments) {
+        if (id === 'message_history' || id === 'current_draft') usable += tokens;
+    }
+    return Math.max(1, Math.min(BATCH_TARGET_TOKENS, Math.floor(usable / 5)));
 }
 
 // ── Aged-out message detection ──────────────────────────────────────────────
@@ -118,25 +119,20 @@ const UNSATISFIABLE_BUDGET_TOAST = 'Memory update skipped: Max response tokens i
     + 'above Max context tokens, so no chat history can fit. Lower it in Settings → API → '
     + 'Context & generation. Chat history was not touched.';
 
-/**
- * True when the reply reserve alone consumes the whole context window.
- *
- * Nothing about the *measurement* is wrong here — the arithmetic is simply
- * unsatisfiable, because `maxTokens - responseTokens` is zero or negative before a
- * single message is considered. No amount of trimming can make such a request fit, so
- * every message reads as aged out and the whole transcript would be retired into the
- * summary to no benefit. Separate from the self-contradiction test below, which looks
- * for *leftover* space; this failure mode pins `unusedTokens` to exactly 0 and is
- * invisible to it.
- */
 function budgetUnsatisfiable(analysis) {
+    // Context analysis has already dropped every older message before
+    // reporting overflow. Adding a story entry cannot make that request fit.
     return !!analysis && analysis.maxTokens > 0
-        && analysis.responseTokens >= analysis.maxTokens;
+        && (analysis.responseTokens >= analysis.maxTokens || analysis.overflowTokens > 0);
 }
 
 export function untrustedContextAssessment({ candidates, agedOut, analysis }, label) {
     if (!analysis || agedOut.length === 0 || analysis.maxTokens <= 0) return false;
     if (budgetUnsatisfiable(analysis)) {
+        if (analysis.responseTokens < analysis.maxTokens) {
+            console.warn(`Cozy: ${label} skipped. Even the shortest request exceeds the context.`);
+            return true;
+        }
         console.warn(
             `Cozy: ${label} refused — Max response tokens (${analysis.responseTokens}) is at or `
             + `above Max context tokens (${analysis.maxTokens}), so the reply reserve alone fills `
@@ -177,9 +173,10 @@ export function untrustedContextAssessment({ candidates, agedOut, analysis }, la
 function windowMeasurementUntrusted(excludeLastN, label) {
     const assessment = windowAssessment(excludeLastN);
     if (!untrustedContextAssessment(assessment, label)) return '';
-    return budgetUnsatisfiable(assessment.analysis)
-        ? UNSATISFIABLE_BUDGET_TOAST
-        : UNTRUSTED_WINDOW_TOAST;
+    if (!budgetUnsatisfiable(assessment.analysis)) return UNTRUSTED_WINDOW_TOAST;
+    const { responseTokens, maxTokens, overflowTokens } = assessment.analysis;
+    if (responseTokens >= maxTokens) return UNSATISFIABLE_BUDGET_TOAST;
+    return `Memory update skipped. Even with only the latest message, the request is about ${overflowTokens.toLocaleString()} tokens over the limit. Shorten the prompt or message, or lower Max response tokens.`;
 }
 
 function agedOutUnsummarized(excludeLastN = 0) {
@@ -187,65 +184,59 @@ function agedOutUnsummarized(excludeLastN = 0) {
     return agedOutMessages(excludeLastN).filter(m => (m.id || 0) > wm);
 }
 
-/**
- * Pick the inclusive watermark for an automatic update. Once any unsummarized
- * history falls outside the raw token budget, retire one batch: the oldest
- * messages up to ``batchTargetTokens()`` of text. The target is an amount of text,
- * not a message count, so long replies make a batch of fewer messages and short
- * ones a batch of more — each entry covers about the same amount of story.
- *
- * The target never depends on how full the window is. An earlier version sized
- * the batch by predicting the token cost of future messages and capping the
- * result at half the currently fitting history. That made the effective batch
- * shrink as the window filled, so updates fired far more often than intended and
- * grew the summary faster. The small-context ceiling reads the context *setting*
- * for the same reason.
- *
- * ``wholeBacklog`` is the catch-up before a send and after enabling: it covers
- * everything outside the window, still in whole batches. Retiring exactly what
- * had aged out instead left every catch-up a short last batch — before a send
- * usually a single message, whose new entry could push the next message out and
- * start another one-message job while the send waited.
- *
- * ``oldestRetirableId`` clamps an oversized batch to the messages that actually
- * exist and always leaves the newest one raw. Without ``wholeBacklog``, a backlog
- * larger than one batch drains over successive calls via
- * ``ensureSummaryReadyForSend``.
- */
-function automaticRunTarget(excludeLastN = 0, { wholeBacklog = false } = {}) {
+// Plan all the aged history together. Only the last batch may take extra
+// messages that still fit. Send exact boundaries so the worker cannot split
+// an exchange differently after stripping reasoning or resolving names.
+function automaticRunPlan(excludeLastN) {
     const assessment = windowAssessment(excludeLastN);
-    const { candidates, agedOut } = assessment;
-    if (agedOut.length === 0 || candidates.length <= 1) return null;
-    if (untrustedContextAssessment(assessment, 'automatic memory update')) return null;
-    return oldestRetirableId(candidates, wholeBacklog ? agedOut.length : 1);
-}
-
-/**
- * Id ending the first batch that covers the ``coverCount`` oldest persisted
- * candidates. Batches are cut the way ``token_batches`` in cozy/summarizer.py
- * cuts them: one closes on the message that brings it to the target, so an
- * oversized message is a batch of its own. The server retires an id range
- * (everything at or below the target), so walk in id order rather than array
- * position — a mis-ordered or partially-saved state.messages must never widen
- * the range — and always leave the newest persisted message raw, retiring the
- * rest when less than a batch remains.
- */
-function oldestRetirableId(candidates, coverCount) {
-    const persisted = candidates
-        .filter(message => Number.isInteger(message?.id) && message.id > 0)
-        .sort((a, b) => a.id - b.id);
-    const target = batchTargetTokens();
-    let total = 0;
-    for (let i = 0; i < persisted.length - 1; i += 1) {
-        total += estimateTextTokens(parseThinkingContent(persisted[i].text).response);
-        if (total < target) continue;
-        if (i + 1 >= coverCount) return persisted[i].id;
-        total = 0;
+    const { candidates, agedOut, analysis } = assessment;
+    if (!agedOut.length || untrustedContextAssessment(assessment, 'automatic memory update')) {
+        return null;
     }
-    return persisted.length > 1 ? persisted[persisted.length - 2].id : null;
+    const saved = message => Number.isInteger(message?.id) && message.id > 0;
+    const required = agedOut.filter(saved).length;
+    const persisted = candidates.filter(saved).sort((a, b) => a.id - b.id);
+    const target = batchTargetTokens(analysis);
+    const ends = [];
+    const last = persisted.length - 1;  // keep the newest saved message verbatim
+    const cost = message => estimateMessageTokens(message, { stripThinking: true });
+    let i = 0;
+    while (i < required && i < last) {
+        const start = i;
+        let total = 0;
+        let exchanges = 0;
+        while (i < last && total < target && exchanges < MAX_BATCH_EXCHANGES) {
+            const message = persisted[i];
+            const next = persisted[i + 1];
+            let size = cost(message);
+            let count = 1;
+            if (message.role === 'user' && next.role === 'character') {
+                const reply = cost(next);
+                // When both have already fallen out, keep them together even
+                // if their combined cost runs over. Oversized turns go alone.
+                const bothAged = i + 1 < required && size <= target && reply <= target;
+                if (i + 1 < last && (size + reply <= target || bothAged)) {
+                    size += reply;
+                    count = 2;
+                } else if (i >= required) {
+                    // Leave a still-fitting question with its answer.
+                    break;
+                }
+            }
+            // Stop before a whole exchange that won't fit. A single oversized
+            // message can go alone, and only when it has already aged out.
+            if (i > start && total + size > target) break;
+            total += size;
+            i += count;
+            // A greeting or other unpaired message takes one slot too.
+            exchanges += 1;
+        }
+        ends.push(persisted[i - 1].id);
+    }
+    return ends.length ? { up_to_msg_id: ends.at(-1), batch_end_ids: ends } : null;
 }
 
-function summarizedCount() {
+function processedCount() {
     const wm = state.activeChat?.summary_up_to_msg_id || 0;
     if (!wm) return 0;
     return state.messages.filter(m => (m.id || 0) <= wm).length;
@@ -280,6 +271,7 @@ export function applySummaryState(st, expectedChatId = st?.id ?? state.activeCha
     const chat = state.activeChat?.id === expectedChatId ? state.activeChat : null;
     const previousSummaryText = chat ? summaryToText(chat.summary) : '';
     const wasActive = chat ? summariesActive(chat) : false;
+    const previousWatermark = chat?.summary_up_to_msg_id;
     for (const k of SUMMARY_KEYS) {
         if (chat && k in st) chat[k] = st[k];
     }
@@ -288,9 +280,31 @@ export function applySummaryState(st, expectedChatId = st?.id ?? state.activeCha
     if (chat) {
         renderMemorySummaryCard();
         const budgetChanged = previousSummaryText !== summaryToText(chat.summary)
-            || wasActive !== summariesActive(chat);
+            || wasActive !== summariesActive(chat)
+            || previousWatermark !== chat.summary_up_to_msg_id;
         if (budgetChanged) summaryBudgetChangeHandler?.();
     }
+}
+
+// Edits and swipe changes save asynchronously. A send that follows one
+// immediately must wait for any change to the stored summary too.
+const historySaves = new Map();
+
+export function trackHistorySave(request) {
+    const chatId = state.activeChat?.id;
+    const saved = request.then(result => {
+        applyHistoryChange(result);
+        return result;
+    }).finally(() => historySaves.delete(saved));
+    historySaves.set(saved, chatId);
+    return saved;
+}
+
+export function applyHistoryChange(result) {
+    const memory = result?.memory;
+    if (!memory) return;
+    if (memory.id === state.activeChat?.id) stopStatusPolling();
+    applySummaryState(memory);
 }
 
 function scheduleStatusPoll(epoch, chatId) {
@@ -406,7 +420,7 @@ async function waitForSummaryCompletion(chatId, initialState, signal) {
 
 async function triggerRun({ awaitCompletion = false,
                             chatId = state.activeChat?.id, signal,
-                            excludeLastN = 0, wholeBacklog = false } = {}) {
+                            excludeLastN = 0 } = {}) {
     if (chatId == null || state.activeChat?.id !== chatId) return null;
     // A deliberate new run supersedes any earlier cancel.
     cancelledRuns.delete(chatId);
@@ -444,13 +458,13 @@ async function triggerRun({ awaitCompletion = false,
         return waitForSummaryCompletion(chatId, runningState, signal);
     }
 
-    const upTo = automaticRunTarget(excludeLastN, { wholeBacklog });
-    if (upTo == null) {
+    const plan = automaticRunPlan(excludeLastN);
+    if (!plan) {
         renderMemorySummaryCard();
         return null;
     }
     try {
-        const st = await API.runSummary(chatId, { up_to_msg_id: upTo });
+        const st = await API.runSummary(chatId, plan);
         if (!validSummaryState(st)) {
             throw new Error('Summarizer returned an invalid status response.');
         }
@@ -497,6 +511,11 @@ export async function ensureSummaryReadyForSend(signal, {
 } = {}) {
     const chat = state.activeChat;
     if (!summariesActive(chat)) return;
+    if (historySaves.size) {
+        const pending = [...historySaves.keys()].filter(save => historySaves.get(save) === chat.id);
+        await Promise.allSettled(pending);
+        assertSendStillActive(chat.id, signal);
+    }
     if (agedOutUnsummarized(excludeLastN).length === 0) return;
     // After a failed run a send stops waiting on memory. The retry that starts after
     // each reply would most likely fail the same way, and waiting on it held every
@@ -506,14 +525,14 @@ export async function ensureSummaryReadyForSend(signal, {
     if (!backfill && failedRuns.has(chat.id)) {
         const behind = agedOutUnsummarized(excludeLastN).length;
         showToast(`Memory's last update failed, so this reply can't see ${behind} older `
-            + `message${behind === 1 ? '' : 's'}. Cozy tries again after the reply.`);
+            + `message${behind === 1 ? '' : 's'}. Cozy tries again after the reply.`, 'warning');
         return;
     }
     // A refused (self-contradictory) measurement must not stall the send:
     // proceed without updating memory rather than retiring history wrongly.
     const refusal = windowMeasurementUntrusted(excludeLastN, 'pre-send memory update');
     if (refusal) {
-        showToast(refusal);
+        showToast(refusal, 'warning');
         return;
     }
 
@@ -539,7 +558,6 @@ export async function ensureSummaryReadyForSend(signal, {
                 chatId,
                 signal,
                 excludeLastN,
-                wholeBacklog: true,
             });
             assertSendStillActive(chatId, signal);
             if (!summariesActive(state.activeChat)) return;
@@ -547,12 +565,17 @@ export async function ensureSummaryReadyForSend(signal, {
             // send" — the send button is the way to cancel the send. Carry on without
             // starting the next batch.
             if (consumeCancellation(chatId)) {
-                if (!backfill) showToast(memoryGapWarning('Memory update stopped', excludeLastN));
+                if (!backfill) showToast(memoryGapWarning('Memory update stopped', excludeLastN), 'warning');
                 return;
             }
 
             const watermark = state.activeChat.summary_up_to_msg_id || 0;
             if (agedOutUnsummarized(excludeLastN).length === 0) return;
+            const reason = windowMeasurementUntrusted(excludeLastN, 'memory catch-up');
+            if (reason) {
+                showToast(reason, 'warning');
+                return;
+            }
             if (watermark <= previousWatermark) {
                 stalledRuns += 1;
                 if (stalledRuns >= 2) {
@@ -580,7 +603,7 @@ export function maybeTriggerSummary() {
     if (agedOutUnsummarized().length === 0) return;
     const refusal = windowMeasurementUntrusted(0, 'automatic memory update');
     if (refusal) {
-        showToast(refusal);
+        showToast(refusal, 'warning');
         return;
     }
     return triggerRun({ chatId: chat.id });
@@ -739,12 +762,16 @@ function renderStatus() {
         // An empty summary can still have history waiting — after a Reset, say — and
         // "nothing aged out yet" then hid a backlog the next send would stop to fold in.
         const waiting = agedOutUnsummarized().length;
-        box.textContent = waiting === 0
-            ? 'No aged-out history yet. The summary fills in as the chat grows.'
-            : `${waiting} older message${waiting === 1 ? '' : 's'} not summarized yet`
+        if (waiting) {
+            box.textContent = `${waiting} older message${waiting === 1 ? '' : 's'} not summarized yet`
                 + (summarizerConfigured() ? ', folded in before your next message.' : '.');
+        } else {
+            box.textContent = chat.summary_up_to_msg_id
+                ? 'Older messages were processed without a story entry. Reset to try again.'
+                : 'No aged-out history yet. The summary fills in as the chat grows.';
+        }
     } else {
-        const count = summarizedCount();
+        const count = processedCount();
         const toks = estimateTextTokens(summaryToText(chat.summary));
         const cap = capTokens();
         const size = cap > 0
@@ -756,7 +783,7 @@ function renderStatus() {
         const state_ = pending > 0
             ? `${pending} message${pending === 1 ? '' : 's'} still to summarize`
             : 'Up to date';
-        box.textContent = `${state_} · ${count} message${count === 1 ? '' : 's'} summarized · ${size}`;
+        box.textContent = `${state_} · ${count} message${count === 1 ? '' : 's'} processed · ${size}`;
     }
     if (chat.summary_status_detail) {
         // A non-empty detail on idle is a cap warning.
@@ -841,7 +868,7 @@ export function renderMemorySummaryCard() {
     if (el.summaryCancelBtn) el.summaryCancelBtn.hidden = !enabled || !busy;
     if (el.summaryResetBtn) {
         el.summaryResetBtn.hidden = !enabled;
-        el.summaryResetBtn.disabled = busy || !(chat?.summary?.lines?.length);
+        el.summaryResetBtn.disabled = busy || !(chat?.summary?.lines?.length || chat?.summary_up_to_msg_id);
     }
     renderStatus();
     renderLines(enabled);

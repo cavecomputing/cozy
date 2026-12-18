@@ -1,22 +1,17 @@
 """Message and swipe routes."""
 
+import gzip
+
 from flask import Blueprint, request, jsonify
 
-from cozy.routes.chats import chat_to_dict, default_chat_name
+from cozy.routes.chats import (
+    MESSAGE_WITH_PERSONA_SQL, chat_with_scene, default_chat_name, messages_with_swipes,
+    remove_speaker_from_scene,
+)
 from cozy.shared import get_db, json_body, not_found, text_field
-from cozy.summarizer import fork_summary
+from cozy.summarizer import dump_summary_json, fork_summary, parse_summary_json
 
 messages_bp = Blueprint('messages', __name__)
-
-
-# The name is the persona's while it exists, and after that the copy
-# delete_persona() left on the message.
-MESSAGE_WITH_PERSONA_SQL = '''
-    SELECT m.id, m.chat_id, m.role, m.content, m.persona_id, m.created_at,
-           m.selected_swipe_id, COALESCE(p.name, m.persona_name) AS persona_name
-    FROM messages m
-    LEFT JOIN personas p ON m.persona_id = p.id
-'''
 
 
 def _swipe_to_dict(row):
@@ -29,19 +24,16 @@ def _swipe_to_dict(row):
     }
 
 
-def _message_to_dict(row, swipes=()):
+def _message_to_dict(row, swipes, swipe_index=0):
     message = dict(row)
-    selected = message.pop('selected_swipe_id')
+    del message['selected_swipe_id']
     # A message that was never swiped or edited has one swipe, a copy of its
     # own content. Sent with every message, that doubled the size of a chat,
     # so `swipes` is only there when it says more than `content` does, and
     # the page stands the content in for it otherwise.
     if len(swipes) > 1 or any(s['edited_at'] or s['content'] != row['content'] for s in swipes):
-        message['swipes'] = swipes
-        # Which of them is on show. None recorded means the first.
-        message['swipe_index'] = next(
-            (index for index, swipe in enumerate(swipes) if swipe['id'] == selected), 0
-        )
+        message['swipes'] = [_swipe_to_dict(swipe) for swipe in swipes]
+        message['swipe_index'] = swipe_index
     elif swipes and swipes[0]['output_tokens'] is not None:
         message['output_tokens'] = swipes[0]['output_tokens']
     return message
@@ -55,6 +47,7 @@ def fork_chat(chat_id):
         return jsonify({'error': 'message_id query parameter is required'}), 400
 
     with get_db() as conn:
+        conn.execute('BEGIN IMMEDIATE')
         chat = conn.execute('SELECT * FROM chats WHERE id=?', (chat_id,)).fetchone()
         if not chat:
             return not_found('Chat')
@@ -82,13 +75,18 @@ def fork_chat(chat_id):
         # out of the fork's context.
         cur = conn.execute(
             'INSERT INTO chats (character_id, name, active_lorebook_id, active_lorebook_embedded, '
-            'author_note, persona_id, scene_persona_ids, summary_enabled, parent_chat_id, parent_msg_id) '
-            'VALUES (?,?,?,?,?,?,?,?,?,?)',
+            'author_note, persona_id, summary_enabled, parent_chat_id, parent_msg_id) '
+            'VALUES (?,?,?,?,?,?,?,?,?)',
             (chat['character_id'], name, chat['active_lorebook_id'], chat['active_lorebook_embedded'],
-             chat['author_note'], chat['persona_id'], chat['scene_persona_ids'], chat['summary_enabled'],
+             chat['author_note'], chat['persona_id'], chat['summary_enabled'],
              parent_chat_id, parent_msg_id)
         )
         new_chat_id = cur.lastrowid
+        conn.execute(
+            'INSERT INTO chat_scene_versions (chat_id, version_id, position) '
+            'SELECT ?, version_id, position FROM chat_scene_versions WHERE chat_id=?',
+            (new_chat_id, chat_id)
+        )
 
         messages_to_copy = conn.execute(
             'SELECT * FROM messages WHERE chat_id=? AND id <= ? ORDER BY id ASC',
@@ -140,8 +138,7 @@ def fork_chat(chat_id):
                 (summary_json, watermark, new_chat_id),
             )
 
-        new_chat = conn.execute('SELECT * FROM chats WHERE id=?', (new_chat_id,)).fetchone()
-        return jsonify(chat_to_dict(new_chat)), 201
+        return jsonify(chat_with_scene(conn, new_chat_id)), 201
 
 
 @messages_bp.route('/api/chats/<int:chat_id>/messages', methods=['GET'])
@@ -149,37 +146,35 @@ def list_messages(chat_id):
     with get_db() as conn:
         if not conn.execute('SELECT id FROM chats WHERE id=?', (chat_id,)).fetchone():
             return not_found('Chat')
-        rows = conn.execute(MESSAGE_WITH_PERSONA_SQL + '''
-            WHERE m.chat_id=?
-            ORDER BY m.id ASC
-        ''', (chat_id,)).fetchall()
-        swipes_by_message = {}
-        if rows:
-            swipes = conn.execute(
-                '''
-                SELECT s.id, s.message_id, s.content, s.created_at, s.edited_at, s.output_tokens
-                FROM message_swipes s
-                JOIN messages m ON m.id = s.message_id
-                WHERE m.chat_id=?
-                ORDER BY s.message_id ASC, s.id ASC
-                ''',
-                (chat_id,),
-            ).fetchall()
-            for swipe in swipes:
-                swipes_by_message.setdefault(swipe['message_id'], []).append(_swipe_to_dict(swipe))
-
-        return jsonify([
-            _message_to_dict(row, swipes_by_message.get(row['id'], ()))
-            for row in rows
+        response = jsonify([
+            _message_to_dict(row, swipes, index)
+            for row, swipes, index in messages_with_swipes(conn, chat_id)
         ])
 
+    # Only history reads carry the entire transcript. Keep compression local
+    # to this finished JSON response so it can never buffer a live reply.
+    response.vary.add('Accept-Encoding')
+    if response.content_length > 4096 and request.accept_encodings.best_match(['gzip', 'identity']) == 'gzip':
+        compressed = gzip.compress(response.get_data(), compresslevel=1, mtime=0)
+        if len(compressed) < response.content_length:
+            response.set_data(compressed)
+            response.headers['Content-Encoding'] = 'gzip'
+    return response
 
-def insert_message(conn, chat_id, role, content, persona_id=None, output_tokens=None):
+
+def insert_message(conn, chat_id, role, content, persona_id=None, output_tokens=None, *, select_speaker=False):
     """Add a message to a chat, with the first swipe every message has.
 
     ``output_tokens`` is how many tokens the model wrote for a reply, thinking
-    included, where its API said.
+    included, where its API said. A deleted speaker in a stale tab returns
+    None so the caller can leave the unsent message in the composer.
     """
+    if persona_id is not None:
+        if type(persona_id) is not int or not 0 < persona_id < 2**63:
+            return None
+        conn.execute('BEGIN IMMEDIATE')
+        if not conn.execute('SELECT 1 FROM persona_versions WHERE id=?', (persona_id,)).fetchone():
+            return None
     cur = conn.execute(
         'INSERT INTO messages (chat_id, role, content, persona_id) VALUES (?,?,?,?)',
         (chat_id, role, content, persona_id)
@@ -190,11 +185,10 @@ def insert_message(conn, chat_id, role, content, persona_id=None, output_tokens=
         'INSERT INTO message_swipes (message_id, content, output_tokens) VALUES (?,?,?)',
         (msg_id, content, output_tokens),
     )
-    # Bump the chat's updated_at so most-recent ordering works. A user message
-    # also records its persona on the chat, so reopening it on another machine
-    # restores the persona the conversation was using rather than whatever that
-    # browser last selected.
-    if role == 'user' and persona_id is not None:
+    # Direct message posts select their speaker. A streamed turn already has
+    # a separate selection save, which may have moved on while memory ran.
+    if select_speaker and role == 'user' and persona_id is not None:
+        remove_speaker_from_scene(conn, chat_id, persona_id)
         conn.execute(
             'UPDATE chats SET updated_at=CURRENT_TIMESTAMP, persona_id=? WHERE id=?',
             (persona_id, chat_id),
@@ -207,18 +201,50 @@ def insert_message(conn, chat_id, role, content, persona_id=None, output_tokens=
     return _message_to_dict(row, [{'content': content, 'edited_at': None, 'output_tokens': output_tokens}])
 
 
+def _rewind_summary(conn, msg_id, replacement=None):
+    """Retain only complete batches before a changed message.
+
+    Called within the write transaction, before the old content disappears.
+    Later batches saw the old story too. An entry without a source range
+    cannot be proven to precede this change.
+    """
+    row = conn.execute(
+        'SELECT c.id, c.summary_json, m.content FROM messages m '
+        'JOIN chats c ON c.id=m.chat_id WHERE m.id=? AND m.id<=c.summary_up_to_msg_id',
+        (msg_id,),
+    ).fetchone()
+    if not row or row['content'] == replacement:
+        return {}
+    kept = []
+    for line in parse_summary_json(row['summary_json'])['lines']:
+        if 'end_msg_id' not in line or line['end_msg_id'] >= msg_id:
+            break
+        kept.append(line)
+    summary = {'lines': kept}
+    through = kept[-1]['end_msg_id'] if kept else None
+    # An in-flight worker that used the old story must not publish over us.
+    conn.execute(
+        "UPDATE chats SET summary_json=?, summary_up_to_msg_id=?, "
+        "summary_status='idle', summary_status_detail='' WHERE id=?",
+        (dump_summary_json(summary) if kept else '', through, row['id']),
+    )
+    return {'memory': {'id': row['id'], 'summary': summary, 'summary_up_to_msg_id': through,
+                       'summary_status': 'idle', 'summary_status_detail': ''}}
+
+
 def insert_swipe(conn, msg_id, content, output_tokens=None):
     """Add a swipe to a message and put it on show."""
     cur = conn.execute(
         'INSERT INTO message_swipes (message_id, content, output_tokens) VALUES (?,?,?)',
         (msg_id, content, output_tokens),
     )
+    changes = _rewind_summary(conn, msg_id, content)
     conn.execute(
         'UPDATE messages SET content=?, selected_swipe_id=? WHERE id=?',
         (content, cur.lastrowid, msg_id),
     )
     row = conn.execute('SELECT * FROM message_swipes WHERE id=?', (cur.lastrowid,)).fetchone()
-    return dict(row)
+    return {**dict(row), **changes}
 
 
 @messages_bp.route('/api/chats/<int:chat_id>/messages', methods=['POST'])
@@ -233,7 +259,10 @@ def add_message(chat_id):
             return jsonify({'error': 'role must be "user" or "character"'}), 400
         if not content:
             return jsonify({'error': 'content is required'}), 400
-        return jsonify(insert_message(conn, chat_id, role, content, data.get('persona_id'))), 201
+        row = insert_message(conn, chat_id, role, content, data.get('persona_id'), select_speaker=True)
+        if row is None:
+            return not_found('Persona')
+        return jsonify(row), 201
 
 
 # ── Swipe routes ───────────────────────────────────────────────────────────
@@ -271,6 +300,7 @@ def update_message(msg_id):
     if 'content' in data and not content:
         return jsonify({'error': 'content required'}), 400
     with get_db() as conn:
+        conn.execute('BEGIN IMMEDIATE')
         if not conn.execute('SELECT id FROM messages WHERE id=?', (msg_id,)).fetchone():
             return not_found('Message')
         swipe = conn.execute(
@@ -291,18 +321,21 @@ def update_message(msg_id):
             )
         # The message carries a copy of the text on show, for everything that
         # reads a chat without its swipes. These two routes are what write it.
+        changes = _rewind_summary(conn, msg_id, content or swipe['content'])
         conn.execute(
             'UPDATE messages SET content=?, selected_swipe_id=? WHERE id=?',
             (content or swipe['content'], swipe['id'], msg_id),
         )
-        return jsonify({'success': True})
+        return jsonify({'success': True, **changes})
 
 
 @messages_bp.route('/api/messages/<int:msg_id>', methods=['DELETE'])
 def delete_message(msg_id):
     with get_db() as conn:
+        conn.execute('BEGIN IMMEDIATE')
         row = conn.execute('SELECT id FROM messages WHERE id=?', (msg_id,)).fetchone()
         if not row:
             return not_found('Message')
+        changes = _rewind_summary(conn, msg_id)
         conn.execute('DELETE FROM messages WHERE id=?', (msg_id,))
-        return jsonify({'success': True})
+        return jsonify({'success': True, **changes})

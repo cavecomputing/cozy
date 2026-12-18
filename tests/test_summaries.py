@@ -220,13 +220,16 @@ def test_append_summary_first_batch_from_empty():
 def test_build_append_messages_asks_for_exactly_one_story_entry():
     from cozy.summarizer import APPEND_INSTRUCTIONS
     msgs = build_append_messages(
-        'PREV STORY', [{'role': 'user', 'content': 'hi there'}], 240)
+        'PREV STORY', [{'role': 'user', 'content': 'hi there'}], 300)
     assert msgs[0]['content'] == APPEND_INSTRUCTIONS
     user = msgs[1]['content']
     assert 'CURRENT STORY' in user and 'PREV STORY' in user
     assert 'hi there' in user
     assert 'exactly ONE new story entry' in user
-    assert '240 tokens' in user
+    assert 'about 150 tokens' in user and '300 tokens' not in user
+    assert 'who knows' in APPEND_INSTRUCTIONS and 'private feelings' in APPEND_INSTRUCTIONS
+    assert 'quiet exchange' in APPEND_INSTRUCTIONS
+    assert 'about 50 tokens' in build_append_messages('', [], 100)[1]['content']
     # The one-entry rule reaches the model through the system prompt too.
     assert 'EXACTLY ONE story line' in APPEND_INSTRUCTIONS
 
@@ -293,13 +296,13 @@ def test_resolve_names_matches_the_frontend():
 
 
 def test_entry_token_limit_keeps_room_for_multiple_entries():
-    # A 12k summary still tops one batch out at 240.
-    assert entry_token_limit(12000) == 240
+    # A 12k summary still tops one batch out at 300.
+    assert entry_token_limit(12000) == 300
     # Small summaries scale down so one entry does not occupy most of the summary.
     assert entry_token_limit(800) == 100
     assert entry_token_limit(100) == 48
     assert entry_token_limit(30) == 30
-    assert entry_token_limit(0) == 240       # uncapped
+    assert entry_token_limit(0) == 300       # uncapped
 
 
 def test_append_entry_problems_names_a_line_over_its_limit():
@@ -395,6 +398,8 @@ def test_call_summarizer_rejects_malformed_completion_body(client, monkeypatch, 
     })
 
     class FakeResponse:
+        is_redirect = False
+
         def raise_for_status(self):
             return None
 
@@ -420,6 +425,8 @@ def test_call_summarizer_bounds_single_response_with_headroom(
     captured = {}
 
     class FakeResponse:
+        is_redirect = False
+
         def raise_for_status(self):
             return None
 
@@ -447,6 +454,8 @@ def test_call_summarizer_rejects_length_truncated_completion(client, monkeypatch
     })
 
     class FakeResponse:
+        is_redirect = False
+
         def raise_for_status(self):
             return None
 
@@ -473,6 +482,8 @@ def test_call_summarizer_after_a_cutoff_sends_the_larger_allowance(
     captured = {}
 
     class FakeResponse:
+        is_redirect = False
+
         def raise_for_status(self):
             return None
 
@@ -500,6 +511,8 @@ def test_call_summarizer_speaks_claudes_api(client, monkeypatch, stop_reason, ou
     captured = {}
 
     class FakeResponse:
+        is_redirect = False
+
         def raise_for_status(self):
             return None
 
@@ -507,7 +520,8 @@ def test_call_summarizer_speaks_claudes_api(client, monkeypatch, stop_reason, ou
             return {'type': 'message', 'stop_reason': stop_reason,
                     'content': [{'type': 'text', 'text': CANNED}]}
 
-    def fake_post(url, json, headers, timeout):
+    def fake_post(url, json, headers, timeout, allow_redirects):
+        assert not allow_redirects
         captured.update(url=url, json=json, headers=headers)
         return FakeResponse()
 
@@ -551,6 +565,22 @@ def test_run_job_batches_by_tokens(client, sample_chat, monkeypatch):
     summaries._run_summary_job(sample_chat['id'], ids[-1])
     # Two full batches, and the last message is half a batch: enough to stand alone.
     assert len(calls) == 3
+
+
+@pytest.mark.parametrize('with_boundaries', [False, True])
+def test_older_clients_cannot_pack_seven_exchanges_into_one_entry(
+        client, sample_chat, monkeypatch, with_boundaries):
+    cid = sample_chat['id']
+    ids = _add_messages(client, cid, 14)
+    replies = iter(('First.', 'Second.'))
+    monkeypatch.setattr(summaries, 'call_summarizer',
+                        lambda *a, **kw: 'STORY SO FAR\n- ' + next(replies))
+    ends = [ids[-1]] if with_boundaries else None
+    summaries._run_summary_job(cid, ids[-1], batch_end_ids=ends)
+    entries = parse_summary_json(_chat_row(cid)['summary_json'])['lines']
+    assert [(line['start_msg_id'], line['end_msg_id']) for line in entries] == [
+        (ids[0], ids[11]), (ids[12], ids[13]),
+    ]
 
 
 def test_run_job_folds_a_trailing_sliver_into_the_last_batch(
@@ -640,6 +670,58 @@ def test_run_job_incremental(client, sample_chat, monkeypatch):
 def _chat_row(chat_id):
     with shared.get_db() as conn:
         return conn.execute('SELECT * FROM chats WHERE id=?', (chat_id,)).fetchone()
+
+
+@pytest.mark.parametrize('action', ['edit', 'delete', 'select', 'add'])
+def test_changed_history_rewinds_to_last_unaffected_batch(client, sample_chat, action):
+    cid = sample_chat['id']
+    ids = _add_messages(client, cid, 6)
+    url = f'/api/messages/{ids[3]}'
+    if action == 'select':
+        client.post(url + '/swipes', json={'content': 'second version'})
+    lines = [{'text': f'Entry {i}', 'start_msg_id': ids[i], 'end_msg_id': ids[i+1]}
+             for i in (0, 2, 4)]
+    _store_summary(cid, {'lines': lines}, ids[-1])
+    if action == 'delete':
+        result = client.delete(url)
+    elif action == 'add':
+        result = client.post(url + '/swipes', json={'content': 'another version'})
+    elif action == 'select':
+        result = client.put(url, json={'swipe_index': 0})
+    else:
+        result = client.put(url, json={'swipe_index': 0, 'content': 'corrected'})
+    assert result.get_json()['memory']['summary_up_to_msg_id'] == ids[1]
+    assert parse_summary_json(_chat_row(cid)['summary_json'])['lines'] == lines[:1]
+    fork = client.post(f'/api/chats/{cid}/fork?message_id={ids[-1]}').get_json()
+    assert [e['text'] for e in fork['summary']['lines']] == ['Entry 0']
+
+
+def test_unchanged_text_and_edits_after_summary_keep_memory(client, sample_chat):
+    cid = sample_chat['id']
+    ids = _add_messages(client, cid, 3)
+    _store_summary(cid, {'lines': [{'text': 'Keep me.'}]}, ids[1])
+    for index in (0, 2):
+        text = 'msg 0' if index == 0 else 'changed'
+        result = client.put(f'/api/messages/{ids[index]}', json={'swipe_index': 0, 'content': text})
+        assert result.get_json() == {'success': True}
+    assert _chat_row(cid)['summary_up_to_msg_id'] == ids[1]
+
+
+def test_edit_during_model_call_cannot_publish_stale_story(client, sample_chat, monkeypatch):
+    cid = sample_chat['id']
+    ids = _add_messages(client, cid, 2)
+
+    def edit(messages, *args, **kwargs):
+        client.put(f'/api/messages/{ids[0]}', json={'swipe_index': 0, 'content': 'changed'})
+        return CANNED
+
+    monkeypatch.setattr(summaries, 'call_summarizer', edit)
+    summaries._run_summary_job(cid, ids[-1])
+    row = _chat_row(cid)
+    assert row['summary_status'] == 'error'
+    assert 'Messages changed' in row['summary_status_detail']
+    assert row['summary_up_to_msg_id'] is None
+    assert not parse_summary_json(row['summary_json'])['lines']
 
 
 def test_run_job_error_sets_error_status(client, sample_chat, monkeypatch):
@@ -747,10 +829,9 @@ def test_run_job_rejects_invalid_model_content_without_advancing(
     assert 'YOUR PREVIOUS REPLY WAS REJECTED' in calls[1][1]['content']
 
 
-def test_run_job_asks_again_for_a_missing_story_line_then_moves_on(
+def test_run_job_retries_a_missing_story_line_without_skipping_messages(
         client, sample_chat, monkeypatch):
-    """A heading with nothing under it gets one retry. A second empty reply retires the
-    batch without an entry rather than stalling the chat on it forever."""
+    """A heading without a story must not remove messages from raw history."""
     calls = []
     monkeypatch.setattr(summaries, 'call_summarizer',
                         lambda messages, cap_tokens=0, **_: calls.append(messages)
@@ -762,12 +843,36 @@ def test_run_job_asks_again_for_a_missing_story_line_then_moves_on(
     assert len(calls) == 2
     assert 'no story line' in calls[1][1]['content']
     row = _chat_row(sample_chat['id'])
-    assert row['summary_status'] == 'idle'
-    assert row['summary_up_to_msg_id'] == ids[-1]
+    assert row['summary_status'] == 'error'
+    assert row['summary_up_to_msg_id'] is None
     assert parse_summary_json(row['summary_json'])['lines'] == []
-    # The status says the batch has no entry, not that Cozy "kept what fit".
     assert 'no story entry for batch 1/1' in row['summary_status_detail']
-    assert 'kept what fit' not in row['summary_status_detail']
+
+    monkeypatch.setattr(summaries, 'call_summarizer', lambda *a, **kw: CANNED)
+    summaries._run_summary_job(sample_chat['id'], ids[-1])
+    row = _chat_row(sample_chat['id'])
+    assert row['summary_up_to_msg_id'] == ids[-1]
+    assert parse_summary_json(row['summary_json'])['lines'][0]['start_msg_id'] == ids[0]
+
+
+@pytest.mark.parametrize('tokens', [175, 260, 300])
+def test_entries_above_the_writing_target_are_saved_without_retry(
+        client, sample_chat, monkeypatch, tokens):
+    client.put('/api/settings', json={'context_max_tokens': '32768', 'summary_cap_pct': '10'})
+    entry = 'x' * (tokens * 4)
+    calls = []
+
+    def complete(messages, cap_tokens=0, **_):
+        calls.append(messages)
+        return f'STORY SO FAR\n- {entry}'
+
+    monkeypatch.setattr(summaries, 'call_summarizer', complete)
+    cid = sample_chat['id']
+    ids = _add_messages(client, cid, 2)
+    summaries._run_summary_job(cid, ids[-1])
+    assert len(calls) == 1
+    assert 'about 150 tokens' in calls[0][1]['content']
+    assert parse_summary_json(_chat_row(cid)['summary_json'])['lines'][0]['text'] == entry
 
 
 def test_overlong_entry_is_sent_back_with_a_note_and_the_corrected_reply_is_kept(
@@ -808,6 +913,8 @@ def test_overlong_reply_twice_is_trimmed_and_the_run_moves_on(
         'context_max_tokens': '500',
         'summary_cap_pct': '10',
     })
+    # Exercise the retry for a single batch, even with this tiny context.
+    _batch_every(monkeypatch, 2)
     over_cap = f"STORY SO FAR\n- {'important context ' * 100}"
     calls = []
 
@@ -880,6 +987,67 @@ def test_each_batch_becomes_one_entry_stamped_with_its_message_range(
     assert [(l['start_msg_id'], l['end_msg_id']) for l in story] == [
         (ids[0], ids[1]), (ids[2], ids[3]),
     ]
+
+
+def test_browser_batch_plan_checkpoints_every_message_once_even_after_a_retry(
+        client, sample_chat, monkeypatch):
+    cid = sample_chat['id']
+    client.put(f'/api/chats/{cid}', json={'summary_enabled': True})
+    ids = _add_messages(client, cid, 7)
+    plan = {'up_to_msg_id': ids[5], 'batch_end_ids': [ids[1], ids[2], ids[5]]}
+    jobs = []
+    monkeypatch.setattr(summaries, '_spawn_job', lambda *args: jobs.append(args))
+    calls = []
+
+    def complete(messages, cap_tokens=0, **_):
+        calls.append(messages[1]['content'].split('NEW MESSAGES TO FOLD IN:')[1])
+        if len(calls) in (2, 3):
+            raise RuntimeError('interrupted')
+        return f'STORY SO FAR\n- Event {len(calls)}.'
+
+    monkeypatch.setattr(summaries, 'call_summarizer', complete)
+    for status, end in [('error', ids[1]), ('idle', ids[5])]:
+        response = client.post(f'/api/chats/{cid}/summary/run', json=plan)
+        assert response.status_code == 202
+        chat, up_to, token, ends = jobs.pop()
+        summaries._run_summary_job(chat, up_to, True, token, ends)
+        row = _chat_row(cid)
+        assert row['summary_status'] == status
+        assert row['summary_up_to_msg_id'] == end
+
+    entries = parse_summary_json(row['summary_json'])['lines']
+    assert [(line['start_msg_id'], line['end_msg_id']) for line in entries] == [
+        (ids[0], ids[1]), (ids[2], ids[2]), (ids[3], ids[5]),
+    ]
+    assert [[i for i in range(7) if f'msg {i}' in prompt] for prompt in calls] == [
+        [0, 1], [2], [2], [2], [3, 4, 5],
+    ]
+
+
+def test_invalid_summary_plans_cannot_move_the_checkpoint(client, sample_chat):
+    cid = sample_chat['id']
+    client.put(f'/api/chats/{cid}', json={'summary_enabled': True})
+    first, second, last = _add_messages(client, cid, 3)
+    for ends in [[], 'bad', [True, second], [0, second], [second, second],
+                 [second, first, second], [first], [first, last]]:
+        response = client.post(f'/api/chats/{cid}/summary/run', json={
+            'up_to_msg_id': last if ends == [first, last] else second,
+            'batch_end_ids': ends,
+        })
+        assert response.status_code == 400
+    assert _chat_row(cid)['summary_up_to_msg_id'] is None
+
+
+def test_missing_batch_boundary_stops_before_any_messages_are_summarized(
+        client, sample_chat, monkeypatch):
+    cid = sample_chat['id']
+    ids = _add_messages(client, cid, 5)
+    assert client.delete(f'/api/messages/{ids[2]}').status_code in (200, 204)
+    monkeypatch.setattr(summaries, 'call_summarizer', lambda *a, **k: pytest.fail('stale plan'))
+    summaries._run_summary_job(cid, ids[3], batch_end_ids=[ids[1], ids[2], ids[3]])
+    row = _chat_row(cid)
+    assert row['summary_status'] == 'error'
+    assert row['summary_up_to_msg_id'] is None
 
 
 def test_multi_batch_job_reports_overall_progress(client, sample_chat, monkeypatch):
@@ -1083,7 +1251,7 @@ def test_disable_reenable_new_run_cannot_revive_old_worker(
     message_id = _add_messages(client, cid, 1)[0]
     spawned_tokens = []
 
-    def capture_spawn(chat_id, up_to_msg_id, job_token):
+    def capture_spawn(chat_id, up_to_msg_id, job_token, batch_end_ids):
         assert chat_id == cid and up_to_msg_id == message_id
         spawned_tokens.append(job_token)
 
@@ -1549,7 +1717,42 @@ def test_summary_llm_settings_fallback(client):
         'summary_api_endpoint': 'http://sum', 'summary_api_model': 'sum-model',
     })
     ep, key, model = summaries._summary_llm_settings()
-    assert ep == 'http://sum' and model == 'sum-model' and key == 'mainkey'
+    assert ep == 'http://sum' and model == 'sum-model' and key == ''
+
+
+@pytest.mark.parametrize('endpoint, inherited', [
+    ('', True), ('https://MAIN.test:443/other', True),
+    ('http://main.test/v1', False), ('https://main.test:444', False),
+    ('https://main.test.example', False), ('https://main.test:bad', False),
+    ('https://user@main.test', False), ('https://other.test/v1/messages', False),
+])
+def test_summary_key_matches_main_origin(client, endpoint, inherited):
+    client.put('/api/settings', json={
+        'api_endpoint': 'https://main.test/v1', 'api_key': 'main',
+        'summary_api_endpoint': endpoint,
+    })
+    assert summaries._summary_llm_settings()[1] == ('main' if inherited else '')
+    client.put('/api/settings', json={'summary_api_key': 'dedicated'})
+    assert summaries._summary_llm_settings()[1] == 'dedicated'
+
+
+def test_summary_does_not_forward_credentials_or_follow_redirects(client, monkeypatch):
+    client.put('/api/settings', json={
+        'api_endpoint': 'https://main.test', 'api_key': 'main', 'api_model': 'model',
+        'summary_api_endpoint': 'https://other.test/v1/messages',
+    })
+
+    def redirect(url, **kwargs):
+        assert not kwargs['allow_redirects']
+        assert 'x-api-key' not in kwargs['headers']
+        assert 'Authorization' not in kwargs['headers']
+        return type('Redirect', (), {'is_redirect': True})()
+
+    monkeypatch.setattr(summaries.http_requests, 'post', redirect)
+    monkeypatch.setattr(summaries.http_requests, 'get', redirect)
+    with pytest.raises(RuntimeError, match='final summarizer endpoint'):
+        summaries.call_summarizer([])
+    assert client.get('/api/llm/models?profile=summary').status_code == 502
 
 
 def test_config_defaults_seeded(client):
@@ -1569,7 +1772,8 @@ def test_token_batches_close_on_the_message_that_reaches_the_target():
 
 
 def test_token_batches_give_an_oversized_message_a_batch_of_its_own():
-    assert token_batches([2, 50, 2, 2, 2, 2], 10) == [(0, 2), (2, 6)]
+    assert token_batches([2, 50, 2, 2, 2, 2], 10) == [(0, 1), (1, 2), (2, 6)]
+    assert token_batches([3100, 5000, 1500], 3200) == [(0, 1), (1, 2), (2, 3)]
     assert token_batches([50, 50], 10) == [(0, 1), (1, 2)]
 
 
@@ -1592,16 +1796,16 @@ def test_token_batches_carry_zero_size_messages_along():
 
 
 @pytest.mark.parametrize('context, expected', [
-    ('32768', 3200),
-    ('128000', 3200),
-    ('16384', 2048),
-    ('8192', 1024),
+    ('32768', 4000),
+    ('128000', 4000),
+    ('16384', 2846),
+    ('8192', 1372),
     ('4', 1),
-    ('0', 3200),
-    ('', 3200),
-    ('not-a-number', 3200),
+    ('0', 4000),
+    ('', 4000),
+    ('not-a-number', 4000),
 ])
-def test_batch_target_is_capped_at_an_eighth_of_the_context(context, expected):
+def test_legacy_batch_target_reserves_space_for_reply_and_summary(context, expected):
     assert summaries._batch_target_tokens({'context_max_tokens': context}) == expected
 
 

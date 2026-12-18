@@ -14,7 +14,14 @@ STREAM_SETUP = r"""
     import assert from 'node:assert/strict';
     import { API } from './static/js/api.js';
 
+    import { llm } from './static/js/state.js';
     const encoder = new TextEncoder();
+    const generation = 'a'.repeat(32);
+    const toasts = [];
+    globalThis.document = {
+        createElement: () => ({ setAttribute() {}, remove() {}, appendChild(body) { this.body = body; } }),
+        getElementById: () => ({ appendChild(toast) { toasts.push(toast); } }),
+    };
 
     const requests = [];
 
@@ -26,18 +33,20 @@ STREAM_SETUP = r"""
         let next = 0;
         globalThis.fetch = async (url, options = {}) => {
             requests.push({ url, method: options.method });
+            const id = new URL(url, 'http://cozy').searchParams.get('generation_id') || generation;
             return {
                 ok: true,
                 status,
-                headers: { get: name => (name === 'X-Swipe-Of' ? swipeOf : null) },
+                headers: { get: name => (name === 'X-Swipe-Of' ? swipeOf : name === 'X-Generation-Id' ? id : null) },
                 body: {
                     getReader() {
                         return {
+                            async cancel() {},
                             async read() {
                                 if (options.signal?.aborted) {
                                     throw new DOMException('The operation was aborted.', 'AbortError');
                                 }
-                                if (next < chunks.length) return { done: false, value: encoder.encode(chunks[next++]) };
+                                if (next < chunks.length) return { done: false, value: encoder.encode(chunks[next++].replace('$id', id)) };
                                 if (dropAfter) throw dropAfter;
                                 return { done: true };
                             },
@@ -79,7 +88,7 @@ def test_stream_resolves_with_what_the_server_saved():
             'data: {"choices":[{"delta":{"content":"Hello"}}]}\n',
             'data: {"choices":[{"delta":{},"finish_reason":"stop"}]}\n',
             'data: [DONE]\n',
-            'data: {"saved":{"id":9,"content":"<think>weighing options</think>Hello"}}\n',
+            'data: {"generation_id":"$id","status":"completed","saved":{"id":9,"content":"<think>weighing options</think>Hello"}}\n',
         ]);
         const seen = [];
         const saved = await API.streamChatCompletion({ model: 'm' }, text => seen.push(text), null, 7);
@@ -87,13 +96,13 @@ def test_stream_resolves_with_what_the_server_saved():
         assert.deepEqual(saved, { id: 9, content: '<think>weighing options</think>Hello' });
         // Reasoning shows as an open block until the response starts.
         assert.deepEqual(seen, ['<think>weighing options', '<think>weighing options</think>Hello']);
-        assert.equal(requests[0].url, '/api/llm/chat?chat_id=7');
+        assert.match(requests[0].url, /^\/api\/llm\/chat\?chat_id=7&generation_id=[a-f0-9]{32}$/);
         assert.equal(requests[0].method, 'POST');
 
         // A new swipe names the message it belongs to.
-        stubStream(['data: [DONE]\n']);
+        stubStream(['data: [DONE]\ndata: {"generation_id":"$id","status":"empty"}\n']);
         assert.equal(await API.streamChatCompletion({ model: 'm' }, () => {}, null, 7, { swipeOf: 12 }), null);
-        assert.equal(requests[1].url, '/api/llm/chat?chat_id=7&message_id=12');
+        assert.match(requests[1].url, /generation_id=[a-f0-9]{32}&message_id=12$/);
     """)
 
 
@@ -108,7 +117,7 @@ def test_stream_reads_past_a_chunk_that_is_not_an_object():
             'data: "text"\n',
             'data: {"choices":[{"delta":{"content":"Hello"}}]}\n',
             'data: [DONE]\n',
-            'data: {"saved":{"id":9,"content":"Hello"}}\n',
+            'data: {"generation_id":"$id","status":"completed","saved":{"id":9,"content":"Hello"}}\n',
         ]);
         const seen = [];
         const saved = await API.streamChatCompletion({ model: 'm' }, text => seen.push(text), null, 7);
@@ -120,17 +129,13 @@ def test_stream_reads_past_a_chunk_that_is_not_an_object():
 def test_stream_says_why_a_reply_that_ended_early_stopped():
     """A reply cut at max_tokens, or by a dropped connection, looks finished."""
     run_node_module(STREAM_SETUP + r"""
-        const toasts = [];
-        globalThis.document = {
-            createElement: () => ({ setAttribute() {}, remove() {} }),
-            getElementById: () => ({ appendChild(toast) { toasts.push(toast.textContent); } }),
-        };
         globalThis.setTimeout = () => 0;
 
         stubStream([
             'data: {"choices":[{"delta":{"content":"Hello"}}]}\n',
             'data: {"choices":[{"delta":{},"finish_reason":"stop"}]}\n',
             'data: [DONE]\n',
+            'data: {"generation_id":"$id","status":"completed","saved":{"id":9,"content":"Hello"}}\n',
         ]);
         await API.streamChatCompletion({ model: 'm' }, () => {}, null, 7);
         assert.deepEqual(toasts, []);
@@ -139,13 +144,17 @@ def test_stream_says_why_a_reply_that_ended_early_stopped():
             'data: {"choices":[{"delta":{"content":"Hello"}}]}\n',
             'data: {"choices":[{"delta":{},"finish_reason":"length"}]}\n',
             'data: [DONE]\n',
+            'data: {"generation_id":"$id","status":"completed","saved":{"id":9,"content":"Hello"}}\n',
         ]);
         await API.streamChatCompletion({ model: 'm' }, () => {}, null, 7);
-        assert.match(toasts.pop(), /Max response tokens/);
+        assert.equal(toasts.at(-1).className, 'toast warning');
+        assert.match(toasts.pop().body.textContent, /Max response tokens/);
 
-        stubStream(['data: {"choices":[{"delta":{"content":"Hel"}}]}\n']);
+        stubStream(['data: {"choices":[{"delta":{"content":"Hel"}}]}\n',
+                    'data: {"generation_id":"$id","status":"completed","saved":{"id":9,"content":"Hel"}}\n']);
         await API.streamChatCompletion({ model: 'm' }, () => {}, null, 7);
-        assert.match(toasts.pop(), /connection closed/);
+        assert.equal(toasts.at(-1).className, 'toast error');
+        assert.match(toasts.pop().body.textContent, /connection closed/);
     """)
 
 
@@ -153,15 +162,14 @@ def test_stream_error_carries_what_was_saved_before_it():
     run_node_module(STREAM_SETUP + r"""
         stubStream([
             'data: {"choices":[{"delta":{"content":"Hel"}}]}\n',
-            'data: {"saved":{"id":9,"content":"Hel"}}\n',
-            'data: {"error":"Provider returned error"}\n',
+            'data: {"generation_id":"$id","status":"failed","saved":{"id":9,"content":"Hel"},"error":"Provider returned error"}\n',
         ]);
         await assert.rejects(
             API.streamChatCompletion({ model: 'm' }, () => {}, null, 7),
             err => err.message === 'Provider returned error' && err.saved.id === 9,
         );
 
-        stubStream(['data: {"error":"429 Too Many Requests."}\n']);
+        stubStream(['data: {"generation_id":"$id","status":"failed","error":"429 Too Many Requests."}\n']);
         await assert.rejects(
             API.streamChatCompletion({ model: 'm' }, () => {}, null, 7),
             err => err.message === '429 Too Many Requests.' && !err.saved && !err.dropped,
@@ -169,14 +177,68 @@ def test_stream_error_carries_what_was_saved_before_it():
     """)
 
 
-def test_a_dropped_connection_is_told_apart_from_an_error():
-    """The reply goes on being written, so the page goes back for it."""
+def test_a_dropped_connection_or_early_eof_looks_up_the_same_generation():
     run_node_module(STREAM_SETUP + r"""
-        stubStream(['data: {"choices":[{"delta":{"content":"Hel"}}]}\n'], new TypeError('Load failed'));
-        await assert.rejects(
-            API.streamChatCompletion({ model: 'm' }, () => {}, null, 7),
-            err => err.dropped === true,
-        );
+        const timeout = globalThis.setTimeout;
+        globalThis.setTimeout = (fn, ms) => timeout(fn, ms === 8000 ? 1 : ms);
+        for (const error of [new TypeError('Load failed'), null]) {
+            requests.length = 0;
+            stubStream(['data: [DONE]\n'], error);
+            const first = fetch;
+            globalThis.fetch = async (url, options) => {
+                if (options.method === 'POST') return first(url, options);
+                requests.push({ url });
+                return Response.json({ id: generation, status: 'completed', saved_id: 9 });
+            };
+            API.getMessages = async () => [{ id: 9, content: 'Saved' }];
+            const result = await API.streamChatCompletion({}, () => {}, null, 7, { generationId: generation });
+            assert.deepEqual(result.history, [{ id: 9, content: 'Saved' }]);
+            assert.deepEqual(requests.map(r => r.method), ['POST', undefined]);
+            assert.equal(requests[0].url, requests[1].url);
+        }
+    """)
+
+
+def test_wake_replaces_a_stuck_reader_even_after_a_queued_heartbeat():
+    run_node_module(STREAM_SETUP + r"""
+        let stale;
+        const seen = [];
+        const sent = [];
+        let reads = 0;
+        globalThis.fetch = async (url, options) => {
+            requests.push({ url, method: options.method });
+            if (options.method === 'POST') {
+                return {
+                    ok: true, headers: new Headers(),
+                    body: { getReader: () => ({
+                        async cancel() {},
+                        async read() {
+                            reads++;
+                            if (reads === 1) return {value:encoder.encode('data: {"choices":[{"delta":{"reasoning":"Hmm"}}]}\n')};
+                            if (reads === 2) return {value:encoder.encode(': waiting\n\n')};
+                            return new Promise(resolve => { stale = resolve; });
+                        },
+                    }) },
+                };
+            }
+            return new Response('data: {"snapshot":true,"sent":{"id":8},"reasoning":"Hmm...","content":"Hel"}\n'
+                + 'data: {"choices":[{"delta":{"content":"lo"}}]}\ndata: [DONE]\n'
+                + `data: {"generation_id":"${generation}","status":"completed","saved":{"id":9,"content":"Hello"}}\n`);
+        };
+        const reading = API.streamChatCompletion({}, text => seen.push(text), null, 7,
+            { generationId: generation, onSent: row => sent.push(row.id) });
+        await new Promise(resolve => setImmediate(resolve));
+        assert.equal(reads, 3);
+        llm.reconnect();
+        assert.equal((await reading).id, 9);
+        stale({value:encoder.encode('data: {"choices":[{"delta":{"content":"stale"}}]}\n')});
+        await new Promise(resolve => setImmediate(resolve));
+        assert.deepEqual(seen, ['<think>Hmm', '<think>Hmm...</think>Hel', '<think>Hmm...</think>Hello']);
+        assert.deepEqual(sent, [8]);
+        assert.equal(requests.length, 2);
+        assert.equal(requests[0].url, requests[1].url);
+        assert.equal(requests[1].method, undefined);
+        assert.equal(llm.reconnect, null);
     """)
 
 
@@ -189,12 +251,12 @@ def test_follow_reply_reads_the_four_answers():
 
         // One that ended moments ago: nothing to read, but worth another look.
         stubStream([], null, { status: 205 });
-        assert.deepEqual(await API.followReply(7), { swipeOf: null, read: null });
+        assert.deepEqual(await API.followReply(7), { sentId: null, swipeOf: null, read: null });
 
         stubStream([
             'data: {"choices":[{"delta":{"content":"a second take"}}]}\n',
             'data: [DONE]\n',
-            'data: {"saved":{"id":31,"content":"a second take"}}\n',
+            'data: {"generation_id":"$id","status":"completed","saved":{"id":31,"content":"a second take"}}\n',
         ], null, { status: 200, swipeOf: '12' });
         const reply = await API.followReply(7);
         assert.equal(reply.swipeOf, 12);
@@ -452,25 +514,24 @@ def test_regen_error_reverts_to_the_previous_swipe_unless_some_was_kept():
     """)
 
 
-def test_a_dropped_connection_sends_the_page_back_for_the_swipe():
+def test_a_swipe_reconnects_to_its_own_generation_and_keeps_the_slot():
     run_node_module(SWIPE_SETUP + r"""
-        const asked = [];
-        API.getMessages = async chatId => {
-            asked.push(['messages', chatId]);
-            return [{ id: 1, content: 'hello there' }, { id: 2, content: 'the original reply' }];
+        const urls = [];
+        globalThis.fetch = async (url, options) => {
+            urls.push(url);
+            if (options.method === 'POST') return new Promise(() => {});
+            const id = new URL(url, 'http://cozy').searchParams.get('generation_id');
+            assert.ok(llm.generationActive);
+            return new Response('data: [DONE]\n'
+                + `data: {"generation_id":"${id}","status":"completed","saved":{"id":31,"content":"another take"}}\n`);
         };
-        API.followReply = async chatId => { asked.push(['reply', chatId]); return null; };
-        API.streamChatCompletion = async (payload, onToken) => {
-            onToken('a half-finished repl');
-            throw Object.assign(new TypeError('Load failed'), { dropped: true });
-        };
-
-        assert.equal(await generateSwipe(msgEl), false);
-        await new Promise(resolve => setTimeout(resolve, 0));
-
-        // No toast and no swipe: it looked the chat up again, then for the reply.
-        assert.deepEqual(asked, [['messages', 7], ['reply', 7]]);
-        assert.equal(reply.swipes.length, 1);
+        const reading = generateSwipe(msgEl);
+        await new Promise(resolve => setImmediate(resolve));
+        llm.reconnect();
+        assert.equal(await reading, true);
+        assert.deepEqual(urls, [urls[1] + '&message_id=2', urls[1]]);
+        assert.equal(reply.text, 'another take');
+        assert.equal(reply.swipes.length, 2);
         assert.equal(llm.generationActive, false);
     """)
 
@@ -526,4 +587,38 @@ def test_streaming_reveal_does_not_flash_partial_thinking_tags():
             assert.doesNotMatch(text, /<\/?think/);
         }
         assert.ok(rendered.includes('Hello'));
+    """)
+
+
+def test_quiet_stream_rearms_deadline_and_rejoins_without_a_visibility_event():
+    run_node_module(STREAM_SETUP + r"""
+        const timers = new Map();
+        globalThis.setTimeout = (fn, ms) => { timers.set(fn, ms); return fn; };
+        globalThis.clearTimeout = fn => timers.delete(fn);
+        let heartbeat;
+        globalThis.fetch = async (url, options) => {
+            requests.push({url, method: options.method});
+            if (options.method === 'POST') {
+                return new Response(new ReadableStream({
+                    start(controller) {
+                        heartbeat = () => controller.enqueue(encoder.encode(': waiting\n\n'));
+                        heartbeat();
+                    },
+                }));
+            }
+            return new Response(`data: {"generation_id":"${generation}","status":"stopped"}\n`);
+        };
+        const reading = API.streamChatCompletion({}, () => {}, null, 7, {generationId:generation});
+        await new Promise(resolve => setImmediate(resolve));
+        assert.deepEqual([...timers.values()], [45000]);
+        heartbeat();
+        await new Promise(resolve => setImmediate(resolve));
+        assert.deepEqual([...timers.values()], [45000]);
+        for (const [fn, ms] of [...timers]) if (ms === 45000) fn();
+        await new Promise(resolve => setImmediate(resolve));
+        for (const [fn, ms] of [...timers]) if (ms === 500) fn();
+        assert.equal(await reading, null);
+        assert.equal(requests.length, 2);
+        assert.equal(requests[1].url, requests[0].url);
+        assert.equal(requests[1].method, undefined);
     """)

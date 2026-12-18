@@ -118,14 +118,8 @@ export function renderStorageStats(root, stats) {
         </div>`).join('');
 
     root.setAttribute('aria-busy', 'false');
+    root.parentElement.querySelector('.about-storage-total').textContent = view.totalLabel;
     root.innerHTML = `
-        <div class="about-storage-summary">
-            <div>
-                <span class="about-storage-eyebrow">Your data</span>
-                <strong class="about-storage-total">${view.totalLabel}</strong>
-            </div>
-            <span class="about-storage-summary-note">stored locally</span>
-        </div>
         <div class="about-storage-bar" role="img" aria-label="Storage breakdown: ${breakdownLabel || 'no data'}">
             ${segments}
         </div>
@@ -151,6 +145,7 @@ export async function loadStorageStats(root = document.getElementById('about-sto
     if (!root) return;
     const requestId = ++requestSequence;
     root.setAttribute('aria-busy', 'true');
+    root.parentElement.querySelector('.about-storage-total').textContent = '';
     root.innerHTML = storageLoadingMarkup();
     try {
         const stats = await API.getStorageStats();

@@ -425,11 +425,23 @@ export function showEndpointFormat() {
     el.samplerCard?.classList.toggle('samplers-unsent', claude);
 }
 
-/** Show the main connection in the summarizer's empty fields, so blank visibly means "use these". */
+// Mirror _api_origin in llm.py. The server always decides which key to send.
+function sharesMainOrigin() {
+    const main = el.apiEndpoint?.value.trim();
+    const endpoint = el.summaryEndpoint?.value.trim() || main;
+    if (!URL.canParse(main) || !URL.canParse(endpoint)) return false;
+    const url = new URL(endpoint);
+    return ['http:', 'https:'].includes(url.protocol) && !url.username && !url.password
+        && url.origin === new URL(main).origin;
+}
+
 export function showSummaryFallbacks() {
     if (el.summaryEndpoint) el.summaryEndpoint.placeholder = el.apiEndpoint?.value.trim() || 'https://api.openai.com/v1';
     if (el.summaryModel) el.summaryModel.placeholder = el.apiModel?.value.trim() || 'model-name';
-    if (el.summaryKey && !state.summaryApiKeySet) el.summaryKey.placeholder = el.apiKey?.value ? 'Main key' : 'sk-...';
+    if (el.summaryKey && !state.summaryApiKeySet) {
+        el.summaryKey.placeholder = el.apiKey?.value && sharesMainOrigin()
+            ? 'Using main API key' : 'Optional API key';
+    }
 }
 
 export async function activatePreset(id) {

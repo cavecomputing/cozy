@@ -7,8 +7,9 @@ Each time you send a message, Cozy sends the AI these parts, in this order:
 
 1. Your **System** text, from **Settings → Prompt**.
 2. The character: its description and personality, then its example messages.
-3. Your persona's description. With more than one persona in the chat, each
-   one's description under its name.
+3. The description of the selected [version of your persona](1-getting-started.md#keep-several-versions-of-one-persona).
+   With several personas, each selected description appears under its persona's
+   name. Version labels stay out of the prompt.
 4. The lorebook entries this chat brought up, then the character's scenario.
 5. The chat's Author's Note, then its Auto Summary.
 6. The chat messages, oldest first. With more than one persona in the chat,
@@ -50,11 +51,14 @@ A fresh install uses **NanoBear**.
 
 ### See what will be sent
 
-- The **Help** button at the top of the Prompt page (**?** on a phone) shows the whole layout.
-- The eye button at the top of the Prompt page shows both of your texts in
-  their tags, filled in for the open chat.
-- The eye button at the top of **Settings → API** shows exactly what will be
-  sent for the open chat.
+On a computer, look below the page list in the Settings sidebar. On a phone,
+the preview buttons are at the top of each page and **?** opens Help.
+
+- On **Prompt**, choose **Help** to see the whole layout.
+- **Preview prompt** shows both of your texts in their tags, filled in for
+  the open chat.
+- On **API**, choose **Preview request** to see exactly what will be sent
+  for the open chat.
 
 ### Presets
 
@@ -219,7 +223,8 @@ if it has one.
 - **Embedded:** saved inside one character's card file. It travels with the
   card when you export or share it.
 
-The **Help** button at the top of the Lorebooks page (**?** on a phone) shows this help inside Cozy.
+On **Lorebooks**, click **Help** in the Settings sidebar to open this guide
+inside Cozy. On a phone, tap **?** at the top right.
 
 ## The context meter
 
@@ -281,9 +286,10 @@ service, this costs money. With a model on your own computer, it takes time.
 
 While Auto Summary is on, the **Auto Summary** part of the memory panel shows:
 
-- **A status line.** For example: "Up to date · 24 messages summarized ·
-  ≈ 310 / 6,553 tokens". The two numbers are the size of the summary and the
-  largest size it may have. The sign ≈ means the numbers are estimates.
+- **A status line.** “Up to date · 24 messages processed · ≈ 310 / 6,553 tokens”
+  means Cozy has processed the first 24 messages. Some earlier entries may
+  already have rolled off. The token counts show the estimated summary size
+  and its limit.
 - **Story so far.** A list of entries, oldest first. Each entry is a few
   sentences about one stretch of the chat. The label at the end of an entry,
   such as "messages 1–12", says which messages it covers. An entry also
@@ -304,9 +310,13 @@ To use a different model for summaries, for example a cheaper or faster one:
 2. Under **Summarizer model**, fill in **Endpoint**, **API key** and
    **Model**.
 
-You can fill in only some of the three fields. A field you leave empty uses
-the value from **Settings → API**, which is shown there in grey. For example,
-to use another model on the same server, fill in only **Model**.
+To use another model on the same server, fill in only **Model**. A blank
+endpoint or model uses the value from **Settings → API**.
+
+A blank API key uses the main key only when the protocol, host and port
+match the main endpoint. For a different server, enter its own key or leave
+the field blank to send no key. Use the final endpoint URL. Cozy does not
+follow redirects for summaries or the summarizer model list.
 
 A small model is enough. It only has to write a few sentences.
 
@@ -331,9 +341,12 @@ Stopping does not change your chat messages.
 **Reset** (the circular arrows, next to the switch) deletes the summary and
 writes it again from the chat's messages. Cozy asks before it does this.
 
-Use it when the summary is out of date. Two things cause that: you edited or
-deleted an old message that was already summarized, or you changed **Max
-context tokens**.
+Use it if you change **Max context tokens** and want to start over.
+
+Editing or deleting a summarized message, or choosing a different version
+with different text, removes its entry and later entries. Those entries used
+the old story. Cozy keeps earlier complete entries and summarizes the rest
+as needed before your next reply. This can add API costs.
 
 The old summary is deleted when you confirm, and it cannot be brought back. If
 you might want it back, [download a backup](6-running-cozy.md#back-up-and-restore)
@@ -367,17 +380,35 @@ You do not need this part to use Auto Summaries. It explains the numbers.
 the context. When the oldest messages no longer fit, Cozy summarizes them one
 batch at a time.
 
-**What a batch is.** A batch is an amount of text, not a number of messages:
-about 3,200 tokens of chat. A batch is never more than one eighth of **Max
-context tokens**, so with a context of 8,192 a batch is about 1,024 tokens.
-Long messages fill a batch sooner than short ones. One message that is longer
-than a batch is a batch by itself.
+If the prompt, latest message and space for the reply already exceed the
+context limit, Cozy skips the update and warns you. Shorten the prompt or
+message, or lower **Max response tokens**. Cozy still tries to send the reply
+request, which your server may reject.
 
-**What a batch becomes.** Each batch becomes exactly one **Story so far**
-entry of at most about 240 tokens. A new entry is added at the end. The
-entries that are already there are not rewritten. If the summarizer writes an
-entry that is too long, Cozy asks it once more. If the second answer is still
-too long, Cozy keeps the part that fits and says so in the status line.
+**How much Cozy summarizes.** Each entry covers up to six exchanges.
+Your message and the character's reply count as one exchange. A message
+on its own, such as a greeting, also counts as one.
+
+Long replies can fill a batch sooner. Cozy aims for 4,000 tokens or 20% of
+the space available for conversation, whichever is smaller. If the prompt,
+character, lore, Author's Note, current summary and reply allowance leave
+5,000 tokens for conversation, the target is 1,000 tokens.
+
+Cozy starts with the oldest messages and keeps exchanges together when
+practical. A message larger than the target gets its own entry. The newest
+saved message stays in the conversation. If several batches fall outside
+the window at once, Cozy saves them in order. Before sending, it checks
+again in case the new summary has pushed more messages out.
+
+**What a batch becomes.** Each batch adds one **Story so far** entry.
+Cozy asks the summarizer to focus on what characters learn about each other,
+how their feelings change and what actually happens. It also asks for a
+small detail that gives an everyday scene its flavor.
+
+Cozy asks for about 150 tokens and accepts up to 300. Both numbers shrink
+when the summary has less room. If an entry exceeds the limit, Cozy asks
+once more. If it is still too long, Cozy keeps the part that fits and says
+so in the status line. Earlier entries keep their original wording.
 
 **The size limit.** The summary may use at most 10% of **Max context
 tokens**. When it is full, the oldest entries are deleted to make room for
@@ -421,8 +452,7 @@ made from, and Auto Summary stays on in it.
   full.
 - The summary uses part of the context, so a little less of the chat itself
   fits.
-- Editing or deleting a message that was already summarized does not change
-  the summary. Use **Reset** to write the summary again.
+- Changing an old message can require several batches to update the summary.
 
 ---
 

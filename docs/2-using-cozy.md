@@ -26,7 +26,7 @@ The other sections use these names for the parts of the screen.
 | Part | Where it is | What it is for |
 |---|---|---|
 | Sidebar | The left column. On a phone it is hidden until you swipe right. | Your characters. Click one to open your latest chat with it. |
-| Persona card | The bottom of the sidebar, showing your persona's name. | Click it to switch persona or to edit one. |
+| Persona card | The bottom of the sidebar, showing your persona's name. | Click it to [choose a speaker, add participants or edit a persona](1-getting-started.md#4-set-up-your-persona). |
 | **Settings** button | Under the persona card. | Opens Settings. |
 | Sidebar button | Beside **Settings**, a box with a bar down its left side. On a computer only. | Hides the sidebar, so the chat has the whole window. While the sidebar is hidden, the same button sits at the left end of the chat box, and clicking it brings the sidebar back. |
 | Chat | The large area. | The messages. Yours are in a box on the right. The character's are plain text on the left. |
@@ -36,12 +36,27 @@ The other sections use these names for the parts of the screen.
 | Memory button | Next to the chats button, a brain. | Opens the memory panel: Author's Note, lorebook and Auto Summary for this chat. See [Prompts and memory](4-prompts-and-memory.md). |
 | **Send** button | Right end of the chat box. | Sends your message. |
 
+On a computer, click **Back to chat** at the top of the Settings sidebar to
+return to the chat. Below the page list, Cozy shows the actions for the open
+page. For example, **API** has **Test connection**, **Preview request** and
+**Help**.
+
+Under **Settings → General → Appearance**, choose **Chat text size** to change
+the size of messages without resizing the rest of Cozy. Medium is the default.
+This browser remembers the size, theme and **Send with Enter** choice separately
+from your other browsers.
+
 ## Send a message
 
 1. Type in the chat box.
 2. On a computer, press **Enter**. On a phone or tablet, tap **Send**.
 
 The reply appears a few words at a time.
+
+On a computer, turn off **Settings → General → Chat → Send with Enter** to
+start a new line with **Enter**. Press **⌘+Enter** on Mac or **Ctrl+Enter** on
+Windows or Linux to send, or click **Send**. This only changes typing messages.
+**Enter** still runs slash commands and saves edits.
 
 To start a new line without sending, press **Shift+Enter** on a computer. On a
 phone or tablet, the keyboard's Enter key always starts a new line.
@@ -58,7 +73,9 @@ the reply and saves it to the chat. You do not need to keep the page open:
 
 - You can lock your phone, switch to another chat, or close the page. The
   reply is in the chat when you come back. If it is still being written, you
-  see it continue from where it has got to.
+  see the text written so far and the rest as it arrives. If the connection
+  drops, leave the chat open. Cozy reconnects automatically. You do not need
+  to send the message again.
 - When [Auto Summaries](4-prompts-and-memory.md#auto-summaries) is updating the chat's memory as you send, the reply
   waits for that update, and the page does the waiting. Locking your phone
   pauses it until you come back. If the page was closed meanwhile, your
@@ -69,8 +86,8 @@ the reply and saves it to the chat. You do not need to keep the page open:
 - Only **Stop** ends a reply early.
 - If the reply failed while you were away, the chat says why when you come
   back, with a **Retry** button.
-- One case loses a reply: Cozy itself is restarted while the reply is being
-  written.
+- If the Cozy server restarts while writing a reply, your sent message stays
+  in the chat. Cozy reports the interruption. Click **Retry** to start a new reply.
 
 **If a reply fails:** an error appears with a **Retry** button. **Retry** asks
 again for the same reply, so you do not need to send your message twice. See
@@ -131,7 +148,9 @@ different direction. The original chat does not change.
 2. Click **Fork**, the button with the branching arrows.
 
 Cozy copies every message up to and including that reply into a new chat, and
-opens the new chat.
+opens the new chat. The branch starts with the speaker, participants and
+versions selected when you click **Fork**, even if you branch from an older
+reply. Changing those selections in the branch leaves the original chat alone.
 
 Both chats now show a small pill under that reply, such as **2/2**. It means
 "this is branch 2 of 2 at this reply".
@@ -194,7 +213,9 @@ start of a name is enough when only one name fits. For example, `/pe` **Tab**
 | `/auto-summary on` or `off` | Turns Auto Summary on or off for the open chat. With neither word, it switches it. |
 | `/prompt <name>` | Switches the prompt preset. Typed without its version, the name picks the newest version: `/prompt NanoBear` picks the newest **NanoBear**, and `/prompt NanoBear v4.0` picks that one. |
 | `/api <name>` | Switches the API preset. |
-| `/persona <name>` | Switches your persona. `/persona +<name>` brings another persona into the chat beside you, and `/persona -<name>` takes them out. See [Set up your persona](1-getting-started.md#4-set-up-your-persona). |
+| `/persona <name>` | Switches speakers. For a persona with [several versions](1-getting-started.md#keep-several-versions-of-one-persona), `/persona Alice` uses the version shown in the menu. `/persona Alice Fantasy` makes Alice the speaker using her Fantasy version. |
+| `/persona +<name>` | Adds another participant without changing the speaker. If Alice is already a participant, `/persona +Alice Fantasy` switches her version. |
+| `/persona -<name>` | Removes a participant. To remove the speaker, switch speakers first. |
 | `/char <name>` | Opens your latest chat with that character. |
 | `/settings` | Opens Settings. `/settings api` opens one page of it. |
 
@@ -207,7 +228,8 @@ These work on a computer.
 
 | Key | Where | What it does |
 |---|---|---|
-| **Enter** | Chat box | Sends the message. |
+| **Enter** | Chat box | Sends the message by default. |
+| **⌘+Enter** or **Ctrl+Enter** | Chat box | Sends even when **Send with Enter** is off. |
 | **Shift+Enter** | Chat box | Starts a new line. |
 | **↑** | Chat box, empty | Opens your last message for editing. |
 | **↓** | Chat box, empty | Opens the last reply for editing. |
@@ -215,6 +237,7 @@ These work on a computer.
 | **/** | Anywhere outside a text box | Puts the cursor in the chat box. The slash is not typed. |
 | **Enter** | While editing a message | Saves the edit. |
 | **Esc** | While editing a message | Cancels the edit. |
+| **Tab**, then **Enter** or **Space** | Personas menu | Move to a name to switch speakers, the label under it to show or hide versions, or a version to select it. |
 | **Esc** | A panel, menu or Settings is open | Closes it. |
 | **⌘F** or **Ctrl+F** | Anywhere | The browser's own Find. It searches the whole chat, not only the part on screen. |
 
@@ -230,14 +253,16 @@ Cozy works the same on a phone, with these differences:
   shows its own, under its last line.
 - **The chats panel and the memory panel open from the bottom.** Pull one down
   by the handle at its top to close it.
-- **Settings opens as a list.** Beside each page's name is what it is set to
-  now: the theme, the model, the prompt and how many lorebooks you have. Tap a
-  page to open it, and tap the back arrow at the top left to return to the
-  list. On the list, the same arrow goes back to the chat.
+- **Settings opens as a list.** The card at the top, with the logo, **Cozy**
+  and the version, opens the **About** page. Under it are the other pages.
+  Beside each page's name is what it is set to now: the theme, the model, the
+  prompt and how many lorebooks you have. Tap a page to open it, and tap the
+  round back arrow at the top left to return to the list. On the list, the
+  same arrow goes back to the chat.
 - **Help sits behind a ? at the top right** on the API, Prompt, Lorebooks and
-  Summaries pages (the same guide as the **Help** button on a computer). Settings
-  leaves out the short notes under About's sections; a setting whose value can't
-  be saved still shows what it needs.
+  Summaries pages. On a computer, click **Help** in the Settings sidebar.
+  The phone leaves out the short notes under Storage and About. A setting
+  whose value can't be saved still shows what it needs.
 - **A picker in Settings opens from the bottom of the screen**, and so do the
   **Import/export** and **Backup** menus. Tap a choice to pick it, or tap the
   dimmed part above the choices to close it without changing anything.

@@ -74,12 +74,10 @@
     --space-5: 1rem;       /* 16px — between cards; page gutter on mobile */
     --space-6: 1.5rem;     /* 24px — page gutter on desktop; major group break */
     /* Settings covers the sidebar with its menu column. */
-    --settings-nav-width: clamp(180px, 16vw, 230px);
-    --settings-gutter: clamp(var(--space-5), 2.5vw, 2.25rem);
-    /* A desktop page is one column the chat's width plus the gutter its
-       section icons hang in, as a message's avatar does beside it. */
-    --settings-title-inset: 3.25rem;
-    --settings-column: calc(var(--chat-max-width) + var(--settings-title-inset) + 2 * var(--settings-gutter));
+    --settings-nav-width: clamp(194px, 17vw, 220px);
+    --settings-gutter: clamp(22px, 2.8vw, 36px);
+    --settings-title-inset: clamp(34px, 3.2vw, 40px);
+    --settings-column: 854px;
 
     /* One radius, which a theme names --radius-md: the Cozy and Gruvbox
        themes set 10px, the other bundled themes take the 8px fallback. */
@@ -1243,7 +1241,7 @@ input[type="checkbox"]:checked::after {
    chat and persona rows' ⋯ menus work the same way. */
 .char-item:not(.active):has(.char-menu-btn[aria-expanded="true"]),
 .chat-item:not(.active):has(.chat-menu-btn[aria-expanded="true"]),
-.persona-option:not(.active):has(.persona-menu-btn[aria-expanded="true"]) {
+:is(.persona-option, .persona-version):not(.active):has(.persona-menu-btn[aria-expanded="true"]) {
     background-color: var(--surface-quiet);
     color: var(--fg);
 }
@@ -1744,8 +1742,13 @@ input[type="checkbox"]:checked::after {
     }
 }
 
-/* The "Switch Persona" eyebrow reads from the left, stepped in by a row's
-   padding so it starts over the avatars. */
+/* Reserve the checkbox column only when a chat is open. */
+#persona-dropup {
+    --persona-end: 1rem;
+    --chat-column: 2rem;
+    --persona-highlight: var(--rp-dialogue-color, var(--accent-color));
+}
+
 #persona-dropup .panel-title {
     text-align: left;
     padding-left: 0.6rem;
@@ -1758,11 +1761,12 @@ input[type="checkbox"]:checked::after {
 }
 
 /* The list scrolls and fades out at both ends as the character list does
-   (--list-fade comes from #sidebar), so rows dissolve under the heading and
+   so rows dissolve under the heading and
    above New Persona instead of being cut off. No hairline under the heading:
    the fade does that job. The scroll padding keeps an edit form brought into
    view clear of the fades. */
 #persona-list {
+    --list-fade: var(--space-3);
     display: flex;
     flex-direction: column;
     gap: 0.25rem;
@@ -1776,11 +1780,14 @@ input[type="checkbox"]:checked::after {
                                 #000 calc(100% - var(--list-fade)), transparent);
 }
 
-.persona-option {
+/* A persona's row, and under it the row of each of its versions while they
+   are open. */
+.persona-option,
+.persona-version {
     display: flex;
     align-items: center;
     gap: 0.6rem;
-    padding: 0.45rem 0.6rem;
+    padding: 0.55rem var(--persona-end) 0.55rem 0.6rem;
     border-radius: var(--radius-control);
     cursor: pointer;
     font-size: var(--text-xl);
@@ -1788,9 +1795,40 @@ input[type="checkbox"]:checked::after {
 }
 
 @media (hover: hover) {
-    .persona-option:hover {
+    :is(.persona-option, .persona-version):not(.active):hover {
         background-color: var(--surface-quiet);
     }
+}
+
+/* Put the check under the name and keep the menus in one column. */
+.persona-versions {
+    display: flex;
+    flex-direction: column;
+    margin-block: 0.125rem 0.75rem;
+    padding-left: calc(28px + 0.6rem);
+}
+
+.persona-option:has(.persona-scene-tick) + .persona-versions {
+    padding-right: calc(var(--chat-column) + 0.15rem);
+}
+
+.persona-version {
+    padding-block: 0.2rem;
+}
+
+.persona-version-name::before {
+    content: '';
+    display: inline-block;
+    width: 1.375rem;
+}
+
+.persona-version.active .persona-version-name {
+    color: var(--persona-highlight);
+    font-weight: 600;
+}
+
+.persona-version.active .persona-version-name::before {
+    content: '✓';
 }
 
 /* "New persona" spans the menu, laid out as a persona row. */
@@ -1811,6 +1849,18 @@ input[type="checkbox"]:checked::after {
     border-radius: var(--radius);
     margin: 0.35rem 0;   /* as wide as the rows it opens among */
     background-color: var(--surface-raised);
+}
+
+#pf-title {
+    display: block;
+    margin-bottom: var(--space-2);
+    overflow-wrap: anywhere;
+}
+
+.persona-inline-form .form-label span {
+    font-size: var(--text-sm);
+    font-weight: 400;
+    color: var(--text-secondary);
 }
 
 /* The phone's own (mobile.css), where the form takes the whole drawer. */
@@ -1873,6 +1923,7 @@ input[type="checkbox"]:checked::after {
     min-width: 0;
 }
 
+#pf-version,
 #pf-tagline {
     margin-bottom: 0.4rem;
 }
@@ -1895,39 +1946,60 @@ input[type="checkbox"]:checked::after {
     gap: 0.12rem;
 }
 
-/* The DS badge: a mono pill, its star standing in for the dot. Sunken rather
-   than the DS's inset fill, which is the selected row's own colour here. */
-.persona-default-badge {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.3rem;
-    width: fit-content;
-    padding: 0.12rem 0.4rem;
-    border: 1px solid var(--line);
-    border-radius: var(--radius-pill);
-    background-color: var(--surface-sunken);
-    color: var(--fg);
-    font-family: var(--font-mono);
-    font-size: var(--text-2xs);
-    font-weight: 700;
-    line-height: 1;
-    text-transform: uppercase;
-    letter-spacing: 0.1em;
-    flex-shrink: 0;
-}
-
-.persona-default-badge svg {
-    width: 11px;
-    height: 11px;
-    flex-shrink: 0;
-    color: var(--fg-accent);
-}
-
-.persona-name {
-    font-size: var(--text-xl);
+/* A persona's name and a version's are each the button of their row. */
+.persona-name,
+.persona-version-name {
+    padding: 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    color: inherit;
+    text-align: left;
+    cursor: pointer;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+}
+
+.persona-name {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    font-size: var(--text-xl);
+}
+
+.persona-name span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.persona-name svg {
+    flex: none;
+    width: 13px;
+    height: 13px;
+    color: var(--text-secondary);
+}
+
+.persona-name small {
+    flex: none;
+    margin-left: 0.3rem;
+    font-size: var(--text-xs);
+    font-weight: 400;
+    color: var(--persona-highlight);
+}
+
+.persona-version-name {
+    font-size: var(--text-md);
+}
+
+/* So the ring of a name reached by keyboard goes round the row. */
+:is(.persona-name, .persona-version-name):focus-visible {
+    outline: none;
+}
+
+:is(.persona-option, .persona-version):has(:is(.persona-name, .persona-version-name):focus-visible) {
+    outline: 2px solid var(--fg-accent);
+    outline-offset: -2px;
 }
 
 .persona-tagline {
@@ -1938,6 +2010,52 @@ input[type="checkbox"]:checked::after {
     text-overflow: ellipsis;
 }
 
+/* For a persona with several versions the line is a button: it names the
+   version the row stands for, and opens the rest under the row. A touch or
+   a click lands on it from a little above the words down to the row's edge. */
+.persona-versions-btn {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    align-self: flex-start;
+    max-width: 100%;
+    padding: 0;
+    border: 0;
+    background: none;
+    font-family: inherit;
+    cursor: pointer;
+    overflow: visible;
+}
+
+.persona-versions-btn::after {
+    content: '';
+    position: absolute;
+    inset: -0.2rem -0.5rem -0.45rem -0.3rem;
+}
+
+.persona-versions-btn span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.persona-versions-btn svg {
+    flex: none;
+    width: 12px;
+    height: 12px;
+    transition: transform var(--motion-base);
+}
+
+.persona-versions-btn[aria-expanded="true"] svg {
+    transform: rotate(180deg);
+}
+
+@media (hover: hover) {
+    .persona-versions-btn:hover {
+        color: var(--fg);
+    }
+}
+
 .persona-actions {
     margin-left: auto;
     display: flex;
@@ -1945,33 +2063,16 @@ input[type="checkbox"]:checked::after {
     gap: 0.15rem;
 }
 
-/* The ⋯, shown on hover and while its menu is open, as on the chat rows. */
-.persona-menu-btn {
-    opacity: 0;
-    transition: opacity var(--motion-base);
-}
-
-.persona-option:hover .persona-menu-btn,
-.persona-option:focus-within .persona-menu-btn,
-.persona-menu-btn[aria-expanded="true"] {
-    opacity: 1;
-}
-
-/* The tick that brings a persona into the open chat: an empty ring, filled in
-   the primary button's colours while they are in it. The speaker's is filled
-   and dimmed, since the one speaking can't leave. The ring is drawn in the
-   quiet text colour, not a hairline: several themes fill a hovered or
-   selected row with the hairline colour itself. */
 .persona-scene-tick {
     flex: none;
     display: grid;
     place-items: center;
-    width: 22px;
-    height: 22px;
-    margin-inline: 0.35rem 0.2rem;
+    width: 18px;
+    height: 18px;
+    margin-inline: calc((var(--chat-column) - 18px) / 2);
     padding: 0;
     border: 1.5px solid var(--fg-quiet);
-    border-radius: 50%;
+    border-radius: 5px;
     background: none;
     color: transparent;
     cursor: pointer;
@@ -1983,14 +2084,14 @@ input[type="checkbox"]:checked::after {
     stroke-width: 3;
 }
 
-.persona-scene-tick[aria-pressed="true"] {
-    border-color: var(--accent-color);
-    background-color: var(--accent-color);
-    color: var(--btn-primary-color, white);
+.persona-scene-tick[aria-checked="true"] {
+    border-color: var(--persona-highlight);
+    background-color: var(--persona-highlight);
+    color: var(--sidebar-bg);
 }
 
 .persona-scene-tick:disabled {
-    opacity: 0.55;
+    opacity: 1;
     cursor: default;
 }
 
@@ -2000,7 +2101,6 @@ input[type="checkbox"]:checked::after {
     }
 }
 
-/* Selected as the active chat row is: the selected fill and a bold accent name. */
 .persona-option.active {
     background-color: var(--surface-selected);
     color: var(--fg-accent);
@@ -2354,6 +2454,10 @@ input[type="checkbox"]:checked::after {
 }
 
 /* ── Message text (rendered markdown) ────────────────────────────────────── */
+[data-chat-size="small"] .message-content { font-size: 0.875em; }
+[data-chat-size="large"] .message-content { font-size: 1.125em; }
+[data-chat-size="xlarge"] .message-content { font-size: 1.25em; }
+
 .message-content {
     word-wrap: break-word;
     overflow-wrap: break-word;
@@ -4293,29 +4397,38 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     pointer-events: none;
 }
 
-/* The container is click-through, so only the toasts themselves catch the
-   pointer, and a click on one dismisses it. A toast is a raised callout in the
-   body colour; its kind is carried by the left edge alone, not by flooding the
-   card. */
+/* Only the cards catch clicks. The heading leaves the full width for long
+   messages, including server errors with unbroken URLs. */
 .toast {
+    --toast-accent: var(--status-danger);
     pointer-events: auto;
     cursor: pointer;
-    padding: 0.5rem 0.875rem;
-    background-color: var(--surface-raised);
+    padding: var(--space-4) var(--space-5);
+    background: var(--surface-raised);
     color: var(--fg);
-    border: 1px solid var(--line);
-    border-left-width: 3px;
+    border: 1px solid color-mix(in srgb, var(--fg) 10%, var(--surface-raised));
     border-radius: var(--radius);
     box-shadow: var(--shadow-md);
     font-size: var(--text-lg);
     line-height: 1.45;
-    animation: slideInRight 0.2s ease-out;
-    width: max-content;
-    max-width: 360px;
+    overflow-wrap: anywhere;
+    animation: toast-in var(--motion-base) ease-out;
+    width: 322px;
+    max-width: calc(100vw - 2 * var(--space-4));
 }
 
-.toast.error   { border-left-color: var(--status-danger); }
-.toast.success { border-left-color: var(--status-success); }
+.toast.warning { --toast-accent: var(--status-warning); }
+.toast.success { --toast-accent: var(--status-success); }
+.toast.info    { --toast-accent: var(--fg-cool); }
+
+.toast-heading {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin-bottom: var(--space-2);
+    color: var(--toast-accent);
+    font: 600 var(--text-sm) var(--font-mono);
+}
 
 /* The ghost button, in miniature. */
 .toast-action {
@@ -4340,9 +4453,8 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     }
 }
 
-@keyframes slideInRight {
-    from { transform: translateX(100%); opacity: 0; }
-    to   { transform: translateX(0); opacity: 1; }
+@keyframes toast-in {
+    from { transform: translateY(-6px); opacity: 0; }
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════
@@ -4366,7 +4478,7 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
 .settings-help-back { display: none; }
 
 /* On a desktop a help page takes the place of the page it came from, beside
-   the menu, in the same centred column, its title on the page title's edge.
+   the menu, in the same centred column, its title on the section titles' edge.
    A back button naming that page stands over the title in place of the X. */
 @media (min-width: 769px) and (min-height: 501px), (min-width: 769px) and (hover: hover) {
     .settings-submodal {
@@ -4379,7 +4491,7 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
         box-shadow: none;
         clip-path: none;
         /* The column's side margin, never less than the gutter. */
-        --help-side: max(var(--settings-gutter), calc((100% - var(--chat-max-width) - var(--settings-title-inset)) / 2));
+        --help-side: calc(var(--settings-gutter) + max(0px, (100% - var(--settings-column)) / 2));
     }
     .settings-submodal .panel-divider { display: none; }
     .settings-submodal .modal-header {
@@ -4428,24 +4540,14 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
 #settings-editor-done { display: none; }
 
 @media (min-width: 769px) and (min-height: 501px), (min-width: 769px) and (hover: hover) {
-    /* The phone's drill-down back arrow and top-bar help — never on desktop,
-       where each page's header carries its own help. */
-    :is(#settings-back-btn, #settings-page-help) { display: none; }
+    #settings-back-btn { display: none; }
 
-    /* A section's buttons on its title line are icons alone, named by their
-       tooltip, so the line keeps room for its pickers. The phone shows them
-       as labelled cells instead. */
-    .settings-card-header :is(.icon-btn, .btn) > :is(span, .export-trigger-chevron) { display: none; }
+    /* Keep picker toolbars compact. Backup has room for its menu label. */
+    .settings-card-header :is(.icon-btn, .btn):not(.export-trigger-btn) > span { display: none; }
 
-    /* Every button on a page's, a section's or a panel's title line (a picker's
-       actions, the samplers' reset and gear, Add entry, Backup, Help, a preview
-       page's download, the character editor's Import/Export and close) is a
-       ghost: no fill and no edge until the pointer tints it,
-       as tall as a picker and at least as wide, set 8px from the next. A
-       model field's Browse is filled like the field beside it, and Test
-       connection keeps the primary fill. The phone shows them as cells
-       instead. */
-    :is(.settings-page-header, .settings-card-header, .settings-model-row, .modal-header-actions) :is(.icon-btn, .btn) {
+    /* Section and panel actions match the pickers in height. Browse is
+       filled like its field. */
+    :is(.settings-card-header, .settings-model-row, .modal-header-actions) :is(.icon-btn, .btn) {
         width: auto;
         min-width: 34px;
         min-height: 34px;
@@ -4456,22 +4558,9 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
         box-shadow: none;
     }
 
-    :is(.settings-page-header, .settings-card-header, .modal-header-actions) :is(.icon-btn, .btn):not(.btn-primary, [data-help]) {
+    :is(.settings-card-header, .modal-header-actions) :is(.icon-btn, .btn):not(.btn-primary, :where(#about-backup-btn)) {
         background: transparent;
         color: var(--fg);
-    }
-
-    /* A page's Help says its word, on a tint of the page's pastel, and its
-       main action (Test connection) is filled with the pastel. */
-    .settings-page-header [data-help] {
-        padding-inline: var(--space-4);
-        background: color-mix(in srgb, var(--page-hue) 14%, transparent);
-        color: var(--fg);
-    }
-    .settings-page-header [data-help] svg { color: var(--page-hue); }
-    .settings-page-header .btn-primary {
-        background-color: var(--page-hue);
-        border-color: var(--page-hue);
     }
 
     /* As tall as the field it stands beside. */
@@ -4484,12 +4573,9 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     .sampler-toolbar { gap: var(--space-3); }
 
     @media (hover: hover) {
-        :is(.settings-page-header, .settings-card-header, .settings-model-row, .modal-header-actions) :is(.icon-btn, .btn):not(.btn-primary, [data-help]):hover:not(:disabled) {
+        :is(.settings-card-header, .settings-model-row, .modal-header-actions) :is(.icon-btn, .btn):not(.btn-primary):hover:not(:disabled) {
             background: var(--surface-tint);
             transform: none;
-        }
-        .settings-page-header [data-help]:hover {
-            background: color-mix(in srgb, var(--page-hue) 24%, transparent);
         }
     }
 
@@ -4530,55 +4616,54 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     min-height: 0;
 }
 
-.settings-nav {
-    flex: 1;
-    min-height: 0;
-    overflow-y: auto;
-    padding: var(--space-2) 0.875rem 1.25rem;
+.settings-nav,
+.settings-actions {
     display: flex;
     flex-direction: column;
     gap: var(--space-2);
 }
 
-.settings-nav-item {
+.settings-nav-item,
+.settings-tool {
     display: flex;
     align-items: center;
-    gap: var(--space-4);
+    gap: 13px;
     width: 100%;
-    padding: var(--space-2) var(--space-4);
+    padding: var(--space-2) 13px;
     border: 0;
     background: transparent;
-    border-radius: 8px;
-    color: var(--fg);
+    border-radius: 10px;
+    color: var(--fg-quiet);
     cursor: pointer;
     font: inherit;
-    font-size: var(--text-xl);
+    font-size: 0.9375rem;
     text-align: left;
     transition: background-color var(--motion-base) ease, color var(--motion-base) ease;
-    min-height: 36px;
+    min-height: var(--menu-row);
 }
 
-/* Each page's current choice, beside its name in the phone's list. */
-.settings-nav-value { display: none; }
+/* Each page's current choice, beside its name in the phone's list, and the
+   logo and name that make About the card at that list's head. */
+:is(.settings-nav-value, .settings-nav-logo, .settings-nav-head) { display: none; }
 
-.settings-nav-item svg {
+:is(.settings-nav-item, .settings-tool) svg {
     flex-shrink: 0;
-    color: currentColor;
+    color: var(--page-hue, currentColor);
     width: 18px;
     height: 18px;
 }
 
 @media (hover: hover) {
-    .settings-nav-item:hover {
-        background-color: var(--surface-quiet);
+    :is(.settings-nav-item, .settings-tool):hover:not(:disabled, .active) {
+        color: var(--fg);
+        background-color: var(--surface-tint);
     }
 }
 
-/* The current page takes a soft fill, named in the accent. */
 .settings-nav-item.active {
-    background-color: var(--surface-tint);
-    color: var(--fg-accent);
-    font-weight: 500;
+    background-color: color-mix(in srgb, var(--page-hue) 13%, transparent);
+    color: var(--page-hue);
+    font-weight: 600;
 }
 
 .settings-pane {
@@ -4589,9 +4674,8 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     display: flex;
     flex-direction: column;
     min-height: 0;
-    /* Clears the pinned page header and footer, so a field reached with Tab never
-       lands underneath either. */
-    scroll-padding-block: 10rem 3.5rem;
+    /* A field reached with Tab should clear the pinned Saved tick. */
+    scroll-padding-block: var(--space-5) 3.5rem;
 }
 
 .settings-section {
@@ -4612,140 +4696,73 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
 :is([data-section="summaries"], #summary-help-modal) { --page-hue: var(--meter-auto-summary, var(--fg-accent)); }
 [data-section="about"] { --page-hue: var(--rp-intense-color, var(--fg-accent)); }
 
-/* On a desktop the nav is one full-height column, headed by the logo and name
-   and footed by GitHub and the credit, with the page scrolling beside it and
-   the way back to the chat an X at its top right. The header sits above the
-   nav in the markup because the phone stacks them, so here the body and shell
-   step aside and the modal places them all. */
+/* The menu and page scroll independently. Back to chat stays
+   in reach even when a short window needs to scroll the list of actions. */
 @media (min-width: 769px) and (min-height: 501px), (min-width: 769px) and (hover: hover) {
     .settings-modal {
+        --menu-inset: clamp(12px, 1.3vw, 16px);
+        --menu-row: 40px;
+        --menu-space: 20px;
+        --focus-room: 4px; /* 2px outline plus its 2px offset */
+        --settings-top: clamp(18px, 1.75vw, 22px);
         display: grid;
         grid-template-columns: var(--settings-nav-width) minmax(0, 1fr);
-        grid-template-rows: auto minmax(0, 1fr) auto;
+        grid-template-rows: auto minmax(0, 1fr);
     }
-    .settings-modal > .panel-divider { display: none; }
+    @media (max-height: 600px) {
+        .settings-modal {
+            --menu-row: 34px;
+            --menu-space: 10px;
+        }
+    }
     :is(.settings-body, .settings-shell) { display: contents; }
+    .settings-modal > .modal-header,
+    .settings-menu {
+        padding-inline: var(--menu-inset);
+    }
     .settings-modal > .modal-header {
         grid-area: 1 / 1;
-        flex-direction: column;
-        align-items: stretch;
-        gap: var(--space-4);
         height: auto;
         min-height: 0;
-        padding: 1.25rem 0.875rem var(--space-2);
+        padding-block: var(--settings-top) calc(var(--menu-space) - var(--focus-room));
     }
-    /* The page names itself, so the menu needs no Settings heading. */
     #settings-title { display: none; }
-    .settings-nav { grid-area: 2 / 1; }
-    /* The pages are listed quietly, so the current one stands out, its row
-       tinted in its pastel. */
-    .settings-nav-item:not(.active) { color: var(--fg-quiet); }
-    .settings-nav-item[data-section] svg { color: var(--page-hue); }
-    .settings-nav-item.active { background-color: color-mix(in srgb, var(--page-hue) 13%, transparent); }
-    .settings-nav-foot { grid-area: 3 / 1; }
-    /* No edge between the menu and the page, as between the rail and the chat. */
-    .settings-pane {
-        grid-area: 1 / 2 / 4;
-    }
-    /* Over the page's pinned header, level with its title and as tall as the
-       buttons on it. It is pinned inside the page's scroller, not laid over it,
-       so a scrollbar that takes room moves it with the content's edge; the
-       margin under it gives back the height it would take. */
     #settings-close-btn {
-        position: sticky;
-        top: 2.25rem;
-        align-self: flex-end;
-        flex: none;
-        z-index: 6;
-        width: 34px;
-        height: 34px;
-        margin: 2.25rem var(--settings-gutter) calc(-2.25rem - 34px) 0;
-        border-radius: 10px;
-        color: var(--fg-quiet);
+        color: var(--fg);
+        font-weight: 550;
     }
-}
-
-@media (hover: hover) {
-    #settings-close-btn:hover { background: var(--surface-tint); color: var(--fg); }
-}
-/* A desktop's menu answers a pointer by its text alone. */
-@media (min-width: 769px) and (hover: hover) {
-    .settings-nav-item:not(.active):hover { background-color: transparent; color: var(--fg); }
-}
-
-/* The logo and name, starting on the nav icons' edge. */
-.settings-brand {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 0 var(--space-4) var(--space-4);
-    font-family: var(--font-sans);
-    font-size: 1.0625rem;
-    font-weight: 600;
-    line-height: 26px;
-    letter-spacing: -0.01em;
-    color: var(--fg);
-}
-
-/* GitHub sits where the chat rail's Settings button does, its row centred on
-   that button's line, 31px above the window's foot. */
-.settings-nav-foot { padding: 0 0.875rem 13px; }
-.settings-nav-foot .settings-nav-item { text-decoration: none; }
-
-.settings-page-header {
-    /* The right side clears the close X, which keeps to the pane's edge, once
-       the pane is too narrow for the centred column to leave it room. */
-    padding: 2.25rem max(var(--settings-gutter), calc(var(--settings-gutter) + 42px - max(0px, (100% - var(--settings-column)) / 2))) var(--space-5) var(--settings-gutter);
-    border-bottom: 1px solid transparent;
-    background-color: var(--bg-color);
-    /* Page headers pin to the top of the scroll pane, so a long page keeps its
-       title and its header actions in reach. */
-    position: sticky;
-    top: 0;
-    z-index: 5;
-}
-
-/* Rule the pinned header off the cards once the pane scrolls. Toggled by
-   the settings-pane scroll listener in main.js. */
-.settings-pane.has-scrolled .settings-page-header {
-    border-color: var(--line-soft);
-}
-
-/* The title and the page's actions share one line. */
-.settings-page-header--with-action {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-5);
-}
-
-.settings-page-title {
-    flex: 1 1 auto;
-    min-width: 0;
-}
-
-/* On the section titles' edge. */
-.settings-page-header h3 {
-    margin: 0;
-    padding-left: var(--settings-title-inset);
-    font-family: var(--font-sans);
-    font-size: 1.625rem;
-    font-weight: 600;
-    letter-spacing: -0.01em;
-    /* As tall as the buttons beside it, so the two share a middle. */
-    line-height: 34px;
-    color: var(--fg-heading);
+    .settings-menu {
+        grid-area: 2 / 1;
+        overflow-y: auto;
+        /* Keep General's focus ring inside the scrollport, even after Shift+Tab. */
+        padding-block: var(--focus-room) var(--menu-space);
+        scroll-padding-top: var(--focus-room);
+    }
+    .settings-actions {
+        margin-top: var(--menu-space);
+        padding-top: min(var(--space-5), var(--menu-space));
+        border-top: 1px solid var(--line-faint);
+        gap: var(--space-1);
+    }
+    .settings-tool {
+        font-weight: 450;
+        color: color-mix(in srgb, var(--fg) 55%, var(--fg-quiet));
+        font-size: 0.875rem;
+    }
+    .settings-tool:disabled { opacity: 0.65; cursor: wait; }
+    .settings-pane { grid-area: 1 / 2 / -1; }
 }
 
 .settings-section-stack,
 .settings-section-body {
     display: flex;
     flex-direction: column;
-    padding: var(--space-2) var(--settings-gutter) var(--space-5);
+    padding: var(--settings-top, var(--space-2)) var(--settings-gutter) var(--space-5);
 }
 
 /* Sections are parted by space alone (their titles draw no rule). */
-.settings-section-body { gap: 2.75rem; }
+.settings-section-body,
+.settings-card-grid { gap: 30px; }
 
 .settings-hint {
     font-size: var(--text-sm);
@@ -4822,7 +4839,6 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
 .settings-card-grid {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    gap: 2.75rem;
 }
 
 /* The section title: a small quiet title with the section's own controls at
@@ -4839,7 +4855,7 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
 /* The header keeps its distance only from something showing under it: the
    Lorebooks card with no book open is its picker alone. */
 .settings-card-header:has(~ :not([hidden])) {
-    margin: 0 0 var(--space-2);
+    margin: 0 0 var(--space-1);
 }
 
 
@@ -4982,15 +4998,9 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
 
 .settings-row > .cozy-select { flex-basis: 200px; }
 
-/* A desktop's pages read like the chat: one column the chat's width, centred
-   in the pane, each section's icon hanging in the gutter where a message's
-   avatar sits and its title set like a speaker's name, in the page's pastel.
-   Rows part with a hairline, labels are a medium weight, and fields and
-   buttons are filled with a faint wash of the text colour instead of drawn
-   with an edge. Buttons, numbers and the prompt boxes are sans; mono is kept
-   for machine text (an endpoint, a key, a model, JSON). */
+/* A desktop page is a centred column with the section icons in its gutter. */
 @media (min-width: 769px) and (min-height: 501px), (min-width: 769px) and (hover: hover) {
-    :is(.settings-page-header, .settings-section-body, .settings-footer) {
+    :is(.settings-section-body, .settings-footer) {
         box-sizing: border-box;
         width: 100%;
         max-width: var(--settings-column);
@@ -5003,15 +5013,44 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
         position: relative;
         padding-left: var(--settings-title-inset);
     }
+    .settings-section-body:has(> .about-identity) { gap: 22px; }
+    .about-identity {
+        margin-left: var(--settings-title-inset);
+        padding: 0 0 var(--space-4);
+        border-bottom: 1px solid var(--line-soft);
+    }
+    .about-logo {
+        position: absolute;
+        left: calc(-3px - var(--settings-title-inset));
+        top: 6px;
+    }
     /* Centred on the title's line, in the gutter's middle. */
     .settings-card-icon {
         position: absolute;
         top: 9px;
-        left: 5px;
+        left: 0;
+        width: 22px;
+        height: 22px;
         color: var(--page-hue);
         stroke-width: 1.5;
     }
-    .settings-card-header h4 { color: var(--page-hue); }
+    .prompt-section-body {
+        flex: 1 0 auto;
+        gap: 26px;
+    }
+    .prompt-section-right { flex: 1 0 auto; }
+    .settings-card-header h4 {
+        color: var(--page-hue);
+        font-size: 0.9375rem;
+        min-height: 40px;
+    }
+
+    /* In a narrow title row, keep the book's name visible. Its source and
+       entry count are still available in the open menu. */
+    .lorebook-picker .cozy-select-trigger { container-type: inline-size; }
+    @container (max-width: 16rem) {
+        .lorebook-picker .cozy-select-value > :not(.cozy-select-label) { display: none; }
+    }
 
     /* On the desktop every button and tab is sans, wherever it stands. */
     :is(.btn, .tab-btn) { font-family: var(--font-sans); }
@@ -5039,8 +5078,8 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     }
 
     :is(.settings-row--field, .settings-card > .settings-row, .sampler-card .settings-row) {
-        padding-block: 12px;
-        border-top: 1px solid var(--line-faint);
+        padding-block: 9px;
+        border-top: 1px solid color-mix(in srgb, var(--fg) 7%, transparent);
     }
     :is(.settings-card-header, .settings-card-desc) + .settings-row,
     #settings-lorebook-meta > .settings-row:first-child,
@@ -5082,7 +5121,7 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
         box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent-color) 55%, transparent);
     }
 
-    /* A title is set as a settings page's is: sans, in its own case. */
+    /* Panel titles use sans, in their own case. */
     :is(.modal-header h2, .confirm-title, .setup-title) {
         font-family: var(--font-sans);
         font-weight: 600;
@@ -5095,7 +5134,7 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     }
 }
 
-.settings-action-label {
+.settings-model-row .settings-action-label {
     font-family: var(--font-sans);
     font-weight: 600;
     font-size: var(--text-sm);
@@ -5103,12 +5142,6 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
 }
 
 /* ── API and samplers ────────────────────────────────────────────────────── */
-/* Holds its width while it reads "Testing…", so the icons beside it stay put. */
-#settings-test-api {
-    min-width: 9.75rem;
-    justify-content: center;
-}
-
 /* A caution about a value that is allowed but probably not what you meant. */
 .settings-warning {
     display: block;
@@ -5130,13 +5163,13 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     cursor: pointer;
 }
 
-/* Sampler rows are field rows with a narrower label column: the label, then
+/* Sampler rows share the other fields' label column: the label, then
    the slider and its value (applied card-wide so every sampler — and any
    future one — picks it up automatically). The seed has no slider, so its
    field sits at the right edge under the others' values. */
 .sampler-card .settings-row {
     display: grid;
-    grid-template-columns: 7.5rem minmax(0, 1fr);
+    grid-template-columns: 10.5rem minmax(0, 1fr);
     align-items: center;
     column-gap: var(--space-5);
 }
@@ -5346,7 +5379,7 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
 }
 
 .settings-card-header > :is(.preset-select-row, .prompt-select-row) > .cozy-select {
-    flex: 0 1 17rem;
+    flex: 0 1 18.25rem;
     min-width: 8rem;
 }
 
@@ -5379,11 +5412,6 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     display: flex;
     flex-direction: column;
     flex: 1;
-}
-
-.prompt-section-body {
-    flex: none;
-    min-height: 0;
 }
 
 .prompt-section-left {
@@ -5426,18 +5454,9 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     right: 0;
 }
 
-.prompt-header-actions {
-    display: flex;
-    align-items: center;
-    gap: var(--space-3);
-    flex: none;
-    /* Right-hand even when it wraps under the title, as on the phone's API page. */
-    margin-left: auto;
-}
-
 /* The editor's System / Post-History switch sits among the title line's
-   controls: two segments in an inset on the page colour, as tall as Preview
-   beside it, the open one raised in the card colour. */
+   controls: two segments in an inset on the page colour, the open one raised in
+   the card colour. */
 .prompt-builder-tabs {
     display: flex;
     flex: none;
@@ -5466,7 +5485,7 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
 .prompt-section-right {
     display: flex;
     flex-direction: column;
-    min-height: 480px;
+    min-height: 460px;
 }
 
 .prompt-rendered-block + .prompt-rendered-block {
@@ -5501,7 +5520,8 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
 
 .prompt-section-right .form-textarea {
     flex: 1;
-    min-height: 420px;
+    min-height: 360px;
+    padding: var(--space-5) 18px;
     max-height: none;
     line-height: 1.65;
 }
@@ -5735,57 +5755,42 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
 .about-identity {
     display: flex;
     align-items: center;
-    gap: 0.9rem;
+    flex-wrap: wrap;
+    gap: var(--space-5);
 }
 
-.about-logo {
-    width: 72px;
-    height: 72px;
-    flex-shrink: 0;
-}
-
-.about-identity-text {
-    min-width: 0;
-}
-
-.about-identity-text h4 {
+.about-identity h4 {
     margin: 0;
     font-family: var(--font-mono);
-    font-size: var(--text-4xl);
-    font-weight: 700;
-    line-height: 1.2;
+    font-size: var(--text-3xl);
     color: var(--fg-heading);
 }
 
-.about-tagline {
-    margin: 0.25rem 0 0;
-    font-size: var(--text-md);
-    line-height: 1.45;
-    color: var(--fg-quiet);
-}
-
 .about-build {
-    margin: 0.4rem 0 0;
+    margin: 0;
     font-size: var(--text-sm);
     color: var(--fg-quiet);
+    overflow-wrap: anywhere;
 }
 
-/* Shown only when COZY_PASSWORD is set. */
-.about-signout {
-    margin-top: var(--space-3);
-}
-
-.about-credit h5 {
-    margin: 0;
+.about-repo {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin-left: auto;
+    min-height: 40px;
+    font: 600 var(--text-sm) var(--font-mono);
 }
 
 .about-credit p {
     margin: 0;
-    font-size: var(--text-sm);
+    font-size: var(--text-lg);
     color: var(--fg-quiet);
     max-width: none;
-    line-height: 1.65;
+    line-height: 1.55;
 }
+
+.about-credit strong { color: var(--fg-heading); }
 
 /* Local storage: proportional overview plus exact, readable figures. Palette
    names alias each other differently per theme (Cozy's emphasis is its
@@ -5812,50 +5817,15 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     right: 0;
 }
 
-.about-storage-summary {
-    display: flex;
-    align-items: flex-end;
-    justify-content: space-between;
-    gap: 0.75rem;
-    margin-bottom: 0.55rem;
-    padding-top: var(--space-4);
-    flex-wrap: wrap;
-}
-
-.about-storage-summary > div {
-    display: flex;
-    flex-direction: column;
-    min-width: 0;
-}
-
-.about-storage-eyebrow {
-    color: var(--fg-quiet);
-    font-family: var(--font-mono);
-    font-size: var(--text-xs);
-    font-weight: 700;
-    line-height: 1.2;
-    text-transform: uppercase;
-    letter-spacing: 0.18em;
-}
-
 .about-storage-total {
-    margin-top: 0.08rem;
-    color: var(--fg-heading);
-    font-family: var(--font-mono);
-    font-size: 1.55rem;
-    font-weight: 700;
-    line-height: 1.15;
-}
-
-.about-storage-summary-note {
-    padding-bottom: 0.13rem;
+    margin-left: var(--space-2);
     color: var(--fg-quiet);
-    font-size: var(--text-xs);
-    white-space: nowrap;
+    font: 500 var(--text-lg) var(--font-mono);
 }
 
 .about-storage-bar {
     display: flex;
+    margin-top: var(--space-3);
     width: 100%;
     height: 9px;
     overflow: hidden;
@@ -5890,12 +5860,14 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
 
 /* The breakdown: plain rows on the page, as every settings section's are,
    in two columns where there is room. */
-.about-storage-grid {
+.about-storage-grid,
+.about-link-grid {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    column-gap: var(--space-5);
-    margin-top: var(--space-3);
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+    column-gap: 36px;
 }
+
+.about-storage-grid { margin-top: var(--space-3); }
 
 .about-storage-tile {
     display: grid;
@@ -5903,8 +5875,8 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     align-items: center;
     gap: 0.5rem;
     min-width: 0;
-    min-height: 52px;
-    padding: var(--space-3) 0;
+    min-height: 46px;
+    padding: 6px 0;
 }
 
 .about-storage-dot {
@@ -5999,11 +5971,10 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     text-decoration-thickness: 2px;
 }
 
-/* Documentation links: plain rows, two to a line where there is room. */
-.about-link-grid {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    column-gap: var(--space-5);
+/* The attribution follows the guides. */
+.about-link-grid + .settings-card-desc {
+    margin: var(--space-4) 0 0;
+    line-height: 1.55;
 }
 
 /* A documentation link is a row: its icon, then the underlined title with a
@@ -6056,27 +6027,6 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     line-height: 1.35;
     color: var(--fg-quiet);
 }
-
-.about-link--primary .about-link-icon {
-    width: 34px;
-    height: 34px;
-}
-
-.about-link--primary .about-link-title {
-    font-size: var(--text-md);
-}
-
-.about-link--primary .about-link-desc {
-    font-family: var(--font-mono);
-    font-size: var(--text-2xs);
-}
-
-/* A credit is a field row: the name in the label column, the note beside it,
-   the name level with the note's first line. */
-.settings-row--field.about-credit { align-items: baseline; }
-
-/* The note under the links stands apart from the last row of them. */
-.about-link-grid + .settings-hint { padding-top: var(--space-3); }
 
 /* ── Help panels ─────────────────────────────────────────────────────────── */
 /* Shared by every settings help panel — the prose ones (Prompt syntax) and the
@@ -6327,7 +6277,6 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     .settings-row.settings-row--field:has(> .form-input[type="number"]) {
         grid-template-columns: minmax(0, 1fr) auto;
     }
-    .about-storage-grid { grid-template-columns: minmax(0, 1fr); }
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════
@@ -6401,10 +6350,6 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     .chat-item-actions {
         opacity: 1;
         pointer-events: auto;
-    }
-
-    .persona-menu-btn {
-        opacity: 1;
     }
 }
 

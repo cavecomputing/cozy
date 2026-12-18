@@ -1,6 +1,7 @@
 // ═══════════════════════════════════════════════════════════════════════════
 // API LAYER
 // ═══════════════════════════════════════════════════════════════════════════
+import { llm } from './state.js';
 import { downloadUrl, sanitizeFilename, showToast } from './utils.js';
 
 async function apiError(r, fallback) {
@@ -38,32 +39,32 @@ export function dropPrefetched() {
     prefetched.clear();
 }
 
-async function jsonRequest(url, { method = 'GET', body, fallback = 'Request failed' } = {}) {
-    const options = { method };
+async function jsonRequest(url, { method = 'GET', body, signal, fallback = 'Request failed' } = {}) {
+    const options = signal ? { method, signal, cache: 'no-store' } : { method };
     if (body !== undefined) {
         options.headers = { 'Content-Type': 'application/json' };
         options.body = JSON.stringify(body);
     }
-    const early = method === 'GET' ? prefetched.get(url) : null;
+    const early = !signal && method === 'GET' ? prefetched.get(url) : null;
     prefetched.delete(url);
     const r = await (early || fetch(url, options));
     serverBuild = r.headers.get('X-Cozy-Build') || serverBuild;
-    if (!r.ok) throw new Error(await apiError(r, fallback));
+    if (!r.ok) throw Object.assign(new Error(await apiError(r, fallback)), { status: r.status });
     return r.json();
 }
 
-// When the reply stream being read last heard from the server, as performance.now().
-export let replyHeardAt = 0;
+// getRandomValues also works over plain HTTP on a home network.
+export function newGenerationId() {
+    return Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');
+}
 
-/**
- * Read a reply stream to its end, handing `onToken` the text so far as it
- * grows, and `onSent` the message it is the reply to where the request saved
- * that too. Resolves with what the server saved of it, the message or the
- * swipe, or null when it kept nothing. A stream cut off by an error rejects
- * with `saved` on the error, and one the connection dropped with `dropped`:
- * the server is still writing that reply, or has it saved.
- */
-async function readReply(res, onToken, onSent) {
+function generationUrl(chatId, id) {
+    return `/api/llm/chat?chat_id=${chatId}&generation_id=${id}`;
+}
+
+// A provider's [DONE] still precedes the SQLite commit. Only Cozy can tell us
+// what it kept. A truncated body, even at a line boundary, needs a lookup.
+async function readReply(res, id, onToken, onSent, signal, heard) {
     const reader = res.body.getReader();
     const decoder = new TextDecoder();
     let reasoning = '';
@@ -71,62 +72,133 @@ async function readReply(res, onToken, onSent) {
     let buffer = '';
     let finishReason = null;
     let sawDone = false;
-    let saved = null;
-
-    const processLine = (line) => {
-        if (line === 'data: [DONE]') { sawDone = true; return; }
-        if (!line.startsWith('data: ')) return;
-        let json;
-        // Ignore unparseable fragments (e.g. a line truncated mid-stream)
-        try { json = JSON.parse(line.slice(6)); } catch { return; }
-        if (json?.sent) { onSent?.(json.sent); return; }
-        if (json?.saved) { saved = json.saved; return; }
-        if (json?.error) throw Object.assign(new Error(json.error), { saved });
-        finishReason = json?.choices?.[0]?.finish_reason || finishReason;
-        const delta = json?.choices?.[0]?.delta || {};
-        const reasonTok = delta.reasoning_content || delta.reasoning || '';
-        const contentTok = delta.content || '';
-        if (reasonTok) reasoning += reasonTok;
-        if (contentTok) content += contentTok;
-        if (reasonTok || contentTok) {
-            // Build combined text: wrap reasoning in thinking tags
-            let fullText = '';
-            if (reasoning) {
-                fullText += '<think>' + reasoning + (content ? '</think>' : '');
+    const cancel = () => reader.cancel().catch(() => {});
+    signal.addEventListener('abort', cancel, { once: true });
+    try {
+        while (true) {
+            const { done, value } = await reader.read();
+            signal.throwIfAborted();
+            heard();
+            buffer += decoder.decode(value, { stream: !done });
+            const lines = buffer.split('\n');
+            if (!done) buffer = lines.pop();
+            for (const line of lines) {
+                signal.throwIfAborted();
+                if (line === 'data: [DONE]') { sawDone = true; continue; }
+                if (!line.startsWith('data: ')) continue;
+                let json;
+                try { json = JSON.parse(line.slice(6)); } catch { continue; }
+                if (json?.sent) onSent?.(json.sent);
+                if (json?.generation_id === id && json.status) {
+                    finishReason = json.finish_reason || finishReason;
+                    if (json.error) throw Object.assign(new Error(json.error), { saved: json.saved, terminal: true });
+                    if (json.status === 'stopped') llm.stopRequested = true;
+                    else if (finishReason === 'length') {
+                        showToast('The reply was cut off at Max response tokens (Settings → API).', 'warning', 8000);
+                    } else if (!sawDone && !finishReason) {
+                        showToast('The connection closed before the reply finished.', 'error', 8000);
+                    }
+                    return json.saved || null;
+                }
+                const choice = json?.choices?.[0];
+                finishReason = choice?.finish_reason || finishReason;
+                const delta = choice?.delta || {};
+                const thought = json?.snapshot ? json.reasoning : delta.reasoning_content || delta.reasoning;
+                const words = json?.snapshot ? json.content : delta.content;
+                if (!thought && !words) continue;
+                reasoning += thought || '';
+                content += words || '';
+                const prefix = reasoning ? '<think>' + reasoning + (content ? '</think>' : '') : '';
+                onToken(prefix + content, !!json.snapshot);
             }
-            fullText += content;
-            onToken(fullText);
+            if (done) throw new TypeError('Incomplete reply stream');
         }
-    };
+    } finally {
+        signal.removeEventListener('abort', cancel);
+    }
+}
 
-    while (true) {
-        const { done, value } = await reader.read().catch(err => {
-            if (err.name !== 'AbortError') err.dropped = true;
-            throw err;
-        });
-        replyHeardAt = performance.now();
-        if (done) {
-            // Flush any trailing data left in the buffer. A stream that ends
-            // without a final newline (e.g. a cut-off llama.cpp response)
-            // strands its last `data:` event here; without this the tail of
-            // the message is silently dropped. See issue #7.
-            buffer += decoder.decode();
-            if (buffer) processLine(buffer);
-            break;
+async function readGeneration(res, id, chatId, signal, onToken, onSent, heard) {
+    signal.throwIfAborted();
+    if (!res.ok) {
+        const error = new Error(await apiError(res, 'Could not follow the reply'));
+        error.status = res.status;
+        throw error;
+    }
+    if (!res.headers.get('Content-Type')?.startsWith('application/json')) {
+        return readReply(res, id, onToken, onSent, signal, heard);
+    }
+    const result = await res.json();
+    signal.throwIfAborted();
+    if (result.id !== id || result.status === 'running') throw new TypeError('Waiting for the reply');
+    // A newer turn, edit or swipe may already have superseded this result.
+    // Take the transcript as it stands now, never append a second copy.
+    const history = await API.getMessages(chatId, signal);
+    signal.throwIfAborted();
+    if (result.sent_id) onSent?.(history.find(row => row.id === result.sent_id) || { id: result.sent_id });
+    return { ...result, history };
+}
+
+// A generation owns the bubble. Each connection to it is disposable. Race
+// the read against retirement so a suspended WebKit reader never has to
+// acknowledge its abort before a new GET can take over.
+async function followGeneration(chatId, id, signal, first, onToken, onSent) {
+    const url = generationUrl(chatId, id);
+    llm.generationId = id;
+    let failures = 0;
+    let notice;
+    try {
+        while (true) {
+            signal?.throwIfAborted();
+            const listener = new AbortController();
+            const current = listener.signal;
+            const detach = () => listener.abort();
+            const retired = new Promise((_, reject) => {
+                current.addEventListener('abort', () => reject(current.reason), { once: true });
+            });
+            signal?.addEventListener('abort', detach);
+            llm.reconnect = () => listener.abort('wake');
+            let timer = setTimeout(detach, 15000);
+            const heard = () => {
+                // The server comments every 15s even during long prompt prefill.
+                clearTimeout(timer);
+                timer = setTimeout(detach, 45000);
+                notice?.remove();
+                notice = null;
+            };
+            const open = first;
+            first = null;
+            try {
+                const response = open ? open(current) : fetch(url, { cache: 'no-store', signal: current });
+                const read = Promise.resolve(response).then(res =>
+                    readGeneration(res, id, chatId, current, onToken, onSent, heard));
+                return await Promise.race([read, retired]);
+            } catch (err) {
+                signal?.throwIfAborted();
+                if (current.reason === 'wake') continue;
+                // A lookup may overtake the original POST. Give it time to
+                // arrive before returning an unacknowledged turn to the draft.
+                const early = !open && err.status === 404 && failures < 3;
+                if (err.terminal || (err.status < 500 && err.status !== 429 && !early)) throw err;
+            } finally {
+                clearTimeout(timer);
+                signal?.removeEventListener('abort', detach);
+                listener.abort();
+            }
+            if (!notice && !document.hidden) notice = showToast('Reconnecting to the reply…', 'info', 8000);
+            const delay = Math.min(10000, 500 * 2 ** failures++);
+            await new Promise(resolve => {
+                llm.reconnect = resolve;
+                signal?.addEventListener('abort', resolve);
+                if (!document.hidden) timer = setTimeout(resolve, delay);
+            });
+            clearTimeout(timer);
+            signal?.removeEventListener('abort', llm.reconnect);
         }
-        buffer += decoder.decode(value, { stream: true });
-        const lines = buffer.split('\n');
-        buffer = lines.pop();
-        for (const line of lines) processLine(line);
+    } finally {
+        notice?.remove();
+        llm.reconnect = null;
     }
-    // Either way the reply stops mid-sentence and looks finished, so say
-    // why. The same two cases routes/llm.py logs.
-    if (finishReason === 'length') {
-        showToast('The reply was cut off at Max response tokens (Settings \u2192 API).', 'error', 8000);
-    } else if (!sawDone && !finishReason) {
-        showToast('The connection closed before the reply finished.', 'error', 8000);
-    }
-    return saved;
 }
 
 async function formRequest(url, fields, fallback) {
@@ -194,8 +266,12 @@ export const API = {
             fallback: 'Chat create failed',
         });
     },
-    async markChatOpened(chatId) {
-        return jsonRequest(`/api/chats/${chatId}/opened`, { method: 'POST', fallback: 'Could not record the open chat' });
+    async markChatOpened(chatId, firstSpeaker) {
+        return jsonRequest(`/api/chats/${chatId}/opened`, {
+            method: 'POST',
+            body: firstSpeaker ? { persona_id: firstSpeaker } : undefined,
+            fallback: 'Could not record the open chat',
+        });
     },
     async renameChat(chatId, name) {
         return jsonRequest(`/api/chats/${chatId}`, {
@@ -225,11 +301,11 @@ export const API = {
     },
 
     // Auto Summaries
-    async runSummary(chatId, { up_to_msg_id = null } = {}) {
+    async runSummary(chatId, { up_to_msg_id = null, batch_end_ids } = {}) {
         const r = await fetch(`/api/chats/${chatId}/summary/run`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ up_to_msg_id }),
+            body: JSON.stringify({ up_to_msg_id, batch_end_ids }),
         });
         // 202 = started. Only an explicitly already-running 409 is joinable;
         // other conflicts must remain visible to the caller.
@@ -252,8 +328,8 @@ export const API = {
         return jsonRequest(`/api/chats/${chatId}/summary/reset`, { method: 'POST', fallback: 'Summary reset failed' });
     },
     // Messages
-    async getMessages(chatId) {
-        return jsonRequest(`/api/chats/${chatId}/messages`, { fallback: 'Could not load messages' });
+    async getMessages(chatId, signal) {
+        return jsonRequest(`/api/chats/${chatId}/messages`, { signal, fallback: 'Could not load messages' });
     },
     async addMessage(chatId, role, content, personaId = null) {
         const payload = { role, content };
@@ -290,6 +366,9 @@ export const API = {
             fallback: 'Update failed',
         });
     },
+    async deletePersonaFamily(id) {
+        return jsonRequest(`/api/persona-families/${id}`, { method: 'DELETE', fallback: 'Delete failed' });
+    },
     async deletePersona(id) {
         return jsonRequest(`/api/personas/${id}`, { method: 'DELETE', fallback: 'Delete failed' });
     },
@@ -298,42 +377,39 @@ export const API = {
      * saves it: as a new message, or as a new swipe of message `swipeOf`.
      * A `payload.user_message` is saved first, and handed to `onSent` once it is.
      */
-    async streamChatCompletion(payload, onToken, signal, chatId, { swipeOf = null, onSent } = {}) {
+    async streamChatCompletion(payload, onToken, signal, chatId, { swipeOf = null, onSent, generationId = newGenerationId() } = {}) {
         const target = swipeOf ? `&message_id=${swipeOf}` : '';
-        const res = await fetch(`/api/llm/chat?chat_id=${chatId}${target}`, {
+        return followGeneration(chatId, generationId, signal, current => fetch(generationUrl(chatId, generationId) + target, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(payload),
-            signal,
-        }).catch(err => {
-            // The request may have reached the server before the connection
-            // went, a phone locked as it left, so the page goes to look.
-            if (err.name !== 'AbortError') err.dropped = true;
-            throw err;
-        });
-        if (!res.ok) throw new Error(await apiError(res, 'LLM request failed'));
-        return readReply(res, onToken, onSent);
+            signal: current,
+        }), onToken, onSent);
     },
-    /**
-     * The reply the server is writing for a chat, to read from its first word:
-     * `swipeOf` is the message it is a new swipe of, if it is one. Null when
-     * there is none. With no `read`, one ended moments ago, so the chat this
-     * page holds may be from before it was saved; `failure` is why, when it
-     * ended in one that no page has been told of.
-     */
+    async generationStatus(chatId, id) {
+        const res = await fetch(generationUrl(chatId, id) + '&status=1', {
+            cache: 'no-store', signal: AbortSignal.timeout(15000),
+        });
+        if (res.status === 404) return null;
+        if (!res.ok) throw new Error(await apiError(res, 'Could not check the sent message'));
+        return res.json();
+    },
+    /** Discover a reply on opening a chat. Subsequent reads name that exact generation. */
     async followReply(chatId, signal) {
-        const res = await fetch(`/api/llm/chat?chat_id=${chatId}`, { signal });
+        const res = await fetch(`/api/llm/chat?chat_id=${chatId}`, { signal, cache: 'no-store' });
         if (!res.ok) throw new Error(await apiError(res, 'Could not rejoin the reply'));
         if (res.status === 204) return null;
-        // One that failed with no page there to hear it: why, and nothing to read.
         if (res.headers.get('Content-Type')?.startsWith('application/json')) return { failure: await res.json() };
+        const id = res.headers.get('X-Generation-Id');
+        if (res.status === 200 && !id) throw new Error('Reload Cozy to reconnect to this server.');
         return {
+            sentId: Number(res.headers.get('X-Sent-Id')) || null,
             swipeOf: Number(res.headers.get('X-Swipe-Of')) || null,
-            read: res.status === 200 ? onToken => readReply(res, onToken) : null,
+            read: res.status === 200 ? onToken => followGeneration(chatId, id, signal, () => res, onToken) : null,
         };
     },
-    async stopReply(chatId) {
-        return jsonRequest(`/api/llm/chat?chat_id=${chatId}`, { method: 'DELETE', fallback: 'Stop failed' });
+    async stopReply(chatId, id) {
+        return jsonRequest(generationUrl(chatId, id), { method: 'DELETE', fallback: 'Stop failed' });
     },
     // A swipe is named by its place among the message's swipes. Two can hold
     // identical text, so the text cannot name one.

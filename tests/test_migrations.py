@@ -205,3 +205,76 @@ class TestSchemaMigrationLedger:
                 ).fetchall()
             }
             assert {'lorebooks', 'schema_migrations'} <= tables
+
+
+def test_migration_24_preserves_existing_speaker_ids_and_history(client, sample_chat):
+    with shared.get_db() as conn:
+        conn.executescript("""
+            DROP VIEW persona_profiles;
+            DROP TABLE chat_scene_versions;
+            ALTER TABLE chats DROP COLUMN persona_id;
+            ALTER TABLE chats ADD COLUMN persona_id INTEGER DEFAULT NULL;
+            ALTER TABLE chats ADD COLUMN scene_persona_ids TEXT NOT NULL DEFAULT '[]';
+            DROP TABLE persona_versions;
+            DROP TABLE personas;
+            DROP TABLE reply_generations;
+            DELETE FROM schema_migrations WHERE version>=24;
+            CREATE TABLE personas (
+                id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, avatar_path TEXT,
+                tagline TEXT, description TEXT, is_default INTEGER DEFAULT 0,
+                created_at DATETIME DEFAULT CURRENT_TIMESTAMP, updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+            );
+            INSERT INTO personas (id, name, is_default) VALUES (1, 'User', 1);
+            INSERT INTO personas (id, name, tagline, description, avatar_path)
+                VALUES (7, 'Luna', 'Wolf', 'At the gates.', 'luna.png');
+            INSERT INTO personas (id, name) VALUES (99, 'Gone');
+            DELETE FROM personas WHERE id=99;
+            UPDATE chats SET persona_id=7, scene_persona_ids='[1,99]';
+        """)
+        conn.execute("INSERT INTO messages (chat_id, role, content, persona_id) VALUES (?, 'user', 'Hi', 7)",
+                     (sample_chat['id'],))
+    schema.init_db()
+    schema.init_db()
+    with sqlite3.connect(schema.before_update_path()) as before:
+        assert before.execute('SELECT MAX(version) FROM schema_migrations').fetchone()[0] == 23
+        assert before.execute('SELECT description FROM personas WHERE id=7').fetchone()[0] == 'At the gates.'
+    profiles = client.get('/api/personas').get_json()
+    luna = next(p for p in profiles if p['id'] == 7)
+    assert luna['family_id'] == 7
+    assert (luna['tagline'], luna['description'], luna['avatar_path']) == ('Wolf', 'At the gates.', 'luna.png')
+    assert luna['version_name'] == ''
+    chats = client.get(f'/api/characters/{sample_chat["character_id"]}/chats').get_json()
+    assert (chats[0]['persona_id'], chats[0]['scene_persona_ids']) == (7, [1])
+    assert client.get(f'/api/chats/{sample_chat["id"]}/messages').get_json()[0]['persona_name'] == 'Luna'
+    with shared.get_db() as conn:
+        assert conn.execute('SELECT COUNT(*) FROM personas').fetchone()[0] == 2
+        assert not conn.execute('PRAGMA foreign_key_check').fetchall()
+    assert client.post('/api/personas', json={'name': 'Fresh'}).get_json()['id'] > 99
+
+
+def test_migration_24_refuses_to_split_pre_release_families():
+    with shared.get_db() as conn:
+        conn.execute('CREATE TEMP TABLE personas (id INTEGER, family_id INTEGER, version_name TEXT)')
+        conn.execute("INSERT INTO personas VALUES (7, 7, 'Guard'), (8, 7, 'Student')")
+        with pytest.raises(RuntimeError, match='b5e451a'):
+            schema._split_persona_versions(conn)
+        assert [r['version_name'] for r in conn.execute(
+            'SELECT version_name FROM personas WHERE family_id=7 ORDER BY id'
+        )] == ['Guard', 'Student']
+
+
+def test_migration_25_keeps_existing_history_and_backs_up_version_24(client, sample_chat):
+    url = f'/api/chats/{sample_chat["id"]}/messages'
+    client.post(url, json={'role': 'user', 'content': 'A turn from version 24'})
+    before = client.get(url).get_json()
+    with shared.get_db() as conn:
+        conn.execute('DROP TABLE reply_generations')
+        conn.execute('DELETE FROM schema_migrations WHERE version>=25')
+    schema.init_db()
+    schema.init_db()
+    assert client.get(url).get_json() == before
+    with sqlite3.connect(schema.before_update_path()) as backup:
+        assert backup.execute('SELECT MAX(version) FROM schema_migrations').fetchone()[0] == 24
+    with shared.get_db() as conn:
+        assert conn.execute('SELECT COUNT(*) FROM reply_generations').fetchone()[0] == 0
+        assert not conn.execute('PRAGMA foreign_key_check').fetchall()

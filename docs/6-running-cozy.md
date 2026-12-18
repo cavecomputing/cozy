@@ -269,7 +269,7 @@ Docker uses the same folder.
 | `thumbs/` | Small copies of pictures, made by Cozy to load faster. You can delete this folder at any time, also while Cozy is running. Cozy makes the copies again. |
 | `cozy_chat.before-update.db` | A copy of the database from just before the last update that changed it. See [Go back after an update](#go-back-after-an-update). |
 
-**Settings → About → Storage** shows how much space each of these uses.
+**Settings → General → Storage** shows how much space each of these uses.
 **Your data** is the total of everything a backup includes. The thumbnail
 cache is listed separately and is not part of that total.
 
@@ -307,7 +307,7 @@ The quickest backup is the one inside Cozy. You do not need to stop Cozy.
 
 ### Download a backup
 
-1. Open **Settings → About**.
+1. Open **Settings → General**.
 2. In the **Storage** card, click **Backup** (the download icon at the right
    of its title), then **Download backup…**.
 
@@ -325,7 +325,7 @@ the whole data folder except the thumbnail cache.
 contents of the backup: chats, characters, personas, themes, settings and API
 keys. This cannot be undone.
 
-1. Open **Settings → About**.
+1. Open **Settings → General**.
 2. In the **Storage** card, click **Backup** (the download icon at the right
    of its title), then **Restore from backup…**.
 3. Choose the `.zip` file.

@@ -10,7 +10,7 @@ from helpers import run_node_module
 TRANSCRIPT_SETUP = r"""
     import assert from 'node:assert/strict';
     import { state, el } from './static/js/state.js';
-    import { renderMessages, drawOlderMessages, drawOlderNearTop } from './static/js/messages.js';
+    import { renderMessages, drawOlderMessages, drawOlderNearTop, revealMessage } from './static/js/messages.js';
     import {
         updateContextBoundary, updateContextViews, jumpToContextBoundary, getCurrentContextAnalysis,
     } from './static/js/context-meter.js';
@@ -100,6 +100,8 @@ TRANSCRIPT_SETUP = r"""
     }
 
     class FakeScroller extends FakeNode {
+        batches = 0;
+        prepend(...nodes) { this.batches++; super.prepend(...nodes); }
         constructor(clientHeight) {
             super();
             this.isScroller = true;
@@ -191,6 +193,26 @@ def test_scrolling_up_draws_older_pages_without_moving_the_view():
     """)
 
 
+def test_branch_jump_and_find_each_prepend_once():
+    run_node_module(TRANSCRIPT_SETUP + r"""
+        state.messages = chatOf(250);
+        renderMessages();
+        assert.equal(revealMessage(95, 75), true);
+        assert.equal(scroller.batches, 1);
+        assert.equal(drawnIds()[0], 91);
+        const target = scroller.querySelector('.message[data-msg-id="95"]');
+        assert.equal(target.getBoundingClientRect().top, 75);
+        assert.equal(revealMessage(95, 75), true);
+        assert.equal(scroller.batches, 1);
+
+        drawOlderMessages(0);
+        assert.equal(scroller.batches, 2);
+        assert.deepEqual(drawnIds(), state.messages.map(m => m.id));
+        assert.equal(target.getBoundingClientRect().top, 75);
+        assert.equal(drawOlderMessages(0), false);
+    """)
+
+
 def test_a_short_newest_page_keeps_drawing_until_it_can_scroll():
     """A transcript that cannot scroll never fires the scroll that asks for more."""
     run_node_module(TRANSCRIPT_SETUP + r"""
@@ -258,6 +280,7 @@ def test_jump_draws_down_to_an_undrawn_separator():
         const first = getCurrentContextAnalysis().firstSelectedMessageId;
 
         assert.equal(jumpToContextBoundary(), true);
+        assert.equal(scroller.batches, 1);
         assert.equal(boundaryBefore(), first);
         const boundary = scroller.querySelector('.context-boundary');
         // Landed just below the top edge, as for a drawn separator.

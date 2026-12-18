@@ -217,7 +217,9 @@ function layoutValues(inputs, lorebookText, names) {
         lorebook: filled(lorebookText),
         scenario: filled(character.scenario),
         authorNote: filled(inputs.authorNote),
-        summary: filled(inputs.summaryText),
+        // A saved story is historical text. Expanding {{date}} or {{random}}
+        // here would make it change between the memory panel and the request.
+        summary: inputs.summaryText,
         postHistory: box(inputs.postHistoryText),
     };
 }
@@ -281,7 +283,8 @@ function sameCandidates(left, right) {
     return left.every((message, index) => {
         const other = right[index];
         return message.text === other.text && message.role === other.role
-            && message.id === other.id && message._contextSource === other._contextSource;
+            && message.id === other.id && message.personaName === other.personaName
+            && message._contextSource === other._contextSource;
     });
 }
 

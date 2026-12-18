@@ -180,12 +180,30 @@ export function resolveTemplateVariables(text, context) {
 // ═══════════════════════════════════════════════════════════════════════════
 // TOAST NOTIFICATIONS
 // ═══════════════════════════════════════════════════════════════════════════
+const toastKinds = {
+    error:   { label: 'Error',   path: 'M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18 M12 8v5m0 3v.1' },
+    warning: { label: 'Warning', path: 'M10.3 4a2 2 0 0 1 3.4 0l8 14a2 2 0 0 1-1.7 3H4a2 2 0 0 1-1.7-3z M12 10v4m0 3v.1' },
+    success: { label: 'Success', path: 'M4 12l5 5L20 6' },
+    info:    { label: 'Info',    path: 'M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18 M12 11v5m0-9v.1' },
+};
+
 export function showToast(message, type = 'error', duration = 5000, action = null) {
     const container = document.getElementById('toast-container');
     const toast = document.createElement('div');
     toast.className = `toast ${type}`;
-    toast.setAttribute('role', 'alert');
-    toast.textContent = message;
+    toast.setAttribute('role', type === 'error' || type === 'warning' ? 'alert' : 'status');
+    const { label, path } = toastKinds[type];
+    toast.innerHTML = `
+        <div class="toast-heading">
+            <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none"
+                 stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="${path}"/>
+            </svg>
+            ${label}
+        </div>`;
+    const body = document.createElement('div');
+    body.textContent = message;
+    toast.appendChild(body);
     if (action) {
         const btn = document.createElement('button');
         btn.type = 'button';
@@ -194,7 +212,10 @@ export function showToast(message, type = 'error', duration = 5000, action = nul
         btn.addEventListener('click', () => action.onClick());
         toast.appendChild(btn);
     }
-    // A click anywhere on the toast dismisses it. It stops there so that
+    // A click anywhere on the toast dismisses it, so it has no close button.
+    // Keyboard and screen reader users need none either: the toast is read
+    // out as it comes, covers nothing that focus can't reach, and leaves on
+    // its own timer. The click stops there so that
     // document-level outside-click closers (settings flyout, popovers) don't
     // read it as a click away from the panel the toast sits over — or from
     // the one an action button just opened.
@@ -276,7 +297,7 @@ export function showApiNotice() {
     apiNotice?.remove();
     apiNotice = showToast(
         'No API configured. Connect an endpoint and choose a model to start chatting.',
-        'error',
+        'warning',
         5000,
         { label: 'Open API Settings', onClick: () => openSettingsSection('api') },
     );
@@ -366,7 +387,7 @@ export function stopGeneration() {
     if (!llm.abortController) return;
     llm.stopRequested = true;
     if (llm.replyChatId) {
-        API.stopReply(llm.replyChatId).catch(err => showToast('Could not stop the reply: ' + err.message));
+        API.stopReply(llm.replyChatId, llm.generationId).catch(err => showToast('Could not stop the reply: ' + err.message));
     } else {
         llm.abortController.abort();
     }
@@ -374,18 +395,10 @@ export function stopGeneration() {
 
 /** Claim the single generation slot before an async preflight can yield. */
 export function beginGeneration() {
-    if (llm.generationActive) return false;
+    if (state.loadingChat || llm.generationActive) return false;
     llm.generationActive = true;
     llm.failureShownFor = null;
     return true;
-}
-
-// What a generation left to do once the slot is free again.
-let afterGeneration = null;
-
-/** Run `fn` when the generation holding the slot lets go of it. */
-export function whenGenerationEnds(fn) {
-    afterGeneration = fn;
 }
 
 /**
@@ -403,12 +416,10 @@ export function endGeneration() {
     llm.abortController = null;
     llm.stopRequested = false;
     llm.replyChatId = null;
+    llm.generationId = null;
     llm.generationActive = false;
     setSendButtonMode('send');
     updateComposerState();
-    const after = afterGeneration;
-    afterGeneration = null;
-    after?.();
 }
 
 export function setSendButtonMode(mode) {
@@ -471,7 +482,7 @@ export function updateComposerState() {
     const hasChat = !!state.activeCharacter && !!state.activeChat;
     const hasCharacter = !!state.activeCharacter;
     el.inputContainer?.classList.toggle('composer-no-character', !hasCharacter);
-    el.userInput.disabled = !hasChat;
+    el.userInput.disabled = !hasChat || !!state.loadingChat;
     if (hasChat) {
         const name = state.activeCharacter?.name || 'this character';
         // The composer is barely 200px wide on a phone, where the slash hint
@@ -487,7 +498,7 @@ export function updateComposerState() {
             ? 'Create a character to start chatting'
             : 'Select a character to start chatting';
     }
-    if (!llm.abortController) el.sendBtn.disabled = !hasChat;
+    if (!llm.abortController) el.sendBtn.disabled = el.userInput.disabled;
     updateComposerContextControls(hasChat, hasCharacter);
 }
 
@@ -616,9 +627,13 @@ export const Flyouts = (() => {
 export function savePrefs() {
     localStorage.setItem('cozy/prefs', JSON.stringify({
         theme:            state.theme,
+        chatSize:         state.chatSize,
+        sendWithEnter:    state.sendWithEnter,
         activeCharId:     state.activeCharacter?.id ?? null,
         activeChatId:     state.activeChat?.id ?? null,
         activePersonaId:  state.activePersona?.id ?? null,
+        openFamilies:     state.openFamilies,
+        lastVersions:     state.lastVersions,
         settingsSection:  state.settingsSection,
         sidebarHidden:    document.documentElement.classList.contains('sidebar-hidden'),
     }));

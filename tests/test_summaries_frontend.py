@@ -37,6 +37,21 @@ BASE_SETUP = r"""
 """
 
 
+def test_summary_key_hint_tracks_the_endpoint():
+    run_node_module(BASE_SETUP + r"""
+        import { showSummaryFallbacks } from './static/js/llm-settings.js';
+        el.apiKey = { value: '••••' };
+        el.summaryKey = {};
+        for (const [value, reuse] of [['', true], ['http://MAIN.example:80/v2', true],
+                ['https://main.example', false], ['http://main.example:8080', false],
+                ['http://other.example', false], ['incomplete', false]]) {
+            el.summaryEndpoint = { value };
+            showSummaryFallbacks();
+            assert.equal(el.summaryKey.placeholder, reuse ? 'Using main API key' : 'Optional API key');
+        }
+    """)
+
+
 def test_main_endpoint_fallback_triggers_on_first_aged_out_message():
     code = BASE_SETUP + r"""
         const calls = [];
@@ -56,302 +71,213 @@ def test_main_endpoint_fallback_triggers_on_first_aged_out_message():
 
         assert.equal(calls.length, 1);
         assert.equal(calls[0].chatId, 7);
-        // A 32-token context allows a 4-token batch, which the first ~7-token
-        // message fills on its own.
-        assert.equal(calls[0].up_to_msg_id, 1);
+        assert.deepEqual(calls[0].batch_end_ids, [1, 2]);
+        assert.equal(calls[0].up_to_msg_id, 2);
     """
     run_node_module(code)
 
 
-def test_run_retires_exactly_one_batch():
-    code = BASE_SETUP + r"""
-        el.settingsContextTokens.value = '202';
-        el.samplerMaxTokens.value = '10';
-        state.messages = Array.from({ length: 25 }, (_, i) => ({
+BATCH_SETUP = BASE_SETUP + r"""
+    el.settingsContextTokens.value = '202';
+    function history(n, text = i => 'm-' + i + '-abcdefghij') {
+        state.messages = Array.from({ length: n }, (_, i) => ({
             id: i + 1,
             role: i % 2 ? 'character' : 'user',
-            text: `m-${i}-abcdefghij`,
+            text: text(i),
         }));
-        const calls = [];
-        API.runSummary = async (chatId, options) => {
-            calls.push({ chatId, ...options });
-            return {
-                id: chatId,
-                summary_enabled: true,
-                summary: { lines: [] },
-                summary_up_to_msg_id: options.up_to_msg_id,
-                summary_status: 'idle',
-                summary_status_detail: '',
-            };
-        };
+        state.activeChat.summary_up_to_msg_id = null;
+    }
+    history(25);
+    const calls = [];
+    API.runSummary = async (chatId, { up_to_msg_id, batch_end_ids }) => {
+        assert.equal(up_to_msg_id, batch_end_ids.at(-1));
+        calls.push(batch_end_ids);
+        return { ...state.activeChat, summary_up_to_msg_id: up_to_msg_id };
+    };
+"""
 
+
+def test_long_messages_make_a_batch_of_fewer_exchanges():
+    run_node_module(BATCH_SETUP + r"""
+        // 192 usable tokens allow 38 per batch. Two 16-token exchanges
+        // fit, but only one 28-token exchange fits.
         await maybeTriggerSummary();
+        assert.deepEqual(calls, [[4]]);
+        history(25, () => 'x'.repeat(40));
+        await maybeTriggerSummary();
+        assert.equal(calls[1][0], 2);
+    """)
 
+
+def test_batch_size_uses_capacity_even_when_full_and_accounts_for_reply_space():
+    run_node_module(BATCH_SETUP + r"""
+        await maybeTriggerSummary();
+        history(50);
+        await maybeTriggerSummary();
+        el.samplerMaxTokens.value = '100';
+        history(50);
+        await maybeTriggerSummary();
+        assert.deepEqual(calls.map(ends => ends[0]), [4, 4, 2]);
+    """)
+
+
+def test_story_replies_keep_exchanges_together_with_both_reply_reserves():
+    run_node_module(BATCH_SETUP + r"""
+        el.settingsContextTokens.value = '32768';
+        state.activeCharacter = { description: 'x'.repeat(4000) };
+        for (const reserve of [2048, 6144]) {
+            el.samplerMaxTokens.value = String(reserve);
+            // 100-token user turns, 800/1000/1200-token replies. Three
+            // exchanges fit in 4000, but a fourth would split a pair.
+            history(66, i => 'x'.repeat(4 * (i % 2 ? [800, 1000, 1200][(i >> 1) % 3] : 100)));
+            await ensureSummaryReadyForSend();
+            const ends = calls.at(-1);
+            assert.equal(ends[0], 6);
+            assert.ok(ends.every((end, i) => end === 6 * (i + 1)));
+            assert.ok(ends.at(-1) < 66);
+        }
+        assert.equal(calls.length, 2);
+        assert.ok(calls[1].length > calls[0].length);
+    """)
+
+
+def test_four_exchanges_fit_exactly_at_the_token_target():
+    run_node_module(BATCH_SETUP + r"""
+        el.settingsContextTokens.value = '32768';
+        // Each pair includes eight tokens of overhead. One extra token
+        // per reply makes the fourth exchange wait for the next entry.
+        for (const reply of [892, 893]) {
+            history(80, i => 'x'.repeat(4 * (i % 2 ? reply : 100)));
+            await maybeTriggerSummary();
+        }
+        assert.deepEqual(calls.map(ends => ends[0]), [8, 6]);
+    """)
+
+
+def test_short_dialogue_stops_at_six_exchanges_and_waits_for_pressure():
+    run_node_module(BATCH_SETUP + r"""
+        el.settingsContextTokens.value = '32768';
+        el.samplerMaxTokens.value = '2048';
+        history(60, () => 'Hi');
+        await maybeTriggerSummary();
+        assert.deepEqual(calls, []);
+
+        // The last message leaves room for just the most recent dialogue.
+        state.messages.at(-1).text = 'x'.repeat(30600 * 4);
+        await ensureSummaryReadyForSend();
+        assert.deepEqual(calls, [[12, 24, 36, 48]]);
+        await maybeTriggerSummary();
         assert.equal(calls.length, 1);
-        // One batch retires: a 202-token context allows a 25-token batch, and
-        // at ~4 tokens a message the seventh brings it there.
-        assert.equal(calls[0].up_to_msg_id, 7);
-    """
-    run_node_module(code)
+    """)
 
 
-def test_long_messages_make_a_batch_of_fewer_messages():
-    """A batch is an amount of text: longer replies fill it in fewer messages,
-    so each entry covers about the same amount of story whatever the prompt."""
-    code = BASE_SETUP + r"""
-        el.samplerMaxTokens.value = '10';
-
-        async function targetFor(contextTokens, textFor) {
-            el.settingsContextTokens.value = String(contextTokens);
-            state.messages = Array.from({ length: 25 }, (_, i) => ({
-                id: i + 1,
-                role: i % 2 ? 'character' : 'user',
-                text: textFor(i),
-            }));
-            state.activeChat.summary_up_to_msg_id = null;
-            state.activeChat.summary_status = 'idle';
-            const calls = [];
-            API.runSummary = async (chatId, options) => {
-                calls.push(options.up_to_msg_id);
-                return {
-                    id: chatId,
-                    summary_enabled: true,
-                    summary: { lines: [] },
-                    summary_up_to_msg_id: options.up_to_msg_id,
-                    summary_status: 'idle',
-                    summary_status_detail: '',
-                };
-            };
-            await maybeTriggerSummary();
-            return calls;
-        }
-
-        // The same 25-token batch: seven ~4-token turns, or three 10-token ones.
-        assert.deepEqual(await targetFor(202, i => `m-${i}-abcdefghij`), [7]);
-        assert.deepEqual(await targetFor(202, () => 'x'.repeat(40)), [3]);
-    """
-    run_node_module(code)
-
-
-def test_batch_does_not_shrink_as_the_window_fills():
-    """The batch is sized from the context *setting*, never from how much history
-    currently fits. An earlier version capped it by the fitting history, so it
-    shrank as the window filled and updates fired far more often than intended."""
-    code = BASE_SETUP + r"""
-        el.settingsContextTokens.value = '202';
-
-        async function targetWithReserve(responseTokens) {
-            el.samplerMaxTokens.value = String(responseTokens);
-            state.messages = Array.from({ length: 25 }, (_, i) => ({
-                id: i + 1,
-                role: i % 2 ? 'character' : 'user',
-                text: `m-${i}-abcdefghij`,
-            }));
-            state.activeChat.summary_up_to_msg_id = null;
-            state.activeChat.summary_status = 'idle';
-            const calls = [];
-            API.runSummary = async (chatId, options) => {
-                calls.push(options.up_to_msg_id);
-                return {
-                    id: chatId,
-                    summary_enabled: true,
-                    summary: { lines: [] },
-                    summary_up_to_msg_id: options.up_to_msg_id,
-                    summary_status: 'idle',
-                    summary_status_detail: '',
-                };
-            };
-            await maybeTriggerSummary();
-            return calls;
-        }
-
-        // Reserving 100 of 202 tokens for the reply leaves half the room for
-        // history, yet the batch is the same seven messages.
-        assert.deepEqual(await targetWithReserve(10), [7]);
-        assert.deepEqual(await targetWithReserve(100), [7]);
-    """
-    run_node_module(code)
-
-
-def test_run_target_skips_unpersisted_message_at_the_boundary():
-    """A message that failed to save has no id; the run must fall back to the
-    nearest persisted id instead of skipping the update entirely."""
-    code = BASE_SETUP + r"""
-        el.settingsContextTokens.value = '202';
-        el.samplerMaxTokens.value = '10';
-        state.messages = Array.from({ length: 25 }, (_, i) => ({
-            id: i + 1,
-            role: i % 2 ? 'character' : 'user',
-            text: `m-${i}-abcdefghij`,
-        }));
-        // The message the run boundary lands on (id 7 — see the one-batch
-        // test above) never persisted. Batches are cut from PERSISTED messages
-        // in id order, so the batch becomes ids 1..6 plus 8.
-        delete state.messages[6].id;
-        const calls = [];
-        API.runSummary = async (chatId, options) => {
-            calls.push(options.up_to_msg_id);
-            return {
-                id: chatId,
-                summary_enabled: true,
-                summary: { lines: [] },
-                summary_up_to_msg_id: options.up_to_msg_id,
-                summary_status: 'idle',
-                summary_status_detail: '',
-            };
-        };
-
+def test_unpaired_greeting_uses_one_exchange_without_splitting_the_sixth():
+    run_node_module(BATCH_SETUP + r"""
+        el.settingsContextTokens.value = '4096';
+        history(26, () => 'Hi');
+        state.messages.shift();  // starts on character id 2, then pairs 3..4, 5..6, ...
+        state.messages.at(-1).text = 'x'.repeat(3980 * 4);
         await maybeTriggerSummary();
+        assert.deepEqual(calls, [[12]]);
+    """)
 
-        assert.deepEqual(calls, [8]);
-    """
-    run_node_module(code)
+
+def test_small_window_measures_the_actual_prompt_and_existing_memory():
+    run_node_module(BATCH_SETUP + r"""
+        import { analyzeContext } from './static/js/context-analysis.js';
+        import { activeSummaryText, batchTargetTokens } from './static/js/summaries.js';
+        el.settingsContextTokens.value = '8096';
+        el.samplerMaxTokens.value = '6144';
+        state.activeCharacter = { description: 'x'.repeat(2800) };
+        state.activeChat.author_note = 'x'.repeat(400);
+        state.activeChat.summary = { lines: [{ text: 'x'.repeat(800) }] };
+        history(80, () => 'x'.repeat(116));  // 33 tokens including overhead
+        const analysis = analyzeContext({ summaryText: activeSummaryText() });
+        const fixed = analysis.segments
+            .filter(s => !['message_history', 'response_reserve', 'unused'].includes(s.id))
+            .reduce((sum, s) => sum + s.tokens, 0);
+        assert.ok(fixed > 1000);
+        assert.equal(batchTargetTokens(analysis), Math.floor((8096 - 6144 - fixed) / 5));
+        assert.equal(batchTargetTokens({
+            segments: [{ id: 'message_history', tokens: 800 }], unusedTokens: 52,
+        }), 170);
+        await ensureSummaryReadyForSend();
+        assert.equal(calls.length, 1);
+        assert.equal(calls[0][0], 4);
+        assert.ok(calls[0].at(-1) >= 80 - analysis.selectedMessages.length);
+        assert.ok(calls[0].at(-1) < 80);
+    """)
+
+
+def test_send_rechecks_for_messages_displaced_by_the_new_story_entry():
+    run_node_module(BATCH_SETUP + r"""
+        import { analyzeContext } from './static/js/context-analysis.js';
+        import { activeSummaryText } from './static/js/summaries.js';
+        el.settingsContextTokens.value = '8096';
+        el.samplerMaxTokens.value = '6144';
+        state.activeCharacter = { description: 'x'.repeat(4200) };
+        history(10, i => 'x'.repeat(4 * [10, 600, 25, 25, 25, 25, 25, 25, 25, 25][i]));
+        // Shift pressure onto the first small message only. Its oversized
+        // reply stays raw until the new entry displaces it.
+        const measure = () => analyzeContext({ summaryText: activeSummaryText() });
+        const spare = measure().unusedTokens;
+        state.activeCharacter.description += 'x'.repeat(4 * (spare + 2));
+        assert.equal(measure().firstSelectedMessageId, 2);
+        const save = API.runSummary;
+        API.runSummary = async (...args) => ({
+            ...await save(...args), summary: { lines: [{ text: 'x'.repeat(160) }] },
+        });
+        await ensureSummaryReadyForSend();
+        assert.deepEqual(calls, [[1], [2]]);
+        assert.equal(measure().firstSelectedMessageId, 3);
+    """)
+
+
+def test_run_target_skips_unpersisted_messages_at_the_boundary():
+    run_node_module(BATCH_SETUP + r"""
+        delete state.messages[2].id;
+        delete state.messages[3].id;
+        await maybeTriggerSummary();
+        assert.deepEqual(calls, [[6]]);  // two saved exchanges, 1..2 and 5..6
+    """)
 
 
 def test_run_target_follows_id_order_not_array_position():
-    """The server retires an id RANGE, so the target must be picked from id
-    order — a mis-ordered state.messages must never widen the range."""
-    code = BASE_SETUP + r"""
-        el.settingsContextTokens.value = '202';
-        el.samplerMaxTokens.value = '10';
-        state.messages = Array.from({ length: 25 }, (_, i) => ({
-            id: i + 1,
-            role: i % 2 ? 'character' : 'user',
-            text: `m-${i}-abcdefghij`,
-        }));
-        // Simulate an ordering bug: a recent message sits at a position inside
-        // the block the run boundary covers. Same-parity positions keep the
-        // user/character alternation (and thus the token math) unchanged.
-        [state.messages[6], state.messages[22]] = [state.messages[22], state.messages[6]];
-        const calls = [];
-        API.runSummary = async (chatId, options) => {
-            calls.push(options.up_to_msg_id);
-            return {
-                id: chatId,
-                summary_enabled: true,
-                summary: { lines: [] },
-                summary_up_to_msg_id: options.up_to_msg_id,
-                summary_status: 'idle',
-                summary_status_detail: '',
-            };
-        };
-
+    run_node_module(BATCH_SETUP + r"""
+        [state.messages[3], state.messages[23]] = [state.messages[23], state.messages[3]];
         await maybeTriggerSummary();
-
-        // The batch closes on id 7, the seventh oldest — not id 23, which
-        // happens to occupy position 6 in the mis-ordered array.
-        assert.deepEqual(calls, [7]);
-    """
-    run_node_module(code)
+        assert.deepEqual(calls, [[4]]);
+    """)
 
 
 def test_oversized_batch_clamps_and_keeps_the_newest_message_raw():
-    """A batch larger than the unsummarized history must retire what exists and
-    stop one short, so the newest turn is never summarized out from under a
-    swipe or an in-flight send."""
-    code = BASE_SETUP + r"""
+    run_node_module(BATCH_SETUP + r"""
         el.settingsContextTokens.value = '2000';
-        el.samplerMaxTokens.value = '10';
-        // A watermark leaving 12 unsummarized messages (ids 14..25), and a
-        // newest turn too big for the window, so everything measures as aged
-        // out. The eleven older ~4-token turns come nowhere near the 250-token
-        // batch a 2000-token context allows.
-        state.messages = Array.from({ length: 25 }, (_, i) => ({
-            id: i + 1,
-            role: i % 2 ? 'character' : 'user',
-            text: `m-${i}-abcdefghij`,
-        }));
-        state.messages[24].text = 'x'.repeat(12000);
+        state.messages[24].text = 'x'.repeat(1985 * 4);
         state.activeChat.summary_up_to_msg_id = 13;
-        const calls = [];
-        API.runSummary = async (chatId, options) => {
-            calls.push(options.up_to_msg_id);
-            return {
-                id: chatId,
-                summary_enabled: true,
-                summary: { lines: [] },
-                summary_up_to_msg_id: options.up_to_msg_id,
-                summary_status: 'idle',
-                summary_status_detail: '',
-            };
-        };
-
         await maybeTriggerSummary();
-
-        // 11 of the 12 candidates retire; id 25 stays verbatim.
-        assert.deepEqual(calls, [24]);
-    """
-    run_node_module(code)
+        assert.deepEqual(calls, [[24]]);
+    """)
 
 
-def test_backlog_larger_than_the_batch_drains_one_batch_per_run():
-    """A shrunken context can age out more than one batch at once. Each run
-    still retires exactly one batch so a single summarizer request never has to
-    swallow the whole backlog."""
-    code = BASE_SETUP + r"""
+def test_backlog_drains_in_one_job_without_splitting_already_aged_exchanges():
+    run_node_module(BATCH_SETUP + r"""
         el.settingsContextTokens.value = '60';
-        el.samplerMaxTokens.value = '10';
-        state.messages = Array.from({ length: 40 }, (_, i) => ({
-            id: i + 1,
-            role: i % 2 ? 'character' : 'user',
-            text: `m-${i}-abcdefghij`,
-        }));
-        const calls = [];
-        API.runSummary = async (chatId, options) => {
-            calls.push(options.up_to_msg_id);
-            return {
-                id: chatId,
-                summary_enabled: true,
-                summary: { lines: [] },
-                summary_up_to_msg_id: options.up_to_msg_id,
-                summary_status: 'idle',
-                summary_status_detail: '',
-            };
-        };
-
-        // A 60-token context allows a 7-token batch, two ~4-token messages, and
-        // far more than that is outside this tiny window.
+        history(40);
+        // Six messages still fit. Each aged pair costs 16, over the
+        // 10-token target, but neither half is oversized on its own.
         await maybeTriggerSummary();
-        assert.deepEqual(calls, [2]);
-
-        // The next run picks up the following batch rather than the backlog.
         await maybeTriggerSummary();
-        assert.deepEqual(calls, [2, 4]);
-    """
-    run_node_module(code)
+        assert.deepEqual(calls, [Array.from({ length: 17 }, (_, i) => 2 * (i + 1))]);
+    """)
 
 
 def test_second_run_without_new_messages_is_a_no_op():
-    """Once a batch is folded in, nothing is aged out and unsummarized, so a
-    repeat trigger must not issue another request."""
-    code = BASE_SETUP + r"""
-        el.settingsContextTokens.value = '202';
-        el.samplerMaxTokens.value = '10';
-        state.messages = Array.from({ length: 25 }, (_, i) => ({
-            id: i + 1,
-            role: i % 2 ? 'character' : 'user',
-            text: `m-${i}-abcdefghij`,
-        }));
-        const calls = [];
-        API.runSummary = async (chatId, options) => {
-            calls.push(options.up_to_msg_id);
-            return {
-                id: chatId,
-                summary_enabled: true,
-                summary: { lines: [] },
-                summary_up_to_msg_id: options.up_to_msg_id,
-                summary_status: 'idle',
-                summary_status_detail: '',
-            };
-        };
-
+    run_node_module(BATCH_SETUP + r"""
         await maybeTriggerSummary();
-        assert.deepEqual(calls, [7]);
-
         await maybeTriggerSummary();
-        assert.deepEqual(calls, [7], 'no second request without new messages');
-    """
-    run_node_module(code)
+        assert.deepEqual(calls, [[4]]);
+    """)
 
 
 def test_untrusted_assessment_matrix():
@@ -398,6 +324,31 @@ def test_untrusted_assessment_matrix():
         assert.equal(untrustedContextAssessment(assess(0, 0, 34, 10, 8000), 't'), false);
     """
     run_node_module(code)
+
+
+def test_oversized_prompt_or_latest_message_skips_background_and_send_updates():
+    run_node_module(BASE_SETUP + r"""
+        const notices = [];
+        globalThis.document = {
+            getElementById() { return { appendChild(node) { notices.push(node); } }; },
+            createElement() { return { setAttribute() {}, appendChild() {}, remove() {} }; },
+        };
+        const setTimer = globalThis.setTimeout;
+        globalThis.setTimeout = (fn, ms) => setTimer(fn, ms).unref();
+        let runs = 0;
+        API.runSummary = async () => { runs++; };
+        el.settingsContextTokens.value = '4096';
+        el.samplerMaxTokens.value = '1000';
+        for (const source of ['card', 'message']) {
+            state.activeCharacter = { description: source === 'card' ? 'x'.repeat(14000) : '' };
+            state.messages.at(-1).text = source === 'message' ? 'x'.repeat(14000) : 'hi';
+            await maybeTriggerSummary();
+            await ensureSummaryReadyForSend();
+        }
+        assert.equal(runs, 0);
+        assert.equal(notices.length, 4);
+        assert.equal(state.activeChat.summary_up_to_msg_id, null);
+    """)
 
 
 def test_unsatisfiable_reserve_never_retires_history():
@@ -449,124 +400,49 @@ def test_unsatisfiable_reserve_never_retires_history():
     run_node_module(code)
 
 
-def test_backlog_drains_in_batches_and_dam_damage_is_bounded():
-    """A big backlog retires one batch per run, and an oversized message that
-    dams the window costs at most one batch per event."""
-    code = BASE_SETUP + r"""
+def test_oversized_message_gets_its_own_batch_even_after_a_backlog():
+    run_node_module(BATCH_SETUP + r"""
         el.settingsContextTokens.value = '400';
-        el.samplerMaxTokens.value = '10';
-        state.messages = Array.from({ length: 30 }, (_, i) => ({
-            id: i + 1,
-            role: i % 2 ? 'character' : 'user',
-            text: `m-${i}-abcdefghij`,
-        }));
-        // A ~3000-token message third from the end: bigger than the whole
-        // window, so everything older measures as aged out.
+        history(30);
         state.messages[27].text = 'x'.repeat(12000);
-        const calls = [];
-        API.runSummary = async (chatId, options) => {
-            calls.push(options.up_to_msg_id);
-            return {
-                id: chatId,
-                summary_enabled: true,
-                summary: { lines: [] },
-                summary_up_to_msg_id: options.up_to_msg_id,
-                summary_status: 'idle',
-                summary_status_detail: '',
-            };
-        };
-
         await maybeTriggerSummary();
-        // 28 messages aged, but one run retires exactly one batch of the oldest
-        // ids — 50 tokens at this context, thirteen ~4-token messages — never
-        // the whole backlog in a single request.
-        assert.deepEqual(calls, [13]);
-    """
-    run_node_module(code)
+        assert.deepEqual(calls, [[8, 16, 24, 27, 28]]);
+    """)
+
+
+def test_background_batch_stops_before_an_oversized_message():
+    run_node_module(BATCH_SETUP + r"""
+        el.settingsContextTokens.value = '400';
+        history(3);
+        state.messages[1].text = 'x'.repeat(2000);
+        await maybeTriggerSummary();
+        await maybeTriggerSummary();
+        assert.deepEqual(calls, [[1, 2]]);
+    """)
 
 
 def test_message_target_waits_for_context_pressure_then_creates_headroom():
-    code = BASE_SETUP + r"""
-        el.settingsContextTokens.value = '202';
-        el.samplerMaxTokens.value = '10';
-        state.messages = Array.from({ length: 44 }, (_, i) => ({
-            id: i + 1,
-            role: i % 2 ? 'character' : 'user',
-            text: `m-${i}-abcdefghij`,
-        }));
+    run_node_module(BATCH_SETUP + r"""
+        history(44);
         state.activeChat.summary_up_to_msg_id = 20;
-        const calls = [];
-        API.runSummary = async (chatId, options) => {
-            calls.push(options.up_to_msg_id);
-            return {
-                id: chatId,
-                summary_enabled: true,
-                summary: { lines: [] },
-                summary_up_to_msg_id: options.up_to_msg_id,
-                summary_status: 'idle',
-                summary_status_detail: '',
-            };
-        };
-
         await maybeTriggerSummary();
         assert.deepEqual(calls, []);
-
-        state.messages.push({
-            id: 45,
-            role: 'user',
-            text: 'm-44-abcdefghij',
-        });
+        state.messages.push({ id: 45, role: 'user', text: 'm-44-abcdefghij' });
         await maybeTriggerSummary();
-        // One message aged, so the next whole batch retires: 25 tokens, ids
-        // 21..27. The batch does not shrink just because the window is nearly full.
-        assert.deepEqual(calls, [27]);
-    """
-    run_node_module(code)
+        assert.deepEqual(calls, [[24]]);
+    """)
 
 
-def test_send_catch_up_retires_whole_batches_not_single_messages():
-    """One message aging out before a send must not become a one-message entry.
-
-    Retiring exactly what fell out made the pre-send catch-up a single-message job,
-    whose new entry could push the next message out and start another while the
-    send waited. It rounds up to whole batches, counted from the watermark.
-    """
-    code = BASE_SETUP + r"""
-        el.settingsContextTokens.value = '202';
-        el.samplerMaxTokens.value = '10';
-        state.messages = Array.from({ length: 45 }, (_, i) => ({
-            id: i + 1,
-            role: i % 2 ? 'character' : 'user',
-            text: `m-${i}-abcdefghij`,
-        }));
+def test_send_catch_up_retires_whole_exchanges_from_the_watermark():
+    run_node_module(BATCH_SETUP + r"""
+        history(45);
         state.activeChat.summary_up_to_msg_id = 20;
-        const calls = [];
-        API.runSummary = async (chatId, options) => {
-            calls.push(options.up_to_msg_id);
-            return {
-                id: chatId,
-                summary_enabled: true,
-                summary: { lines: [] },
-                summary_up_to_msg_id: options.up_to_msg_id,
-                summary_status: 'idle',
-                summary_status_detail: '',
-            };
-        };
-
         await ensureSummaryReadyForSend();
-        // One message (id 21) is outside the window; the whole 25-token batch,
-        // ids 21..27, retires.
-        assert.deepEqual(calls, [27]);
-
-        // A smaller window ages out a backlog; one job retires it in whole
-        // batches — 18 tokens at this context, five ~4-token messages each.
+        assert.deepEqual(calls, [[24]]);
         el.settingsContextTokens.value = '150';
-        calls.length = 0;
         await ensureSummaryReadyForSend();
-        assert.equal(calls.length, 1);
-        assert.equal((calls[0] - 27) % 5, 0, `target ${calls[0]} is not a whole batch past 27`);
-    """
-    run_node_module(code)
+        assert.deepEqual(calls, [[24], [26, 28]]);
+    """)
 
 
 def test_message_target_does_not_summarize_early_when_everything_fits():
@@ -896,8 +772,8 @@ def test_send_guard_waits_for_summary_run_before_resolving():
 TOAST_CAPTURE = r"""
     const toasts = [];
     globalThis.document = {
-        getElementById() { return { appendChild(node) { toasts.push(node.textContent); } }; },
-        createElement() { return { setAttribute() {}, appendChild() {}, remove() {} }; },
+        getElementById() { return { appendChild(node) { toasts.push(node.body.textContent); } }; },
+        createElement() { return { setAttribute() {}, appendChild(body) { this.body = body; }, remove() {} }; },
     };
     const timerBeforeToasts = globalThis.setTimeout;
     globalThis.setTimeout = (fn, ms, ...args) => {
@@ -1210,6 +1086,20 @@ def test_unlimited_context_summary_status_does_not_show_zero_cap():
     run_node_module(code)
 
 
+def test_status_distinguishes_processed_messages_from_retained_entries():
+    run_node_module(BASE_SETUP + r"""
+        const { renderMemorySummaryCard } = await import('./static/js/summaries.js');
+        el.settingsContextTokens.value = '8192';
+        el.summaryToggle = {};
+        el.summaryStatus = {};
+        state.activeChat.summary_up_to_msg_id = 2;
+        state.activeChat.summary = { lines: [{ text: 'Retained', start_msg_id: 2, end_msg_id: 2 }] };
+        renderMemorySummaryCard();
+        assert.match(el.summaryStatus.textContent, /2 messages processed/);
+        assert.doesNotMatch(el.summaryStatus.textContent, /2 messages summarized/);
+    """)
+
+
 def test_empty_summary_with_a_backlog_says_so():
     """After a Reset the card claimed nothing had aged out while dozens of messages had."""
     code = BASE_SETUP + r"""
@@ -1223,6 +1113,11 @@ def test_empty_summary_with_a_backlog_says_so():
         el.settingsContextTokens.value = '100000';
         renderMemorySummaryCard();
         assert.match(el.summaryStatus.textContent, /^No aged-out history yet/);
+        el.summaryResetBtn = {};
+        state.activeChat.summary_up_to_msg_id = 1;
+        renderMemorySummaryCard();
+        assert.match(el.summaryStatus.textContent, /without a story entry/);
+        assert.equal(el.summaryResetBtn.disabled, false);
     """
     run_node_module(code)
 
@@ -1383,6 +1278,17 @@ def test_status_polling_retries_after_transient_failure():
 
 
 
+def test_summary_run_sends_batch_boundaries_to_the_worker():
+    run_node_module(BASE_SETUP + r"""
+        const plan = { up_to_msg_id: 10, batch_end_ids: [4, 8, 10] };
+        globalThis.fetch = async (url, options) => {
+            assert.deepEqual(JSON.parse(options.body), plan);
+            return { status: 202, ok: true, json: async () => ({ summary_status: 'running' }) };
+        };
+        await API.runSummary(3, plan);
+    """)
+
+
 def test_summary_run_api_only_joins_explicit_already_running_conflict():
     code = r"""
         import assert from 'node:assert/strict';
@@ -1440,7 +1346,8 @@ def test_swipe_generation_waits_for_summary_at_regen_context_boundary():
 
         Object.assign(el, {
             apiEndpoint: { value: 'http://main.example/v1' },
-            settingsContextTokens: { value: '32' },
+            // Room for the prompt, summary and latest user turn, but not the preceding reply.
+            settingsContextTokens: { value: '128' },
             samplerMaxTokens: { value: '10' },
             sendBtn: {
                 disabled: false,

@@ -5,7 +5,7 @@ import { cardPrompt, getContextTokenBudget, getRawHistoryMessages } from './cont
 import { analyzeContext } from './context-analysis.js';
 import { retargetTooltip } from './tooltips.js';
 import { saveLLMSettings } from './llm-settings.js';
-import { drawOlderMessages } from './messages.js';
+import { drawThroughMessage } from './messages.js';
 
 // The message the separator sits above. Kept so that a page drawn later, by
 // drawOlderMessages(), can place a separator whose message wasn't on screen.
@@ -247,8 +247,7 @@ const BOUNDARY_FLASH_MS = 1400;
 export function jumpToContextBoundary() {
     const scroller = el.chatHistory;
     // The separator's message may sit above the drawn pages; draw down to it.
-    while (boundaryTargetId != null && !scroller?.querySelector('.context-boundary')
-        && drawOlderMessages()) { /* next page */ }
+    if (boundaryTargetId != null) drawThroughMessage(boundaryTargetId);
     const boundary = scroller?.querySelector('.context-boundary');
     if (!boundary) return false;
 

@@ -1,7 +1,7 @@
 // ═══════════════════════════════════════════════════════════════════════════
 // LOREBOOKS — settings-panel editor for standalone + embedded books
 // ═══════════════════════════════════════════════════════════════════════════
-import { state, el, icons } from './state.js';
+import { state, el, icons, applyChatFields } from './state.js';
 import { API } from './api.js';
 import { showToast, updateComposerState } from './utils.js';
 import { confirmDialog } from './confirm.js';
@@ -387,7 +387,7 @@ export async function saveLorebook() {
     if (!target) return;
     const book = readEditor();
     if (!book.name) {
-        showToast('Name is required');
+        showToast('Name is required', 'warning');
         return;
     }
     // Destination conversion: if the user changed the dropdown, route
@@ -660,10 +660,7 @@ async function setActiveLorebook(sel) {
     else if (sel.kind === 'standalone') fields.active_lorebook_id = sel.id;
     try {
         const updated = await API.updateChat(chat.id, fields);
-        // The user may have moved to another chat while this was in flight.
-        if (state.activeChat?.id === chat.id) state.activeChat = updated;
-        const idx = state.chats.findIndex(c => c.id === chat.id);
-        if (idx >= 0) state.chats[idx] = updated;
+        applyChatFields(updated, 'active_lorebook_id', 'active_lorebook_embedded');
         renderLorebookFlyout();
         updateComposerState();
         updateContextViews();
@@ -704,10 +701,7 @@ async function saveAuthorNote() {
     if (value === (chat.author_note || '')) return;  // no-op when unchanged
     try {
         const updated = await API.updateChat(chat.id, { author_note: value });
-        // The user may have moved to another chat while this was in flight.
-        if (state.activeChat?.id === chat.id) state.activeChat = updated;
-        const idx = state.chats.findIndex(c => c.id === chat.id);
-        if (idx >= 0) state.chats[idx] = updated;
+        applyChatFields(updated, 'author_note');
         updateContextViews();
     } catch (e) {
         showToast('Could not save note: ' + e.message);

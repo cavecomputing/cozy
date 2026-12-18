@@ -31,9 +31,12 @@ Cozy is an AI roleplay app meant to be easy to use. Talking to characters is eas
   context: prompt, character, lorebook, summary and messages.
 - **Personas and prompt presets.** Keep several of each, and switch between
   them with a [slash command](docs/2-using-cozy.md#slash-commands). Bring more
-  than one persona into a chat when you play several characters at once.
+  than one persona into a chat when you play several characters at once, and
+  keep [several versions](docs/1-getting-started.md#keep-several-versions-of-one-persona)
+  of one persona for different stories.
 - **Themes.** Eight are built in, and [one CSS file](docs/3-user-themes.md) adds
-  your own.
+  your own. Each browser remembers its theme, chat text size and desktop
+  **Send with Enter** preference.
 - **Phone friendly.** The same app works on a phone and can be added to the
   Home Screen.
 - **Your data stays with you.** Everything is in one folder, with
@@ -87,7 +90,7 @@ change something later, these are the same steps in Settings:
    These are defaults. If you changed a port when setting up a local service, adjust the URL to match. If you don't know the endpoint for
    your service, check its documentation for its OpenAI-compatible base URL.
 6. Under `Connection` enter an `API key` if your server requires one.
-7. Under `Connection` select or search for the `Model` identifier, then click `Test connection` at the top of the page.
+7. Under `Connection`, select or search for the `Model` identifier, then click `Test connection` in the Settings sidebar (at the top of the page on a phone).
 8. Set the `Context & generation` settings you would like to use. The sampler defaults next to them
    work for most models, so there is nothing to change there unless your model's documentation
    says otherwise.
@@ -128,10 +131,11 @@ Then open `http://<computer's LAN address>:5000` on a phone connected to the sam
 On an iPhone, **Add to Home Screen** in Safari's Share menu puts Cozy on the Home Screen
 with its own icon, and it opens full screen like an app. Chrome and Edge offer **Install**
 only over HTTPS or on the computer running Cozy (`localhost`); over plain HTTP on the LAN
-they can only add a shortcut to the page. Over HTTPS, Cozy also keeps the phone's screen
-from locking while a reply is being written. A reply does not need the screen, though: once
-a message is sent, Cozy finishes its reply and saves it whether or not the page stays open,
-so you can lock the phone or close the page and find the reply in the chat when you come back.
+they can only add a shortcut to the page.
+
+Once Cozy receives your message, you can lock your phone or close the page. The server
+keeps writing the reply. When you come back, Cozy reconnects to the same reply or shows
+the saved answer. If the connection drops, Cozy retries automatically while the page is open.
 
 Without a password, anything that can reach Cozy can read your chats and use
 your API key. Set `COZY_PASSWORD` and every device has to sign in first; see

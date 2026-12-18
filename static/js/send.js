@@ -1,11 +1,12 @@
 import { state, el, llm } from './state.js';
 import {
     autoResize, showToast, showApiNotice, scrollToBottom, maybeScrollToBottom,
-    setSendButtonMode, updateComposerState, beginGeneration, endGeneration, whenGenerationEnds,
+    setSendButtonMode, updateComposerState, beginGeneration, endGeneration,
 } from './utils.js';
 import { appendMessage, streamInto, regenerateLastAssistantMessage, drawnMessages, markSaved } from './messages.js';
-import { API } from './api.js';
-import { refreshOpenChat } from './chats.js';
+import { newGenerationId } from './api.js';
+import { showRecoveredReply } from './chats.js';
+import { chatParticipants } from './context-budget.js';
 import { generateResponse } from './request-builder.js';
 import { clearDraft, holdUnsent, returnToDraft } from './drafts.js';
 import { executeSlashCommand } from './slash-commands.js';
@@ -17,7 +18,7 @@ import { flushLLMSettingsSave } from './llm-settings.js';
 // ═══════════════════════════════════════════════════════════════════════════
 /** Send `text` (the composer's, by default), or with none ask for a reply to the chat as it stands. */
 export async function handleSend(text = el.userInput.value.trim()) {
-    if (!state.activeCharacter || !state.activeChat) return;
+    if (!state.activeCharacter || !state.activeChat || state.loadingChat) return;
     if (executeSlashCommand(text)) return;
 
     // Claim the slot before the first await. The abort controller is created
@@ -34,6 +35,8 @@ export async function handleSend(text = el.userInput.value.trim()) {
 }
 
 async function sendOnce(text) {
+    const chat = state.activeChat;
+    const participants = chatParticipants();
     // Preflight: without a model the request can't be built — keep the
     // user's text in the composer and point them at settings instead of
     // persisting a message that will never get a reply.
@@ -46,6 +49,7 @@ async function sendOnce(text) {
         return;
     }
 
+    if (state.activeChat !== chat || state.loadingChat) return;
     if (!state.apiModel) {
         showApiNotice();
         return;
@@ -62,7 +66,6 @@ async function sendOnce(text) {
 
     // The reply belongs to the chat that was open when the request went out —
     // switching chats mid-stream must not redirect it into the new one.
-    const chat = state.activeChat;
     const chatId = chat.id;
 
     llm.abortController = new AbortController();
@@ -74,49 +77,42 @@ async function sendOnce(text) {
     // The message is drawn now and saved by the request for its reply, so the
     // two can't be parted. Saved by a request of its own, a phone locked
     // straight after Send kept the message and never asked for the reply.
+    const generationId = newGenerationId();
     let sent = {};
     let msg = null;
     let container = null;
     if (text) {
-        container = appendMessage('user', text);
+        container = appendMessage('user', text, { persona: participants.speaker });
         const bubble = container.querySelector('.message');
         msg = drawnMessages.get(bubble);
         clearDraft(chatId);
         holdUnsent(chatId, text);
         sent = {
-            sending: { content: text, persona_id: state.activePersona?.id ?? null },
-            onSent: saved => markSaved(chat, msg, bubble, saved),
+            sending: { content: text, persona_id: participants.speaker?.id ?? null },
+            onSent: saved => {
+                if (msg.id) return;
+                markSaved(chat, msg, bubble, saved);
+                holdUnsent(chatId, null);
+            },
         };
     }
 
     await receiveReply(chatId, onToken => {
-        // Kept until the request leaves, for a page closed while the chat's
-        // memory was being brought up to date.
-        if (msg) holdUnsent(chatId, null);
-        return generateResponse(0, onToken, signal, chatId, sent);
+        if (msg) holdUnsent(chatId, text, generationId);
+        return generateResponse(0, onToken, signal, chatId, { ...sent, participants, generationId });
     }, true);
 
-    if (msg && !msg.id) await takeBack(chatId, msg, container);
-}
-
-/**
- * Take a message off the screen that the server never said it saved, and give
- * its text back to be sent again unless the chat has it after all: the
- * request can reach the server and its answer be what was lost.
- */
-async function takeBack(chatId, msg, container) {
-    holdUnsent(chatId, null);
-    const rows = await API.getMessages(chatId).catch(() => []);
-    const last = rows.findLast(row => row.role === 'user');
-    const open = state.activeChat?.id === chatId;
-    const at = open ? state.messages.indexOf(msg) : -1;
-    if (at !== -1) {
-        container.remove();
-        state.messages.splice(at, 1);
+    if (msg && !msg.id && (!signal.aborted || !llm.replyChatId)) {
+        // A refused send never got an id. A lost acknowledgment is resolved
+        // by generation id above, even when two turns have identical text.
+        holdUnsent(chatId, null);
+        const at = state.messages.indexOf(msg);
+        if (at !== -1) {
+            container.remove();
+            state.messages.splice(at, 1);
+        }
+        returnToDraft(chatId, msg.text);
     }
-    // The page's next look at the chat draws it with its reply.
-    if (last?.content === msg.text && !state.messages.some(m => m.id === last.id)) return;
-    returnToDraft(chatId, msg.text);
 }
 
 /**
@@ -145,7 +141,7 @@ export function showReplyFailure(chatId, message, kept, cutShort = kept) {
 export async function receiveReply(chatId, read, memoryFirst = false) {
     const { signal } = llm.abortController;
     // Create loading bubble (not persisted)
-    const loadingContainer = appendMessage('character', '', false);
+    const loadingContainer = appendMessage('character', '', { listed: false });
     loadingContainer.classList.add('streaming');
     const loadingMsg = loadingContainer.querySelector('.message');
     const contentEl = loadingMsg.querySelector('.message-content');
@@ -168,6 +164,11 @@ export async function receiveReply(chatId, read, memoryFirst = false) {
 
         source = 'Chat API';
         saved = await read(stream.onToken);
+        if (saved?.history) {
+            showRecoveredReply(chatId, saved);
+            if (saved.saved_id) maybeTriggerSummary();
+            return;
+        }
         await stream.settle(signal);
     } catch (err) {
         // The server keeps what it had of a reply that an error cut off, as an
@@ -178,9 +179,7 @@ export async function receiveReply(chatId, read, memoryFirst = false) {
         // written, or is saved, and the page goes back for it.
         saved = err.saved;
         explained = true;
-        if (err.dropped || signal.reason?.dropped) {
-            whenGenerationEnds(() => refreshOpenChat(true));
-        } else if (err.name !== 'AbortError') {
+        if (err.name !== 'AbortError') {
             console.error('LLM error:', err);
             showReplyFailure(chatId, `${source}: ${err.message}`, !!saved);
             llm.failureShownFor = chatId;
@@ -205,7 +204,7 @@ export async function receiveReply(chatId, read, memoryFirst = false) {
     // stream out first shrinks the transcript by a whole reply for a moment,
     // and a browser that paints or settles its scroll in that moment leaves
     // the view stranded up where it clamped.
-    appendMessage('character', saved.content, true, saved);
+    appendMessage('character', saved.content, { saved });
     loadingContainer.remove();
     maybeScrollToBottom();
     // Fold any history displaced by the new reply in the background. The

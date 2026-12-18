@@ -9,6 +9,7 @@ import stat
 import tempfile
 import threading
 import zipfile
+from contextlib import closing
 from datetime import datetime, timezone
 
 from flask import Blueprint, request, jsonify, Response
@@ -562,16 +563,13 @@ def _database_snapshot(path):
     grew, and VACUUM rebuilds the file from the rows that are left.
     """
     with get_db() as conn:
-        destination = sqlite3.connect(path)
-        try:
+        with closing(sqlite3.connect(path)) as destination:
             conn.backup(destination)
             destination.execute("DELETE FROM settings WHERE key = 'secret_key'")
             destination.commit()
             destination.execute('VACUUM')
             row = destination.execute('SELECT MAX(version) FROM schema_migrations').fetchone()
             return row[0] or 0
-        finally:
-            destination.close()
 
 
 def _backup_payload_files():
@@ -597,7 +595,7 @@ def _backup_payload_files():
             yield full, os.path.relpath(full, shared.DATA_DIR).replace(os.sep, '/')
 
 
-def _write_backup(zip_path):
+def _write_backup(archive_file):
     with tempfile.TemporaryDirectory() as workspace:
         snapshot = os.path.join(workspace, 'cozy_chat.db')
         schema_version = _database_snapshot(snapshot)
@@ -607,7 +605,7 @@ def _write_backup(zip_path):
             'build': shared.BUILD_INFO.display,
             'created_at': datetime.now(timezone.utc).isoformat(timespec='seconds'),
         }
-        with zipfile.ZipFile(zip_path, 'w', zipfile.ZIP_DEFLATED) as archive:
+        with zipfile.ZipFile(archive_file, 'w', zipfile.ZIP_DEFLATED) as archive:
             archive.writestr(BACKUP_MANIFEST, json.dumps(manifest, indent=2))
             archive.write(snapshot, os.path.basename(shared.DATABASE))
             for full, arcname in _backup_payload_files():
@@ -625,31 +623,27 @@ def download_backup():
     several different archives and save a corrupt zip. Advertising no ranges
     keeps it to one stream of one archive.
     """
-    workspace = tempfile.mkdtemp(prefix='cozy-backup-')
-    zip_path = os.path.join(workspace, 'backup.zip')
+    archive = tempfile.TemporaryFile()
     try:
-        _write_backup(zip_path)
-        size = os.path.getsize(zip_path)
+        _write_backup(archive)
+        size = archive.tell()
+        archive.seek(0)
         log.info('Made a backup of %.1f MB', size / 1e6)
     except Exception:
-        shutil.rmtree(workspace, ignore_errors=True)
+        archive.close()
         raise
 
-    def stream():
-        try:
-            with open(zip_path, 'rb') as handle:
-                while chunk := handle.read(256 * 1024):
-                    yield chunk
-        finally:
-            shutil.rmtree(workspace, ignore_errors=True)
-
+    # HEAD sends no body, so cleanup must also work without a first read.
+    stream = iter(lambda: archive.read(256 * 1024), b'')
     stamp = datetime.now().strftime('%Y%m%d-%H%M%S')
-    return Response(stream(), mimetype='application/zip', headers={
+    response = Response(stream, mimetype='application/zip', headers={
         'Content-Length': str(size),
         'Content-Disposition': f'attachment; filename="cozy-backup-{stamp}.zip"',
         'Accept-Ranges': 'none',
         'Cache-Control': 'no-store',
     })
+    response.call_on_close(archive.close)
+    return response
 
 
 def _usable_database(path):
@@ -662,11 +656,8 @@ def _usable_database(path):
     one below the baseline, which it used to do after the old data was gone.
     """
     try:
-        connection = sqlite3.connect(path)
-        try:
+        with closing(sqlite3.connect(path)) as connection:
             version = connection.execute('SELECT MAX(version) FROM schema_migrations').fetchone()[0]
-        finally:
-            connection.close()
     except sqlite3.Error:
         return False
     return version is not None and BASELINE_VERSION <= version <= database_version()
@@ -682,14 +673,11 @@ def _name_outside_its_folder(path):
     '../../.ssh/id_ed25519' had the card export send that file back, an avatar
     upload overwrite it and Delete remove it.
     """
-    connection = sqlite3.connect(path)
-    try:
+    with closing(sqlite3.connect(path)) as connection:
         names = connection.execute(
             'SELECT filename FROM characters UNION ALL '
             "SELECT avatar_path FROM personas WHERE avatar_path IS NOT NULL AND avatar_path != ''"
         ).fetchall()
-    finally:
-        connection.close()
     return next((name for (name,) in names if not isinstance(name, str)
                  or name in ('', '.', '..') or name != os.path.basename(name)), None)
 
@@ -816,12 +804,9 @@ def restore_backup():
             with get_db() as conn:
                 secret = conn.execute("SELECT value FROM settings WHERE key='secret_key'").fetchone()
             if secret:
-                staged_conn = sqlite3.connect(staged_database)
-                try:
+                with closing(sqlite3.connect(staged_database)) as staged_conn:
                     upsert_setting(staged_conn, 'secret_key', secret['value'])
                     staged_conn.commit()
-                finally:
-                    staged_conn.close()
         except (zipfile.BadZipFile, KeyError, ValueError, UnicodeDecodeError, sqlite3.Error) as e:
             return jsonify({'error': f'That file is not a Cozy backup ({e}).'}), 400
 

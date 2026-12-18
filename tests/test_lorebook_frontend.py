@@ -62,8 +62,9 @@ def test_a_callers_map_answers_only_for_the_text_it_scanned():
         import assert from 'node:assert/strict';
         import { resolveLorebookEntries } from './static/js/lorebook.js';
 
+        let reads = 0;
         const book = { scan_depth: 2, entries: [
-            { keys: ['dragon'], content: 'DRAGON' },
+            { get enabled() { reads++; return true; }, keys: ['dragon'], content: 'DRAGON' },
             { keys: ['castle'], content: 'CASTLE' },
         ] };
         const old = { text: 'An old castle.' };
@@ -74,7 +75,9 @@ def test_a_callers_map_answers_only_for_the_text_it_scanned():
         assert.deepEqual(first, ['DRAGON']);
         // A longer window scans the same two newest messages: the same answer,
         // without matching again.
+        reads = 0;
         assert.equal(resolveLorebookEntries(book, [old, ...tail], resolved), first);
+        assert.equal(reads, 0);
         // Different scanned text is matched afresh.
         assert.deepEqual(resolveLorebookEntries(book, [tail[1], old], resolved), ['CASTLE']);
         assert.equal(resolved.size, 2);
