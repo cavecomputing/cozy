@@ -4430,10 +4430,6 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     font: 600 var(--text-sm) var(--font-mono);
 }
 
-.toast-heading .icon-btn {
-    margin: -8px -8px -8px auto;
-}
-
 /* The ghost button, in miniature. */
 .toast-action {
     display: block;

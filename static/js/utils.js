@@ -200,10 +200,6 @@ export function showToast(message, type = 'error', duration = 5000, action = nul
                 <path d="${path}"/>
             </svg>
             ${label}
-            <button type="button" class="icon-btn" aria-label="Dismiss notification">
-                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                     stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
-            </button>
         </div>`;
     const body = document.createElement('div');
     body.textContent = message;
@@ -216,7 +212,10 @@ export function showToast(message, type = 'error', duration = 5000, action = nul
         btn.addEventListener('click', () => action.onClick());
         toast.appendChild(btn);
     }
-    // A click anywhere on the toast dismisses it. It stops there so that
+    // A click anywhere on the toast dismisses it, so it has no close button.
+    // Keyboard and screen reader users need none either: the toast is read
+    // out as it comes, covers nothing that focus can't reach, and leaves on
+    // its own timer. The click stops there so that
     // document-level outside-click closers (settings flyout, popovers) don't
     // read it as a click away from the panel the toast sits over — or from
     // the one an action button just opened.
