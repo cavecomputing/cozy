@@ -948,12 +948,14 @@ body:not(.mobile-drawer-open) #main-content > header {
 
 .settings-menu { display: contents; }
 
+/* The list's hairlines start at the names, past the icons. */
 .settings-nav {
     flex: 1;
     min-height: 0;
     overflow-y: auto;
     padding: var(--space-5);
     gap: 0;
+    --cell-rule-start: 3.25rem;
 }
 
 /* The phone uses the arrow in the top bar to go back. */
@@ -965,15 +967,18 @@ body:not(.mobile-drawer-open) #main-content > header {
 .settings-nav-item {
     color: var(--fg);
     gap: 0.875rem;
-    min-height: 44px;
+    min-height: 54px;
     padding: 0 var(--space-5);
     font-size: var(--text-3xl);
     border-radius: 0;
     background-color: var(--surface-card);
+    border-top: 1px solid var(--line-soft);
+    border-image: var(--cell-rule);
 }
 
-/* A group's first cell rounds the group's top. */
+/* A group's first cell has no line over it and rounds the group's top. */
 .settings-nav-item:is([data-section="about"], [data-section="general"], [data-section="api"], [data-section="lorebooks"]) {
+    border-top: 0;
     border-top-left-radius: var(--radius);
     border-top-right-radius: var(--radius);
 }
@@ -1078,6 +1083,7 @@ body:not(.mobile-drawer-open) #main-content > header {
        and the lightest of a light one, with a little white in it. That is a
        quiet step up from a dark well and next to none from a near-white one. */
     --surface-card: color-mix(in srgb, var(--surface-sunken) 94%, white);
+    --line-soft: var(--line-faint);
     /* Every cell here rounds by the one radius and sets its text in the one
        size, so the phone's settings name their own for both. */
     --radius: 18px;
@@ -1097,6 +1103,15 @@ body:not(.mobile-drawer-open) #main-content > header {
 :is(.prompt-section-right > .form-textarea, #settings-extra-params, .lorebook-entry-content):focus {
     background: linear-gradient(var(--settings-ground-mix), var(--settings-ground-mix)) var(--surface-sunken);
     background-blend-mode: darken;
+}
+
+/* A cell is ruled from the one above it by a hairline that starts where its
+   text does and stops as far short of its other end: the cell's top edge,
+   painted only between the two. The list and About's links start theirs past
+   their icons, so the line is made where that is said as well as for the
+   pages. */
+:is(.settings-modal, .settings-nav, .about-link-grid) {
+    --cell-rule: linear-gradient(to right, transparent var(--cell-rule-start, 1rem), var(--line-soft) 0 calc(100% - 1rem), transparent 0) 1 0 0;
 }
 
 .settings-modal > .modal-header { padding: 0.625rem var(--space-5) var(--space-2); }
@@ -1143,12 +1158,10 @@ body:not(.mobile-drawer-open) #main-content > header {
     padding-right: 40px;
 }
 
-/* What says how the page stands stays: a card's prompt, why the samplers
-   are dimmed. The endpoint's detected format goes too, as the address says
-   it; the first-run page, which borrows the row, keeps it. */
+/* What says how the page stands stays: the endpoint's detected format, a
+   card's prompt, why the samplers are dimmed. */
 .settings-hint:not([id="prompt-card-none"]),
 .settings-card-desc,
-.settings-pane #api-endpoint-hint,
 .lorebook-empty-panel span {
     display: none;
 }
@@ -1229,13 +1242,15 @@ body:not(.mobile-drawer-open) #main-content > header {
     box-shadow: none;
 }
 
-/* A cell: a row, a picker or an action on the card colour, with no line
-   between it and the next, a group's first and last cells rounding its
-   corners and the last one keeping the next group at a distance. */
+/* A cell: a row, a picker or an action on the card colour, ruled from the one
+   above it, with a group's first and last cells rounding its corners and
+   the last one keeping the next group at a distance. */
 .settings-pane .settings-row {
-    min-height: 44px;
-    padding: 0 var(--space-5);
+    min-height: 54px;
+    padding: var(--space-3) var(--space-5);
     background-color: var(--surface-card);
+    border-top: 1px solid var(--line-soft);
+    border-image: var(--cell-rule);
 }
 
 /* A sampler with several settings (Dynamic temperature, DRY…) is a subhead
@@ -1243,6 +1258,7 @@ body:not(.mobile-drawer-open) #main-content > header {
    that group when the group's ends are found. */
 .settings-pane .settings-row:not(.sampler-group > *):nth-child(1 of :is(.settings-row, .sampler-group):not([hidden])),
 .sampler-group:nth-child(1 of :is(.settings-row, .sampler-group):not([hidden])) > .sampler-group-header {
+    border-top: 0;
     border-radius: var(--radius) var(--radius) 0 0;
 }
 
@@ -1260,10 +1276,14 @@ body:not(.mobile-drawer-open) #main-content > header {
 .sampler-group-header {
     padding: var(--space-3) var(--space-5) 0;
     background-color: var(--surface-card);
+    border-top: 1px solid var(--line-soft);
+    border-image: var(--cell-rule);
     font-family: var(--font-sans);
     font-size: var(--text-md);
     color: var(--fg-quiet);
 }
+
+.settings-pane .sampler-group-header + .settings-row { border-top: 0; }
 
 .settings-row-label { font-size: var(--text-3xl); }
 
@@ -1284,21 +1304,16 @@ body:not(.mobile-drawer-open) #main-content > header {
     inset: -0.9rem -0.5rem;
 }
 
-/* Values sit in their cell without a box of their own, at the right end of
-   the label's line; only a long text (a book's description) goes under it.
-   An address, a key or a model name is in mono a step smaller than the
-   cell's text, so a whole address fits beside its label. */
+/* Values sit in their cell without a box of their own: text under its label,
+   a number or a picker at the right end of the label's line. */
 .settings-pane .settings-row :is(.form-input, .form-textarea, .cozy-select-trigger) {
     background-color: transparent;
     border-color: transparent;
     box-shadow: none;
     padding-left: 0;
+    font-size: var(--text-3xl);
     color: var(--fg-quiet);
 }
-
-.settings-pane .settings-row :is(.form-input, .form-textarea, .cozy-select-trigger):not(.mono-input) { font-size: var(--text-3xl); }
-
-.settings-pane .settings-row .mono-input { font-size: 0.9375rem; }
 
 /* A value too long for its line ends in an ellipsis, as a picker's does,
    so it does not look like the whole of it. */
@@ -1313,9 +1328,7 @@ body:not(.mobile-drawer-open) #main-content > header {
     background-origin: border-box;
 }
 
-.settings-pane .settings-row .form-input[type="number"],
-.settings-pane .settings-row--field > .form-input,
-.settings-pane .settings-model-row > .form-input { text-align: right; }
+.settings-pane .settings-row .form-input[type="number"] { text-align: right; }
 
 /* A cell whose value cannot be saved or sent shows it on its leading edge, in
    the danger colour. */
@@ -1323,19 +1336,13 @@ body:not(.mobile-drawer-open) #main-content > header {
     box-shadow: inset 3px 0 0 var(--status-danger);
 }
 
-/* A value is at the end of its label's line at every phone width, a phone
-   on its side included, which is wider than the card width the desktop rule
-   goes by. The label takes the room it needs and the value the rest, so a
-   long address ends in an ellipsis rather than the label wrapping. A number
-   is as wide as its longest value, which leaves "Max response tokens" one
-   line from 332px of screen up. A long text keeps its own line, a little
-   apart from the label over it. */
-.settings-pane .settings-row.settings-row--field:has(> :is(.cozy-select, .form-input, .settings-model-row)) {
-    grid-template-columns: auto minmax(0, 1fr);
-    column-gap: var(--space-4);
+/* A picker or a number is at the end of its label's line at every phone
+   width, a phone on its side included, which is wider than the card width
+   the desktop rule goes by. The number is as wide as its longest value,
+   which leaves "Max response tokens" one line from 332px of screen up. */
+.settings-pane .settings-row.settings-row--field:has(> :is(.cozy-select, .form-input[type="number"])) {
+    grid-template-columns: minmax(0, 1fr) auto;
 }
-
-.settings-pane .settings-row--field:has(> .form-textarea) { padding-block: var(--space-3); }
 
 .settings-pane .settings-row--field > .form-input[type="number"] { width: 5rem; }
 
@@ -1390,7 +1397,7 @@ body:not(.mobile-drawer-open) #main-content > header {
    draws its chevron at the end of that, on the line the cells' icons end on. */
 :is(.preset-select-row, .prompt-select-row) > .cozy-select > .cozy-select-trigger {
     gap: var(--space-4);
-    min-height: 44px;
+    min-height: 54px;
     padding-left: var(--space-5);
     padding-right: calc(var(--space-5) + var(--space-5));
     font-size: var(--text-3xl);
@@ -1431,6 +1438,8 @@ body:not(.mobile-drawer-open) #main-content > header {
     margin: 0;
     background-color: var(--surface-card);
     border: 0;
+    border-top: 1px solid var(--line-soft);
+    border-image: var(--cell-rule);
     border-radius: 0;
     box-shadow: none;
 }
@@ -1441,7 +1450,7 @@ body:not(.mobile-drawer-open) #main-content > header {
     flex-direction: row-reverse;
     justify-content: space-between;
     gap: var(--space-4);
-    min-height: 44px;
+    min-height: 54px;
     padding: 0 var(--space-5);
     color: var(--fg);
 }
@@ -1466,6 +1475,7 @@ body:not(.mobile-drawer-open) #main-content > header {
 
 :is(.preset-select-row, .prompt-select-row) > :nth-child(1 of :is(.icon-btn, .export-dropdown):not([hidden], [id$="-delete"])),
 .settings-actions > :nth-child(1 of :not([hidden])) {
+    border-top: 0;
     border-radius: var(--radius) var(--radius) 0 0;
 }
 
@@ -1486,6 +1496,7 @@ body:not(.mobile-drawer-open) #main-content > header {
 :is(.preset-select-row, .prompt-select-row) > [id$="-delete"] {
     order: 2;
     margin-bottom: var(--space-5);
+    border-top: 0;
     border-radius: var(--radius);
 }
 
@@ -1526,15 +1537,18 @@ body:not(.mobile-drawer-open) #main-content > header {
     flex: none;
     align-items: center;
     gap: var(--space-3);
-    min-height: 44px;
+    min-height: 54px;
     padding: 0 var(--space-5);
     font-size: var(--text-3xl);
     background-color: var(--surface-card);
+    border-top: 1px solid var(--line-soft);
+    border-image: var(--cell-rule);
     border-radius: 0;
 }
 
 .settings-pane .cozy-select-option:first-child {
     margin-top: auto;
+    border-top: 0;
     border-radius: var(--radius) var(--radius) 0 0;
 }
 
@@ -1687,6 +1701,8 @@ body:has(> #settings-flyout:not([hidden])) > #main-content { visibility: hidden;
 .sampler-popover-footer {
     min-height: 44px;
     background-color: var(--surface-card);
+    border-top: 1px solid var(--line-soft);
+    border-image: var(--cell-rule);
 }
 
 .sampler-popover-row {
@@ -1697,6 +1713,7 @@ body:has(> #settings-flyout:not([hidden])) > #main-content { visibility: hidden;
 }
 
 .sampler-popover-row:first-child {
+    border-top: 0;
     border-radius: var(--radius) var(--radius) 0 0;
 }
 
@@ -1741,7 +1758,7 @@ body:has(> #settings-flyout:not([hidden])) > #main-content { visibility: hidden;
     min-height: calc(var(--mobile-tap-target) - 6px);
 }
 
-.prompt-card-switch { order: 2; border-top: 0; }
+.prompt-card-switch { order: 2; }
 
 /* ── Lorebooks page ──────────────────────────────────────────────────── */
 /* The description is as tall as its text, from the desktop's two lines up:
@@ -1774,14 +1791,17 @@ body:has(> #settings-flyout:not([hidden])) > #main-content { visibility: hidden;
 .lorebook-entry > :not(.lorebook-entry-meta, .lorebook-entry-row),
 .lorebook-entry-toggle,
 .lorebook-entry-field {
-    min-height: 44px;
+    min-height: 54px;
     padding: var(--space-3) var(--space-5);
+    border-top: 1px solid var(--line-soft);
+    border-image: var(--cell-rule);
 }
 
 .lorebook-entry > .lorebook-entry-header {
     flex-wrap: nowrap;
     gap: 0;
     padding-right: var(--space-2);
+    border-top: 0;
 }
 
 .lorebook-entry-keys-wrap { flex: 1 1 0; }
@@ -1804,7 +1824,8 @@ body:has(> #settings-flyout:not([hidden])) > #main-content { visibility: hidden;
     padding-block: var(--space-3);
     color: var(--fg);
     background-color: transparent;
-    border: 0;
+    border-inline: 0;
+    border-bottom: 0;
     border-radius: 0;
     box-shadow: none;
 }
@@ -1864,8 +1885,10 @@ body:has(> #settings-flyout:not([hidden])) > #main-content { visibility: hidden;
 }
 
 .about-storage-tile {
-    min-height: 44px;
+    min-height: 54px;
     padding: var(--space-3) var(--space-5);
+    border-top: 1px solid var(--line-soft);
+    border-image: var(--cell-rule);
 }
 
 .about-storage-dot { height: 20px; }
@@ -1885,13 +1908,19 @@ body:has(> #settings-flyout:not([hidden])) > #main-content { visibility: hidden;
     grid-template-columns: minmax(0, 1fr);
     overflow: hidden;
     border-radius: var(--radius);
+    --cell-rule-start: 2.75rem;
 }
 
 .settings-section[data-section="about"] a.about-link {
     gap: var(--space-3);
-    min-height: 44px;
+    min-height: 54px;
     padding: var(--space-3) var(--space-5);
     background-color: var(--surface-card);
+}
+
+.about-link-grid > .about-link + .about-link {
+    border-top: 1px solid var(--line-soft);
+    border-image: var(--cell-rule);
 }
 
 .about-link::after { margin-left: auto; }
@@ -1922,9 +1951,12 @@ body:has(> #settings-flyout:not([hidden])) > #main-content { visibility: hidden;
 .settings-pane .export-menu li {
     animation: sheetUp var(--motion-base) ease-out;
     background-color: var(--surface-card);
+    border-top: 1px solid var(--line-soft);
+    border-image: var(--cell-rule);
 }
 
 .settings-pane .export-menu li:first-child {
+    border-top: 0;
     border-radius: var(--radius) var(--radius) 0 0;
 }
 
@@ -1934,7 +1966,7 @@ body:has(> #settings-flyout:not([hidden])) > #main-content { visibility: hidden;
 }
 
 .settings-pane .export-menu button {
-    min-height: 44px;
+    min-height: 54px;
     padding: 0 var(--space-5);
     font-size: var(--text-3xl);
 }
