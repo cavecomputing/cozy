@@ -1158,10 +1158,12 @@ body:not(.mobile-drawer-open) #main-content > header {
     padding-right: 40px;
 }
 
-/* What says how the page stands stays: the endpoint's detected format, a
-   card's prompt, why the samplers are dimmed. */
+/* What says how the page stands stays: a card's prompt, why the samplers
+   are dimmed. The endpoint's detected format goes too, as the address says
+   it; the first-run page, which borrows the row, keeps it. */
 .settings-hint:not([id="prompt-card-none"]),
 .settings-card-desc,
+.settings-pane #api-endpoint-hint,
 .lorebook-empty-panel span {
     display: none;
 }
