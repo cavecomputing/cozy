@@ -965,7 +965,7 @@ body:not(.mobile-drawer-open) #main-content > header {
 .settings-nav-item {
     color: var(--fg);
     gap: 0.875rem;
-    min-height: 54px;
+    min-height: 44px;
     padding: 0 var(--space-5);
     font-size: var(--text-3xl);
     border-radius: 0;
@@ -1233,8 +1233,8 @@ body:not(.mobile-drawer-open) #main-content > header {
    between it and the next, a group's first and last cells rounding its
    corners and the last one keeping the next group at a distance. */
 .settings-pane .settings-row {
-    min-height: 54px;
-    padding: var(--space-3) var(--space-5);
+    min-height: 44px;
+    padding: 0 var(--space-5);
     background-color: var(--surface-card);
 }
 
@@ -1284,16 +1284,21 @@ body:not(.mobile-drawer-open) #main-content > header {
     inset: -0.9rem -0.5rem;
 }
 
-/* Values sit in their cell without a box of their own: text under its label,
-   a number or a picker at the right end of the label's line. */
+/* Values sit in their cell without a box of their own, at the right end of
+   the label's line; only a long text (a book's description) goes under it.
+   An address, a key or a model name is in mono a step smaller than the
+   cell's text, so a whole address fits beside its label. */
 .settings-pane .settings-row :is(.form-input, .form-textarea, .cozy-select-trigger) {
     background-color: transparent;
     border-color: transparent;
     box-shadow: none;
     padding-left: 0;
-    font-size: var(--text-3xl);
     color: var(--fg-quiet);
 }
+
+.settings-pane .settings-row :is(.form-input, .form-textarea, .cozy-select-trigger):not(.mono-input) { font-size: var(--text-3xl); }
+
+.settings-pane .settings-row .mono-input { font-size: 0.9375rem; }
 
 /* A value too long for its line ends in an ellipsis, as a picker's does,
    so it does not look like the whole of it. */
@@ -1308,7 +1313,9 @@ body:not(.mobile-drawer-open) #main-content > header {
     background-origin: border-box;
 }
 
-.settings-pane .settings-row .form-input[type="number"] { text-align: right; }
+.settings-pane .settings-row .form-input[type="number"],
+.settings-pane .settings-row--field > .form-input,
+.settings-pane .settings-model-row > .form-input { text-align: right; }
 
 /* A cell whose value cannot be saved or sent shows it on its leading edge, in
    the danger colour. */
@@ -1316,13 +1323,19 @@ body:not(.mobile-drawer-open) #main-content > header {
     box-shadow: inset 3px 0 0 var(--status-danger);
 }
 
-/* A picker or a number is at the end of its label's line at every phone
-   width, a phone on its side included, which is wider than the card width
-   the desktop rule goes by. The number is as wide as its longest value,
-   which leaves "Max response tokens" one line from 332px of screen up. */
-.settings-pane .settings-row.settings-row--field:has(> :is(.cozy-select, .form-input[type="number"])) {
-    grid-template-columns: minmax(0, 1fr) auto;
+/* A value is at the end of its label's line at every phone width, a phone
+   on its side included, which is wider than the card width the desktop rule
+   goes by. The label takes the room it needs and the value the rest, so a
+   long address ends in an ellipsis rather than the label wrapping. A number
+   is as wide as its longest value, which leaves "Max response tokens" one
+   line from 332px of screen up. A long text keeps its own line, a little
+   apart from the label over it. */
+.settings-pane .settings-row.settings-row--field:has(> :is(.cozy-select, .form-input, .settings-model-row)) {
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: var(--space-4);
 }
+
+.settings-pane .settings-row--field:has(> .form-textarea) { padding-block: var(--space-3); }
 
 .settings-pane .settings-row--field > .form-input[type="number"] { width: 5rem; }
 
@@ -1377,7 +1390,7 @@ body:not(.mobile-drawer-open) #main-content > header {
    draws its chevron at the end of that, on the line the cells' icons end on. */
 :is(.preset-select-row, .prompt-select-row) > .cozy-select > .cozy-select-trigger {
     gap: var(--space-4);
-    min-height: 54px;
+    min-height: 44px;
     padding-left: var(--space-5);
     padding-right: calc(var(--space-5) + var(--space-5));
     font-size: var(--text-3xl);
@@ -1428,7 +1441,7 @@ body:not(.mobile-drawer-open) #main-content > header {
     flex-direction: row-reverse;
     justify-content: space-between;
     gap: var(--space-4);
-    min-height: 54px;
+    min-height: 44px;
     padding: 0 var(--space-5);
     color: var(--fg);
 }
@@ -1513,7 +1526,7 @@ body:not(.mobile-drawer-open) #main-content > header {
     flex: none;
     align-items: center;
     gap: var(--space-3);
-    min-height: 54px;
+    min-height: 44px;
     padding: 0 var(--space-5);
     font-size: var(--text-3xl);
     background-color: var(--surface-card);
@@ -1761,7 +1774,7 @@ body:has(> #settings-flyout:not([hidden])) > #main-content { visibility: hidden;
 .lorebook-entry > :not(.lorebook-entry-meta, .lorebook-entry-row),
 .lorebook-entry-toggle,
 .lorebook-entry-field {
-    min-height: 54px;
+    min-height: 44px;
     padding: var(--space-3) var(--space-5);
 }
 
@@ -1851,7 +1864,7 @@ body:has(> #settings-flyout:not([hidden])) > #main-content { visibility: hidden;
 }
 
 .about-storage-tile {
-    min-height: 54px;
+    min-height: 44px;
     padding: var(--space-3) var(--space-5);
 }
 
@@ -1876,7 +1889,7 @@ body:has(> #settings-flyout:not([hidden])) > #main-content { visibility: hidden;
 
 .settings-section[data-section="about"] a.about-link {
     gap: var(--space-3);
-    min-height: 54px;
+    min-height: 44px;
     padding: var(--space-3) var(--space-5);
     background-color: var(--surface-card);
 }
@@ -1921,7 +1934,7 @@ body:has(> #settings-flyout:not([hidden])) > #main-content { visibility: hidden;
 }
 
 .settings-pane .export-menu button {
-    min-height: 54px;
+    min-height: 44px;
     padding: 0 var(--space-5);
     font-size: var(--text-3xl);
 }
