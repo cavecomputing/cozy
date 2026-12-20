@@ -238,6 +238,20 @@ def create_chat(char_id):
             (char_id, name, embedded_default)
         )
         chat_id = cur.lastrowid
+        # The card's greeting opens the chat, its alternates as swipes behind
+        # it, saved with the chat. The page used to add them in a request each,
+        # and a phone locked partway kept only some.
+        card = get_character_card_data(conn, char_id)
+        greeting, alternates = card.get('first_mes'), card.get('alternate_greetings')
+        if isinstance(greeting, str) and greeting.strip():
+            alternates = [a for a in alternates if isinstance(a, str) and a.strip()] if isinstance(alternates, list) else []
+            msg_id = conn.execute(
+                "INSERT INTO messages (chat_id, role) VALUES (?, 'character')", (chat_id,)
+            ).lastrowid
+            conn.executemany(
+                'INSERT INTO message_swipes (message_id, content, selected) VALUES (?, ?, ?)',
+                [(msg_id, text, index == 0) for index, text in enumerate([greeting, *alternates])],
+            )
         row = conn.execute('SELECT * FROM chats WHERE id=?', (chat_id,)).fetchone()
         return jsonify(chat_to_dict(row)), 201
 

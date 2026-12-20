@@ -74,14 +74,17 @@ def client():
 
 @pytest.fixture
 def sample_character(client):
-    """Create and return a test character with embedded card data."""
+    """Create and return a test character with embedded card data.
+
+    It has no greeting, so its new chats start empty, as the message tests
+    expect. A chat opens with the card's greeting when it has one.
+    """
     png = make_minimal_png()
     char_data = json.dumps({
         'name': 'TestChar',
         'description': 'A brave test character.',
         'personality': 'Cheerful and helpful.',
         'scenario': 'A testing scenario.',
-        'first_mes': 'Hello, I am {{char}}!',
         'mes_example': '<START>\n{{user}}: Hi\n{{char}}: Hello there!',
     })
     r = client.post('/api/characters', data={

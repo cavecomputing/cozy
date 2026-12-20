@@ -6,7 +6,6 @@ from flask import Blueprint, request, jsonify
 
 from cozy.routes.chats import (
     MESSAGE_WITH_PERSONA_SQL, chat_with_scene, default_chat_name, messages_with_swipes,
-    remove_speaker_from_scene,
 )
 from cozy.shared import get_db, json_body, not_found, text_field
 from cozy.summarizer import dump_summary_json, fork_summary, parse_summary_json
@@ -152,7 +151,7 @@ def list_messages(chat_id):
     return response
 
 
-def insert_message(conn, chat_id, role, content, persona_id=None, output_tokens=None, *, select_speaker=False):
+def insert_message(conn, chat_id, role, content, persona_id=None, output_tokens=None):
     """Add a message to a chat, with the first swipe every message has.
 
     ``output_tokens`` is how many tokens the model wrote for a reply, thinking
@@ -174,16 +173,7 @@ def insert_message(conn, chat_id, role, content, persona_id=None, output_tokens=
         'INSERT INTO message_swipes (message_id, content, output_tokens, selected) VALUES (?,?,?,1)',
         (msg_id, content, output_tokens),
     )
-    # Direct message posts select their speaker. A streamed turn already has
-    # a separate selection save, which may have moved on while memory ran.
-    if select_speaker and role == 'user' and persona_id is not None:
-        remove_speaker_from_scene(conn, chat_id, persona_id)
-        conn.execute(
-            'UPDATE chats SET updated_at=CURRENT_TIMESTAMP, persona_id=? WHERE id=?',
-            (persona_id, chat_id),
-        )
-    else:
-        conn.execute('UPDATE chats SET updated_at=CURRENT_TIMESTAMP WHERE id=?', (chat_id,))
+    conn.execute('UPDATE chats SET updated_at=CURRENT_TIMESTAMP WHERE id=?', (chat_id,))
     row = conn.execute(MESSAGE_WITH_PERSONA_SQL + '''
         WHERE m.id=?
     ''', (msg_id,)).fetchone()
@@ -252,7 +242,7 @@ def add_message(chat_id):
             return jsonify({'error': 'role must be "user" or "character"'}), 400
         if not content:
             return jsonify({'error': 'content is required'}), 400
-        row = insert_message(conn, chat_id, role, content, data.get('persona_id'), select_speaker=True)
+        row = insert_message(conn, chat_id, role, content, data.get('persona_id'))
         if row is None:
             return not_found('Persona')
         return jsonify(row), 201

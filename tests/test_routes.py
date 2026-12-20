@@ -1902,6 +1902,26 @@ class TestListChatsForCharacter:
         assert r.status_code == 404
 
 
+class TestNewChatGreeting:
+    def _character(self, client, **fields):
+        r = client.post('/api/characters', data={'data': json.dumps({'name': 'Greeter', **fields})},
+                        content_type='multipart/form-data')
+        return r.get_json()['id']
+
+    def test_a_new_chat_opens_with_the_greeting_and_its_alternates_as_swipes(self, client):
+        char_id = self._character(client, first_mes='Hello', alternate_greetings=['Hi', '  ', 'Hey'])
+        chat = client.post(f'/api/characters/{char_id}/chats', json={}).get_json()
+        [greeting] = client.get(f'/api/chats/{chat["id"]}/messages').get_json()
+        assert (greeting['role'], greeting['content']) == ('character', 'Hello')
+        assert [s['content'] for s in greeting['swipes']] == ['Hello', 'Hi', 'Hey']
+        assert greeting['swipe_index'] == 0
+
+    def test_a_card_without_a_greeting_starts_an_empty_chat(self, client):
+        char_id = self._character(client, first_mes='   ', alternate_greetings=['Hi'])
+        chat = client.post(f'/api/characters/{char_id}/chats', json={}).get_json()
+        assert client.get(f'/api/chats/{chat["id"]}/messages').get_json() == []
+
+
 class TestChatOpened:
     def test_records_when_opened_without_touching_updated_at(self, client, sample_chat):
         r = client.post(f'/api/chats/{sample_chat["id"]}/opened')

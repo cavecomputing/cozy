@@ -278,36 +278,6 @@ export async function selectChat(chat) {
         return;
     }
 
-    // Seed the character's greeting into the DB if the chat is brand-new
-    if (state.messages.length === 0 && state.activeCharacter) {
-        const char = state.activeCharacter;
-        const greeting = char.first_mes;
-        if (greeting) {
-            try {
-                const saved = await API.addMessage(chat.id, 'character', greeting);
-                const altGreetings = Array.isArray(char.alternate_greetings) ? char.alternate_greetings.filter(Boolean) : [];
-                // Seed alternate greetings as swipes (backend auto-seeds original as first swipe)
-                for (const ag of altGreetings) {
-                    await API.addSwipe(saved.id, ag).catch(err => console.error('Could not seed alt greeting:', err));
-                }
-                // Back to the greeting itself: each addSwipe put its own swipe on show.
-                if (altGreetings.length > 0) {
-                    await API.selectSwipe(saved.id, 0).catch(() => {});
-                }
-                if (superseded()) return;
-                const swipes = [{ content: greeting }, ...altGreetings.map(ag => ({ content: ag }))];
-                state.messages.push({
-                    role: saved.role, text: greeting, id: saved.id,
-                    created_at: saved.created_at,
-                    swipes,
-                    activeSwipeIndex: 0,
-                });
-            } catch (err) {
-                console.error('Could not seed greeting:', err);
-            }
-        }
-    }
-
     if (superseded()) return;
     state.loadingChat = null;
     renderMessages();
