@@ -62,22 +62,6 @@ body {
     font-size: 16px;
 }
 
-.modal-tabs {
-    overflow-x: auto;
-    scrollbar-width: none;
-    padding-left: var(--mobile-inline-padding);
-    padding-right: var(--mobile-inline-padding);
-}
-
-.modal-tabs::-webkit-scrollbar {
-    display: none;
-}
-
-.tab-btn {
-    flex: 0 0 auto;
-    padding: 0.45rem 0.8rem;
-}
-
 /* The rest of the fields a phone would zoom into (see .message's phone rule);
    the composer and the .form-input/.form-textarea fields are 16px already. */
 :is(.chat-rename-input, .tags-text-input) {
@@ -911,6 +895,155 @@ body:not(.mobile-drawer-open) #main-content > header {
     flex: 1;
 }
 
+/* ── Character editor ─────────────────────────────────────────────────── */
+/* The editor is a phone Settings page: its name centred in the top bar
+   between Import/Export and Close as round buttons, the tabs a segmented
+   control, and each field a cell with its label inside. */
+#char-modal .modal-header {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    padding: 0.625rem var(--space-5) var(--space-2);
+}
+
+#modal-title { grid-area: 1 / 2; }
+#char-modal .modal-header-actions { display: contents; }
+#char-modal .export-dropdown { grid-area: 1 / 1; justify-self: start; }
+#modal-close-btn { grid-area: 1 / 3; justify-self: end; }
+
+/* Import/Export is its icon alone; its menu names what it does. */
+#export-card-btn > :not(svg:first-child) { display: none; }
+
+/* The picture's top and foot are the name cell's: the cell's padding, the
+   label's cap height, the gap under it and the field, in the label's type
+   (see the desktop rule). */
+.modal-identity {
+    gap: 0.75rem;
+    padding: var(--space-3) var(--space-5) 0;
+}
+
+.modal-avatar-wrap {
+    font: 500 var(--text-md)/1.4 var(--font-sans);
+    width: calc(0.75rem + 1lh + var(--space-2) + 36px + 0.5rem);
+    height: calc(0.75rem + 1lh + var(--space-2) + 36px + 0.5rem);
+}
+
+@supports (text-box: trim-both cap alphabetic) {
+    .modal-avatar-wrap {
+        width: calc(0.75rem + 1cap + var(--space-2) + 36px + 0.5rem);
+        height: calc(0.75rem + 1cap + var(--space-2) + 36px + 0.5rem);
+    }
+}
+
+.modal-name-wrap {
+    padding: 0.75rem var(--space-5) 0.5rem;
+    border-radius: var(--radius);
+    background-color: var(--surface-card);
+}
+
+.modal-name-wrap > .form-input {
+    height: 36px;
+    min-height: 0;
+    padding-block: 0;
+}
+
+.modal-tabs {
+    margin: var(--space-5) var(--space-5) 0;
+    padding: 3px;
+    gap: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+    border-radius: 12px;
+    background-color: var(--surface-card);
+}
+
+.modal-tabs::-webkit-scrollbar {
+    display: none;
+}
+
+.modal-tabs .tab-btn {
+    flex: 1 1 0;
+    justify-content: center;
+    min-height: 36px;
+    padding: 0 0.3rem;
+    border-radius: 9px;
+}
+
+.modal-tabs .tab-btn.active {
+    color: var(--fg);
+    background-color: var(--surface-quiet);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+}
+
+#char-modal .modal-body { padding: var(--space-5); }
+
+.tab-panel { gap: var(--space-4); }
+
+:is(.tab-panel > .form-group, .form-row > .form-group) {
+    margin: 0;
+    padding: 0.65rem var(--space-5) 0.3rem;
+    border-radius: var(--radius);
+    background-color: var(--surface-card);
+}
+
+:is(.modal-name-wrap, .tab-panel) .form-label {
+    margin: 0;
+    font-family: var(--font-sans);
+    font-size: var(--text-md);
+    font-weight: 500;
+    color: var(--fg-quiet);
+}
+
+.modal-name-wrap .form-label .required { color: var(--status-danger); }
+
+.modal-name-wrap > .form-label { margin-bottom: var(--space-2); }
+
+/* A value sits in its cell without a box of its own, as on a Settings page. */
+:is(.modal-name-wrap, .tab-panel .form-group) > :is(.form-input, .form-textarea, .tags-input-wrap) {
+    padding-inline: 0;
+    background-color: transparent;
+    border-color: transparent;
+    box-shadow: none;
+    font-size: var(--text-3xl);
+}
+
+.tab-panel .form-group > :is(.form-input, .form-textarea) {
+    min-height: 0;
+    padding-block: 0.25rem 0.4rem;
+    resize: none;
+}
+
+.tab-panel .form-group > .form-textarea { min-height: 4.5rem; }
+
+/* An extra greeting is a field inside its cell, so it keeps a soft fill. */
+.alt-greeting-item .form-textarea {
+    resize: none;
+    border-color: transparent;
+    border-radius: 12px;
+    background-color: var(--surface-field);
+    box-shadow: none;
+}
+#cf-description { min-height: 10rem; }
+
+#char-modal .modal-footer {
+    gap: var(--space-3);
+    padding: 0.55rem var(--space-5) 0.75rem;
+}
+
+#char-modal :is(.modal-footer, .form-group) .btn {
+    font-family: var(--font-sans);
+    font-weight: 600;
+    border-radius: 14px;
+}
+
+.modal-footer .btn {
+    font-size: var(--text-3xl);
+    border: 0;
+}
+
+#modal-cancel-btn { background-color: var(--surface-card); }
+#modal-delete-btn { padding-inline: 1.1rem; }
+
 .form-row {
     flex-direction: column;
     align-items: stretch;
@@ -1117,8 +1250,9 @@ body:not(.mobile-drawer-open) #main-content > header {
 .settings-modal > .modal-header { padding: 0.625rem var(--space-5) var(--space-2); }
 
 /* The way back and the page's help are round buttons, filled and ringed with
-   a faint wash of the text colour, their tap target reaching past the ring. */
-:is(#settings-back-btn, #settings-page-help) {
+   a faint wash of the text colour, their tap target reaching past the ring, as
+   are the character editor's Import/Export and Close. */
+:is(#settings-back-btn, #settings-page-help, #export-card-btn, #modal-close-btn) {
     position: relative;
     width: 40px;
     min-height: 40px;
@@ -1130,20 +1264,21 @@ body:not(.mobile-drawer-open) #main-content > header {
     border-radius: 50%;
 }
 
-:is(#settings-back-btn, #settings-page-help)::after {
+:is(#settings-back-btn, #settings-page-help, #export-card-btn, #modal-close-btn)::after {
     content: '';
     position: absolute;
     inset: -3px;
 }
 
-:is(#settings-back-btn, #settings-page-help) svg {
+:is(#settings-back-btn, #settings-page-help, #export-card-btn, #modal-close-btn) svg {
     width: 20px;
     height: 20px;
 }
 
 /* The top bar names the page, or Settings on the list, centred between the
-   back arrow and the page's help, or the room the help would take. */
-#settings-title {
+   back arrow and the page's help, or the room the help would take. The
+   character editor's title is centred the same way. */
+:is(#settings-title, #modal-title) {
     font-family: var(--font-sans);
     font-size: 1.125rem;
     font-weight: 700;
