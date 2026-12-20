@@ -723,6 +723,9 @@ def llm_chat():
     with _replies_lock:
         running = _replies.get(chat_id)
         with get_db() as conn:
+            # The write lock comes first: insert_message() checks the speaker
+            # still exists, and nothing may delete it before the insert.
+            conn.execute('BEGIN IMMEDIATE')
             previous = conn.execute('SELECT * FROM reply_generations WHERE id=?', (generation_id,)).fetchone()
             if previous:
                 if previous['chat_id'] != chat_id or previous['swipe_of'] != message_id:

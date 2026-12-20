@@ -156,12 +156,13 @@ def insert_message(conn, chat_id, role, content, persona_id=None, output_tokens=
 
     ``output_tokens`` is how many tokens the model wrote for a reply, thinking
     included, where its API said. A deleted speaker in a stale tab returns
-    None so the caller can leave the unsent message in the composer.
+    None so the caller can leave the unsent message in the composer. The
+    caller holds the write lock (BEGIN IMMEDIATE) before this runs, so the
+    speaker can't be deleted between the check and the insert.
     """
     if persona_id is not None:
         if type(persona_id) is not int or not 0 < persona_id < 2**63:
             return None
-        conn.execute('BEGIN IMMEDIATE')
         if not conn.execute('SELECT 1 FROM persona_versions WHERE id=?', (persona_id,)).fetchone():
             return None
     cur = conn.execute(
@@ -233,6 +234,7 @@ def insert_swipe(conn, msg_id, content, output_tokens=None):
 @messages_bp.route('/api/chats/<int:chat_id>/messages', methods=['POST'])
 def add_message(chat_id):
     with get_db() as conn:
+        conn.execute('BEGIN IMMEDIATE')
         if not conn.execute('SELECT id FROM chats WHERE id=?', (chat_id,)).fetchone():
             return not_found('Chat')
         data       = json_body()

@@ -267,6 +267,17 @@ class TestChatPersona:
         assert chat['scene_persona_ids'] == [other['id']]
         assert chat['updated_at'] == '2020-01-01 00:00:00'
 
+    def test_a_message_with_a_speaker_can_follow_another_write(self, sample_chat, sample_persona):
+        """insert_message() leaves the transaction to its caller, so a write
+        before it no longer meets "cannot start a transaction within a
+        transaction"."""
+        from cozy.routes.messages import insert_message
+        with shared.get_db() as conn:
+            conn.execute('BEGIN IMMEDIATE')
+            conn.execute("UPDATE chats SET author_note='first' WHERE id=?", (sample_chat['id'],))
+            row = insert_message(conn, sample_chat['id'], 'user', 'Hi', sample_persona['id'])
+        assert row['persona_id'] == sample_persona['id']
+
     def test_character_reply_leaves_chat_persona_alone(
         self, client, sample_character, sample_chat, sample_persona
     ):
