@@ -190,6 +190,12 @@ class TestSystemPrompts:
         assert r.status_code == 200
         assert r.get_json()['success'] is True
 
+    def test_deleting_the_active_prompt_clears_the_selection(self, client):
+        created = client.post('/api/system-prompts', json={'name': 'Temp'}).get_json()
+        client.put('/api/settings', json={'active_system_prompt': str(created['id'])})
+        client.delete(f'/api/system-prompts/{created["id"]}')
+        assert client.get('/api/settings').get_json()['active_system_prompt'] == ''
+
     def test_delete_prompt_404(self, client):
         r = client.delete('/api/system-prompts/99999')
         assert r.status_code == 404
