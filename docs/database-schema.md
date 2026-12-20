@@ -11,8 +11,9 @@ and the database holds only an index of those files.
 | Fact | Value |
 |---|---|
 | Tables | 13 |
-| Explicit indexes | 5 |
-| Database version | 25 |
+| Explicit indexes | 6 |
+| Views | 2 |
+| Database version | 26 |
 | Journal mode | WAL |
 | `synchronous` | NORMAL on startup (`init_db`), SQLite default (FULL) on request connections |
 | `foreign_keys` | ON, set on every connection |
@@ -31,6 +32,7 @@ On this page:
   [`chat_scene_versions`](#chat_scene_versions), [`lorebooks`](#lorebooks), [`settings`](#settings),
   [`api_presets`](#api_presets), [`system_prompts`](#system_prompts),
   [`reply_generations`](#reply_generations), [`schema_migrations`](#schema_migrations)
+- [Views](#views)
 - [Indexes](#indexes)
 - [Migrations](#migrations)
 - [The database version, and backups](#the-database-version-and-backups)
@@ -159,58 +161,57 @@ CREATE TABLE chats (
 
 ### `messages`
 
-The transcript. `role` is constrained at the database level, so a typo cannot
-invent a third speaker.
+The transcript, without its text: a message's text is in its swipes. `role` is
+constrained at the database level, so a typo cannot invent a third speaker.
+To read messages with their text, use the [`message_texts`](#views) view.
 
 | Column | Type | Default | Notes |
 |---|---|---|---|
 | `id` | INTEGER | none | Primary key, autoincrement. |
 | `chat_id` | INTEGER | none | NOT NULL. FK → `chats.id`, ON DELETE CASCADE. |
-| `role` | TEXT | none | `CHECK(role IN ('user','character'))`. |
-| `content` | TEXT | none | The text on show: a copy of the selected swipe's, kept in step by the message and swipe routes, so anything reading a chat need not look at swipes. |
+| `role` | TEXT | none | `CHECK (role IN ('user', 'character'))`. |
 | `persona_id` | INTEGER | `NULL` | Historical version id of the speaker. No declared FK. |
 | `persona_name` | TEXT | `NULL` | That persona's name, filled in when the persona is deleted. NULL while it exists, and its current name is shown. |
-| `selected_swipe_id` | INTEGER | `NULL` | The `message_swipes.id` on show. NULL means the first, which is where a new message starts. No declared FK. Recorded because text cannot say which: two swipes can read the same. |
 | `created_at` | DATETIME | `CURRENT_TIMESTAMP` | Creation. |
 
 ```sql
 CREATE TABLE messages (
-    id         INTEGER PRIMARY KEY AUTOINCREMENT,
-    chat_id    INTEGER NOT NULL,
-    role       TEXT    NOT NULL CHECK(role IN ('user','character')),
-    content    TEXT    NOT NULL,
-    persona_id INTEGER DEFAULT NULL,
-    persona_name TEXT DEFAULT NULL,
-    selected_swipe_id INTEGER DEFAULT NULL,
-    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-    FOREIGN KEY (chat_id) REFERENCES chats(id) ON DELETE CASCADE
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    chat_id      INTEGER NOT NULL REFERENCES chats(id) ON DELETE CASCADE,
+    role         TEXT    NOT NULL CHECK (role IN ('user', 'character')),
+    persona_id   INTEGER DEFAULT NULL,
+    persona_name TEXT    DEFAULT NULL,
+    created_at   DATETIME DEFAULT CURRENT_TIMESTAMP
 )
 ```
 
 ### `message_swipes`
 
-Alternate takes on one message. Every message has at least one, and
-`messages.selected_swipe_id` says which is on show. Deleting the message takes
-its swipes with it.
+The text of a message, in one or more takes. Every message has at least one,
+and exactly one is on show, marked `selected`. A new message starts with one
+swipe on show. A new swipe, from Regenerate or Add swipe, goes on show, and
+paging through swipes moves the mark. Deleting the message takes its swipes
+with it.
 
 | Column | Type | Default | Notes |
 |---|---|---|---|
 | `id` | INTEGER | none | Primary key, autoincrement. |
 | `message_id` | INTEGER | none | NOT NULL. FK → `messages.id`, ON DELETE CASCADE. |
-| `content` | TEXT | none | The variant's text. |
+| `content` | TEXT | none | The take's text. |
+| `selected` | INTEGER | `0` | `1` on the swipe on show, `0` on the others. `CHECK (selected IN (0, 1))`, and the unique index `idx_selected_swipe` refuses a second `1` for one message. It is a mark rather than an id on the message because two swipes can hold the same text. |
 | `created_at` | DATETIME | `CURRENT_TIMESTAMP` | Creation; also the swipe order. |
 | `edited_at` | DATETIME | `NULL` | When an edit last changed this variant's text, `NULL` if none has. Saving the same text or picking a swipe leaves it alone. Shown as the message's (edited) label, and a fork copies it. |
 | `output_tokens` | INTEGER | `NULL` | How many tokens the model wrote for this variant, its thinking included, as its API reported them. `NULL` for your own messages, greetings, imports, a reply stopped before the end, a provider that reports no count, and a variant an edit has rewritten. A fork copies it. |
 
 ```sql
 CREATE TABLE message_swipes (
-    id         INTEGER PRIMARY KEY AUTOINCREMENT,
-    message_id INTEGER NOT NULL,
-    content    TEXT    NOT NULL,
-    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-    edited_at  DATETIME DEFAULT NULL,
-    output_tokens INTEGER DEFAULT NULL,
-    FOREIGN KEY (message_id) REFERENCES messages(id) ON DELETE CASCADE
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    message_id    INTEGER NOT NULL REFERENCES messages(id) ON DELETE CASCADE,
+    content       TEXT    NOT NULL,
+    selected      INTEGER NOT NULL DEFAULT 0 CHECK (selected IN (0, 1)),
+    created_at    DATETIME DEFAULT CURRENT_TIMESTAMP,
+    edited_at     DATETIME DEFAULT NULL,
+    output_tokens INTEGER DEFAULT NULL
 )
 ```
 
@@ -443,15 +444,31 @@ CREATE TABLE schema_migrations (
 )
 ```
 
+## Views
+
+Two read-only views join tables for the code that reads them.
+
+| View | Gives |
+|---|---|
+| `message_texts` | Each message with the text of its swipe on show, as `content`. Everything that reads a chat without its swipes reads it: the chat route, the export, Auto Summaries and the summary rewind on an edit. |
+| `persona_profiles` | Each persona version with its persona's name and picture. See [`persona_versions`](#persona_versions). |
+
+```sql
+CREATE VIEW message_texts AS
+    SELECT m.id, m.chat_id, m.role, s.content, m.persona_id, m.persona_name, m.created_at
+    FROM messages m JOIN message_swipes s ON s.message_id = m.id AND s.selected = 1
+```
+
 ## Indexes
 
-The five explicit indexes are listed below. SQLite also indexes unique constraints and composite primary keys.
+The six explicit indexes are listed below. SQLite also indexes unique constraints and composite primary keys.
 
 | Index | On | Used for |
 |---|---|---|
 | `idx_chats_character_created` | `chats(character_id, created_at, id)` | Listing one character's chats in order. |
 | `idx_messages_chat_id` | `messages(chat_id, id)` | Reading a transcript, and finding its tail. |
 | `idx_message_swipes_message` | `message_swipes(message_id, id)` | Collecting one message's variants. |
+| `idx_selected_swipe` | `message_swipes(message_id) WHERE selected = 1` | Unique. Prevents two swipes on show for one message, and finds the one on show. |
 | `idx_reply_chat` | `reply_generations(chat_id)` | Finding the latest generation for a chat. |
 | `idx_default_persona_version` | `persona_versions(is_default) WHERE is_default=1` | Unique. Prevents two default versions. |
 
@@ -460,7 +477,7 @@ The five explicit indexes are listed below. SQLite also indexes unique constrain
 A new database is created at version 21, which is the baseline, and
 `schema_migrations` records it as one row named `baseline`. The migrations in
 the registry in `cozy/schema.py` then run on it like on any other database.
-The next migration is number 26.
+The next migration is number 27.
 
 | Version | Name | What it does |
 |---|---|---|
@@ -468,9 +485,21 @@ The next migration is number 26.
 | 23 | `version_into_prompt_name` | Adds each prompt's `version` to the end of its name, so `NanoBear` at `3.0` becomes `NanoBear v3.0`, then drops the `version` and `description` columns from `system_prompts`. Does nothing on a database created without them. |
 | 24 | `split_persona_versions` | Each existing persona keeps its id and gains one version with that same id. Live scene memberships move from JSON to `chat_scene_versions`. |
 | 25 | `track_replies` | Adds `reply_generations` and its chat index. Existing messages stay unchanged. |
+| 26 | `text_only_in_swipes` | Moves each message's text into its swipes alone: adds `message_swipes.selected` and marks the swipe `messages.selected_swipe_id` named, or the first where it named none of that message's own, then drops `messages.content` and `messages.selected_swipe_id`. A message with no swipe first gets one holding its text. Adds the `message_texts` view. |
 
 Pending migrations run once, in order, inside `init_db()`'s startup transaction. An entry that has
-shipped is never renumbered, renamed or reordered. Cozy refuses to start when
+shipped is never renumbered, renamed or reordered.
+
+SQLite cannot add a column constraint or a foreign key to a table it already
+has, so a migration that needs one rebuilds the table with `_rebuild()` in
+`cozy/schema.py`: it renames the table away, creates it again from the same
+definition a new database uses, copies the rows across with their ids, and
+drops the old one. That is SQLite's own procedure, and it needs foreign keys
+off: with them on, dropping the old table would delete every row that points
+at it. So `init_db()` turns foreign keys off for its startup transaction, and
+after any migration has run it checks them with `PRAGMA foreign_key_check`
+before committing. A broken link stops the start and changes nothing. Every
+other connection keeps foreign keys on. Cozy refuses to start when
 a version recorded in `schema_migrations` has a name that no longer matches
 the registry, or when the registry holds a version that is not above the
 baseline.
@@ -487,7 +516,7 @@ database holds the one `baseline` row. Both are at version 21.
 There is no separate version number. The highest entry in the migration
 registry is the schema this build understands, or the baseline while the
 registry is empty. The highest row in a database's `schema_migrations` table
-is the schema that database is at. Both are currently 25.
+is the schema that database is at. Both are currently 26.
 
 Two other numbers are not the database version: the `version` in
 `pyproject.toml` is the release number, and the version on the About page

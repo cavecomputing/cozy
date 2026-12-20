@@ -231,8 +231,9 @@ def test_migration_24_preserves_existing_speaker_ids_and_history(client, sample_
             DELETE FROM personas WHERE id=99;
             UPDATE chats SET persona_id=7, scene_persona_ids='[1,99]';
         """)
-        conn.execute("INSERT INTO messages (chat_id, role, content, persona_id) VALUES (?, 'user', 'Hi', 7)",
-                     (sample_chat['id'],))
+        message = conn.execute("INSERT INTO messages (chat_id, role, persona_id) VALUES (?, 'user', 7)",
+                               (sample_chat['id'],)).lastrowid
+        conn.execute("INSERT INTO message_swipes (message_id, content, selected) VALUES (?, 'Hi', 1)", (message,))
     schema.init_db()
     schema.init_db()
     with sqlite3.connect(schema.before_update_path()) as before:
@@ -278,3 +279,54 @@ def test_migration_25_keeps_existing_history_and_backs_up_version_24(client, sam
     with shared.get_db() as conn:
         assert conn.execute('SELECT COUNT(*) FROM reply_generations').fetchone()[0] == 0
         assert not conn.execute('PRAGMA foreign_key_check').fetchall()
+
+
+def test_migration_26_keeps_each_message_showing_the_swipe_it_showed(client, sample_chat):
+    chat = sample_chat['id']
+    with shared.get_db() as conn:
+        conn.executescript("""
+            DROP VIEW message_texts;
+            DROP TABLE message_swipes;
+            DROP TABLE messages;
+            DELETE FROM schema_migrations WHERE version>=26;
+            CREATE TABLE messages (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                chat_id INTEGER NOT NULL REFERENCES chats(id) ON DELETE CASCADE,
+                role TEXT NOT NULL, content TEXT NOT NULL, persona_id INTEGER DEFAULT NULL,
+                persona_name TEXT DEFAULT NULL, selected_swipe_id INTEGER DEFAULT NULL,
+                created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+            );
+            CREATE TABLE message_swipes (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                message_id INTEGER NOT NULL REFERENCES messages(id) ON DELETE CASCADE,
+                content TEXT NOT NULL, created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+                edited_at DATETIME DEFAULT NULL, output_tokens INTEGER DEFAULT NULL
+            );
+        """)
+        conn.executemany('INSERT INTO messages (id, chat_id, role, content, selected_swipe_id) VALUES (?,?,?,?,?)', [
+            (1, chat, 'user', 'Never swiped', None),       # first swipe, by NULL
+            (2, chat, 'character', 'Second take', 22),     # second swipe
+            (3, chat, 'character', 'From before swipes', None),  # no swipe at all
+            (4, chat, 'character', 'Pointed elsewhere', 21),     # another message's swipe
+            (5, chat, 'user', 'Deleted', None),
+        ])
+        conn.executemany('INSERT INTO message_swipes (id, message_id, content) VALUES (?,?,?)', [
+            (11, 1, 'Never swiped'), (21, 2, 'First take'), (22, 2, 'Second take'),
+            (41, 4, 'Pointed elsewhere'), (42, 4, 'Other'), (51, 5, 'Deleted'),
+        ])
+        conn.execute('DELETE FROM messages WHERE id=5')
+    schema.init_db()
+
+    messages = client.get(f'/api/chats/{chat}/messages').get_json()
+    assert [m['content'] for m in messages] == ['Never swiped', 'Second take', 'From before swipes', 'Pointed elsewhere']
+    assert messages[1]['swipe_index'] == 1 and messages[3]['swipe_index'] == 0
+    with shared.get_db() as conn:
+        assert not {'content', 'selected_swipe_id'} & {r['name'] for r in conn.execute('PRAGMA table_info(messages)')}
+        assert not conn.execute('PRAGMA foreign_key_check').fetchall()
+        # A second swipe on show is refused, and the deleted message's id stays used.
+        with pytest.raises(sqlite3.IntegrityError):
+            conn.execute('UPDATE message_swipes SET selected=1 WHERE id=21')
+    assert client.post(f'/api/chats/{chat}/messages', json={'role': 'user', 'content': 'New'}).get_json()['id'] == 6
+    client.delete(f'/api/chats/{chat}')
+    with shared.get_db() as conn:
+        assert conn.execute('SELECT COUNT(*) FROM message_swipes').fetchone()[0] == 0

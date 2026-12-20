@@ -316,7 +316,7 @@ def _persist_summary(chat_id, candidate, watermark, cap_tokens,
                 # The job read the transcript before the network call. The
                 # selected swipe may have changed or a message may be gone.
                 current = conn.execute(
-                    'SELECT id, content FROM messages WHERE chat_id=? AND id BETWEEN ? AND ? '
+                    'SELECT id, content FROM message_texts WHERE chat_id=? AND id BETWEEN ? AND ? '
                     'ORDER BY id', (chat_id, source[0]['id'], watermark),
                 )
                 if [tuple(m) for m in current] != [(m['id'], m['content']) for m in source]:
@@ -462,7 +462,7 @@ def _run_summary_job(chat_id, up_to_msg_id, require_running=False, job_token=Non
             msgs = (
                 conn.execute(
                     'SELECT m.id, m.role, m.content, '
-                    'COALESCE(p.name, m.persona_name) AS persona_name FROM messages m '
+                    'COALESCE(p.name, m.persona_name) AS persona_name FROM message_texts m '
                     'LEFT JOIN persona_profiles p ON p.id = m.persona_id '
                     'WHERE m.chat_id=? AND m.id>? AND m.id<=? ORDER BY m.id ASC',
                     (chat_id, watermark, up_to_msg_id)

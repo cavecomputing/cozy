@@ -110,8 +110,8 @@ def _default_user_name(conn, chat_id):
 # delete_persona() left on the message.
 MESSAGE_WITH_PERSONA_SQL = '''
     SELECT m.id, m.chat_id, m.role, m.content, m.persona_id, m.created_at,
-           m.selected_swipe_id, COALESCE(p.name, m.persona_name) AS persona_name
-    FROM messages m
+           COALESCE(p.name, m.persona_name) AS persona_name
+    FROM message_texts m
     LEFT JOIN persona_profiles p ON m.persona_id = p.id
 '''
 
@@ -126,7 +126,7 @@ def messages_with_swipes(conn, chat_id):
         return
     swipes_by_message = {}
     for swipe in conn.execute('''
-        SELECT s.id, s.message_id, s.content, s.created_at, s.edited_at, s.output_tokens
+        SELECT s.id, s.message_id, s.content, s.selected, s.created_at, s.edited_at, s.output_tokens
         FROM message_swipes s
         JOIN messages m ON m.id = s.message_id
         WHERE m.chat_id=?
@@ -135,13 +135,8 @@ def messages_with_swipes(conn, chat_id):
         swipes_by_message.setdefault(swipe['message_id'], []).append(swipe)
 
     for row in rows:
-        swipes = swipes_by_message.pop(row['id'], ())
-        # Equal texts can be different swipes. No recorded selection means the first.
-        index = 0
-        if len(swipes) > 1:
-            selected = row['selected_swipe_id']
-            index = next((i for i, swipe in enumerate(swipes) if swipe['id'] == selected), 0)
-        yield row, swipes, index
+        swipes = swipes_by_message.pop(row['id'])
+        yield row, swipes, next(i for i, swipe in enumerate(swipes) if swipe['selected'])
 
 
 def _chat_jsonl(conn, chat, char_name):
@@ -314,30 +309,23 @@ def import_chat():
             if 'swipe_info' in message:
                 warnings.append(f'Line {line_no}: ignored swipe_info metadata')
 
-            content = str(message.get('mes') or '').strip()
-            if not content:
+            if not str(message.get('mes') or '').strip():
                 warnings.append(f'Line {line_no}: skipped empty message')
                 continue
             role = 'user' if message.get('is_user') else 'character'
             swipes, swipe_id = _normalise_swipes(message, warnings, line_no)
-            selected = swipes[swipe_id] if swipes else content
+            # Blank swipes are skipped, and mes is one of the swipes, so one is kept.
+            if not swipes[swipe_id].strip():
+                swipe_id = next(i for i, swipe in enumerate(swipes) if swipe.strip())
+                warnings.append(f'Line {line_no}: the selected swipe was blank; selected the first that is not')
 
-            cur = conn.execute(
-                'INSERT INTO messages (chat_id, role, content) VALUES (?, ?, ?)',
-                (chat_id, role, selected)
+            msg_id = conn.execute(
+                'INSERT INTO messages (chat_id, role) VALUES (?, ?)', (chat_id, role)
+            ).lastrowid
+            conn.executemany(
+                'INSERT INTO message_swipes (message_id, content, selected) VALUES (?, ?, ?)',
+                [(msg_id, swipe, index == swipe_id) for index, swipe in enumerate(swipes) if swipe.strip()],
             )
-            msg_id = cur.lastrowid
-            for index, swipe in enumerate(swipes):
-                if swipe.strip():
-                    cur = conn.execute(
-                        'INSERT INTO message_swipes (message_id, content) VALUES (?, ?)',
-                        (msg_id, swipe)
-                    )
-                    if index == swipe_id:
-                        conn.execute(
-                            'UPDATE messages SET selected_swipe_id=? WHERE id=?',
-                            (cur.lastrowid, msg_id),
-                        )
 
         conn.execute('UPDATE chats SET updated_at=CURRENT_TIMESTAMP WHERE id=?', (chat_id,))
         log.info('Imported a chat of %d lines for character %d, with %d warnings',

@@ -26,15 +26,14 @@ def _swipe_to_dict(row):
 
 def _message_to_dict(row, swipes, swipe_index=0):
     message = dict(row)
-    del message['selected_swipe_id']
-    # A message that was never swiped or edited has one swipe, a copy of its
-    # own content. Sent with every message, that doubled the size of a chat,
-    # so `swipes` is only there when it says more than `content` does, and
-    # the page stands the content in for it otherwise.
-    if len(swipes) > 1 or any(s['edited_at'] or s['content'] != row['content'] for s in swipes):
+    # A message that was never swiped or edited has one swipe, whose text is
+    # the message's `content`. Sent with every message, that doubled the size
+    # of a chat, so `swipes` is only there when it says more than `content`
+    # does, and the page stands the content in for it otherwise.
+    if len(swipes) > 1 or swipes[0]['edited_at']:
         message['swipes'] = [_swipe_to_dict(swipe) for swipe in swipes]
         message['swipe_index'] = swipe_index
-    elif swipes and swipes[0]['output_tokens'] is not None:
+    elif swipes[0]['output_tokens'] is not None:
         message['output_tokens'] = swipes[0]['output_tokens']
     return message
 
@@ -94,16 +93,13 @@ def fork_chat(chat_id):
         ).fetchall()
 
         old_to_new = {}
-        selected_swipes = {}
         for m in messages_to_copy:
             cur = conn.execute(
-                'INSERT INTO messages (chat_id, role, content, persona_id, persona_name, created_at) '
-                'VALUES (?,?,?,?,?,?)',
-                (new_chat_id, m['role'], m['content'], m['persona_id'], m['persona_name'],
-                 m['created_at'])
+                'INSERT INTO messages (chat_id, role, persona_id, persona_name, created_at) '
+                'VALUES (?,?,?,?,?)',
+                (new_chat_id, m['role'], m['persona_id'], m['persona_name'], m['created_at'])
             )
             old_to_new[m['id']] = cur.lastrowid
-            selected_swipes[m['selected_swipe_id']] = cur.lastrowid
 
         if old_to_new:
             placeholders = ','.join('?' for _ in old_to_new)
@@ -111,19 +107,13 @@ def fork_chat(chat_id):
                 f'SELECT * FROM message_swipes WHERE message_id IN ({placeholders}) ORDER BY id ASC',
                 list(old_to_new.keys())
             ).fetchall()
-            for s in swipes:
-                cur = conn.execute(
-                    'INSERT INTO message_swipes (message_id, content, created_at, edited_at, output_tokens) '
-                    'VALUES (?,?,?,?,?)',
-                    (old_to_new[s['message_id']], s['content'], s['created_at'], s['edited_at'],
-                     s['output_tokens'])
-                )
-                # The copy shows the swipe its original was showing.
-                if s['id'] in selected_swipes:
-                    conn.execute(
-                        'UPDATE messages SET selected_swipe_id=? WHERE id=?',
-                        (cur.lastrowid, selected_swipes[s['id']]),
-                    )
+            # The copy shows the swipe its original was showing.
+            conn.executemany(
+                'INSERT INTO message_swipes (message_id, content, selected, created_at, edited_at, output_tokens) '
+                'VALUES (?,?,?,?,?,?)',
+                [(old_to_new[s['message_id']], s['content'], s['selected'], s['created_at'], s['edited_at'],
+                  s['output_tokens']) for s in swipes],
+            )
 
         # The fork's own copy of the message it was cut at, where its branch
         # pill goes; the parent's is parent_msg_id.
@@ -176,13 +166,12 @@ def insert_message(conn, chat_id, role, content, persona_id=None, output_tokens=
         if not conn.execute('SELECT 1 FROM persona_versions WHERE id=?', (persona_id,)).fetchone():
             return None
     cur = conn.execute(
-        'INSERT INTO messages (chat_id, role, content, persona_id) VALUES (?,?,?,?)',
-        (chat_id, role, content, persona_id)
+        'INSERT INTO messages (chat_id, role, persona_id) VALUES (?,?,?)',
+        (chat_id, role, persona_id)
     )
     msg_id = cur.lastrowid
-    # Seed first swipe with the original content
     conn.execute(
-        'INSERT INTO message_swipes (message_id, content, output_tokens) VALUES (?,?,?)',
+        'INSERT INTO message_swipes (message_id, content, output_tokens, selected) VALUES (?,?,?,1)',
         (msg_id, content, output_tokens),
     )
     # Direct message posts select their speaker. A streamed turn already has
@@ -209,7 +198,7 @@ def _rewind_summary(conn, msg_id, replacement=None):
     cannot be proven to precede this change.
     """
     row = conn.execute(
-        'SELECT c.id, c.summary_json, m.content FROM messages m '
+        'SELECT c.id, c.summary_json, m.content FROM message_texts m '
         'JOIN chats c ON c.id=m.chat_id WHERE m.id=? AND m.id<=c.summary_up_to_msg_id',
         (msg_id,),
     ).fetchone()
@@ -232,17 +221,21 @@ def _rewind_summary(conn, msg_id, replacement=None):
                        'summary_status': 'idle', 'summary_status_detail': ''}}
 
 
+def _show_swipe(conn, msg_id, swipe_id):
+    """Put one of a message's swipes on show. Two statements, because SQLite
+    checks the one-on-show index row by row and would see two for a moment."""
+    conn.execute('UPDATE message_swipes SET selected=0 WHERE message_id=? AND selected=1', (msg_id,))
+    conn.execute('UPDATE message_swipes SET selected=1 WHERE id=?', (swipe_id,))
+
+
 def insert_swipe(conn, msg_id, content, output_tokens=None):
     """Add a swipe to a message and put it on show."""
+    changes = _rewind_summary(conn, msg_id, content)
     cur = conn.execute(
         'INSERT INTO message_swipes (message_id, content, output_tokens) VALUES (?,?,?)',
         (msg_id, content, output_tokens),
     )
-    changes = _rewind_summary(conn, msg_id, content)
-    conn.execute(
-        'UPDATE messages SET content=?, selected_swipe_id=? WHERE id=?',
-        (content, cur.lastrowid, msg_id),
-    )
+    _show_swipe(conn, msg_id, cur.lastrowid)
     row = conn.execute('SELECT * FROM message_swipes WHERE id=?', (cur.lastrowid,)).fetchone()
     return {**dict(row), **changes}
 
@@ -310,6 +303,7 @@ def update_message(msg_id):
         ).fetchone()
         if not swipe:
             return not_found('Swipe')
+        changes = _rewind_summary(conn, msg_id, content or swipe['content'])
         # Saved unchanged, an edit is not an edit: the swipe is only marked
         # when its text actually differs from what it held. Its token count
         # was the model's, so the rewritten text goes back to an estimate.
@@ -319,13 +313,7 @@ def update_message(msg_id):
                 'output_tokens=NULL WHERE id=?',
                 (content, swipe['id']),
             )
-        # The message carries a copy of the text on show, for everything that
-        # reads a chat without its swipes. These two routes are what write it.
-        changes = _rewind_summary(conn, msg_id, content or swipe['content'])
-        conn.execute(
-            'UPDATE messages SET content=?, selected_swipe_id=? WHERE id=?',
-            (content or swipe['content'], swipe['id'], msg_id),
-        )
+        _show_swipe(conn, msg_id, swipe['id'])
         return jsonify({'success': True, **changes})
 
 

@@ -24,6 +24,38 @@ BASELINE_VERSION = 21
 LAST_UPGRADING_COMMIT = 'fc337a2'
 
 
+# The tables a migration has rebuilt, as a new database creates them. The
+# startup script and the migration share each one, so an upgraded database
+# ends up with the same tables as a new one.
+MESSAGES_TABLE = '''CREATE TABLE IF NOT EXISTS messages (
+                id           INTEGER PRIMARY KEY AUTOINCREMENT,
+                chat_id      INTEGER NOT NULL REFERENCES chats(id) ON DELETE CASCADE,
+                role         TEXT    NOT NULL CHECK (role IN ('user', 'character')),
+                persona_id   INTEGER DEFAULT NULL,
+                persona_name TEXT    DEFAULT NULL,
+                created_at   DATETIME DEFAULT CURRENT_TIMESTAMP
+            )'''
+
+MESSAGE_SWIPES_TABLE = '''CREATE TABLE IF NOT EXISTS message_swipes (
+                id            INTEGER PRIMARY KEY AUTOINCREMENT,
+                message_id    INTEGER NOT NULL REFERENCES messages(id) ON DELETE CASCADE,
+                content       TEXT    NOT NULL,
+                selected      INTEGER NOT NULL DEFAULT 0 CHECK (selected IN (0, 1)),
+                created_at    DATETIME DEFAULT CURRENT_TIMESTAMP,
+                edited_at     DATETIME DEFAULT NULL,
+                output_tokens INTEGER DEFAULT NULL
+            )'''
+
+# Made after the migrations, which can rebuild the tables they are on.
+INDEXES = (
+    'CREATE INDEX IF NOT EXISTS idx_chats_character_created ON chats(character_id, created_at, id)',
+    'CREATE INDEX IF NOT EXISTS idx_messages_chat_id ON messages(chat_id, id)',
+    'CREATE INDEX IF NOT EXISTS idx_message_swipes_message ON message_swipes(message_id, id)',
+    # One swipe on show per message.
+    'CREATE UNIQUE INDEX IF NOT EXISTS idx_selected_swipe ON message_swipes(message_id) WHERE selected = 1',
+)
+
+
 def _drop_summary_bonds(conn):
     """Keep only the story entries of each saved summary: Auto Summary no longer
     keeps a Bonds section, so its lines no longer carry a section either."""
@@ -144,12 +176,61 @@ def _track_replies(conn):
     conn.execute('CREATE INDEX idx_reply_chat ON reply_generations(chat_id)')
 
 
+def _rebuild(conn, table, create_sql):
+    """Give a table the definition ``create_sql``, keeping its rows and ids.
+
+    SQLite cannot add a constraint to a table it has, so the table is renamed
+    away, made again under its name, and the columns both have copied across.
+    The tables that point at it keep pointing at the name, and so at the new
+    table: legacy_alter_table stops the rename from rewriting their REFERENCES,
+    and init_db() has foreign keys off, so dropping the old table deletes
+    nothing anywhere else. Its indexes go with it and init_db() makes them again.
+    """
+    def columns(name):
+        return [row['name'] for row in conn.execute(f'PRAGMA table_info({name})')]
+
+    conn.execute('PRAGMA legacy_alter_table=ON')
+    conn.execute(f'ALTER TABLE {table} RENAME TO old_{table}')
+    conn.execute(create_sql)
+    kept = ', '.join(name for name in columns(table) if name in columns(f'old_{table}'))
+    conn.execute(f'INSERT INTO {table} ({kept}) SELECT {kept} FROM old_{table}')
+    # Ids are never reused, so the new table carries on counting where the old one was.
+    conn.execute('DELETE FROM sqlite_sequence WHERE name=?', (table,))
+    conn.execute('UPDATE sqlite_sequence SET name=? WHERE name=?', (table, f'old_{table}'))
+    conn.execute(f'DROP TABLE old_{table}')
+    conn.execute('PRAGMA legacy_alter_table=OFF')
+
+
+def _text_only_in_swipes(conn):
+    """Keep a message's text in its swipes alone, the one on show marked
+    ``selected``, where the message used to carry a copy of that text and the
+    swipe's id."""
+    if 'content' in {row['name'] for row in conn.execute('PRAGMA table_info(messages)')}:
+        # A message with no swipe of its own gets its text as its first.
+        conn.execute('''INSERT INTO message_swipes (message_id, content)
+            SELECT id, content FROM messages m
+            WHERE NOT EXISTS (SELECT 1 FROM message_swipes s WHERE s.message_id = m.id)''')
+        _rebuild(conn, 'message_swipes', MESSAGE_SWIPES_TABLE)
+        conn.execute('''UPDATE message_swipes SET selected = 1 WHERE id IN (
+            SELECT s.id FROM messages m
+            JOIN message_swipes s ON s.id = m.selected_swipe_id AND s.message_id = m.id)''')
+        # No recorded selection meant the first.
+        conn.execute('''UPDATE message_swipes SET selected = 1 WHERE id IN (
+            SELECT MIN(id) FROM message_swipes GROUP BY message_id HAVING MAX(selected) = 0)''')
+        _rebuild(conn, 'messages', MESSAGES_TABLE)
+    # For everything that reads a chat without its swipes.
+    conn.execute('''CREATE VIEW IF NOT EXISTS message_texts AS
+        SELECT m.id, m.chat_id, m.role, s.content, m.persona_id, m.persona_name, m.created_at
+        FROM messages m JOIN message_swipes s ON s.message_id = m.id AND s.selected = 1''')
+
+
 # (version, name, function taking the connection), numbered from the baseline up.
 MIGRATIONS = (
     (22, 'drop_summary_bonds', _drop_summary_bonds),
     (23, 'version_into_prompt_name', _version_into_prompt_name),
     (24, 'split_persona_versions', _split_persona_versions),
     (25, 'track_replies', _track_replies),
+    (26, 'text_only_in_swipes', _text_only_in_swipes),
 )
 
 
@@ -247,7 +328,7 @@ def init_db():
         conn.execute('PRAGMA journal_mode=WAL')
         conn.execute('PRAGMA synchronous=NORMAL')
 
-        conn.executescript('''
+        conn.executescript(f'''
             CREATE TABLE IF NOT EXISTS characters (
                 id         INTEGER PRIMARY KEY AUTOINCREMENT,
                 filename   TEXT    NOT NULL UNIQUE,
@@ -280,27 +361,9 @@ def init_db():
                 FOREIGN KEY (character_id) REFERENCES characters(id) ON DELETE CASCADE
             );
 
-            CREATE TABLE IF NOT EXISTS messages (
-                id         INTEGER PRIMARY KEY AUTOINCREMENT,
-                chat_id    INTEGER NOT NULL,
-                role       TEXT    NOT NULL CHECK(role IN ('user','character')),
-                content    TEXT    NOT NULL,
-                persona_id INTEGER DEFAULT NULL,
-                persona_name TEXT DEFAULT NULL,
-                selected_swipe_id INTEGER DEFAULT NULL,
-                created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-                FOREIGN KEY (chat_id) REFERENCES chats(id) ON DELETE CASCADE
-            );
+            {MESSAGES_TABLE};
 
-            CREATE TABLE IF NOT EXISTS message_swipes (
-                id         INTEGER PRIMARY KEY AUTOINCREMENT,
-                message_id INTEGER NOT NULL,
-                content    TEXT    NOT NULL,
-                created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-                edited_at  DATETIME DEFAULT NULL,
-                output_tokens INTEGER DEFAULT NULL,
-                FOREIGN KEY (message_id) REFERENCES messages(id) ON DELETE CASCADE
-            );
+            {MESSAGE_SWIPES_TABLE};
 
             CREATE TABLE IF NOT EXISTS settings (
                 key   TEXT PRIMARY KEY,
@@ -329,26 +392,25 @@ def init_db():
                 api_key              TEXT NOT NULL DEFAULT '',
                 api_model            TEXT NOT NULL DEFAULT '',
                 context_max_tokens   TEXT NOT NULL DEFAULT '32768',
-                settings_json        TEXT NOT NULL DEFAULT '{}',
+                settings_json        TEXT NOT NULL DEFAULT '{{}}',
                 created_at           DATETIME DEFAULT CURRENT_TIMESTAMP
             );
 
             CREATE TABLE IF NOT EXISTS lorebooks (
                 id          INTEGER PRIMARY KEY AUTOINCREMENT,
                 name        TEXT    NOT NULL,
-                book        TEXT    NOT NULL DEFAULT '{}',
+                book        TEXT    NOT NULL DEFAULT '{{}}',
                 created_at  DATETIME DEFAULT CURRENT_TIMESTAMP,
                 updated_at  DATETIME DEFAULT CURRENT_TIMESTAMP
             );
 
-            CREATE INDEX IF NOT EXISTS idx_chats_character_created
-                ON chats(character_id, created_at, id);
-            CREATE INDEX IF NOT EXISTS idx_messages_chat_id
-                ON messages(chat_id, id);
-            CREATE INDEX IF NOT EXISTS idx_message_swipes_message
-                ON message_swipes(message_id, id);
         ''')
 
+        # A migration that rebuilds a table drops the old one, and with foreign
+        # keys on that deletes every row pointing at it. So, as SQLite's own
+        # procedure for this has it, they are off for the startup transaction
+        # and checked before it commits.
+        conn.execute('PRAGMA foreign_keys=OFF')
         # executescript() commits implicitly. Serialize everything after it so
         # concurrent startup processes cannot both observe a pending migration.
         conn.execute('BEGIN IMMEDIATE')
@@ -373,6 +435,12 @@ def init_db():
                 (BASELINE_VERSION,),
             )
         applied = _run_migrations(conn)
+        if applied and conn.execute('PRAGMA foreign_key_check').fetchone():
+            raise RuntimeError('The database update left a link to a row that does not exist, '
+                               'so it was not saved. Nothing was changed.')
+        # After the migrations, since a rebuilt table comes back without its indexes.
+        for index in INDEXES:
+            conn.execute(index)
         # The model connection belonged to the previous process.
         conn.execute("UPDATE reply_generations SET status='interrupted' WHERE status='running'")
         if fresh_install:

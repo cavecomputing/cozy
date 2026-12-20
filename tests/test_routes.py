@@ -452,11 +452,11 @@ class TestMessages:
         with shared.get_db() as conn:
             for i in range(1200):
                 cur = conn.execute(
-                    'INSERT INTO messages (chat_id, role, content) VALUES (?, ?, ?)',
-                    (chat_id, 'user' if i % 2 == 0 else 'character', f'Message {i}')
+                    'INSERT INTO messages (chat_id, role) VALUES (?, ?)',
+                    (chat_id, 'user' if i % 2 == 0 else 'character')
                 )
                 conn.execute(
-                    'INSERT INTO message_swipes (message_id, content) VALUES (?, ?)',
+                    'INSERT INTO message_swipes (message_id, content, selected) VALUES (?, ?, 1)',
                     (cur.lastrowid, f'Message {i}')
                 )
 
@@ -773,6 +773,19 @@ class TestChatJsonlImportExport:
         assert [(m['role'], m['content']) for m in messages] == [
             ('character', 'Opening line'), ('user', 'Reply'),
         ]
+
+    def test_import_shows_a_swipe_it_kept_when_the_selected_one_is_blank(self, client, sample_character):
+        """A blank swipe is skipped, so a message that selected one used to show
+        text that none of its swipes held."""
+        payload = '{"user_name": "Alice"}\n{"is_user": false, "mes": "A", "swipes": ["A", "  "], "swipe_id": 1}'
+        r = client.post(
+            f'/api/chats/import?character_id={sample_character["id"]}',
+            data={'file': (BytesIO(payload.encode('utf-8')), 'blank.jsonl')},
+            content_type='multipart/form-data',
+        )
+        assert r.get_json()['warnings'] == ['Line 2: the selected swipe was blank; selected the first that is not']
+        message = client.get(f'/api/chats/{r.get_json()["id"]}/messages').get_json()[0]
+        assert message['content'] == 'A' and 'swipes' not in message
 
     @pytest.mark.parametrize('swipe_id', ['Infinity', 'NaN', '"two"', '[1]'])
     def test_import_survives_a_swipe_id_that_is_not_a_number(self, client, sample_character, swipe_id):
