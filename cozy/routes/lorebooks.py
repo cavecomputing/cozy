@@ -1,10 +1,9 @@
-"""Standalone lorebook CRUD + cross-storage helpers.
+"""Standalone lorebook CRUD, import and export.
 
 Standalone lorebooks store the same V2 ``character_book`` JSON object that
 embedded lorebooks use, so the frontend resolver works on both without
-modification. The embed endpoint moves that JSON from this table into a
-character card's PNG tEXt chunk via the existing character update path; the
-reverse move is done client-side with a create plus a character update.
+modification. The page moves a book between a card and this table with a
+character update plus a create or a delete here, copying before it deletes.
 """
 
 import json
@@ -12,10 +11,7 @@ import logging
 
 from flask import Blueprint, request, jsonify
 
-from cozy.card_store import (
-    get_character_card, normalize_character_book, safe_int,
-    set_character_book,
-)
+from cozy.card_store import get_character_card, normalize_character_book, safe_int
 from cozy.shared import get_db, json_body, json_download, not_found, safe_download_name, text_field
 
 log = logging.getLogger('cozy')
@@ -183,25 +179,6 @@ def delete_lorebook(book_id):
             return not_found('Lorebook')
         conn.execute('DELETE FROM lorebooks WHERE id=?', (book_id,))
         return jsonify({'success': True})
-
-
-@lorebooks_bp.route('/api/lorebooks/<int:book_id>/embed-in-character/<int:char_id>', methods=['POST'])
-def embed_in_character(book_id, char_id):
-    delete_standalone = request.args.get('delete_standalone') == '1'
-    with get_db() as conn:
-        row = conn.execute('SELECT * FROM lorebooks WHERE id=?', (book_id,)).fetchone()
-        if not row:
-            return not_found('Lorebook')
-        book = _parse_book(row['book'])
-
-        err = set_character_book(char_id, book, conn=conn)
-        if err:
-            return jsonify({'error': err}), 404
-
-        if delete_standalone:
-            conn.execute('DELETE FROM lorebooks WHERE id=?', (book_id,))
-
-    return jsonify({'success': True, 'character_book': book})
 
 
 # ── Import / export ────────────────────────────────────────────────────────

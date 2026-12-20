@@ -98,18 +98,17 @@ class TestLorebooksCRUD:
 class TestEmbedAndExtract:
     def test_embed_writes_into_character_card(self, client, sample_character):
         book = _make_book('Inline', entries=[{'keys': ['orc'], 'content': 'Big.', 'enabled': True}])
-        created = client.post('/api/lorebooks', json={'name': 'Inline', 'book': book}).get_json()
 
-        r = client.post(
-            f'/api/lorebooks/{created["id"]}/embed-in-character/{sample_character["id"]}'
-        )
+        r = client.put(f'/api/characters/{sample_character["id"]}', json={'character_book': book})
         assert r.status_code == 200
 
         # The PNG on disk now embeds the book
         char_row = client.get(f'/api/characters/{sample_character["id"]}').get_json()
         assert char_row['character_book']['entries'][0]['content'] == 'Big.'
 
-    def test_embed_with_delete_standalone_drops_db_row(self, client, sample_character):
+    def test_moving_a_book_into_a_card_drops_the_row_and_its_selection(self, client, sample_character):
+        """The editor's move: write the book into the card, then delete the
+        standalone row, which clears it from the chats that had it selected."""
         book = _make_book('Drop me', entries=[{'keys': ['k'], 'content': 'v'}])
         created = client.post('/api/lorebooks', json={'name': 'Drop me', 'book': book}).get_json()
         chat = client.post(
@@ -121,11 +120,8 @@ class TestEmbedAndExtract:
             json={'active_lorebook_id': created['id']},
         )
 
-        r = client.post(
-            f'/api/lorebooks/{created["id"]}/embed-in-character/{sample_character["id"]}'
-            '?delete_standalone=1'
-        )
-        assert r.status_code == 200
+        client.put(f'/api/characters/{sample_character["id"]}', json={'character_book': book})
+        assert client.delete(f'/api/lorebooks/{created["id"]}').status_code == 200
         # Standalone row is gone
         assert client.get(f'/api/lorebooks/{created["id"]}').status_code == 404
         chats = client.get(f'/api/characters/{sample_character["id"]}/chats').get_json()
@@ -245,15 +241,6 @@ class TestLorebookEdgeCases:
         body = r.get_json()
         assert body['name'] == 'Outside'
         assert body['book']['name'] == 'Outside'
-
-    def test_embed_in_unknown_character_returns_404(self, client):
-        created = client.post('/api/lorebooks', json={'name': 'X'}).get_json()
-        r = client.post(f'/api/lorebooks/{created["id"]}/embed-in-character/99999')
-        assert r.status_code == 404
-
-    def test_embed_unknown_lorebook_returns_404(self, client, sample_character):
-        r = client.post(f'/api/lorebooks/99999/embed-in-character/{sample_character["id"]}')
-        assert r.status_code == 404
 
     def test_chat_with_empty_character_book_does_not_auto_select(self, client, sample_character):
         """character_book = {} (no entries) shouldn't trigger embedded auto-select."""

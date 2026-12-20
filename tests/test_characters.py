@@ -727,8 +727,9 @@ class TestInterruptedSave:
 
     def test_failed_lorebook_save_keeps_the_card(self, client, sample_character, failing_disk):
         before = self._card_on_disk(sample_character)
-        with pytest.raises(OSError):
-            card_store.set_character_book(sample_character['id'], {'entries': [{'keys': ['a'], 'content': 'b'}]})
+        r = client.put(f'/api/characters/{sample_character["id"]}',
+                       json={'character_book': {'entries': [{'keys': ['a'], 'content': 'b'}]}})
+        assert r.status_code == 500
         assert self._card_on_disk(sample_character) == before
 
     def test_failed_avatar_upload_keeps_the_card(self, client, sample_character, failing_disk):

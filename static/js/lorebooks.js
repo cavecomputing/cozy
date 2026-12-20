@@ -424,9 +424,8 @@ export async function saveLorebook() {
             await saveEmbedded(target, book);
         } else if (isStandalone && wantsEmbeddedCharId != null) {
             // Move standalone → embedded in the chosen character, then drop the row.
-            await API.embedLorebookInCharacter(target.id, wantsEmbeddedCharId, true);
-            // Re-write entries from the editor (embed-in-character used the *saved* JSON).
             await API.updateCharacter(wantsEmbeddedCharId, { character_book: book });
+            await API.deleteLorebook(target.id);
             setCharBookInState(wantsEmbeddedCharId, book);
             await loadLorebooks();
             saved = { kind: 'embedded', id: wantsEmbeddedCharId, original: book };

@@ -8,7 +8,7 @@ from copy import deepcopy
 from PIL import Image
 
 from cozy import shared
-from cozy.shared import get_db, write_file_atomic
+from cozy.shared import write_file_atomic
 from cozy.png_utils import extract_png_chara, write_png_chara
 
 Image.MAX_IMAGE_PIXELS = shared.MAX_IMAGE_PIXELS
@@ -287,28 +287,3 @@ def write_character_card(path, card):
         png_bytes = write_png_chara(f.read(), card)
     write_file_atomic(path, png_bytes)
     return bytes_crc(png_bytes)
-
-
-def set_character_book(char_id, new_book, conn=None):
-    """Set an embedded character_book, returning an error message on failure."""
-    def _apply(db):
-        row = db.execute('SELECT * FROM characters WHERE id=?', (char_id,)).fetchone()
-        if not row or row['missing']:
-            return 'Character not found'
-        path = os.path.join(shared.CHARACTERS_DIR, row['filename'])
-        existing_card = read_character_card(path) or {'data': {}}
-        existing_data = existing_card.get('data', existing_card)
-        existing_data['character_book'] = normalize_character_book(new_book)
-        card = {
-            'spec': 'chara_card_v2',
-            'spec_version': '2.0',
-            'data': existing_data,
-        }
-        crc = write_character_card(path, card)
-        db.execute('UPDATE characters SET crc=? WHERE id=?', (crc, char_id))
-        return None
-
-    if conn is not None:
-        return _apply(conn)
-    with get_db() as db:
-        return _apply(db)

@@ -231,8 +231,8 @@ class TestCacheKeying:
         client.get(f'/thumbs/characters/128/{char["filename"]}')
         before = _thumb_files()
 
-        book = client.post('/api/lorebooks', json={'name': 'B', 'entries': []}).get_json()
-        r = client.post(f'/api/lorebooks/{book["id"]}/embed-in-character/{char["id"]}')
+        book = {'name': 'B', 'entries': [{'keys': ['k'], 'content': 'v'}]}
+        r = client.put(f'/api/characters/{char["id"]}', json={'character_book': book})
         assert r.status_code == 200
 
         client.get(f'/thumbs/characters/128/{char["filename"]}')
