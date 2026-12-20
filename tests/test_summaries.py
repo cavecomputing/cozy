@@ -7,6 +7,7 @@ from contextlib import contextmanager
 
 import pytest
 
+from helpers import run_node_module
 from cozy import shared
 from cozy import schema
 import cozy.routes.chats as chat_routes
@@ -121,9 +122,36 @@ def test_enforce_cap_never_erases_a_nonempty_summary():
 
 
 def test_estimate_tokens_matches_heuristic():
-    # max(words*1.3, chars/4): "a b c d" -> words 4*1.3=5.2 -> ceil 6
+    # max(words*1.3, utf8_bytes/4): "a b c d" -> words 4*1.3=5.2 -> ceil 6
     assert estimate_tokens('a b c d') == 6
     assert estimate_tokens('') == 0
+    # One word of 3-byte characters: 9 of them are 27 bytes -> 7, where 9 chars/4 said 3.
+    assert estimate_tokens('こんにちは世界です') == 7
+    # An emoji is 4 bytes, one token's worth.
+    assert estimate_tokens('🙂🙂🙂🙂🙂🙂🙂🙂') == 8
+
+
+TOKEN_SAMPLES = [
+    'a b c d',
+    'Hello there, how are you today?',
+    'def f(x):\n    return {"a": [x, x * 2]}',
+    'こんにちは世界です。今日はいい天気ですね。',
+    'Привет, как дела? Всё хорошо.',
+    '„Komm her“, sagte sie. «Très bien», répondit-il.',
+    '🙂🙂 family: 👨\u200d👩\u200d👧 done',
+    'lone \ud800 surrogate',
+]
+
+
+def test_estimate_tokens_counts_as_the_page_does():
+    """The summarizer sizes its batches against the page's meter, so the two
+    estimates must agree on every script, not only on English."""
+    page = json.loads(run_node_module(f"""
+        import {{ estimateTextTokens }} from './static/js/tokenizer.js';
+        const samples = {json.dumps(TOKEN_SAMPLES)};
+        console.log(JSON.stringify(samples.map(estimateTextTokens)));
+    """))
+    assert page == [estimate_tokens(sample) for sample in TOKEN_SAMPLES]
 
 
 def test_summary_to_text_renders_the_heading_and_entries():
