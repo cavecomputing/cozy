@@ -133,6 +133,8 @@ def fork_chat(chat_id):
 @messages_bp.route('/api/chats/<int:chat_id>/messages', methods=['GET'])
 def list_messages(chat_id):
     with get_db() as conn:
+        # Keep the chat, message text and swipes on the same read snapshot.
+        conn.execute('BEGIN')
         if not conn.execute('SELECT id FROM chats WHERE id=?', (chat_id,)).fetchone():
             return not_found('Chat')
         response = jsonify([

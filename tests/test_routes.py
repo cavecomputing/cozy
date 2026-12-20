@@ -4,6 +4,7 @@ import gzip
 import json
 import os
 import re
+from contextlib import contextmanager
 from io import BytesIO
 
 import pytest
@@ -13,7 +14,7 @@ from cozy import defaults
 from cozy import schema
 from cozy.build_info import BuildInfo
 import cozy.routes.llm as llm_module
-from cozy.routes import settings as settings_module
+from cozy.routes import chats as chats_module, messages as messages_module, settings as settings_module
 from cozy.png_utils import make_minimal_png
 
 from .helpers import bundled_prompt_titles
@@ -356,6 +357,59 @@ class TestSystemPrompts:
 
 
 class TestMessages:
+    @pytest.mark.parametrize('route, module', [
+        ('messages', messages_module),
+        ('export', chats_module),
+    ])
+    @pytest.mark.parametrize('change', ['delete', 'select'])
+    def test_history_reads_messages_and_swipes_in_one_snapshot(
+        self, client, sample_chat, monkeypatch, route, module, change,
+    ):
+        url = f'/api/chats/{sample_chat["id"]}'
+        message = client.post(f'{url}/messages', json={
+            'role': 'character', 'content': 'First reply',
+        }).get_json()
+        msg_id = message['id']
+        alt = client.post(f'/api/messages/{msg_id}/swipes', json={
+            'content': 'Alternate reply',
+        }).get_json()
+
+        changed = False
+
+        def change_after_read(sql):
+            nonlocal changed
+            if changed or 'FROM message_swipes s' not in sql:
+                return
+            # A second connection commits after the reader loaded the messages.
+            with shared.get_db() as writer:
+                if change == 'delete':
+                    writer.execute('DELETE FROM messages WHERE id=?', (msg_id,))
+                else:
+                    writer.execute('UPDATE message_swipes SET selected=0 WHERE message_id=?', (msg_id,))
+                    writer.execute('UPDATE message_swipes SET selected=1 WHERE message_id=? AND id!=?',
+                                   (msg_id, alt['id']))
+            changed = True
+
+        @contextmanager
+        def traced_db():
+            with shared.get_db() as conn:
+                conn.set_trace_callback(change_after_read)
+                yield conn
+
+        with monkeypatch.context() as patch:
+            patch.setattr(module, 'get_db', traced_db)
+            response = client.get(f'{url}/{route}')
+        assert changed
+        assert response.status_code == 200
+        if route == 'messages':
+            [reply] = response.get_json()
+            assert (reply['content'], reply['swipe_index']) == ('Alternate reply', 1)
+        else:
+            _, reply = map(json.loads, response.get_data(as_text=True).splitlines())
+            assert (reply['mes'], reply['swipe_id']) == ('Alternate reply', 1)
+        after = client.get(f'{url}/messages').get_json()
+        assert [r['content'] for r in after] == ([] if change == 'delete' else ['First reply'])
+
     def test_only_large_history_reads_use_gzip(self, client, sample_chat):
         url = f'/api/chats/{sample_chat["id"]}/messages'
         headers = {'Accept-Encoding': 'br, gzip'}

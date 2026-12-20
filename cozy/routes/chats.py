@@ -259,6 +259,8 @@ def create_chat(char_id):
 @chats_bp.route('/api/chats/<int:chat_id>/export', methods=['GET'])
 def export_chat(chat_id):
     with get_db() as conn:
+        # Keep the chat, message text and swipes on the same read snapshot.
+        conn.execute('BEGIN')
         chat = conn.execute('SELECT * FROM chats WHERE id=?', (chat_id,)).fetchone()
         if chat is None:
             return not_found('Chat')
