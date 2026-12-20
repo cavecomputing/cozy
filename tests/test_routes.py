@@ -1421,7 +1421,7 @@ class TestClaudeEndpoint:
                     {'type': 'text', 'text': 'hello'},
                 ]}
 
-        def fake_post(url, json, headers, timeout):
+        def fake_post(url, json, headers, timeout, allow_redirects):
             captured.update(url=url, json=json)
             return Reply()
 
