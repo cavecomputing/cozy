@@ -61,13 +61,14 @@ APPEND_INSTRUCTIONS = (
 
 def estimate_tokens(text):
     """Heuristic token count mirroring ``estimateTextTokens`` in
-    ``static/js/tokenizer.js``: ``max(words*1.3, chars/4)``, min 1 for non-empty text.
-    Intentionally approximate — it just has to track the frontend meters."""
+    ``static/js/tokenizer.js``: ``max(words*1.3, utf8_bytes/4)``, min 1 for non-empty
+    text. Intentionally approximate — it just has to track the frontend meters. A lone
+    surrogate counts 3 bytes, as the page's ``TextEncoder`` writes it as U+FFFD."""
     if not text:
         return 0
     s = str(text)
     words = len(s.split())
-    return max(1, math.ceil(max(words * 1.3, len(s) / 4)))
+    return max(1, math.ceil(max(words * 1.3, len(s.encode('utf-8', 'surrogatepass')) / 4)))
 
 
 def token_batches(sizes, target):

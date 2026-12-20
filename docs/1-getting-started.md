@@ -171,7 +171,8 @@ The menu way, which also works on a phone:
 
 1. Click **New character** at the top of the sidebar. The character editor
    opens.
-2. Click **Import/Export** at the top of the editor.
+2. Click **Import/Export** at the top of the editor. On a phone it is the
+   round download button at the top left.
 3. Choose **From file (.json / .png)** and select the card file.
 4. Look over the fields, then click **Save**.
 

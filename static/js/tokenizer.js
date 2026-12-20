@@ -3,7 +3,7 @@
 // ═══════════════════════════════════════════════════════════════════════════
 // Real BPE tokenizers ship ~1MB of merge tables per encoding, which we don't
 // want to load on every page view. This heuristic combines a word-count and
-// character-count estimate (taking the max) and is within ~10–15% of cl100k
+// UTF-8 byte-count estimate (taking the max) and is within ~10–15% of cl100k
 // for natural-language chat. It over-counts on dense code and structured
 // text, which is the safe direction for a budget meter — the UI labels every
 // number with `≈` so users know it's an estimate.
@@ -11,6 +11,7 @@
 import { parseThinkingContent } from './thinking.js';
 
 const MESSAGE_OVERHEAD = 4; // ChatML-ish per-message framing tokens
+const utf8 = new TextEncoder();
 
 // Counts of recent texts. One analysis counts each message several times over,
 // and the next one, a keystroke later, counts the same messages again.
@@ -37,10 +38,12 @@ function countTokens(s) {
         if (space) inWord = false;
         else if (!inWord) { inWord = true; words += 1; }
     }
-    // Word-based estimate (~1.3 tokens/word for English) vs character-based
-    // (~4 chars/token). Take the max — code and dense punctuation push the
-    // char estimate up; ordinary prose tracks the word estimate.
-    return Math.max(1, Math.ceil(Math.max(words * 1.3, s.length / 4)));
+    // Word-based estimate (~1.3 tokens/word for English) vs byte-based
+    // (~4 UTF-8 bytes/token). Take the max: code and dense punctuation push the
+    // byte estimate up, and so do scripts outside Latin, whose characters take
+    // 2-4 bytes and which tokenizers split finer; ordinary English prose tracks
+    // the word estimate, and its bytes are its characters.
+    return Math.max(1, Math.ceil(Math.max(words * 1.3, utf8.encode(s).length / 4)));
 }
 
 export function estimateMessageTokens(message, { stripThinking = false } = {}) {

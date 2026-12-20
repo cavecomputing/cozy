@@ -910,20 +910,21 @@ input[type="checkbox"]:checked::after {
 }
 
 /* ── Tabs ────────────────────────────────────────────────────────────────── */
+/* A tab is a pill, as a Settings page is in its menu: the open one tinted
+   with its page's colour and written in it. */
 .tab-btn {
     display: inline-flex;   /* so the label span is a block that can be trimmed */
     align-items: center;
     background: none;
     border: none;
-    border-bottom: 2px solid transparent;
+    border-radius: 10px;
     padding: 0.35rem 0.6rem;
-    font-family: var(--font-mono);
+    font-family: var(--font-sans);
     font-size: var(--text-sm);
     font-weight: 600;
     color: var(--fg-quiet);
     cursor: pointer;
-    margin-bottom: -1px;
-    transition: color var(--motion-base), border-color var(--motion-base);
+    transition: color var(--motion-base), background-color var(--motion-base);
 }
 
 .tab-btn:hover {
@@ -931,8 +932,8 @@ input[type="checkbox"]:checked::after {
 }
 
 .tab-btn.active {
-    color: var(--fg-accent);
-    border-bottom-color: var(--fg-accent);
+    color: var(--page-hue, var(--fg-accent));
+    background-color: color-mix(in srgb, var(--page-hue, var(--fg-accent)) 13%, transparent);
 }
 
 /* ── Help tips ───────────────────────────────────────────────────────────── */
@@ -4082,8 +4083,13 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     justify-content: space-between;
     gap: 0.5rem;
     padding: 0.45rem 0.75rem;
-    border-top: 1px solid var(--line);
     flex-shrink: 0;
+}
+
+/* Delete is a soft red pill until it is pointed at. */
+.modal-footer .btn-danger {
+    border-color: transparent;
+    background-color: color-mix(in srgb, var(--status-danger) 12%, transparent);
 }
 
 .modal-footer-left,
@@ -4110,9 +4116,15 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     }
 }
 
-/* The editor opens flush with the sidebar's top edge, so its header keeps the
-   sidebar's 44px height rather than the 48px every other panel's
-   .modal-header has — that is what puts the two dividers on one line. */
+/* The editor is dressed as a Settings page, in the character card's colour,
+   as General is: its tabs are that page's pills and its labels its section
+   titles. */
+#char-modal {
+    --page-hue: var(--meter-character-card, var(--fg-accent));
+}
+
+/* The editor's header is the sidebar's 44px rather than the 48px of
+   .modal-header. */
 #char-modal .modal-header {
     min-height: 44px;
     /* On the 12px edge the avatar, tabs, fields and footer share. */
@@ -4121,36 +4133,49 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
 
 .modal-identity {
     display: flex;
-    align-items: stretch;
+    align-items: flex-start;
     gap: 0.5rem;
     padding: 0.5rem 0.75rem 0;
     flex-shrink: 0;
 }
 
-/* An explicit square, as tall as the "Name" label and input together, with its
-   foot on the input's. Not one stretched to the row and given its width from
-   that height: the row's width pass runs before the stretch height is known, so
-   the wrap can resolve to the "?" glyph's width and the square then spills over
-   the name field (see .pf-avatar-wrap). */
+/* An explicit square, its top on the top of the "Name" label's letters and
+   its foot on the name field's: the label's cap height, the gap under it and
+   the field's 40px, measured in the label's own type (so the wrap wears it).
+   Not one stretched to the row and given its width from that height: the
+   row's width pass runs before the stretch height is known, so the wrap can
+   resolve to the "?" glyph's width and the square then spills over the name
+   field (see .pf-avatar-wrap). Browsers that can't trim the label to its
+   letters square up to its line box instead. */
 .modal-avatar-wrap {
     position: relative;
     flex: 0 0 auto;
-    align-self: flex-end;
     display: flex;
+    font: 700 0.875rem/1.4 var(--font-mono);
+    width: calc(1lh + var(--space-1) + 40px);
+    height: calc(1lh + var(--space-1) + 40px);
 }
 
 .modal-avatar {
-    width: 54px;
-    height: 54px;
+    width: 100%;
+    height: 100%;
     font-size: var(--text-3xl);
-    border: 1px solid var(--line);
+    border-radius: 14px;
     cursor: pointer;
+}
+
+@supports (text-box: trim-both cap alphabetic) {
+    .modal-avatar-wrap {
+        width: calc(1cap + var(--space-1) + 40px);
+        height: calc(1cap + var(--space-1) + 40px);
+    }
+    .modal-name-wrap > :is(.form-label, .field-error) { text-box: trim-both cap alphabetic; }
 }
 
 .avatar-change-label {
     position: absolute;
     inset: 0;
-    border-radius: var(--radius-control);
+    border-radius: 14px;
     background: var(--overlay-bg, rgba(0, 0, 0, 0.45));
     color: var(--overlay-color, white);
     display: flex;
@@ -4198,18 +4223,34 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     white-space: nowrap;
 }
 
+/* A field's label is a Settings section title: mono, in the page colour. */
+:is(.modal-name-wrap, .tab-panel) .form-label {
+    font-family: var(--font-mono);
+    font-size: 0.875rem;
+    font-weight: 700;
+    line-height: 1.4;
+    color: var(--page-hue);
+}
+
+:is(.modal-name-wrap, .tab-panel) .form-label .required { color: inherit; }
+
 .modal-tabs {
     display: flex;
-    gap: 0;
-    padding: 0.35rem 0.75rem 0;
-    border-bottom: 1px solid var(--line);
+    gap: var(--space-1);
+    padding: 0.9rem 0.75rem 0.6rem;
     flex-shrink: 0;
+}
+
+.modal-tabs .tab-btn {
+    padding: 0.45rem 0.8rem;
+    font-size: 0.875rem;
+    font-weight: 500;
 }
 
 .tab-panel {
     display: flex;
     flex-direction: column;
-    gap: 0;
+    gap: 0.6rem;
 }
 
 #cf-description {
@@ -5052,8 +5093,8 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
         .lorebook-picker .cozy-select-value > :not(.cozy-select-label) { display: none; }
     }
 
-    /* On the desktop every button and tab is sans, wherever it stands. */
-    :is(.btn, .tab-btn) { font-family: var(--font-sans); }
+    /* On the desktop every button is sans, wherever it stands. */
+    .btn { font-family: var(--font-sans); }
 
     /* The endpoint's detected format is a status, not help, so it sits at the
        end of the field as a pill, as a prompt's version does in its picker.
