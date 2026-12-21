@@ -569,6 +569,29 @@ class TestMalformedUploads:
         assert r.status_code == 400
         assert os.listdir(shared.CHARACTERS_DIR) == []
 
+    @pytest.mark.parametrize('as_png', [True, False])
+    def test_a_card_holding_half_an_emoji_opens_and_saves(self, client, as_png):
+        """Tools that cut text at a length can leave half an emoji, written as
+        a JSON escape. The database refuses it, so no chat could be started."""
+        card = json.dumps(v2_card(name='Halved', first_mes='Hi \ud83d', description='whole \U0001f525'))
+        if as_png:
+            blank = make_minimal_png()
+            chunk = b'chara\0' + base64.b64encode(card.encode())
+            chunk = struct.pack('>I', len(chunk)) + b'tEXt' + chunk + struct.pack('>I', zlib.crc32(b'tEXt' + chunk))
+            upload = (BytesIO(blank[:-12] + chunk + blank[-12:]), 'half.png')
+        else:
+            upload = (BytesIO(card.encode()), 'half.json')
+        r = client.post('/api/characters/import', data={'file': upload}, content_type='multipart/form-data')
+        assert r.status_code == 201
+        char = r.get_json()
+        assert (char['first_mes'], char['description']) == ('Hi \ufffd', 'whole \U0001f525')
+        chat = client.post(f'/api/characters/{char["id"]}/chats', json={})
+        assert chat.status_code == 201
+        [greeting] = client.get(f'/api/chats/{chat.get_json()["id"]}/messages').get_json()
+        assert greeting['content'] == 'Hi \ufffd'
+        r = client.put(f'/api/characters/{char["id"]}', json={**char, 'personality': 'calm'})
+        assert r.status_code == 200
+
     @pytest.mark.parametrize('name, shown', [(123, '123'), (None, 'character'), (['x'], 'character')])
     @pytest.mark.parametrize('as_png', [True, False])
     def test_import_takes_a_card_whose_name_is_not_text(self, client, name, shown, as_png):

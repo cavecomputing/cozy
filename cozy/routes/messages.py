@@ -257,6 +257,7 @@ def add_message(chat_id):
 @messages_bp.route('/api/messages/<int:msg_id>/swipes', methods=['POST'])
 def add_swipe(msg_id):
     with get_db() as conn:
+        conn.execute('BEGIN IMMEDIATE')
         msg = conn.execute('SELECT * FROM messages WHERE id=?', (msg_id,)).fetchone()
         if not msg:
             return not_found('Message')

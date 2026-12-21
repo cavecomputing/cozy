@@ -4080,7 +4080,6 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
 .modal-footer {
     display: flex;
     align-items: center;
-    justify-content: space-between;
     gap: 0.5rem;
     padding: 0.45rem 0.75rem;
     flex-shrink: 0;
@@ -4092,10 +4091,10 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     background-color: color-mix(in srgb, var(--status-danger) 12%, transparent);
 }
 
-.modal-footer-left,
 .modal-footer-right {
     display: flex;
     gap: 0.5rem;
+    margin-left: auto;
 }
 
 /* A panel's header is also a .panel-header; this adds the panel's own height
@@ -4218,7 +4217,7 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     grid-column: 2;
     justify-self: end;
     margin: 0 0 0 var(--space-3);
-    overflow: hidden;
+    overflow-x: clip;   /* hidden would shave the tops off its trimmed letters */
     text-overflow: ellipsis;
     white-space: nowrap;
 }
@@ -5511,9 +5510,7 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
 .prompt-builder-tabs .tab-btn {
     justify-content: center;
     min-height: 28px;
-    margin: 0;
     padding: 0 var(--space-3);
-    border: none;
     border-radius: calc(var(--radius-control) - 2px);
 }
 

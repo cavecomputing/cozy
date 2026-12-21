@@ -255,13 +255,22 @@ def test_an_edit_keeps_the_reasoning_that_came_before_the_reply():
     """)
 
 
-def test_saving_an_edit_unchanged_does_not_mark_the_swipe_edited():
+def test_saving_an_edit_unchanged_changes_and_sends_nothing():
+    """The editor drops the space around a response. Taken for an edit, that
+    marked the message edited and reset the chat's Auto Summary."""
     run_node_module(SETUP + r"""
-        startEditing(replyEl);
-        finishEditing(true);
+        for (const text of ['second take', 'second take\n', '<think>weighing it up</think>second take']) {
+            reply.text = text;
+            reply.swipes[1].content = text;
+            const before = structuredClone(reply.swipes);
 
-        assert.deepEqual(reply.swipes, takes());
-        assert.deepEqual(updates, [[2, 'second take', 1]]);
+            startEditing(replyEl);
+            finishEditing(true);
+
+            assert.equal(reply.text, text);
+            assert.deepEqual(reply.swipes, before);
+            assert.deepEqual(updates, []);
+        }
     """)
 
 

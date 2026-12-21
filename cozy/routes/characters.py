@@ -15,7 +15,7 @@ from cozy.card_store import (
     write_character_card,
 )
 from cozy.shared import avatar_upload, get_db, json_body, json_download, not_found, write_file_atomic
-from cozy.png_utils import make_minimal_png, write_png_chara, extract_png_chara
+from cozy.png_utils import make_minimal_png, parse_card, write_png_chara, extract_png_chara
 
 log = logging.getLogger('cozy')
 
@@ -244,7 +244,7 @@ def _card_from_upload(file):
 
     if fname.endswith('.json'):
         try:
-            card_data = json.loads(raw_bytes.decode('utf-8'))
+            card_data = parse_card(raw_bytes.decode('utf-8'))
         except (UnicodeDecodeError, json.JSONDecodeError):
             return None, None, (jsonify({'error': 'Invalid JSON file'}), 400)
 

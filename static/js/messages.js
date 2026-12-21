@@ -833,17 +833,21 @@ export function finishEditing(save) {
 
     if (save) {
         // Reattach the original thinking segment so it persists through the edit
-        const { thinkingSegment } = parseThinkingContent(msg.text);
+        const { thinkingSegment, response } = parseThinkingContent(msg.text);
         const rawText = thinkingSegment ? thinkingSegment + '\n\n' + editedResponse : editedResponse;
         const idx = msg.activeSwipeIndex;
         const unedited = msg.swipes[idx];
-        // Saving the text unchanged is not an edit, as the server agrees.
-        if (rawText !== msg.text) {
+        // Saving the text unchanged is not an edit, and nothing is sent: only
+        // the response counts, because the space around it, a greeting's last
+        // line break or what follows the reasoning, is not kept by the editor.
+        // Sent, that difference reset the chat's Auto Summary.
+        const edited = editedResponse !== response.trim();
+        if (edited) {
             const editedAt = new Date().toISOString().slice(0, 19).replace('T', ' ');
             msg.swipes[idx] = { ...unedited, content: rawText, edited_at: editedAt, output_tokens: null };
             setActiveSwipe(msg, idx);
         }
-        if (msg.id) {
+        if (edited && msg.id) {
             trackHistorySave(API.updateMessage(msg.id, rawText, idx)).catch(err => {
                 console.error('Edit save failed:', err);
                 showToast('Could not save the edit: ' + err.message);
