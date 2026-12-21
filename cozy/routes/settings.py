@@ -499,10 +499,6 @@ def delete_preset(preset_id):
     with get_db() as conn:
         if conn.execute('DELETE FROM api_presets WHERE id = ?', (preset_id,)).rowcount == 0:
             return not_found('Preset')
-        conn.execute(
-            "UPDATE settings SET value = '' WHERE key = 'active_api_preset' AND value = ?",
-            (str(preset_id),)
-        )
         return jsonify({'success': True})
 
 

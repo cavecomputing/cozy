@@ -267,22 +267,21 @@ class TestChatPersona:
         assert chat['scene_persona_ids'] == [other['id']]
         assert chat['updated_at'] == '2020-01-01 00:00:00'
 
-    def test_user_message_records_persona_on_chat(
-        self, client, sample_character, sample_chat, sample_persona
-    ):
-        r = client.post(f'/api/chats/{sample_chat["id"]}/messages', json={
-            'role': 'user', 'content': 'Hello', 'persona_id': sample_persona['id'],
-        })
-        assert r.status_code == 201
-        chat = self._chat(client, sample_character['id'], sample_chat['id'])
-        assert chat['persona_id'] == sample_persona['id']
+    def test_a_message_with_a_speaker_can_follow_another_write(self, sample_chat, sample_persona):
+        """insert_message() leaves the transaction to its caller, so a write
+        before it no longer meets "cannot start a transaction within a
+        transaction"."""
+        from cozy.routes.messages import insert_message
+        with shared.get_db() as conn:
+            conn.execute('BEGIN IMMEDIATE')
+            conn.execute("UPDATE chats SET author_note='first' WHERE id=?", (sample_chat['id'],))
+            row = insert_message(conn, sample_chat['id'], 'user', 'Hi', sample_persona['id'])
+        assert row['persona_id'] == sample_persona['id']
 
     def test_character_reply_leaves_chat_persona_alone(
         self, client, sample_character, sample_chat, sample_persona
     ):
-        client.post(f'/api/chats/{sample_chat["id"]}/messages', json={
-            'role': 'user', 'content': 'Hello', 'persona_id': sample_persona['id'],
-        })
+        client.put(f'/api/chats/{sample_chat["id"]}', json={'persona_id': sample_persona['id']})
         client.post(f'/api/chats/{sample_chat["id"]}/messages', json={
             'role': 'character', 'content': 'Hi there',
         })
@@ -320,6 +319,7 @@ class TestChatPersona:
     def test_fork_carries_persona_to_the_new_chat(
         self, client, sample_character, sample_chat, sample_persona
     ):
+        client.put(f'/api/chats/{sample_chat["id"]}', json={'persona_id': sample_persona['id']})
         msg = client.post(f'/api/chats/{sample_chat["id"]}/messages', json={
             'role': 'user', 'content': 'Hello', 'persona_id': sample_persona['id'],
         }).get_json()
@@ -368,17 +368,11 @@ class TestChatScene:
             'version_of': sample_persona['id'], 'version_name': 'Guard'
         }).get_json()
         chat = sample_chat['id']
-        for change in ('switch', 'speak'):
-            client.put(f'/api/chats/{chat}', json={'persona_id': None})
-            saved = self._put(client, chat, [version['id'], sample_persona['id']]).get_json()
-            assert saved['scene_persona_ids'] == [version['id']]
-            if change == 'switch':
-                client.put(f'/api/chats/{chat}', json={'persona_id': sample_persona['id']})
-            else:
-                client.post(f'/api/chats/{chat}/messages', json={
-                    'role': 'user', 'content': 'Hello', 'persona_id': sample_persona['id'],
-                })
-            assert self._listed(client, sample_chat['character_id'], chat) == []
+        client.put(f'/api/chats/{chat}', json={'persona_id': None})
+        saved = self._put(client, chat, [version['id'], sample_persona['id']]).get_json()
+        assert saved['scene_persona_ids'] == [version['id']]
+        client.put(f'/api/chats/{chat}', json={'persona_id': sample_persona['id']})
+        assert self._listed(client, sample_chat['character_id'], chat) == []
 
     def test_update_rejects_anything_but_a_list_of_ids(self, client, sample_chat):
         for bad in ['1,2', [1, 'Sam'], [True], {'id': 1}]:

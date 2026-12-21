@@ -14,15 +14,11 @@ import threading
 import time
 import uuid
 
-import requests as http_requests
 from flask import Blueprint, request, jsonify
 
 from cozy.card_store import character_name
 from cozy.routes.chats import chat_to_dict
-from cozy.routes.llm import (
-    _error_detail, _summary_llm_settings, _upstream, from_anthropic_message, is_anthropic,
-    to_anthropic,
-)
+from cozy.routes.llm import complete, summary_llm_settings
 from cozy.routes.settings import get_settings
 from cozy.shared import get_db, not_found
 from cozy.summarizer import (
@@ -73,46 +69,26 @@ class SummaryCutOff(RuntimeError):
 # ── Summarizer LLM call ─────────────────────────────────────────────────────
 
 def call_summarizer(messages, cap_tokens=0, after_cutoff=False):
-    """One non-streaming summarizer completion. Mirrors ``test_llm`` in routes/llm.py.
+    """One non-streamed summarizer completion, through ``complete()`` in routes/llm.py.
 
     ``after_cutoff`` asks for the larger retry allowance (``CUTOFF_RETRY_TOKENS``).
     """
-    endpoint, api_key, model = _summary_llm_settings()
+    endpoint, api_key, model = summary_llm_settings()
     if not endpoint:
         raise RuntimeError('No summarizer endpoint configured (Settings → Summaries)')
     if not model:
         raise RuntimeError('No summarizer model configured (Settings → Summaries)')
-    url, headers = _upstream(endpoint, api_key, 'chat/completions')
     payload = {'model': model, 'messages': messages, 'stream': False}
     budget = _completion_budget(get_settings(), cap_tokens)
     if after_cutoff:
         budget = max(budget * 4, CUTOFF_RETRY_TOKENS)
     if budget:
         payload['max_tokens'] = budget
-    anthropic = is_anthropic(endpoint)
-    if anthropic:
-        payload = to_anthropic(payload)
-    try:
-        # A redirect can forward the transcript and custom API key headers.
-        r = http_requests.post(url, json=payload, headers=headers, timeout=180,
-                               allow_redirects=False)
-        if r.is_redirect:
-            raise RuntimeError('Use the final summarizer endpoint URL.')
-        r.raise_for_status()
-    except http_requests.RequestException as e:
-        raise RuntimeError(_error_detail(e)) from e
-    try:
-        body = r.json()
-    except ValueError as e:
-        raise RuntimeError('Summarizer endpoint returned invalid JSON') from e
-    if anthropic:
-        body = from_anthropic_message(body)
-    if not isinstance(body, dict):
-        raise RuntimeError('Summarizer endpoint returned a malformed response')
-    choices = body.get('choices')
-    if not isinstance(choices, list) or not choices or not isinstance(choices[0], dict):
+    # A redirect can forward the transcript and custom API key headers.
+    choice = complete(endpoint, api_key, payload, timeout=180, follow_redirects=False)
+    if choice is None:
         raise RuntimeError('Summarizer endpoint returned no completion choice')
-    if choices[0].get('finish_reason') == 'length':
+    if choice.get('finish_reason') == 'length':
         # A truncated reply can still parse (the cut lands mid-bullet or right
         # after a heading) and would retire history against chopped memory.
         limit = f' of {budget:,} tokens' if budget else ''
@@ -121,7 +97,7 @@ def call_summarizer(messages, cap_tokens=0, after_cutoff=False):
             'a summarizer model that does not reason at length (Settings → Summaries) or '
             'raise Max response tokens (Settings → API → Context & generation)'
         )
-    message = choices[0].get('message')
+    message = choice.get('message')
     if not isinstance(message, dict):
         raise RuntimeError('Summarizer endpoint returned a malformed completion message')
     content = message.get('content')
@@ -316,7 +292,7 @@ def _persist_summary(chat_id, candidate, watermark, cap_tokens,
                 # The job read the transcript before the network call. The
                 # selected swipe may have changed or a message may be gone.
                 current = conn.execute(
-                    'SELECT id, content FROM messages WHERE chat_id=? AND id BETWEEN ? AND ? '
+                    'SELECT id, content FROM message_texts WHERE chat_id=? AND id BETWEEN ? AND ? '
                     'ORDER BY id', (chat_id, source[0]['id'], watermark),
                 )
                 if [tuple(m) for m in current] != [(m['id'], m['content']) for m in source]:
@@ -462,7 +438,7 @@ def _run_summary_job(chat_id, up_to_msg_id, require_running=False, job_token=Non
             msgs = (
                 conn.execute(
                     'SELECT m.id, m.role, m.content, '
-                    'COALESCE(p.name, m.persona_name) AS persona_name FROM messages m '
+                    'COALESCE(p.name, m.persona_name) AS persona_name FROM message_texts m '
                     'LEFT JOIN persona_profiles p ON p.id = m.persona_id '
                     'WHERE m.chat_id=? AND m.id>? AND m.id<=? ORDER BY m.id ASC',
                     (chat_id, watermark, up_to_msg_id)

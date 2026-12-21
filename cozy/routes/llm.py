@@ -238,7 +238,7 @@ def _api_origin(endpoint):
     return parts.scheme, parts.hostname, port
 
 
-def _summary_llm_settings():
+def summary_llm_settings():
     """Only inherit the main credential for a request to the main origin."""
     s = get_settings()
     main = s.get('api_endpoint', '').strip()
@@ -273,7 +273,7 @@ def list_models():
         return jsonify({'ok': False, 'error': 'Invalid model profile'}), 400
 
     if profile == 'summary':
-        endpoint, api_key, _ = _summary_llm_settings()
+        endpoint, api_key, _ = summary_llm_settings()
     else:
         endpoint, api_key, _ = _llm_settings()
     if not endpoint:
@@ -299,6 +299,35 @@ def list_models():
         return jsonify({'ok': False, 'error': error}), 502
 
 
+def complete(endpoint, api_key, payload, timeout, follow_redirects=True):
+    """Ask the model for one whole answer, not streamed, and return its first
+    choice in the Chat Completions shape, or None when it sent none.
+
+    The connection test and the summarizer both make this call. A failure
+    raises RuntimeError with the sentence a user sees.
+    """
+    url, headers = _upstream(endpoint, api_key, 'chat/completions')
+    anthropic = is_anthropic(endpoint)
+    try:
+        r = http_requests.post(url, json=to_anthropic(payload) if anthropic else payload,
+                               headers=headers, timeout=timeout, allow_redirects=follow_redirects)
+        if not follow_redirects and r.is_redirect:
+            raise RuntimeError('Use the final endpoint URL. This one redirects.')
+        r.raise_for_status()
+    except http_requests.RequestException as e:
+        raise RuntimeError(_error_detail(e)) from e
+    try:
+        body = r.json()
+    except ValueError as e:
+        raise RuntimeError('The model server returned a response that is not JSON.') from e
+    if anthropic:
+        body = from_anthropic_message(body)
+    choices = body.get('choices') if isinstance(body, dict) else None
+    if isinstance(choices, list) and choices and isinstance(choices[0], dict):
+        return choices[0]
+    return None
+
+
 @llm_bp.route('/api/llm/test', methods=['POST'])
 def test_llm():
     endpoint, api_key, model = _llm_settings()
@@ -306,41 +335,22 @@ def test_llm():
         return jsonify({'ok': False, 'error': 'No endpoint configured'}), 400
     if not model:
         return jsonify({'ok': False, 'error': 'No model selected'}), 400
-    url, headers = _upstream(endpoint, api_key, 'chat/completions')
     payload = {
         'model': model,
         'messages': [{'role': 'user', 'content': 'Say "hello" and nothing else.'}],
-        'max_tokens': 10,
-    }
-    anthropic = is_anthropic(endpoint)
-    if anthropic:
         # Current Claude models always think, and ten tokens can run out
         # before the hello does.
-        payload = to_anthropic({**payload, 'max_tokens': 1024})
+        'max_tokens': 1024 if is_anthropic(endpoint) else 10,
+    }
     try:
-        r = http_requests.post(url, json=payload, headers=headers, timeout=15)
-        r.raise_for_status()
-        try:
-            body = r.json()
-        except ValueError:
-            return jsonify({'ok': False, 'error': 'Upstream returned a non-JSON response'}), 502
-        if anthropic:
-            body = from_anthropic_message(body)
-        # Providers may return null content (reasoning-only output), an
-        # empty choices list, or a non-dict body — none of those may 500.
-        message = {}
-        if isinstance(body, dict):
-            choices = body.get('choices') or []
-            if choices and isinstance(choices[0], dict):
-                message = choices[0].get('message') or {}
-        reply = message.get('content') or ''
-        if not isinstance(reply, str):
-            reply = str(reply)
-        return jsonify({'ok': True, 'reply': reply.strip()})
-    except http_requests.RequestException as e:
-        error = _error_detail(e)
-        log.warning('Connection test failed: %s', error)
-        return jsonify({'ok': False, 'error': error}), 502
+        choice = complete(endpoint, api_key, payload, timeout=15)
+    except RuntimeError as e:
+        log.warning('Connection test failed: %s', e)
+        return jsonify({'ok': False, 'error': str(e)}), 502
+    # A provider may send no choice, or one with null content (reasoning-only
+    # output). The connection still works.
+    reply = ((choice or {}).get('message') or {}).get('content') or ''
+    return jsonify({'ok': True, 'reply': str(reply).strip()})
 
 
 # ── Replies ─────────────────────────────────────────────────────────────────
@@ -713,6 +723,9 @@ def llm_chat():
     with _replies_lock:
         running = _replies.get(chat_id)
         with get_db() as conn:
+            # The write lock comes first: insert_message() checks the speaker
+            # still exists, and nothing may delete it before the insert.
+            conn.execute('BEGIN IMMEDIATE')
             previous = conn.execute('SELECT * FROM reply_generations WHERE id=?', (generation_id,)).fetchone()
             if previous:
                 if previous['chat_id'] != chat_id or previous['swipe_of'] != message_id:

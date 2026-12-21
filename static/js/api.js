@@ -331,22 +331,6 @@ export const API = {
     async getMessages(chatId, signal) {
         return jsonRequest(`/api/chats/${chatId}/messages`, { signal, fallback: 'Could not load messages' });
     },
-    async addMessage(chatId, role, content, personaId = null) {
-        const payload = { role, content };
-        if (personaId != null) payload.persona_id = personaId;
-        return jsonRequest(`/api/chats/${chatId}/messages`, {
-            method: 'POST',
-            body: payload,
-            fallback: 'Message save failed',
-        });
-    },
-    async addSwipe(msgId, content) {
-        return jsonRequest(`/api/messages/${msgId}/swipes`, {
-            method: 'POST',
-            body: { content },
-            fallback: 'Swipe save failed',
-        });
-    },
 
     // Personas
     async getPersonas() {
@@ -543,13 +527,6 @@ export const API = {
     },
     async deleteLorebook(id) {
         return jsonRequest(`/api/lorebooks/${id}`, { method: 'DELETE', fallback: 'Delete lorebook failed' });
-    },
-    async embedLorebookInCharacter(bookId, charId, deleteStandalone = false) {
-        const qs = deleteStandalone ? '?delete_standalone=1' : '';
-        return jsonRequest(`/api/lorebooks/${bookId}/embed-in-character/${charId}${qs}`, {
-            method: 'POST',
-            fallback: 'Embed failed',
-        });
     },
     async importLorebook(file, name) {
         return formRequest('/api/lorebooks/import', { file, name }, 'Import failed');

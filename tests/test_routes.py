@@ -4,6 +4,7 @@ import gzip
 import json
 import os
 import re
+from contextlib import contextmanager
 from io import BytesIO
 
 import pytest
@@ -13,7 +14,7 @@ from cozy import defaults
 from cozy import schema
 from cozy.build_info import BuildInfo
 import cozy.routes.llm as llm_module
-from cozy.routes import settings as settings_module
+from cozy.routes import chats as chats_module, messages as messages_module, settings as settings_module
 from cozy.png_utils import make_minimal_png
 
 from .helpers import bundled_prompt_titles
@@ -190,6 +191,12 @@ class TestSystemPrompts:
         assert r.status_code == 200
         assert r.get_json()['success'] is True
 
+    def test_deleting_the_active_prompt_clears_the_selection(self, client):
+        created = client.post('/api/system-prompts', json={'name': 'Temp'}).get_json()
+        client.put('/api/settings', json={'active_system_prompt': str(created['id'])})
+        client.delete(f'/api/system-prompts/{created["id"]}')
+        assert client.get('/api/settings').get_json()['active_system_prompt'] == ''
+
     def test_delete_prompt_404(self, client):
         r = client.delete('/api/system-prompts/99999')
         assert r.status_code == 404
@@ -350,6 +357,59 @@ class TestSystemPrompts:
 
 
 class TestMessages:
+    @pytest.mark.parametrize('route, module', [
+        ('messages', messages_module),
+        ('export', chats_module),
+    ])
+    @pytest.mark.parametrize('change', ['delete', 'select'])
+    def test_history_reads_messages_and_swipes_in_one_snapshot(
+        self, client, sample_chat, monkeypatch, route, module, change,
+    ):
+        url = f'/api/chats/{sample_chat["id"]}'
+        message = client.post(f'{url}/messages', json={
+            'role': 'character', 'content': 'First reply',
+        }).get_json()
+        msg_id = message['id']
+        alt = client.post(f'/api/messages/{msg_id}/swipes', json={
+            'content': 'Alternate reply',
+        }).get_json()
+
+        changed = False
+
+        def change_after_read(sql):
+            nonlocal changed
+            if changed or 'FROM message_swipes s' not in sql:
+                return
+            # A second connection commits after the reader loaded the messages.
+            with shared.get_db() as writer:
+                if change == 'delete':
+                    writer.execute('DELETE FROM messages WHERE id=?', (msg_id,))
+                else:
+                    writer.execute('UPDATE message_swipes SET selected=0 WHERE message_id=?', (msg_id,))
+                    writer.execute('UPDATE message_swipes SET selected=1 WHERE message_id=? AND id!=?',
+                                   (msg_id, alt['id']))
+            changed = True
+
+        @contextmanager
+        def traced_db():
+            with shared.get_db() as conn:
+                conn.set_trace_callback(change_after_read)
+                yield conn
+
+        with monkeypatch.context() as patch:
+            patch.setattr(module, 'get_db', traced_db)
+            response = client.get(f'{url}/{route}')
+        assert changed
+        assert response.status_code == 200
+        if route == 'messages':
+            [reply] = response.get_json()
+            assert (reply['content'], reply['swipe_index']) == ('Alternate reply', 1)
+        else:
+            _, reply = map(json.loads, response.get_data(as_text=True).splitlines())
+            assert (reply['mes'], reply['swipe_id']) == ('Alternate reply', 1)
+        after = client.get(f'{url}/messages').get_json()
+        assert [r['content'] for r in after] == ([] if change == 'delete' else ['First reply'])
+
     def test_only_large_history_reads_use_gzip(self, client, sample_chat):
         url = f'/api/chats/{sample_chat["id"]}/messages'
         headers = {'Accept-Encoding': 'br, gzip'}
@@ -452,11 +512,11 @@ class TestMessages:
         with shared.get_db() as conn:
             for i in range(1200):
                 cur = conn.execute(
-                    'INSERT INTO messages (chat_id, role, content) VALUES (?, ?, ?)',
-                    (chat_id, 'user' if i % 2 == 0 else 'character', f'Message {i}')
+                    'INSERT INTO messages (chat_id, role) VALUES (?, ?)',
+                    (chat_id, 'user' if i % 2 == 0 else 'character')
                 )
                 conn.execute(
-                    'INSERT INTO message_swipes (message_id, content) VALUES (?, ?)',
+                    'INSERT INTO message_swipes (message_id, content, selected) VALUES (?, ?, 1)',
                     (cur.lastrowid, f'Message {i}')
                 )
 
@@ -773,6 +833,19 @@ class TestChatJsonlImportExport:
         assert [(m['role'], m['content']) for m in messages] == [
             ('character', 'Opening line'), ('user', 'Reply'),
         ]
+
+    def test_import_shows_a_swipe_it_kept_when_the_selected_one_is_blank(self, client, sample_character):
+        """A blank swipe is skipped, so a message that selected one used to show
+        text that none of its swipes held."""
+        payload = '{"user_name": "Alice"}\n{"is_user": false, "mes": "A", "swipes": ["A", "  "], "swipe_id": 1}'
+        r = client.post(
+            f'/api/chats/import?character_id={sample_character["id"]}',
+            data={'file': (BytesIO(payload.encode('utf-8')), 'blank.jsonl')},
+            content_type='multipart/form-data',
+        )
+        assert r.get_json()['warnings'] == ['Line 2: the selected swipe was blank; selected the first that is not']
+        message = client.get(f'/api/chats/{r.get_json()["id"]}/messages').get_json()[0]
+        assert message['content'] == 'A' and 'swipes' not in message
 
     @pytest.mark.parametrize('swipe_id', ['Infinity', 'NaN', '"two"', '[1]'])
     def test_import_survives_a_swipe_id_that_is_not_a_number(self, client, sample_character, swipe_id):
@@ -1402,7 +1475,7 @@ class TestClaudeEndpoint:
                     {'type': 'text', 'text': 'hello'},
                 ]}
 
-        def fake_post(url, json, headers, timeout):
+        def fake_post(url, json, headers, timeout, allow_redirects):
             captured.update(url=url, json=json)
             return Reply()
 
@@ -1881,6 +1954,26 @@ class TestListChatsForCharacter:
     def test_list_chats_unknown_character_404(self, client):
         r = client.get('/api/characters/99999/chats')
         assert r.status_code == 404
+
+
+class TestNewChatGreeting:
+    def _character(self, client, **fields):
+        r = client.post('/api/characters', data={'data': json.dumps({'name': 'Greeter', **fields})},
+                        content_type='multipart/form-data')
+        return r.get_json()['id']
+
+    def test_a_new_chat_opens_with_the_greeting_and_its_alternates_as_swipes(self, client):
+        char_id = self._character(client, first_mes='Hello', alternate_greetings=['Hi', '  ', 'Hey'])
+        chat = client.post(f'/api/characters/{char_id}/chats', json={}).get_json()
+        [greeting] = client.get(f'/api/chats/{chat["id"]}/messages').get_json()
+        assert (greeting['role'], greeting['content']) == ('character', 'Hello')
+        assert [s['content'] for s in greeting['swipes']] == ['Hello', 'Hi', 'Hey']
+        assert greeting['swipe_index'] == 0
+
+    def test_a_card_without_a_greeting_starts_an_empty_chat(self, client):
+        char_id = self._character(client, first_mes='   ', alternate_greetings=['Hi'])
+        chat = client.post(f'/api/characters/{char_id}/chats', json={}).get_json()
+        assert client.get(f'/api/chats/{chat["id"]}/messages').get_json() == []
 
 
 class TestChatOpened:

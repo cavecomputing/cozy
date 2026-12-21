@@ -7,9 +7,11 @@ from contextlib import contextmanager
 
 import pytest
 
+from helpers import run_node_module
 from cozy import shared
 from cozy import schema
 import cozy.routes.chats as chat_routes
+import cozy.routes.llm as llm_routes
 from cozy.routes.settings import get_settings
 import cozy.routes.summaries as summaries
 from cozy.summarizer import (
@@ -121,9 +123,36 @@ def test_enforce_cap_never_erases_a_nonempty_summary():
 
 
 def test_estimate_tokens_matches_heuristic():
-    # max(words*1.3, chars/4): "a b c d" -> words 4*1.3=5.2 -> ceil 6
+    # max(words*1.3, utf8_bytes/4): "a b c d" -> words 4*1.3=5.2 -> ceil 6
     assert estimate_tokens('a b c d') == 6
     assert estimate_tokens('') == 0
+    # One word of 3-byte characters: 9 of them are 27 bytes -> 7, where 9 chars/4 said 3.
+    assert estimate_tokens('こんにちは世界です') == 7
+    # An emoji is 4 bytes, one token's worth.
+    assert estimate_tokens('🙂🙂🙂🙂🙂🙂🙂🙂') == 8
+
+
+TOKEN_SAMPLES = [
+    'a b c d',
+    'Hello there, how are you today?',
+    'def f(x):\n    return {"a": [x, x * 2]}',
+    'こんにちは世界です。今日はいい天気ですね。',
+    'Привет, как дела? Всё хорошо.',
+    '„Komm her“, sagte sie. «Très bien», répondit-il.',
+    '🙂🙂 family: 👨\u200d👩\u200d👧 done',
+    'lone \ud800 surrogate',
+]
+
+
+def test_estimate_tokens_counts_as_the_page_does():
+    """The summarizer sizes its batches against the page's meter, so the two
+    estimates must agree on every script, not only on English."""
+    page = json.loads(run_node_module(f"""
+        import {{ estimateTextTokens }} from './static/js/tokenizer.js';
+        const samples = {json.dumps(TOKEN_SAMPLES)};
+        console.log(JSON.stringify(samples.map(estimateTextTokens)));
+    """))
+    assert page == [estimate_tokens(sample) for sample in TOKEN_SAMPLES]
 
 
 def test_summary_to_text_renders_the_heading_and_entries():
@@ -406,7 +435,7 @@ def test_call_summarizer_rejects_malformed_completion_body(client, monkeypatch, 
         def json(self):
             return body
 
-    monkeypatch.setattr(summaries.http_requests, 'post', lambda *args, **kwargs: FakeResponse())
+    monkeypatch.setattr(llm_routes.http_requests, 'post', lambda *args, **kwargs: FakeResponse())
 
     with pytest.raises(RuntimeError):
         summaries.call_summarizer([{'role': 'user', 'content': 'summarize'}])
@@ -437,7 +466,7 @@ def test_call_summarizer_bounds_single_response_with_headroom(
         captured.update(kwargs['json'])
         return FakeResponse()
 
-    monkeypatch.setattr(summaries.http_requests, 'post', fake_post)
+    monkeypatch.setattr(llm_routes.http_requests, 'post', fake_post)
 
     assert summaries.call_summarizer(
         [{'role': 'user', 'content': 'summarize'}], cap_tokens
@@ -465,7 +494,7 @@ def test_call_summarizer_rejects_length_truncated_completion(client, monkeypatch
                 'message': {'content': 'STORY SO FAR\n- Beat one, then the two of them'},
             }]}
 
-    monkeypatch.setattr(summaries.http_requests, 'post', lambda *a, **k: FakeResponse())
+    monkeypatch.setattr(llm_routes.http_requests, 'post', lambda *a, **k: FakeResponse())
 
     with pytest.raises(RuntimeError, match='cut off'):
         summaries.call_summarizer([{'role': 'user', 'content': 'summarize'}], 500)
@@ -494,7 +523,7 @@ def test_call_summarizer_after_a_cutoff_sends_the_larger_allowance(
         captured.update(kwargs['json'])
         return FakeResponse()
 
-    monkeypatch.setattr(summaries.http_requests, 'post', fake_post)
+    monkeypatch.setattr(llm_routes.http_requests, 'post', fake_post)
     summaries.call_summarizer([{'role': 'user', 'content': 'summarize'}], 200, after_cutoff=True)
     assert captured['max_tokens'] == expected
 
@@ -525,7 +554,7 @@ def test_call_summarizer_speaks_claudes_api(client, monkeypatch, stop_reason, ou
         captured.update(url=url, json=json, headers=headers)
         return FakeResponse()
 
-    monkeypatch.setattr(summaries.http_requests, 'post', fake_post)
+    monkeypatch.setattr(llm_routes.http_requests, 'post', fake_post)
     messages = [{'role': 'system', 'content': 'rules'}, {'role': 'user', 'content': 'summarize'}]
     if outcome == CANNED:
         assert summaries.call_summarizer(messages, 500) == CANNED.strip()
@@ -1712,11 +1741,11 @@ def test_summary_llm_settings_fallback(client):
         'api_endpoint': 'http://main', 'api_key': 'mainkey', 'api_model': 'main-model',
     })
     # Blank summary_* -> falls back to the main connection.
-    assert summaries._summary_llm_settings() == ('http://main', 'mainkey', 'main-model')
+    assert summaries.summary_llm_settings() == ('http://main', 'mainkey', 'main-model')
     client.put('/api/settings', json={
         'summary_api_endpoint': 'http://sum', 'summary_api_model': 'sum-model',
     })
-    ep, key, model = summaries._summary_llm_settings()
+    ep, key, model = summaries.summary_llm_settings()
     assert ep == 'http://sum' and model == 'sum-model' and key == ''
 
 
@@ -1731,9 +1760,9 @@ def test_summary_key_matches_main_origin(client, endpoint, inherited):
         'api_endpoint': 'https://main.test/v1', 'api_key': 'main',
         'summary_api_endpoint': endpoint,
     })
-    assert summaries._summary_llm_settings()[1] == ('main' if inherited else '')
+    assert summaries.summary_llm_settings()[1] == ('main' if inherited else '')
     client.put('/api/settings', json={'summary_api_key': 'dedicated'})
-    assert summaries._summary_llm_settings()[1] == 'dedicated'
+    assert summaries.summary_llm_settings()[1] == 'dedicated'
 
 
 def test_summary_does_not_forward_credentials_or_follow_redirects(client, monkeypatch):
@@ -1748,9 +1777,9 @@ def test_summary_does_not_forward_credentials_or_follow_redirects(client, monkey
         assert 'Authorization' not in kwargs['headers']
         return type('Redirect', (), {'is_redirect': True})()
 
-    monkeypatch.setattr(summaries.http_requests, 'post', redirect)
-    monkeypatch.setattr(summaries.http_requests, 'get', redirect)
-    with pytest.raises(RuntimeError, match='final summarizer endpoint'):
+    monkeypatch.setattr(llm_routes.http_requests, 'post', redirect)
+    monkeypatch.setattr(llm_routes.http_requests, 'get', redirect)
+    with pytest.raises(RuntimeError, match="final endpoint URL"):
         summaries.call_summarizer([])
     assert client.get('/api/llm/models?profile=summary').status_code == 502
 

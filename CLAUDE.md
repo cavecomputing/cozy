@@ -243,12 +243,18 @@ A seeded prompt is a copy of a file that outranks it.
   `_run_migrations()` raises on versions that aren't unique and increasing or on a recorded name
   that no longer matches. Migrations touching stock prompts check for user edits first and skip
   customized rows.
+- **Adding a constraint or foreign key** to a table that exists → also a migration, one that calls
+  `_rebuild()` with the table's new definition, kept in a constant the `init_db()` script uses too,
+  so an upgraded database gets the same table as a new one. `init_db()` runs migrations with
+  foreign keys off, because dropping the old table with them on deletes every row pointing at it,
+  and checks them before it commits. Indexes go in `INDEXES`, made after the migrations, because a
+  rebuilt table loses its own.
 
 On 2026-11-14 the owner had the 21 migrations and every column upgrade removed, since theirs was
 the only install. `BASELINE_VERSION` (21) is what a new database is created at and the oldest one
 `init_db()` opens: on an older one it raises, before touching it, and names `LAST_UPGRADING_COMMIT`,
 the last build that can still upgrade it. The remaining column upgrade is `message_swipes.output_tokens`.
-`MIGRATIONS` holds 22 through 25, and the next migration is 26. Migration 24 separates
+`MIGRATIONS` holds 22 through 27, and the next migration is 28. Migration 24 separates
 `personas` from `persona_versions` and moves the former JSON scene list to
 `chat_scene_versions`. The API's `family_id` is the shared persona id. A speaker id,
 including `chats.persona_id` and `messages.persona_id`, is a version id.
@@ -383,11 +389,12 @@ since `{{time}}`, `{{date}}` and `{{random}}` are not inputs.
 
 ### Messages and swipes
 
-A message is its swipes, and each fact about them is kept once. On the server,
-`messages.selected_swipe_id` names the swipe on show and `messages.content` is
-a copy of that swipe's text for everything that reads a chat without its
-swipes; only `insert_swipe()` and the message update route in
-[cozy/routes/messages.py](cozy/routes/messages.py) write it, and a swipe is
+A message is its swipes, and each fact about them is kept once. On the server
+a message's text lives only in `message_swipes`, where `selected` marks the
+swipe on show and a unique index allows one per message. `insert_message()`,
+`insert_swipe()` and the message update route in
+[cozy/routes/messages.py](cozy/routes/messages.py) move the mark, and anything
+that reads a chat without its swipes reads the `message_texts` view. A swipe is
 named to the routes by its index, never by its text, since two swipes can read
 the same. In the page the entry in `state.messages` is the
 only copy. A bubble carries `data-msg-id` and nothing else about its message:

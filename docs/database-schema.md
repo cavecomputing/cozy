@@ -11,8 +11,10 @@ and the database holds only an index of those files.
 | Fact | Value |
 |---|---|
 | Tables | 13 |
-| Explicit indexes | 5 |
-| Database version | 25 |
+| Explicit indexes | 10 |
+| Views | 2 |
+| Triggers | 2 |
+| Database version | 27 |
 | Journal mode | WAL |
 | `synchronous` | NORMAL on startup (`init_db`), SQLite default (FULL) on request connections |
 | `foreign_keys` | ON, set on every connection |
@@ -31,6 +33,8 @@ On this page:
   [`chat_scene_versions`](#chat_scene_versions), [`lorebooks`](#lorebooks), [`settings`](#settings),
   [`api_presets`](#api_presets), [`system_prompts`](#system_prompts),
   [`reply_generations`](#reply_generations), [`schema_migrations`](#schema_migrations)
+- [Views](#views)
+- [Triggers](#triggers)
 - [Indexes](#indexes)
 - [Migrations](#migrations)
 - [The database version, and backups](#the-database-version-and-backups)
@@ -48,21 +52,30 @@ characters -> chats -> messages -> message_swipes
 personas -> persona_versions -> chat_scene_versions
 ```
 
-An eighth foreign key sets `chats.persona_id` to `NULL` when its version is
-deleted. If another version survives, the delete route switches those chats
-to the oldest sibling first. The chats and their messages survive either way.
+Two more foreign keys set a column to `NULL` when what it names is deleted,
+and the chat survives:
 
-Every other link is an id that the application looks up and clears itself.
-SQLite does not know about these, so it does not clean them up.
+- `chats.persona_id`, when its version is deleted. If another version
+  survives, the delete route switches those chats to the oldest sibling first.
+- `chats.active_lorebook_id`, when its lorebook is deleted.
+
+Two settings rows name a row by its id, and a setting cannot hold a foreign
+key, so a [trigger](#triggers) sets each to `''` when that row is deleted:
+`active_system_prompt` (a `system_prompts.id`) and `active_api_preset` (an
+`api_presets.id`).
+
+The remaining links are historical on purpose: they must keep the id after
+what it named is gone. SQLite does not know about these.
 
 | Column | Points at | When the target is deleted |
 |---|---|---|
 | `reply_generations.sent_id`, `reply_generations.swipe_of` | `messages.id` | The generation keeps the historical id. |
 | `reply_generations.saved_id` | `messages.id` or `message_swipes.id` | The generation keeps the historical id. |
-| `chats.active_lorebook_id` | `lorebooks.id` | Application code sets the column back to `NULL`. |
 | `messages.persona_id` | `persona_versions.id` | Keeps the historical id. Before deleting a version or a whole persona, Cozy copies its name to `messages.persona_name` so history and exports still name the speaker. |
 | `chats.parent_chat_id` | `chats.id` | Never cleared. With the parent chat gone, the fork is an ordinary chat with no branch pill. |
 | `chats.parent_msg_id`, `chats.fork_msg_id` | `messages.id` | Never cleared. With the message gone, the branch pill has no place to land, so switching branches opens that chat at its newest message. |
+| `chats.summary_up_to_msg_id` | `messages.id` | Never cleared. It is a high-water mark: the summary covers every message up to this id, whether or not that message still exists. |
+| `start_msg_id`, `end_msg_id` inside `chats.summary_json` | `messages.id` | Inside JSON, so no database rule reaches them. A fork maps them onto its copies, and an edit or delete inside a summarized range drops the entries from there on. |
 
 Ids are never reused, so an id whose target is gone cannot point at something
 else.
@@ -78,6 +91,19 @@ The tables fall into three groups:
 
 In the **Default** column, "none" means the column has no `DEFAULT` clause.
 
+The tables follow these conventions, which the database enforces:
+
+- A yes-or-no column is `INTEGER NOT NULL` with `CHECK (x IN (0, 1))`.
+- A column with a fixed set of values, such as a status, has a `CHECK` naming them.
+- A text column is `NOT NULL DEFAULT ''`, unless `NULL` means something of its
+  own, such as "no picture" in `personas.avatar_path`.
+- A column that names a row of another table is a foreign key with an index,
+  unless it is in the historical list [above](#how-the-tables-are-linked).
+- A name that the app treats as unique is `UNIQUE` in the database.
+- Times are UTC text, to the second, from `CURRENT_TIMESTAMP`. The one
+  exception is `chats.opened_at`, which keeps milliseconds because it decides
+  which of two chats opened in the same second is newer.
+
 ### `characters`
 
 An index, not the card. The card itself is base64 V2 JSON inside a `chara` tEXt
@@ -89,19 +115,19 @@ time.
 | `id` | INTEGER | none | Primary key, autoincrement. |
 | `filename` | TEXT | none | PNG filename under `data/characters/`. NOT NULL, UNIQUE. |
 | `crc` | TEXT | none | CRC32 hex of the file, so a rename on disk is recognized as the same card. |
-| `missing` | INTEGER | `0` | `1` once the file is gone from disk. |
+| `missing` | INTEGER | `0` | `1` once the file is gone from disk. NOT NULL, `CHECK (missing IN (0, 1))`. |
 | `pinned_at` | DATETIME | `NULL` | Pin time, `NULL` when unpinned. Pinned characters list first; the sidebar sorts both groups by name. |
-| `archived` | INTEGER | `0` | `1` while archived: the character is listed in the sidebar's folded Archived section. Archiving clears `pinned_at`. |
+| `archived` | INTEGER | `0` | `1` while archived: the character is listed in the sidebar's folded Archived section. Archiving clears `pinned_at`. NOT NULL, `CHECK (archived IN (0, 1))`. |
 | `created_at` | DATETIME | `CURRENT_TIMESTAMP` | First registration. |
 
 ```sql
 CREATE TABLE characters (
     id         INTEGER PRIMARY KEY AUTOINCREMENT,
-    filename   TEXT    NOT NULL UNIQUE,
-    crc        TEXT    NOT NULL,
-    missing    INTEGER DEFAULT 0,
+    filename   TEXT     NOT NULL UNIQUE,
+    crc        TEXT     NOT NULL,
+    missing    INTEGER  NOT NULL DEFAULT 0 CHECK (missing IN (0, 1)),
     pinned_at  DATETIME DEFAULT NULL,
-    archived   INTEGER NOT NULL DEFAULT 0,
+    archived   INTEGER  NOT NULL DEFAULT 0 CHECK (archived IN (0, 1)),
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP
 )
 ```
@@ -119,13 +145,13 @@ resume.
 | `name` | TEXT | none | Named for its local creation time, `YYYY-MM-DD:HH-MM-SS`, until renamed. |
 | `created_at` | DATETIME | `CURRENT_TIMESTAMP` | Creation. |
 | `updated_at` | DATETIME | `CURRENT_TIMESTAMP` | Last activity; drives sidebar ordering. |
-| `active_lorebook_id` | INTEGER | `NULL` | Standalone lorebook chosen for this chat. No declared FK. |
-| `active_lorebook_embedded` | INTEGER | `0` | `1` when the card's own embedded lorebook is the one in use. |
+| `active_lorebook_id` | INTEGER | `NULL` | Standalone lorebook chosen for this chat. FK → `lorebooks.id`, ON DELETE SET NULL. |
+| `active_lorebook_embedded` | INTEGER | `0` | `1` when the card's own embedded lorebook is the one in use. A table `CHECK` refuses a row with this at `1` and `active_lorebook_id` set: one lorebook is in use at a time. |
 | `author_note` | TEXT | `''` | Injected by the prompt builder for this chat only. |
-| `summary_enabled` | INTEGER | `0` | Auto Summaries on for this chat. |
+| `summary_enabled` | INTEGER | `0` | `1` while Auto Summaries is on for this chat. |
 | `summary_json` | TEXT | `''` | `{"lines": [{"text": …, "start_msg_id": …, "end_msg_id": …}]}`, oldest first. One entry per summarized batch. |
-| `summary_up_to_msg_id` | INTEGER | `NULL` | Highest message id already folded in. |
-| `summary_status` | TEXT | `'idle'` | `idle`, `running`, or `error`. |
+| `summary_up_to_msg_id` | INTEGER | `NULL` | Highest message id already folded in. No declared FK. |
+| `summary_status` | TEXT | `'idle'` | `idle`, `running`, or `error`, and a `CHECK` refuses any other. |
 | `summary_status_detail` | TEXT | `''` | Progress or error text shown in the memory panel. |
 | `persona_id` | INTEGER | `NULL` | Speaking version. FK → `persona_versions.id`, ON DELETE SET NULL. |
 | `parent_chat_id` | INTEGER | `NULL` | For a fork, the chat it was cut from; `NULL` for any other chat. No declared FK. A fork made at the message this chat was itself cut at names that chat's parent instead, so branches that meet at one message share a parent and a `parent_msg_id`. |
@@ -135,82 +161,83 @@ resume.
 
 ```sql
 CREATE TABLE chats (
-    id           INTEGER PRIMARY KEY AUTOINCREMENT,
-    character_id INTEGER NOT NULL,
-    name         TEXT    NOT NULL,
-    created_at   DATETIME DEFAULT CURRENT_TIMESTAMP,
-    updated_at   DATETIME DEFAULT CURRENT_TIMESTAMP,
-    active_lorebook_id INTEGER DEFAULT NULL,
-    active_lorebook_embedded INTEGER NOT NULL DEFAULT 0,
-    author_note TEXT NOT NULL DEFAULT '',
-    summary_enabled INTEGER NOT NULL DEFAULT 0,
-    summary_json TEXT NOT NULL DEFAULT '',
-    summary_up_to_msg_id INTEGER DEFAULT NULL,
-    summary_status TEXT NOT NULL DEFAULT 'idle',
-    summary_status_detail TEXT NOT NULL DEFAULT '',
-    persona_id INTEGER DEFAULT NULL REFERENCES persona_versions(id) ON DELETE SET NULL,
-    parent_chat_id INTEGER DEFAULT NULL,
-    parent_msg_id INTEGER DEFAULT NULL,
-    fork_msg_id INTEGER DEFAULT NULL,
-    opened_at DATETIME DEFAULT NULL,
-    FOREIGN KEY (character_id) REFERENCES characters(id) ON DELETE CASCADE
+    id                       INTEGER PRIMARY KEY AUTOINCREMENT,
+    character_id             INTEGER NOT NULL REFERENCES characters(id) ON DELETE CASCADE,
+    name                     TEXT    NOT NULL,
+    created_at               DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at               DATETIME DEFAULT CURRENT_TIMESTAMP,
+    active_lorebook_id       INTEGER DEFAULT NULL REFERENCES lorebooks(id) ON DELETE SET NULL,
+    active_lorebook_embedded INTEGER NOT NULL DEFAULT 0 CHECK (active_lorebook_embedded IN (0, 1)),
+    author_note              TEXT    NOT NULL DEFAULT '',
+    summary_enabled          INTEGER NOT NULL DEFAULT 0 CHECK (summary_enabled IN (0, 1)),
+    summary_json             TEXT    NOT NULL DEFAULT '',
+    summary_up_to_msg_id     INTEGER DEFAULT NULL,
+    summary_status           TEXT    NOT NULL DEFAULT 'idle'
+                             CHECK (summary_status IN ('idle', 'running', 'error')),
+    summary_status_detail    TEXT    NOT NULL DEFAULT '',
+    persona_id               INTEGER DEFAULT NULL REFERENCES persona_versions(id) ON DELETE SET NULL,
+    parent_chat_id           INTEGER DEFAULT NULL,
+    parent_msg_id            INTEGER DEFAULT NULL,
+    fork_msg_id              INTEGER DEFAULT NULL,
+    opened_at                DATETIME DEFAULT NULL,
+    -- The card's own lorebook and a standalone one are never both in use.
+    CHECK (active_lorebook_id IS NULL OR active_lorebook_embedded = 0)
 )
 ```
 
 ### `messages`
 
-The transcript. `role` is constrained at the database level, so a typo cannot
-invent a third speaker.
+The transcript, without its text: a message's text is in its swipes. `role` is
+constrained at the database level, so a typo cannot invent a third speaker.
+To read messages with their text, use the [`message_texts`](#views) view.
 
 | Column | Type | Default | Notes |
 |---|---|---|---|
 | `id` | INTEGER | none | Primary key, autoincrement. |
 | `chat_id` | INTEGER | none | NOT NULL. FK → `chats.id`, ON DELETE CASCADE. |
-| `role` | TEXT | none | `CHECK(role IN ('user','character'))`. |
-| `content` | TEXT | none | The text on show: a copy of the selected swipe's, kept in step by the message and swipe routes, so anything reading a chat need not look at swipes. |
+| `role` | TEXT | none | `CHECK (role IN ('user', 'character'))`. |
 | `persona_id` | INTEGER | `NULL` | Historical version id of the speaker. No declared FK. |
 | `persona_name` | TEXT | `NULL` | That persona's name, filled in when the persona is deleted. NULL while it exists, and its current name is shown. |
-| `selected_swipe_id` | INTEGER | `NULL` | The `message_swipes.id` on show. NULL means the first, which is where a new message starts. No declared FK. Recorded because text cannot say which: two swipes can read the same. |
 | `created_at` | DATETIME | `CURRENT_TIMESTAMP` | Creation. |
 
 ```sql
 CREATE TABLE messages (
-    id         INTEGER PRIMARY KEY AUTOINCREMENT,
-    chat_id    INTEGER NOT NULL,
-    role       TEXT    NOT NULL CHECK(role IN ('user','character')),
-    content    TEXT    NOT NULL,
-    persona_id INTEGER DEFAULT NULL,
-    persona_name TEXT DEFAULT NULL,
-    selected_swipe_id INTEGER DEFAULT NULL,
-    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-    FOREIGN KEY (chat_id) REFERENCES chats(id) ON DELETE CASCADE
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    chat_id      INTEGER NOT NULL REFERENCES chats(id) ON DELETE CASCADE,
+    role         TEXT    NOT NULL CHECK (role IN ('user', 'character')),
+    persona_id   INTEGER DEFAULT NULL,
+    persona_name TEXT    DEFAULT NULL,
+    created_at   DATETIME DEFAULT CURRENT_TIMESTAMP
 )
 ```
 
 ### `message_swipes`
 
-Alternate takes on one message. Every message has at least one, and
-`messages.selected_swipe_id` says which is on show. Deleting the message takes
-its swipes with it.
+The text of a message, in one or more takes. Every message has at least one,
+and exactly one is on show, marked `selected`. A new message starts with one
+swipe on show. A new swipe, from Regenerate or Add swipe, goes on show, and
+paging through swipes moves the mark. Deleting the message takes its swipes
+with it.
 
 | Column | Type | Default | Notes |
 |---|---|---|---|
 | `id` | INTEGER | none | Primary key, autoincrement. |
 | `message_id` | INTEGER | none | NOT NULL. FK → `messages.id`, ON DELETE CASCADE. |
-| `content` | TEXT | none | The variant's text. |
+| `content` | TEXT | none | The take's text. |
+| `selected` | INTEGER | `0` | `1` on the swipe on show, `0` on the others. `CHECK (selected IN (0, 1))`, and the unique index `idx_selected_swipe` refuses a second `1` for one message. It is a mark rather than an id on the message because two swipes can hold the same text. |
 | `created_at` | DATETIME | `CURRENT_TIMESTAMP` | Creation; also the swipe order. |
 | `edited_at` | DATETIME | `NULL` | When an edit last changed this variant's text, `NULL` if none has. Saving the same text or picking a swipe leaves it alone. Shown as the message's (edited) label, and a fork copies it. |
 | `output_tokens` | INTEGER | `NULL` | How many tokens the model wrote for this variant, its thinking included, as its API reported them. `NULL` for your own messages, greetings, imports, a reply stopped before the end, a provider that reports no count, and a variant an edit has rewritten. A fork copies it. |
 
 ```sql
 CREATE TABLE message_swipes (
-    id         INTEGER PRIMARY KEY AUTOINCREMENT,
-    message_id INTEGER NOT NULL,
-    content    TEXT    NOT NULL,
-    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-    edited_at  DATETIME DEFAULT NULL,
-    output_tokens INTEGER DEFAULT NULL,
-    FOREIGN KEY (message_id) REFERENCES messages(id) ON DELETE CASCADE
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    message_id    INTEGER NOT NULL REFERENCES messages(id) ON DELETE CASCADE,
+    content       TEXT    NOT NULL,
+    selected      INTEGER NOT NULL DEFAULT 0 CHECK (selected IN (0, 1)),
+    created_at    DATETIME DEFAULT CURRENT_TIMESTAMP,
+    edited_at     DATETIME DEFAULT NULL,
+    output_tokens INTEGER DEFAULT NULL
 )
 ```
 
@@ -251,8 +278,8 @@ whole persona, including its versions and picture, in one request.
 | `id` | INTEGER | none | Primary key, autoincrement. |
 | `persona_id` | INTEGER | none | NOT NULL. FK → `personas.id`, ON DELETE CASCADE. |
 | `version_name` | TEXT | `''` | Unique per persona under SQLite NOCASE. Adding a second version labels an unnamed first version with its tagline, falling back to `Original`. |
-| `tagline` | TEXT | `''` | Optional sidebar text for a standalone persona. Existing taglines survive an upgrade. |
-| `description` | TEXT | `''` | Sent to the model when this version is in the chat. |
+| `tagline` | TEXT | `''` | Optional sidebar text for a standalone persona. Existing taglines survive an upgrade. NOT NULL. |
+| `description` | TEXT | `''` | Sent to the model when this version is in the chat. NOT NULL. |
 | `is_default` | INTEGER | `0` | At most one version has `1`. Deleting it moves the default to the oldest remaining sibling. The default persona cannot be deleted. |
 | `created_at` | DATETIME | `CURRENT_TIMESTAMP` | Creation. |
 | `updated_at` | DATETIME | `CURRENT_TIMESTAMP` | Last version edit. The view returns the later of this and the shared persona's timestamp. |
@@ -261,9 +288,9 @@ whole persona, including its versions and picture, in one request.
 CREATE TABLE persona_versions (
     id           INTEGER PRIMARY KEY AUTOINCREMENT,
     persona_id   INTEGER NOT NULL REFERENCES personas(id) ON DELETE CASCADE,
-    version_name TEXT NOT NULL DEFAULT '' COLLATE NOCASE,
-    tagline      TEXT DEFAULT '',
-    description  TEXT DEFAULT '',
+    version_name TEXT    NOT NULL DEFAULT '' COLLATE NOCASE,
+    tagline      TEXT    NOT NULL DEFAULT '',
+    description  TEXT    NOT NULL DEFAULT '',
     is_default   INTEGER NOT NULL DEFAULT 0 CHECK (is_default IN (0, 1)),
     created_at   DATETIME DEFAULT CURRENT_TIMESTAMP,
     updated_at   DATETIME DEFAULT CURRENT_TIMESTAMP,
@@ -380,7 +407,7 @@ and the filename is the name. A name that ends in ` v` and a number, such as
 | Column | Type | Default | Notes |
 |---|---|---|---|
 | `id` | INTEGER | none | Primary key, autoincrement. |
-| `name` | TEXT | none | NOT NULL. No UNIQUE constraint. The routes reject a clash with 409 instead. A trailing ` v<major>.<minor>`, digits only, is the version, which the picker shows as a pill and the list sorts by, numerically. |
+| `name` | TEXT | none | NOT NULL, unique through the index `idx_system_prompt_name`, since the seeder knows a bundled prompt by its name. The routes answer a clash with 409 before the database would refuse it. A trailing ` v<major>.<minor>`, digits only, is the version, which the picker shows as a pill and the list sorts by, numerically. |
 | `content` | TEXT | `''` | The System prompt, as typed. Sent inside `<system_instructions>`, ahead of the character, persona, lore and memory Cozy places after it. |
 | `post_history_content` | TEXT | `''` | The Post-History prompt, as typed. Sent after the history inside `<post_history_instructions>`; travels with its partner through import/export. |
 | `created_at` | DATETIME | `CURRENT_TIMESTAMP` | Creation. |
@@ -407,21 +434,23 @@ existing message and `saved_id` records the swipe id. It stays NULL if no text
 was saved.
 
 The reply and its final status commit together. The status starts as `running`
-and ends as `completed`, `empty`, `stopped` or `failed`. Startup changes
+and ends as `completed`, `empty`, `stopped` or `failed`, and a `CHECK` refuses
+any value but those and `interrupted`. Startup changes
 leftover `running` rows to `interrupted`. Opening a chat sets `notified` to 1
 when it reports the latest failure or interruption. The table holds no prompt,
 reply text or provider error text. Deleting a chat removes its generation rows.
 
 ```sql
 CREATE TABLE reply_generations (
-        id        TEXT PRIMARY KEY NOT NULL,
-        chat_id   INTEGER NOT NULL REFERENCES chats(id) ON DELETE CASCADE,
-        sent_id   INTEGER,
-        swipe_of  INTEGER,
-        saved_id  INTEGER,
-        status    TEXT NOT NULL DEFAULT 'running',
-        notified  INTEGER NOT NULL DEFAULT 0
-    )
+    id       TEXT    PRIMARY KEY NOT NULL,
+    chat_id  INTEGER NOT NULL REFERENCES chats(id) ON DELETE CASCADE,
+    sent_id  INTEGER DEFAULT NULL,
+    swipe_of INTEGER DEFAULT NULL,
+    saved_id INTEGER DEFAULT NULL,
+    status   TEXT    NOT NULL DEFAULT 'running'
+             CHECK (status IN ('running', 'completed', 'empty', 'stopped', 'failed', 'interrupted')),
+    notified INTEGER NOT NULL DEFAULT 0 CHECK (notified IN (0, 1))
+)
 ```
 
 ### `schema_migrations`
@@ -443,24 +472,66 @@ CREATE TABLE schema_migrations (
 )
 ```
 
+## Views
+
+Two read-only views join tables for the code that reads them.
+
+| View | Gives |
+|---|---|
+| `message_texts` | Each message with the text of its swipe on show, as `content`. Everything that reads a chat without its swipes reads it: the chat route, the export, Auto Summaries and the summary rewind on an edit. |
+| `persona_profiles` | Each persona version with its persona's name and picture. See [`persona_versions`](#persona_versions). |
+
+```sql
+CREATE VIEW message_texts AS
+    SELECT m.id, m.chat_id, m.role, s.content, m.persona_id, m.persona_name, m.created_at
+    FROM messages m JOIN message_swipes s ON s.message_id = m.id AND s.selected = 1
+```
+
+## Triggers
+
+Two settings rows hold the id of a row in another table. A setting cannot be a
+foreign key, so a trigger does what `ON DELETE SET NULL` would: deleting the
+row sets the setting to `''`, and the page picks a default on its next load.
+
+| Trigger | When | Does |
+|---|---|---|
+| `forget_deleted_prompt` | A row of `system_prompts` is deleted | Sets `active_system_prompt` to `''` if it named that row. |
+| `forget_deleted_preset` | A row of `api_presets` is deleted | Sets `active_api_preset` to `''` if it named that row. |
+
+```sql
+CREATE TRIGGER forget_deleted_prompt AFTER DELETE ON system_prompts
+BEGIN
+    UPDATE settings SET value = '' WHERE key = 'active_system_prompt' AND value = CAST(old.id AS TEXT);
+END
+```
+
+`forget_deleted_preset` is the same on `api_presets` and `active_api_preset`.
+
 ## Indexes
 
-The five explicit indexes are listed below. SQLite also indexes unique constraints and composite primary keys.
+The ten explicit indexes are listed below. They are made after the migrations
+on every start (`INDEXES` in `cozy/schema.py`), because a table a migration
+rebuilds loses its indexes. SQLite also indexes unique constraints and composite primary keys.
 
 | Index | On | Used for |
 |---|---|---|
 | `idx_chats_character_created` | `chats(character_id, created_at, id)` | Listing one character's chats in order. |
+| `idx_chats_lorebook` | `chats(active_lorebook_id)` | Finding the chats to clear when a lorebook is deleted. |
+| `idx_chats_persona` | `chats(persona_id)` | Finding the chats to move when a persona version is deleted. |
 | `idx_messages_chat_id` | `messages(chat_id, id)` | Reading a transcript, and finding its tail. |
 | `idx_message_swipes_message` | `message_swipes(message_id, id)` | Collecting one message's variants. |
+| `idx_selected_swipe` | `message_swipes(message_id) WHERE selected = 1` | Unique. Prevents two swipes on show for one message, and finds the one on show. |
 | `idx_reply_chat` | `reply_generations(chat_id)` | Finding the latest generation for a chat. |
-| `idx_default_persona_version` | `persona_versions(is_default) WHERE is_default=1` | Unique. Prevents two default versions. |
+| `idx_default_persona_version` | `persona_versions(is_default) WHERE is_default = 1` | Unique. Prevents two default versions. |
+| `idx_scene_version` | `chat_scene_versions(version_id)` | Finding the scenes to leave when a persona version is deleted. |
+| `idx_system_prompt_name` | `system_prompts(name)` | Unique. Prevents two prompts with one name. |
 
 ## Migrations
 
 A new database is created at version 21, which is the baseline, and
 `schema_migrations` records it as one row named `baseline`. The migrations in
 the registry in `cozy/schema.py` then run on it like on any other database.
-The next migration is number 26.
+The next migration is number 28.
 
 | Version | Name | What it does |
 |---|---|---|
@@ -468,9 +539,22 @@ The next migration is number 26.
 | 23 | `version_into_prompt_name` | Adds each prompt's `version` to the end of its name, so `NanoBear` at `3.0` becomes `NanoBear v3.0`, then drops the `version` and `description` columns from `system_prompts`. Does nothing on a database created without them. |
 | 24 | `split_persona_versions` | Each existing persona keeps its id and gains one version with that same id. Live scene memberships move from JSON to `chat_scene_versions`. |
 | 25 | `track_replies` | Adds `reply_generations` and its chat index. Existing messages stay unchanged. |
+| 26 | `text_only_in_swipes` | Moves each message's text into its swipes alone: adds `message_swipes.selected` and marks the swipe `messages.selected_swipe_id` named, or the first where it named none of that message's own, then drops `messages.content` and `messages.selected_swipe_id`. A message with no swipe first gets one holding its text. Adds the `message_texts` view. |
+| 27 | `enforce_links` | Rebuilds `characters`, `persona_versions`, `chats` and `reply_generations` with the foreign keys and `CHECK`s above, adds the `forget_deleted_prompt` and `forget_deleted_preset` triggers, and the indexes `idx_chats_lorebook`, `idx_chats_persona`, `idx_scene_version` and `idx_system_prompt_name`. First it repairs rows those rules would refuse: a `NULL` in `characters.missing` or in a version's `tagline` or `description` becomes `0` or `''`, a chat's lorebook id is cleared when its lorebook is gone or the card's own book is in use, and a prompt that shares its name with an older one gets ` (<id>)` added to its name. |
 
 Pending migrations run once, in order, inside `init_db()`'s startup transaction. An entry that has
-shipped is never renumbered, renamed or reordered. Cozy refuses to start when
+shipped is never renumbered, renamed or reordered.
+
+SQLite cannot add a column constraint or a foreign key to a table it already
+has, so a migration that needs one rebuilds the table with `_rebuild()` in
+`cozy/schema.py`: it renames the table away, creates it again from the same
+definition a new database uses, copies the rows across with their ids, and
+drops the old one. That is SQLite's own procedure, and it needs foreign keys
+off: with them on, dropping the old table would delete every row that points
+at it. So `init_db()` turns foreign keys off for its startup transaction, and
+after any migration has run it checks them with `PRAGMA foreign_key_check`
+before committing. A broken link stops the start and changes nothing. Every
+other connection keeps foreign keys on. Cozy refuses to start when
 a version recorded in `schema_migrations` has a name that no longer matches
 the registry, or when the registry holds a version that is not above the
 baseline.
@@ -487,7 +571,7 @@ database holds the one `baseline` row. Both are at version 21.
 There is no separate version number. The highest entry in the migration
 registry is the schema this build understands, or the baseline while the
 registry is empty. The highest row in a database's `schema_migrations` table
-is the schema that database is at. Both are currently 25.
+is the schema that database is at. Both are currently 27.
 
 Two other numbers are not the database version: the `version` in
 `pyproject.toml` is the release number, and the version on the About page
