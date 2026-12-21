@@ -78,6 +78,16 @@ def write_png_chara(png_bytes: bytes, card: dict) -> bytes:
     return bytes(out)
 
 
+def parse_card(text):
+    """
+    Parse a card's JSON. An emoji cut in half by the tool that made the card is
+    half a character, which neither the database nor a PNG's UTF-8 can hold, so
+    a chat could not be started with its greeting. The half becomes a "\ufffd".
+    """
+    whole = json.dumps(json.loads(text), ensure_ascii=False)
+    return json.loads(whole.encode('utf-16', 'surrogatepass').decode('utf-16', 'replace'))
+
+
 def _decode_card(b64_text: str) -> dict:
     """
     Decode a 'chara' chunk's base64 JSON. Raises ValueError unless it is a
@@ -86,7 +96,7 @@ def _decode_card(b64_text: str) -> dict:
     """
     padded = b64_text.rstrip('=')
     padded += '=' * (-len(padded) % 4)
-    card = json.loads(base64.b64decode(padded))
+    card = parse_card(base64.b64decode(padded))
     if not isinstance(card, dict) or not isinstance(card.get('data', card), dict):
         raise ValueError('not a character card')
     return card
