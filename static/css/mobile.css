@@ -883,10 +883,6 @@ body:not(.mobile-drawer-open) #main-content > header {
     padding: 0.55rem var(--mobile-inline-padding);
 }
 
-.modal-footer-left {
-    flex: 0 0 auto;
-}
-
 .modal-footer-right {
     flex: 1;
 }
