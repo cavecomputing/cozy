@@ -5511,9 +5511,7 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
 .prompt-builder-tabs .tab-btn {
     justify-content: center;
     min-height: 28px;
-    margin: 0;
     padding: 0 var(--space-3);
-    border: none;
     border-radius: calc(var(--radius-control) - 2px);
 }
 
