@@ -516,7 +516,7 @@ def test_settings_barrier_drains_edits_queued_during_inflight_save():
             queueLLMSettingsSave,
         } from './static/js/llm-settings.js';
 
-        state.activePresetId = null;
+        state.activeConnectionId = 3;
         const calls = [];
         let releaseFirst;
         let markFirstStarted;
@@ -538,8 +538,8 @@ def test_settings_barrier_drains_edits_queued_during_inflight_save():
         await barrier;
 
         assert.deepEqual(calls, [
-            { api_endpoint: 'http://first.example/v1' },
-            { api_model: 'second-model' },
+            { api_endpoint: 'http://first.example/v1', active_connection_id: 3 },
+            { api_model: 'second-model', active_connection_id: 3 },
         ]);
     """
     run_node_module(code)
@@ -555,7 +555,7 @@ def test_strict_settings_barrier_rejects_and_requeues_failed_save():
             queueLLMSettingsSave,
         } from './static/js/llm-settings.js';
 
-        state.activePresetId = null;
+        state.activeConnectionId = 3;
         const nativeSetTimeout = globalThis.setTimeout;
         globalThis.setTimeout = (fn, ms, ...args) =>
             nativeSetTimeout(fn, Math.min(ms, 5), ...args);
@@ -581,8 +581,8 @@ def test_strict_settings_barrier_rejects_and_requeues_failed_save():
         await flushLLMSettingsSave({ strict: true });
 
         assert.deepEqual(calls, [
-            { summary_api_model: 'retry-model' },
-            { summary_api_model: 'retry-model' },
+            { summary_api_model: 'retry-model', active_connection_id: 3 },
+            { summary_api_model: 'retry-model', active_connection_id: 3 },
         ]);
     """
     run_node_module(code)
@@ -598,7 +598,7 @@ def test_concurrent_strict_flushes_never_retry_stale_value_after_newer_edit():
             queueLLMSettingsSave,
         } from './static/js/llm-settings.js';
 
-        state.activePresetId = null;
+        state.activeConnectionId = 3;
         globalThis.document = {
             getElementById() { return { appendChild() {} }; },
             createElement() {
@@ -633,8 +633,8 @@ def test_concurrent_strict_flushes_never_retry_stale_value_after_newer_edit():
         // The failed old snapshot is merged behind the queued new value. The
         // unsafe implementation produced old, new, old here.
         assert.deepEqual(calls, [
-            { api_model: 'old-model' },
-            { api_model: 'new-model' },
+            { api_model: 'old-model', active_connection_id: 3 },
+            { api_model: 'new-model', active_connection_id: 3 },
         ]);
     """
     run_node_module(code)
@@ -651,7 +651,7 @@ def test_connection_test_and_model_fetch_flush_settings_before_api_calls():
             testLLMConnection,
         } from './static/js/llm-settings.js';
 
-        state.activePresetId = null;
+        state.activeConnectionId = 3;
         Object.assign(el, {
             testApi: { disabled: false },
             refreshModels: {
@@ -718,7 +718,7 @@ def test_main_api_key_queue_ignores_masks_but_persists_empty_clear():
             queueMainApiKeySave,
         } from './static/js/llm-settings.js';
 
-        state.activePresetId = null;
+        state.activeConnectionId = 3;
         const calls = [];
         API.saveSettings = async fields => { calls.push({ ...fields }); return {}; };
 
@@ -729,7 +729,7 @@ def test_main_api_key_queue_ignores_masks_but_persists_empty_clear():
 
         assert.equal(queueMainApiKeySave(''), true);
         await flushLLMSettingsSave({ strict: true });
-        assert.deepEqual(calls, [{ api_key: '' }]);
+        assert.deepEqual(calls, [{ api_key: '', active_connection_id: 3 }]);
     """
     run_node_module(code)
 

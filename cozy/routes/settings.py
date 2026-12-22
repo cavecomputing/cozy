@@ -106,10 +106,20 @@ def collect_storage_stats():
         'cache': cache,
     }
 
+# The rows of the settings table the page can write.
 SETTINGS_KEYS = {
-    'api_endpoint', 'api_key', 'api_model',
-    'active_api_preset',
     'active_system_prompt',
+    'show_context_token_meter',
+    'use_character_prompts',
+    # Auto Summaries — configuration (per-chat enablement lives on the chat row)
+    'summary_cap_pct',
+    'setup_pending',
+}
+
+# What the settings routes read and write on the connection in use instead:
+# its own columns, and what its settings_json holds.
+CONNECTION_COLUMNS = ('api_endpoint', 'api_key', 'api_model', 'context_max_tokens')
+CONNECTION_EXTRAS = (
     'sampler_temperature', 'sampler_top_p', 'sampler_top_k',
     'sampler_min_p', 'sampler_max_tokens', 'sampler_repetition_penalty',
     'sampler_dynatemp_range', 'sampler_dynatemp_exponent',
@@ -121,15 +131,10 @@ SETTINGS_KEYS = {
     'sampler_xtc_probability', 'sampler_xtc_threshold',
     'sampler_seed',
     'active_samplers',
-    'show_context_token_meter',
-    'use_character_prompts',
-    'context_max_tokens',
     'extra_request_params',
-    # Auto Summaries — configuration (per-chat enablement lives on the chat row)
-    'summary_api_endpoint', 'summary_api_key', 'summary_api_model',
-    'summary_cap_pct',
-    'setup_pending',
-}
+)
+# The summarizer's connection has these, sent as summary_api_endpoint and so on.
+SUMMARY_COLUMNS = ('api_endpoint', 'api_key', 'api_model')
 
 # Settings keys holding secrets: masked on read, and skipped on write when the
 # masked placeholder is echoed back (so the real value isn't clobbered).
@@ -151,10 +156,24 @@ def is_masked_secret(value):
     return bool(value) and (value.startswith('••') or '…' in value)
 
 
+def _connection_in_use(conn, role='active'):
+    """The connection row that chats use, or with ``'summary'`` the summarizer's."""
+    return conn.execute(
+        f'SELECT c.* FROM app_state a JOIN connections c ON c.id = a.{role}_connection_id'
+    ).fetchone()
+
+
 def get_settings():
+    """Every setting by name, those of the connections in use among them."""
     with get_db() as conn:
-        rows = conn.execute('SELECT key, value FROM settings').fetchall()
-        return {r['key']: r['value'] for r in rows}
+        s = {r['key']: r['value'] for r in conn.execute('SELECT key, value FROM settings')}
+        active = _connection_in_use(conn)
+        summary = _connection_in_use(conn, 'summary')
+    s.update(json.loads(active['settings_json']))
+    s.update({key: active[key] for key in CONNECTION_COLUMNS})
+    s.update({f'summary_{key}': summary[key] for key in SUMMARY_COLUMNS})
+    s['active_connection_id'] = active['id']
+    return s
 
 
 def _setting_value(value):
@@ -186,19 +205,45 @@ def storage_stats():
     return jsonify(collect_storage_stats())
 
 
+def _switched_elsewhere(conn, data):
+    """The 409 for a page that shows another connection than the one in use, or None.
+
+    Another device can switch while a page is open, and what that page saves
+    would land on a connection it does not show.
+    """
+    shown = data.get('active_connection_id')
+    if shown is not None and shown != _connection_in_use(conn)['id']:
+        return jsonify({'error': 'The API connection was switched on another device. Reload Cozy to see it.'}), 409
+
+
+def _update_connection(conn, row, fields):
+    """Save the *fields* of one connection, all in the one row that holds them."""
+    extras = json.loads(row['settings_json'])
+    extras.update({key: fields[key] for key in CONNECTION_EXTRAS if key in fields})
+    values = [fields.get(key, row[key]) for key in CONNECTION_COLUMNS]
+    conn.execute('UPDATE connections SET api_endpoint=?, api_key=?, api_model=?, '
+                 'context_max_tokens=?, settings_json=? WHERE id=?',
+                 (*values, json.dumps(extras), row['id']))
+
+
 @settings_bp.route('/api/settings', methods=['PUT'])
 def write_settings():
+    # An explicit empty string clears a value. A secret's own mask sent back is
+    # skipped, so the stored key isn't clobbered by it.
     data = json_body()
+    fields = {key: _setting_value(value) for key, value in data.items()
+              if not (key in SECRET_KEYS and is_masked_secret(value))}
     with get_db() as conn:
-        for key in SETTINGS_KEYS:
-            if key in data:
-                val = _setting_value(data[key])
-                # Allow an explicit empty string to clear, or set a new value.
-                # For secret keys, skip only if the placeholder/masked value is sent back
-                # so the stored key isn't clobbered by its own mask.
-                if key in SECRET_KEYS and is_masked_secret(val):
-                    continue
-                upsert_setting(conn, key, val)
+        # The write lock comes first: a connection is read, changed and written back.
+        conn.execute('BEGIN IMMEDIATE')
+        refused = _switched_elsewhere(conn, data)
+        if refused:
+            return refused
+        for key in SETTINGS_KEYS & fields.keys():
+            upsert_setting(conn, key, fields[key])
+        _update_connection(conn, _connection_in_use(conn), fields)
+        _update_connection(conn, _connection_in_use(conn, 'summary'),
+                           {key: fields[f'summary_{key}'] for key in SUMMARY_COLUMNS if f'summary_{key}' in fields})
     return read_settings()
 
 
@@ -372,132 +417,76 @@ def export_system_prompt(prompt_id):
     return json_download(body, f'{stem}.json')
 
 
-# ── API Presets CRUD ──────────────────────────────────────────────────────
+# ── API presets ───────────────────────────────────────────────────────────
+# A preset is a connection with a name. What it holds is changed through
+# /api/settings while it is the one in use.
 
-PRESET_FIELDS = ('api_endpoint', 'api_key', 'api_model', 'context_max_tokens')
-
-# Extra page state a preset snapshots beyond the discrete connection columns:
-# every sampler value (incl. sampler_max_tokens), the active-sampler selection,
-# and extra_request_params. Derived from SETTINGS_KEYS so it can't drift as
-# samplers are added/removed.
-PRESET_SETTINGS_KEYS = {k for k in SETTINGS_KEYS if k.startswith('sampler_')} | {
-    'active_samplers', 'extra_request_params',
-}
-
-
-def _pack_preset_settings(data, base=None):
-    """Overlay any PRESET_SETTINGS_KEYS present in ``data`` onto ``base`` and
-    return a JSON string. ``base`` (a dict) lets callers merge into an existing
-    blob so a partial update doesn't wipe unrelated keys."""
-    merged = dict(base or {})
-    for key in PRESET_SETTINGS_KEYS:
-        if key in data:
-            merged[key] = _setting_value(data[key])
-    return json.dumps(merged)
-
-
-def _unpack_preset_settings(row):
-    """Parse a preset row's settings_json blob, tolerant of missing/bad JSON."""
-    row = dict(row)
-    raw = row.get('settings_json') or '{}'
-    try:
-        parsed = json.loads(raw)
-    except (ValueError, TypeError):
-        return {}
-    return parsed if isinstance(parsed, dict) else {}
-
-
-def _mask_preset(row):
-    """Return a dict with the api_key masked (same logic as read_settings)."""
-    row = dict(row)
-    d = {
-        'id': row['id'],
-        'name': row['name'],
-        'api_endpoint': row['api_endpoint'],
-        'api_model': row['api_model'],
-        'context_max_tokens': row['context_max_tokens'],
-        'settings': _unpack_preset_settings(row),
-        'created_at': row['created_at'],
-    }
-    d.update(mask_secret(row.get('api_key', '')))
-    return d
+def _use_connection(conn, connection_id):
+    """Make a connection the one in use, and drop the one it replaces if that
+    was never saved as a preset."""
+    replaced = _connection_in_use(conn)
+    conn.execute('UPDATE app_state SET active_connection_id = ?', (connection_id,))
+    if connection_id != replaced['id'] and replaced['name'] is None:
+        conn.execute('DELETE FROM connections WHERE id = ?', (replaced['id'],))
 
 
 @settings_bp.route('/api/presets', methods=['GET'])
 def list_presets():
     with get_db() as conn:
-        rows = conn.execute('SELECT * FROM api_presets ORDER BY created_at ASC').fetchall()
-        return jsonify([_mask_preset(r) for r in rows])
+        rows = conn.execute('SELECT id, name FROM connections WHERE name IS NOT NULL '
+                            'ORDER BY created_at, id').fetchall()
+        return jsonify([dict(r) for r in rows])
 
 
 @settings_bp.route('/api/presets', methods=['POST'])
 def create_preset():
+    """Save the connection in use under a new name, and use that one from here on."""
     data = json_body()
     name = text_field(data, 'name')
     if not name:
         return jsonify({'error': 'name is required'}), 400
-    # If no real key was provided, inherit the current one from settings
-    key_supplied = 'api_key' in data
-    key_val = _setting_value(data.get('api_key', ''))
-    if not key_supplied or is_masked_secret(key_val):
-        s = get_settings()
-        key_val = s.get('api_key', '')
     with get_db() as conn:
-        existing = conn.execute(
-            'SELECT 1 FROM api_presets WHERE name = ?', (name,)
-        ).fetchone()
-        if existing:
+        conn.execute('BEGIN IMMEDIATE')
+        refused = _switched_elsewhere(conn, data)
+        if refused:
+            return refused
+        if conn.execute('SELECT 1 FROM connections WHERE name = ?', (name,)).fetchone():
             return jsonify({'error': f'A preset named "{name}" already exists'}), 409
-        cur = conn.execute(
-            'INSERT INTO api_presets (name, api_endpoint, api_key, api_model, '
-            'context_max_tokens, settings_json) VALUES (?, ?, ?, ?, ?, ?)',
-            (name, _setting_value(data.get('api_endpoint')), key_val,
-             _setting_value(data.get('api_model')),
-             _setting_value(data.get('context_max_tokens', '32768')),
-             _pack_preset_settings(data))
-        )
-        row = conn.execute('SELECT * FROM api_presets WHERE id = ?', (cur.lastrowid,)).fetchone()
-        return jsonify(_mask_preset(row)), 201
+        columns = ', '.join((*CONNECTION_COLUMNS, 'settings_json'))
+        preset_id = conn.execute(
+            f'INSERT INTO connections (name, {columns}) SELECT ?, {columns} FROM connections WHERE id = ?',
+            (name, _connection_in_use(conn)['id'])
+        ).lastrowid
+        _use_connection(conn, preset_id)
+        return jsonify({'id': preset_id, 'name': name}), 201
 
 
 @settings_bp.route('/api/presets/<int:preset_id>', methods=['PUT'])
-def update_preset(preset_id):
-    data = json_body()
+def rename_preset(preset_id):
+    name = text_field(json_body(), 'name')
+    if not name:
+        return jsonify({'error': 'name is required'}), 400
     with get_db() as conn:
-        row = conn.execute('SELECT * FROM api_presets WHERE id = ?', (preset_id,)).fetchone()
-        if not row:
+        if conn.execute(
+            'SELECT 1 FROM connections WHERE name = ? AND id != ?', (name, preset_id)
+        ).fetchone():
+            return jsonify({'error': f'A preset named "{name}" already exists'}), 409
+        if conn.execute('UPDATE connections SET name = ? WHERE id = ? AND name IS NOT NULL',
+                        (name, preset_id)).rowcount == 0:
             return not_found('Preset')
-        name = text_field(data, 'name') or row['name']
-        if name != row['name']:
-            clash = conn.execute(
-                'SELECT 1 FROM api_presets WHERE name = ? AND id != ?',
-                (name, preset_id)
-            ).fetchone()
-            if clash:
-                return jsonify({'error': f'A preset named "{name}" already exists'}), 409
-        endpoint = _setting_value(data.get('api_endpoint', row['api_endpoint']))
-        model = _setting_value(data.get('api_model', row['api_model']))
-        ctx_tokens = _setting_value(data.get('context_max_tokens', row['context_max_tokens']))
-        # Missing or masked leaves the key alone; explicit empty clears it.
-        key_val = _setting_value(data.get('api_key', ''))
-        if 'api_key' not in data or is_masked_secret(key_val):
-            key = row['api_key']
-        else:
-            key = key_val
-        settings_json = _pack_preset_settings(data, base=_unpack_preset_settings(row))
-        conn.execute(
-            'UPDATE api_presets SET name=?, api_endpoint=?, api_key=?, api_model=?, '
-            'context_max_tokens=?, settings_json=? WHERE id=?',
-            (name, endpoint, key, model, ctx_tokens, settings_json, preset_id)
-        )
-        updated = conn.execute('SELECT * FROM api_presets WHERE id = ?', (preset_id,)).fetchone()
-        return jsonify(_mask_preset(updated))
+        return jsonify({'id': preset_id, 'name': name})
 
 
 @settings_bp.route('/api/presets/<int:preset_id>', methods=['DELETE'])
 def delete_preset(preset_id):
+    """Delete a preset. The one in use only loses its name, so chats keep working."""
     with get_db() as conn:
-        if conn.execute('DELETE FROM api_presets WHERE id = ?', (preset_id,)).rowcount == 0:
+        conn.execute('BEGIN IMMEDIATE')
+        if preset_id == _connection_in_use(conn)['id']:
+            sql = 'UPDATE connections SET name = NULL WHERE id = ? AND name IS NOT NULL'
+        else:
+            sql = 'DELETE FROM connections WHERE id = ? AND name IS NOT NULL'
+        if conn.execute(sql, (preset_id,)).rowcount == 0:
             return not_found('Preset')
         return jsonify({'success': True})
 
@@ -505,19 +494,11 @@ def delete_preset(preset_id):
 @settings_bp.route('/api/presets/<int:preset_id>/activate', methods=['POST'])
 def activate_preset(preset_id):
     with get_db() as conn:
-        row = conn.execute('SELECT * FROM api_presets WHERE id = ?', (preset_id,)).fetchone()
-        if not row:
+        conn.execute('BEGIN IMMEDIATE')
+        if not conn.execute('SELECT 1 FROM connections WHERE id = ? AND name IS NOT NULL',
+                            (preset_id,)).fetchone():
             return not_found('Preset')
-        # Write preset fields into the settings table
-        for key in PRESET_FIELDS:
-            upsert_setting(conn, key, row[key])
-        # Unpack the preset's snapshot of sampler/thinking/extra settings. Only
-        # keys actually present are written, so a legacy preset (empty blob)
-        # leaves the current sampler settings untouched.
-        for key, value in _unpack_preset_settings(row).items():
-            if key in SETTINGS_KEYS:
-                upsert_setting(conn, key, _setting_value(value))
-        upsert_setting(conn, 'active_api_preset', str(preset_id))
+        _use_connection(conn, preset_id)
     return read_settings()
 
 

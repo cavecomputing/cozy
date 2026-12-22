@@ -254,7 +254,7 @@ On 2026-11-14 the owner had the 21 migrations and every column upgrade removed, 
 the only install. `BASELINE_VERSION` (21) is what a new database is created at and the oldest one
 `init_db()` opens: on an older one it raises, before touching it, and names `LAST_UPGRADING_COMMIT`,
 the last build that can still upgrade it. The remaining column upgrade is `message_swipes.output_tokens`.
-`MIGRATIONS` holds 22 through 27, and the next migration is 28. Migration 24 separates
+`MIGRATIONS` holds 22 through 28, and the next migration is 29. Migration 24 separates
 `personas` from `persona_versions` and moves the former JSON scene list to
 `chat_scene_versions`. The API's `family_id` is the shared persona id. A speaker id,
 including `chats.persona_id` and `messages.persona_id`, is a version id.
@@ -328,6 +328,17 @@ a closing one, so the layout costs the parts it serves and nothing is left over 
 
 Prompts used to be templates the user wrote. The import route runs `plain_prompt()` in
 [cozy/defaults.py](cozy/defaults.py) over a file exported back then, so it comes in as plain text.
+
+### Connections
+
+Everything on the API page is one row of `connections`, and that row is its only copy. A row with a
+name is a preset. `app_state`, a table of one row, names the connection chats use and the
+summarizer's. `get_settings()` and `PUT /api/settings` in
+[cozy/routes/settings.py](cozy/routes/settings.py) read and write the row in use under the names the
+page has always used, so the page saves a change in one request and never writes to a preset
+separately. A new sampler goes in `CONNECTION_EXTRAS`, any other new setting in `SETTINGS_KEYS`. The
+page sends the `active_connection_id` it shows with a save, and gets a 409 when another device has
+switched since, so an edit can't land on a preset it doesn't show.
 
 ### Optional password
 

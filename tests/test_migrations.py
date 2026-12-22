@@ -7,6 +7,7 @@ import pytest
 
 from cozy import shared
 from cozy import schema
+from cozy.routes.settings import get_settings
 
 
 def _migration_rows():
@@ -18,6 +19,24 @@ def _migration_rows():
                 'FROM schema_migrations ORDER BY version'
             ).fetchall()
         ]
+
+
+def _back_to_version_27(conn):
+    """Undo migration 28: the presets table it renamed, with none of its rows."""
+    conn.executescript("""
+        DROP TABLE app_state;
+        DROP TABLE connections;
+        CREATE TABLE api_presets (
+            id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL UNIQUE,
+            api_endpoint TEXT NOT NULL DEFAULT '', api_key TEXT NOT NULL DEFAULT '',
+            api_model TEXT NOT NULL DEFAULT '', context_max_tokens TEXT NOT NULL DEFAULT '32768',
+            settings_json TEXT NOT NULL DEFAULT '{}', created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+        );
+        CREATE TRIGGER forget_deleted_preset AFTER DELETE ON api_presets BEGIN
+            UPDATE settings SET value = '' WHERE key = 'active_api_preset' AND value = CAST(old.id AS TEXT);
+        END;
+        DELETE FROM schema_migrations WHERE version=28;
+    """)
 
 
 class TestSchemaMigrationLedger:
@@ -209,6 +228,7 @@ class TestSchemaMigrationLedger:
 
 def test_migration_24_preserves_existing_speaker_ids_and_history(client, sample_chat):
     with shared.get_db() as conn:
+        _back_to_version_27(conn)
         conn.executescript("""
             DROP VIEW persona_profiles;
             DROP TABLE chat_scene_versions;
@@ -270,6 +290,7 @@ def test_migration_25_keeps_existing_history_and_backs_up_version_24(client, sam
     client.post(url, json={'role': 'user', 'content': 'A turn from version 24'})
     before = client.get(url).get_json()
     with shared.get_db() as conn:
+        _back_to_version_27(conn)
         conn.execute('DROP TABLE reply_generations')
         conn.execute('DELETE FROM schema_migrations WHERE version>=25')
     schema.init_db()
@@ -285,6 +306,7 @@ def test_migration_25_keeps_existing_history_and_backs_up_version_24(client, sam
 def test_migration_26_keeps_each_message_showing_the_swipe_it_showed(client, sample_chat):
     chat = sample_chat['id']
     with shared.get_db() as conn:
+        _back_to_version_27(conn)
         conn.executescript("""
             DROP VIEW message_texts;
             DROP TABLE message_swipes;
@@ -395,3 +417,73 @@ def test_migration_27_repairs_what_its_rules_refuse_and_then_enforces_them(clien
         conn.execute('UPDATE chats SET active_lorebook_id=5 WHERE id=?', (chat,))
         conn.execute('DELETE FROM lorebooks WHERE id=5')
         assert conn.execute('SELECT active_lorebook_id FROM chats WHERE id=?', (chat,)).fetchone()[0] is None
+
+
+def _version_27_connections(active):
+    """A version 27 database with three presets, whose settings hold the copy in use."""
+    with shared.get_db() as conn:
+        _back_to_version_27(conn)
+        conn.executemany(
+            'INSERT INTO api_presets (id, name, api_endpoint, api_key, api_model, context_max_tokens, settings_json) '
+            'VALUES (?, ?, ?, ?, ?, ?, ?)', [
+                (4, 'Local', 'http://local/v1', 'sk-local', 'old-model', '8192',
+                 '{"sampler_temperature": "0.4", "sampler_seed": 7, "retired_setting": "x"}'),
+                (6, 'From before samplers', 'http://early/v1', '', 'early-model', '4096', '{}'),
+                (8, 'Unreadable', 'http://broken/v1', '', '', '4096', 'not json'),
+                (9, 'Deleted', '', '', '', '', '{}'),
+            ])
+        conn.execute('DELETE FROM api_presets WHERE id=9')
+        conn.executemany('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)', [
+            ('active_api_preset', active), ('api_endpoint', 'http://local/v1'), ('api_key', 'sk-local'),
+            ('api_model', 'new-model'), ('context_max_tokens', '16384'), ('sampler_temperature', '0.9'),
+            ('active_samplers', 'temperature'), ('extra_request_params', ''),
+            ('summary_api_endpoint', 'http://summary/v1'), ('summary_api_key', 'sk-summary'),
+            ('summary_api_model', 'small-model'), ('summary_cap_pct', '20'),
+        ])
+    schema.init_db()
+    schema.init_db()
+
+
+def test_migration_28_keeps_the_copy_in_use_where_the_two_differ(client):
+    _version_27_connections(active='4')
+    s = get_settings()
+    assert s['active_connection_id'] == 4
+    assert (s['api_endpoint'], s['api_key'], s['api_model']) == ('http://local/v1', 'sk-local', 'new-model')
+    assert (s['context_max_tokens'], s['sampler_temperature'], s['active_samplers']) == ('16384', '0.9', 'temperature')
+    assert s['sampler_seed'] == '7'
+    assert 'retired_setting' not in s
+    assert (s['summary_api_endpoint'], s['summary_api_key'], s['summary_api_model']) == (
+        'http://summary/v1', 'sk-summary', 'small-model')
+    assert s['summary_cap_pct'] == '20'
+
+    assert [p['id'] for p in client.get('/api/presets').get_json()] == [4, 6, 8]
+    # A preset with no samplers of its own leaves them as they were.
+    client.post('/api/presets/6/activate')
+    s = get_settings()
+    assert (s['api_model'], s['context_max_tokens'], s['sampler_temperature']) == ('early-model', '4096', '0.9')
+    client.post('/api/presets/8/activate')
+    assert get_settings()['sampler_temperature'] == '0.9'
+    # The id of the preset deleted before the update stays used.
+    assert client.post('/api/presets', json={'name': 'New'}).get_json()['id'] > 9
+
+    with shared.get_db() as conn:
+        left = {row['key'] for row in conn.execute('SELECT key FROM settings')}
+        names = {row['name'] for row in conn.execute('SELECT name FROM sqlite_master')}
+        assert not conn.execute('PRAGMA foreign_key_check').fetchall()
+        with pytest.raises(sqlite3.IntegrityError):
+            conn.execute('DELETE FROM connections WHERE id=(SELECT active_connection_id FROM app_state)')
+    assert not [key for key in left if key.startswith(('api_', 'sampler_', 'summary_api_'))]
+    assert not {'active_api_preset', 'context_max_tokens', 'active_samplers', 'extra_request_params'} & left
+    assert not {'api_presets', 'forget_deleted_preset'} & names
+
+
+@pytest.mark.parametrize('active', ['', '9'])
+def test_migration_28_keeps_a_connection_that_is_no_preset(client, active):
+    _version_27_connections(active=active)
+    s = get_settings()
+    presets = client.get('/api/presets').get_json()
+    assert s['active_connection_id'] not in [p['id'] for p in presets]
+    assert (s['api_model'], s['api_key'], s['sampler_temperature']) == ('new-model', 'sk-local', '0.9')
+    client.post('/api/presets/4/activate')
+    s = get_settings()
+    assert (s['api_model'], s['context_max_tokens'], s['sampler_temperature']) == ('old-model', '8192', '0.4')

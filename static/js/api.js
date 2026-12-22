@@ -483,11 +483,11 @@ export const API = {
             fallback: 'Create preset failed',
         });
     },
-    async updatePreset(id, data) {
+    async renamePreset(id, name) {
         return jsonRequest(`/api/presets/${id}`, {
             method: 'PUT',
-            body: data,
-            fallback: 'Update preset failed',
+            body: { name },
+            fallback: 'Rename preset failed',
         });
     },
     async deletePreset(id) {

@@ -2246,7 +2246,9 @@ def test_no_route_fails_on_a_malformed_json_body(client, sample_chat, sample_per
     assert client.post(f'/api/chats/{sample_chat["id"]}/messages',
                        json={'role': 'user', 'content': 'hi'}).status_code == 201
     assert client.post('/api/system-prompts', json={'name': 'Mine'}).status_code == 201
-    assert client.post('/api/presets', json={'name': 'Local'}).status_code == 201
+    with shared.get_db() as conn:
+        # Connection 1 is there from the start, and a preset once it has a name.
+        conn.execute("UPDATE connections SET name='Local' WHERE id=1")
     assert client.post('/api/lorebooks', json={'name': 'World'}).status_code == 201
     client.put('/api/settings', json={'api_endpoint': 'http://upstream.invalid/v1'})
 

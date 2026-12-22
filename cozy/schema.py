@@ -105,6 +105,27 @@ REPLY_GENERATIONS_TABLE = '''CREATE TABLE reply_generations (
         notified INTEGER NOT NULL DEFAULT 0 CHECK (notified IN (0, 1))
     )'''
 
+# Migration 28 makes the next two. A connection is everything on the API page.
+# One with a name is a preset. The one in use has none until it is saved as a
+# preset, and the summarizer's own never has one.
+CONNECTIONS_TABLE = '''CREATE TABLE connections (
+        id                 INTEGER PRIMARY KEY AUTOINCREMENT,
+        name               TEXT DEFAULT NULL UNIQUE,
+        api_endpoint       TEXT NOT NULL DEFAULT '',
+        api_key            TEXT NOT NULL DEFAULT '',
+        api_model          TEXT NOT NULL DEFAULT '',
+        context_max_tokens TEXT NOT NULL DEFAULT '32768',
+        settings_json      TEXT NOT NULL DEFAULT '{}',
+        created_at         DATETIME DEFAULT CURRENT_TIMESTAMP
+    )'''
+
+# One row, naming the connections in use, which therefore can't be deleted.
+APP_STATE_TABLE = '''CREATE TABLE app_state (
+        id                    INTEGER PRIMARY KEY CHECK (id = 1),
+        active_connection_id  INTEGER NOT NULL REFERENCES connections(id),
+        summary_connection_id INTEGER NOT NULL REFERENCES connections(id)
+    )'''
+
 # Made after the migrations, which can rebuild the tables they are on. Every
 # column that names a row of another table has one, so deleting that row does
 # not read the whole table to find what pointed at it.
@@ -295,8 +316,7 @@ def _text_only_in_swipes(conn):
 
 def _enforce_links(conn):
     """Let SQLite keep the links and rules the routes used to keep by hand:
-    a chat's lorebook, the active prompt and preset, and which values a
-    column takes."""
+    a chat's lorebook, the active prompt, and which values a column takes."""
     # Rows the new rules would refuse, which older builds could leave.
     conn.execute('UPDATE characters SET missing = COALESCE(missing, 0) != 0, archived = archived != 0')
     conn.execute('''UPDATE chats SET active_lorebook_id = NULL WHERE active_lorebook_embedded != 0
@@ -310,15 +330,60 @@ def _enforce_links(conn):
     _rebuild(conn, 'chats', CHATS_TABLE)
     _rebuild(conn, 'reply_generations', REPLY_GENERATIONS_TABLE)
 
-    # A setting cannot hold a foreign key, so these do what ON DELETE SET NULL would.
+    # A setting cannot hold a foreign key, so this does what ON DELETE SET NULL would.
     conn.execute('''CREATE TRIGGER IF NOT EXISTS forget_deleted_prompt AFTER DELETE ON system_prompts
         BEGIN
             UPDATE settings SET value = '' WHERE key = 'active_system_prompt' AND value = CAST(old.id AS TEXT);
         END''')
-    conn.execute('''CREATE TRIGGER IF NOT EXISTS forget_deleted_preset AFTER DELETE ON api_presets
-        BEGIN
-            UPDATE settings SET value = '' WHERE key = 'active_api_preset' AND value = CAST(old.id AS TEXT);
-        END''')
+
+
+def _one_copy_per_connection(conn):
+    """Move the connection in use out of ``settings`` and into the preset it was
+    also saved in, or a row of its own without one, and name it in ``app_state``.
+
+    Saving wrote the two copies in two requests, so they could differ. The one
+    in ``settings`` is what Cozy was using and showing, so it wins.
+    """
+    live = {row['key']: row['value'] for row in conn.execute('SELECT key, value FROM settings')}
+    columns = ('api_endpoint', 'api_key', 'api_model', 'context_max_tokens')
+
+    def extras_in(values):
+        return {key: '' if value is None else str(value) for key, value in values.items()
+                if key.startswith('sampler_') or key in ('active_samplers', 'extra_request_params')}
+    extras = extras_in(live)
+
+    if conn.execute("SELECT 1 FROM sqlite_master WHERE name='api_presets'").fetchone():
+        conn.execute('DROP TRIGGER IF EXISTS forget_deleted_preset')
+        conn.execute('ALTER TABLE api_presets RENAME TO connections')
+        _rebuild(conn, 'connections', CONNECTIONS_TABLE)
+    else:
+        conn.execute(CONNECTIONS_TABLE)
+    conn.execute(APP_STATE_TABLE)
+
+    # A preset from before presets kept the samplers left them as they were
+    # when it was picked, so it takes the ones in use now.
+    for row in conn.execute('SELECT id, settings_json FROM connections').fetchall():
+        try:
+            saved = extras_in(json.loads(row['settings_json']))
+        except (ValueError, AttributeError):
+            saved = {}  # Not a JSON object, which picking the preset ignored too.
+        conn.execute('UPDATE connections SET settings_json=? WHERE id=?',
+                     (json.dumps({**extras, **saved}), row['id']))
+
+    active = conn.execute('SELECT id, settings_json FROM connections WHERE CAST(id AS TEXT)=?',
+                          (live.get('active_api_preset'),)).fetchone()
+    active_id = active['id'] if active else conn.execute('INSERT INTO connections DEFAULT VALUES').lastrowid
+    saved = json.loads(active['settings_json']) if active else {}
+    conn.execute('UPDATE connections SET settings_json=? WHERE id=?', (json.dumps({**saved, **extras}), active_id))
+    summary_id = conn.execute('INSERT INTO connections DEFAULT VALUES').lastrowid
+    for connection_id, prefix in ((active_id, ''), (summary_id, 'summary_')):
+        for column in columns:
+            if prefix + column in live:
+                conn.execute(f'UPDATE connections SET {column}=? WHERE id=?', (live[prefix + column], connection_id))
+    conn.execute('INSERT INTO app_state VALUES (1, ?, ?)', (active_id, summary_id))
+
+    moved = [*extras, *columns, *(f'summary_{column}' for column in columns), 'active_api_preset']
+    conn.executemany('DELETE FROM settings WHERE key=?', [(key,) for key in moved])
 
 
 # (version, name, function taking the connection), numbered from the baseline up.
@@ -329,6 +394,7 @@ MIGRATIONS = (
     (25, 'track_replies', _track_replies),
     (26, 'text_only_in_swipes', _text_only_in_swipes),
     (27, 'enforce_links', _enforce_links),
+    (28, 'one_copy_per_connection', _one_copy_per_connection),
 )
 
 
@@ -455,17 +521,6 @@ def init_db():
                 updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
             );
 
-            CREATE TABLE IF NOT EXISTS api_presets (
-                id                   INTEGER PRIMARY KEY AUTOINCREMENT,
-                name                 TEXT NOT NULL UNIQUE,
-                api_endpoint         TEXT NOT NULL DEFAULT '',
-                api_key              TEXT NOT NULL DEFAULT '',
-                api_model            TEXT NOT NULL DEFAULT '',
-                context_max_tokens   TEXT NOT NULL DEFAULT '32768',
-                settings_json        TEXT NOT NULL DEFAULT '{{}}',
-                created_at           DATETIME DEFAULT CURRENT_TIMESTAMP
-            );
-
             CREATE TABLE IF NOT EXISTS lorebooks (
                 id          INTEGER PRIMARY KEY AUTOINCREMENT,
                 name        TEXT    NOT NULL,
@@ -526,13 +581,8 @@ def init_db():
         conn.executemany(
             'INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO NOTHING',
             (
-                ('context_max_tokens', '32768'),
                 ('show_context_token_meter', '0'),
                 ('use_character_prompts', '0'),
-                ('extra_request_params', ''),
-                ('summary_api_endpoint', ''),
-                ('summary_api_key', ''),
-                ('summary_api_model', ''),
                 ('summary_cap_pct', '10'),
                 ('default_characters_seeded', '0' if fresh_install else '1'),
                 ('setup_pending', '1' if fresh_install else '0'),

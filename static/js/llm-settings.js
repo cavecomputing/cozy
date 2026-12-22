@@ -1,5 +1,5 @@
 import { state, el } from './state.js';
-import { loadSamplerSettings, updateContextSizeWarning, SAMPLER_FIELDS } from './sampler.js';
+import { loadSamplerSettings, updateContextSizeWarning } from './sampler.js';
 import { API } from './api.js';
 import { showToast, withBusy, flashSettingsSavedTick } from './utils.js';
 import { confirmDialog, promptDialog } from './confirm.js';
@@ -61,7 +61,7 @@ export async function saveLLMSettings(fields) {
     }
 }
 
-/** Queue API/sampler edits so typing produces one settings + preset update. */
+/** Queue API/sampler edits so typing produces one save. */
 export function queueLLMSettingsSave(fields) {
     Object.assign(pendingSettings, fields);
     clearTimeout(settingsSaveTimer);
@@ -90,12 +90,11 @@ async function drainLLMSettingsQueue() {
 
         const fields = pendingSettings;
         pendingSettings = {};
-        const presetId = state.activePresetId ? String(state.activePresetId) : null;
 
         try {
-            const presetSnapshot = presetId ? collectPresetSettings() : null;
-            await API.saveSettings(fields);
-            if (presetId) await API.updatePreset(presetId, presetSnapshot);
+            // Naming the connection on the page keeps an edit off another one
+            // that a second device has switched to since.
+            await API.saveSettings({ ...fields, active_connection_id: state.activeConnectionId });
             saved = true;
         } catch (error) {
             // Newer edits accumulated while this snapshot was saving. They win
@@ -109,7 +108,7 @@ async function drainLLMSettingsQueue() {
     return { ok: true, error: null, saved };
 }
 
-/** Persist queued edits immediately, preserving their active-preset target. */
+/** Persist queued edits immediately. */
 export async function flushLLMSettingsSave({ strict = false } = {}) {
     clearTimeout(settingsSaveTimer);
     settingsSaveTimer = null;
@@ -334,7 +333,7 @@ function updatePresetButtonStates() {
 
 function renderPresetDropdown() {
     if (!el.apiPreset) return;
-    const selected = el.apiPreset.value || (state.activePresetId ? String(state.activePresetId) : '');
+    const selected = String(state.activeConnectionId);
     const selectedExists = state.apiPresets.some(p => String(p.id) === selected);
     el.apiPreset.innerHTML = '';
 
@@ -371,7 +370,7 @@ function applySettingsToUI(s) {
     const apiEndpoint = s.api_endpoint || '';
     const apiKeySet = s.api_key_set || false;
     state.apiModel    = s.api_model || '';
-    state.activePresetId = s.active_api_preset || null;
+    state.activeConnectionId = s.active_connection_id;
     if (el.apiEndpoint) el.apiEndpoint.value = apiEndpoint;
     showEndpointFormat();
     if (el.apiKey) {
@@ -453,30 +452,12 @@ export async function activatePreset(id) {
         applySettingsToUI(s);
         loadSamplerSettings(s);
         updateContextSizeWarning();
-        state.activePresetId = id;
         if (el.apiPreset) el.apiPreset.value = String(id);
         updatePresetButtonStates();
     } catch (e) {
         showToast('Could not activate preset: ' + e.message);
         console.warn(e);
     }
-}
-
-/** Snapshot the page's sampler/extra state so it can be bundled into
- *  a preset alongside the connection fields. */
-function collectPresetSettings() {
-    const out = {
-        api_endpoint: el.apiEndpoint?.value || '',
-        api_key: el.apiKey?.value || '',
-        api_model: el.apiModel?.value || '',
-        context_max_tokens: el.settingsContextTokens?.value || '32768',
-    };
-    for (const [key, elName] of Object.entries(SAMPLER_FIELDS)) {
-        if (el[elName]) out[key] = el[elName].value;
-    }
-    out.active_samplers = [...state.activeSamplers].join(',');
-    out.extra_request_params = el.extraParams?.value || '';
-    return out;
 }
 
 export async function createNewPreset() {
@@ -486,12 +467,10 @@ export async function createNewPreset() {
         await flushLLMSettingsSave({ strict: true });
         const created = await API.createPreset({
             name: name.trim(),
-            ...collectPresetSettings(),
+            active_connection_id: state.activeConnectionId,
         });
+        state.activeConnectionId = created.id;
         await loadPresets();
-        if (created?.id && el.apiPreset) {
-            await activatePreset(String(created.id));
-        }
         showToast('Preset saved', 'success');
     } catch (e) {
         showToast(e?.message || 'Could not create preset');
@@ -509,7 +488,7 @@ export async function renamePreset() {
     if (!name || !name.trim() || name.trim() === preset?.name) return;
     try {
         await flushLLMSettingsSave({ strict: true });
-        await API.updatePreset(id, { name: name.trim() });
+        await API.renamePreset(id, name.trim());
         await loadPresets();
         showToast('Preset renamed', 'success');
     } catch (e) {
@@ -526,7 +505,6 @@ export async function deletePreset() {
     try {
         await flushLLMSettingsSave({ strict: true });
         await API.deletePreset(id);
-        state.activePresetId = null;
         await loadPresets();
         showToast('Preset deleted', 'success');
     } catch (e) {

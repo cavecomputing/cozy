@@ -31,7 +31,7 @@ export const state = {
     modelDetails:        {},    // id → context_length (populated on model refresh)
     activeSamplers:      null,  // Set<string> of active sampler keys, null = all active
     apiPresets:          [],
-    activePresetId:      null,
+    activeConnectionId:  null,   // a preset's id too, once the connection is saved as one
     settingsSection:     'general',
     lorebooks:           [],     // standalone DB lorebooks (summary list)
     extraRequestParams: '',

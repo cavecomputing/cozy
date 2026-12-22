@@ -334,7 +334,7 @@ function switchPromptPreset(args) {
 }
 
 async function switchApiPreset(args) {
-    const active = state.apiPresets.find(p => String(p.id) === String(state.activePresetId));
+    const active = state.apiPresets.find(p => String(p.id) === String(state.activeConnectionId));
     const preset = resolveTarget(state.apiPresets, args, {
         empty: 'No API presets yet. Create one in Settings → API',
         currentLabel: 'API preset',
@@ -345,7 +345,7 @@ async function switchApiPreset(args) {
     if (!preset) return;
     await activatePreset(String(preset.id));
     // activatePreset toasts on failure, so confirm only a real switch.
-    if (String(state.activePresetId) === String(preset.id)) {
+    if (String(state.activeConnectionId) === String(preset.id)) {
         showToast(`API preset: ${preset.name}`, 'success');
     }
 }
