@@ -1144,26 +1144,8 @@ function bindCharacterHandlers() {
     // The menu is placed once, so it can't follow the rows as the list scrolls.
     el.charList.parentElement.addEventListener('scroll', closeCharMenu, { passive: true });
     bindRowMenuKeys(el.sidebar, el.charRowMenu, '.char-menu-btn', closeCharMenu);
-    // The same keys while Recent is open, walking its characters and
-    // returning to the clock.
-    el.sidebar.addEventListener('keydown', e => {
-        if (el.recentChars.hidden) return;
-        const rows = [...el.recentList.querySelectorAll('.char-select-btn')];
-        const step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
-        if (e.key === 'Escape') {
-            e.preventDefault();
-            e.stopPropagation();
-            el.recentBtn.focus();
-            toggleRecentMenu(false);
-        } else if (step) {
-            e.preventDefault();
-            const at = rows.indexOf(document.activeElement);
-            rows[at === -1 ? (step > 0 ? 0 : rows.length - 1) : (at + step + rows.length) % rows.length].focus();
-        } else if (e.key === 'Tab' && el.recentChars.contains(document.activeElement)) {
-            el.recentBtn.focus();
-            toggleRecentMenu(false);
-        }
-    });
+    // The same keys while Recent is open, returning to the clock.
+    bindRowMenuKeys(el.sidebar, el.recentChars, '#recent-btn', () => toggleRecentMenu(false));
 }
 
 // Keys while a row's ⋯ menu is open. Escape closes it and stops there, instead
