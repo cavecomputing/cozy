@@ -400,7 +400,7 @@ overlay.addEventListener('input', e => {
     input.removeAttribute('aria-describedby');
 });
 
-export const Modal = { open, close };
+export const Modal = { open };
 
 // Another flyout taking over asks the same question. It has already opened by
 // the time the answer comes back, but the editor sits above it, so cancelling

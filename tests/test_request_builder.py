@@ -666,7 +666,6 @@ def test_context_analysis_attributes_every_semantic_source_and_reconciles_totals
             analysis.segments.reduce((sum, segment) => sum + segment.tokens, 0),
             analysis.maxTokens,
         );
-        assert.ok(analysis.summaryTokens > 0);
         assert.deepEqual(analysis.selectedMessageIds, [1, 2]);
         assert.match(JSON.stringify(analysis.messages), /Search the observatory\./);
     """

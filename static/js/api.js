@@ -534,8 +534,8 @@ export const API = {
         const from = kind === 'standalone' ? `/api/lorebooks/${id}` : `/api/characters/${id}/lorebook`;
         return jsonRequest(`${from}/move`, { method: 'POST', body: data, fallback: 'Move failed' });
     },
-    async importLorebook(file, name) {
-        return formRequest('/api/lorebooks/import', { file, name }, 'Import failed');
+    async importLorebook(file) {
+        return formRequest('/api/lorebooks/import', { file }, 'Import failed');
     },
     exportLorebookUrl(id) {
         return `/api/lorebooks/${id}/export`;

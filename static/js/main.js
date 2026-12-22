@@ -1397,7 +1397,7 @@ function bindChatHandlers() {
     bindRowMenuKeys(el.chatFlyout, el.chatRowMenu, '.chat-menu-btn', closeChatMenu);
 
     // New chat button (in flyout)
-    el.flyoutNewChatBtn.addEventListener('click', () => createNewChat(true, false));
+    el.flyoutNewChatBtn.addEventListener('click', () => createNewChat());
     el.flyoutImportChatBtn?.addEventListener('click', importChat);
     el.flyoutImportChatFile?.addEventListener('change', handleChatImportFile);
 }
@@ -1457,8 +1457,8 @@ function bindMemoryHandlers() {
         if (await canLeaveLorebook()) selectLorebook(kind, Number(id));
         else renderLorebookList();  // puts the picker back on the open book
     });
-    document.getElementById('settings-lorebook-export').addEventListener('click', () => exportLorebook());
-    document.getElementById('settings-lorebook-delete').addEventListener('click', () => deleteLorebook());
+    document.getElementById('settings-lorebook-export').addEventListener('click', exportLorebook);
+    document.getElementById('settings-lorebook-delete').addEventListener('click', deleteLorebook);
     el.lorebookNew?.addEventListener('click', newLorebook);
     // saveLorebook handles its own errors, so withBusy's restore always runs.
     el.lorebookSave?.addEventListener('click',
@@ -2027,9 +2027,7 @@ init().catch(err => {
             img.src = urlMatch[1];
         });
     });
-    // Also wait for web fonts
-    const fontReady = document.fonts ? document.fonts.ready : Promise.resolve();
-    return Promise.all([fontReady, ...imgPromises]);
+    return Promise.all(imgPromises);
 }).then(() => {
     const loader = document.getElementById('loading-screen');
     if (loader) {

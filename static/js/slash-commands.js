@@ -220,7 +220,7 @@ function retryLastAssistant() {
 
 async function newChat() {
     if (!state.activeCharacter) return showToast('Select a character first', 'warning');
-    await createNewChat(true, false);
+    await createNewChat();
 }
 
 function exportCurrentChat() {

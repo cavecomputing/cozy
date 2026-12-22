@@ -229,9 +229,7 @@ export function previewSystemPrompt() {
 
 /** Download the request preview as shown, formatted JSON. */
 export function exportPreviewPayload() {
-    const shown = (el.promptPreviewContent?.textContent || '').trim();
-    const text = shown || JSON.stringify(previewChatPayload(), null, 2);
-    downloadText(text, 'request-preview.json', 'application/json');
+    downloadText(el.promptPreviewContent.textContent, 'request-preview.json', 'application/json');
 }
 
 // ── Prompt preview ─────────────────────────────────────────────────────────

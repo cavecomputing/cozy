@@ -231,18 +231,14 @@ function openModelSearchResults(profile, query) {
     setModelMenuOpen(profile, true);
 }
 
-async function fetchPickerModels(profile, { force = false, filter = '' } = {}) {
+async function fetchPickerModels(profile, { filter = '' } = {}) {
     const { picker, input, button, menu } = pickerElements(profile);
     if (!button || !input || !menu) return;
-    if (!force && !filter && !menu.hidden) {
-        closePicker(profile);
-        return;
-    }
 
     button.classList.add('spinning');
     try {
         await flushLLMSettingsSave({ strict: true });
-        if (force || !picker.loaded) await loadModels(profile);
+        await loadModels(profile);
         if (filter) {
             openModelSearchResults(profile, filter);
         } else {
@@ -294,9 +290,8 @@ function clearPickerCache(profile) {
     }
 }
 
-export const fetchModels = options => fetchPickerModels('main', options);
-export const browseModels = () => fetchModels({ force: true });
-export const browseSummaryModels = () => fetchPickerModels('summary', { force: true });
+export const browseModels = () => fetchPickerModels('main');
+export const browseSummaryModels = () => fetchPickerModels('summary');
 export const searchModelsFromInput = () => searchPickerModels('main');
 export const searchSummaryModelsFromInput = () => searchPickerModels('summary');
 export const closeModelMenu = () => closePicker('main');

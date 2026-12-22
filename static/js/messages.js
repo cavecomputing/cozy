@@ -387,15 +387,13 @@ function iconButton(className, title, ariaLabel, icon) {
     return btn;
 }
 
-function buildSwipeButton(direction, title, disabled) {
-    const btn = iconButton(
+function buildSwipeButton(direction, title) {
+    return iconButton(
         `swipe-btn swipe-${direction}`,
         title,
         direction === 'prev' ? 'Previous swipe' : title,
         direction === 'prev' ? icons.CHEVLEFT : icons.CHEVRIGHT,
     );
-    btn.disabled = disabled;
-    return btn;
 }
 
 function appendMessageActionButtons(bar) {
@@ -415,9 +413,9 @@ function buildMsgActions(role, swipeCount = 1, activeSwipeIndex = 0, isGreeting 
         const counter = document.createElement('span');
         counter.className = 'swipe-counter';
         nav.append(
-            buildSwipeButton('prev', 'Previous', false),
+            buildSwipeButton('prev', 'Previous'),
             counter,
-            buildSwipeButton('next', 'Next', false),
+            buildSwipeButton('next', 'Next'),
         );
         syncSwipeNav(nav, swipeCount, activeSwipeIndex, isGreeting);
         bar.append(nav);
@@ -595,7 +593,6 @@ function buildMessageEl(msg, isGreeting = false) {
 // and drawOlderNearTop() tops it up when short messages leave it shy; older
 // ones are built mid-scroll.
 const DRAW_PAGE = 40;
-const OLDER_PAGE = 40;
 // The state.messages array on screen, and the index of its oldest drawn entry.
 let drawnList = null;
 let drawnFrom = 0;
@@ -614,7 +611,7 @@ function buildMessageRange(start, end) {
  * Prepend one page for scrolling, or everything back to a requested index.
  * Hold the view still with one anchor adjustment for the entire batch.
  */
-export function drawOlderMessages(start = drawnFrom - OLDER_PAGE) {
+export function drawOlderMessages(start = drawnFrom - DRAW_PAGE) {
     // A chat switch replaces the array; what is on screen is about to go.
     start = Math.max(0, start);
     if (drawnList !== state.messages || start >= drawnFrom) return false;
@@ -636,8 +633,8 @@ export function drawOlderMessages(start = drawnFrom - OLDER_PAGE) {
 export function drawThroughMessage(id) {
     const index = state.messages.findIndex(message => message.id === id);
     if (index < 0 || index >= drawnFrom) return;
-    const pages = Math.ceil((drawnFrom - index) / OLDER_PAGE);
-    drawOlderMessages(drawnFrom - pages * OLDER_PAGE);
+    const pages = Math.ceil((drawnFrom - index) / DRAW_PAGE);
+    drawOlderMessages(drawnFrom - pages * DRAW_PAGE);
 }
 
 /**

@@ -535,16 +535,6 @@ class TestLorebookImport:
         assert r.status_code == 201
         assert r.get_json()['name'] == 'Imported Lorebook'
 
-    def test_import_query_name_overrides_payload(self, client):
-        r = client.post(
-            '/api/lorebooks/import?name=Override',
-            json={'name': 'Inner', 'entries': []},
-        )
-        assert r.status_code == 201
-        body = r.get_json()
-        assert body['name'] == 'Override'
-        assert body['book']['name'] == 'Override'
-
 
 class TestLorebookExport:
     def test_export_returns_json_attachment(self, client):

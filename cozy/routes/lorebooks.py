@@ -280,8 +280,7 @@ def import_lorebook():
     except ValueError as e:
         return jsonify({'error': str(e)}), 400
 
-    name_override = (request.form.get('name') or request.args.get('name') or '').strip()
-    name = (name_override or book.get('name') or 'Imported Lorebook').strip() or 'Imported Lorebook'
+    name = (book.get('name') or '').strip() or 'Imported Lorebook'
     book['name'] = name
 
     with get_db() as conn:

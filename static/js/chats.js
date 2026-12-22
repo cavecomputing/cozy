@@ -238,7 +238,7 @@ export async function loadChats(charId) {
 
         if (state.chats.length === 0) {
             // Auto-create a first chat for a new character
-            await createNewChat(/*autoSelect=*/true, /*silent=*/true);
+            await createNewChat(/*silent=*/true);
         } else {
             // Resume the chat last opened or written in, on any device. One
             // not opened since that was recorded goes by its last write.
@@ -457,7 +457,7 @@ export async function switchBranch(msgEl) {
     revealMessage(next.msgId, offset);
 }
 
-export async function createNewChat(autoSelect = true, silent = false) {
+export async function createNewChat(silent = false) {
     if (!state.activeCharacter) return;
     // A chat nobody has written in is the new chat being asked for. Making
     // another stacked up chats that differ only in the minute they were made.
@@ -471,7 +471,7 @@ export async function createNewChat(autoSelect = true, silent = false) {
         const chat = await API.createChat(state.activeCharacter.id, name);
         state.chats.push(chat);
         renderChats();
-        if (autoSelect) await selectChat(chat);
+        await selectChat(chat);
         return chat;
     } catch (err) {
         if (!silent) showToast('Could not create chat: ' + err.message, 'error');
@@ -524,7 +524,7 @@ export async function deleteChat(chatId) {
                 await selectChat(lastUsedFirst()[0]);
             } else {
                 renderMessages();
-                await createNewChat(true, true);
+                await createNewChat(/*silent=*/true);
             }
         }
         renderChats();

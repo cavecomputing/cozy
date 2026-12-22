@@ -57,9 +57,9 @@ export function getRawHistoryMessages(messages = state.messages, { excludeLastN 
 }
 
 function resolveActiveLorebook(chat, character, lorebooks) {
-    if (!chat) return character?.character_book || character?.data?.character_book || null;
+    if (!chat) return character?.character_book || null;
     if (chat.active_lorebook_embedded) {
-        return character?.character_book || character?.data?.character_book || null;
+        return character?.character_book || null;
     }
     if (chat.active_lorebook_id != null) {
         const entry = lorebooks?.find(book => book.id === chat.active_lorebook_id);
@@ -102,13 +102,13 @@ export function contextInputs({ excludeLastN = 0, draftText = '', summaryText = 
             text: message.text,
             id: message.id,
             personaName: message.persona?.name,
-            _contextSource: message._contextSource || 'message_history',
+            _contextSource: 'message_history',
         }));
     const character = state.activeCharacter || {};
     const persona = participants.speaker || {};
     const draft = String(draftText || '').trim();
     if (draft) {
-        candidates.push({ role: 'user', text: draft, personaName: persona.name, _contextSource: 'current_draft', _isDraft: true });
+        candidates.push({ role: 'user', text: draft, personaName: persona.name, _contextSource: 'current_draft' });
     }
 
     const prompt = state.systemPrompts.find(item => item.id === state.activeSystemPromptId);
