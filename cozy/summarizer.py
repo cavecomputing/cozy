@@ -29,11 +29,6 @@ STORY_HEADING = 'STORY SO FAR'
 STORY_ENTRY_TARGET_TOKENS = 150
 STORY_ENTRY_MAX_TOKENS = 300
 
-# Match static/js/summaries.js for older clients. The token target limits long
-# scenes and the exchange limit keeps rapid dialogue from filling one entry.
-BATCH_TARGET_TOKENS = 4000
-MAX_BATCH_EXCHANGES = 6
-
 THINKING_TAG_PAIRS = (
     ('<think>', '</think>'),
     ('<thinking>', '</thinking>'),
@@ -69,47 +64,6 @@ def estimate_tokens(text):
     s = str(text)
     words = len(s.split())
     return max(1, math.ceil(max(words * 1.3, len(s.encode('utf-8', 'surrogatepass')) / 4)))
-
-
-def token_batches(sizes, target):
-    """Split per-message token sizes, oldest first, into ``(start, stop)`` index ranges.
-
-    Close a batch when it reaches the target. Keep a message larger than the
-    target separate from both its neighbours. Otherwise a trailing group under
-    half the target joins the batch before it to absorb small measurement drift.
-    """
-    bounds = []
-    start = total = 0
-    for i, size in enumerate(sizes):
-        if size > target and total:
-            bounds.append((start, i))
-            start, total = i, 0
-        total += size
-        if total >= target:
-            bounds.append((start, i + 1))
-            start, total = i + 1, 0
-    if start < len(sizes):
-        if bounds and sizes[start - 1] <= target and total * 2 < target:
-            bounds[-1] = (bounds[-1][0], len(sizes))
-        else:
-            bounds.append((start, len(sizes)))
-    return bounds
-
-
-def limit_batch_exchanges(messages, bounds):
-    """Split older clients' long batches without separating a user turn from its reply."""
-    for start, stop in bounds:
-        exchanges = 0
-        for i in range(start, stop):
-            if (i > start and messages[i - 1]['role'] == 'user'
-                    and messages[i]['role'] == 'character'):
-                continue
-            if exchanges == MAX_BATCH_EXCHANGES:
-                yield start, i
-                start = i
-                exchanges = 0
-            exchanges += 1
-        yield start, stop
 
 
 def _norm_heading(line):
