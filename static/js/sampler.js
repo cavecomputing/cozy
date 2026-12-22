@@ -1,4 +1,5 @@
 import { state, el } from './state.js';
+import { queueLLMSettingsSave } from './llm-settings.js';
 
 // ═══════════════════════════════════════════════════════════════════════════
 // SAMPLER SETTINGS
@@ -139,11 +140,8 @@ function renderSamplerPopover() {
     pop.append(rows, footer);
 }
 
-// Imported lazily: llm-settings.js imports this module.
 function saveActiveSamplers() {
-    import('./llm-settings.js')
-        .then(mod => mod.queueLLMSettingsSave({ active_samplers: [...state.activeSamplers].join(',') }))
-        .catch(err => console.error('Failed to save sampler settings:', err));
+    queueLLMSettingsSave({ active_samplers: [...state.activeSamplers].join(',') });
 }
 
 function toggleSampler(group, active) {
