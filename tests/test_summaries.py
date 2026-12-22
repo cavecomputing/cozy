@@ -393,7 +393,17 @@ def _add_messages(client, chat_id, n):
     return ids
 
 
-def _run_job(chat_id, up_to_msg_id, every=None, **job):
+def _claim(chat_id):
+    """Start a run the way the route does, without its thread. Returns the run's token."""
+    with shared.get_db() as conn:
+        conn.execute(
+            "UPDATE chats SET summary_enabled=1, summary_status='running', "
+            "summary_status_detail='Starting…' WHERE id=?", (chat_id,))
+    summaries._job_tokens[chat_id] = 'live-token'
+    return 'live-token'
+
+
+def _run_job(chat_id, up_to_msg_id, every=None):
     """Run the worker through ``up_to_msg_id``, in batches of ``every`` messages or one of all."""
     row = _chat_row(chat_id)
     with shared.get_db() as conn:
@@ -401,7 +411,7 @@ def _run_job(chat_id, up_to_msg_id, every=None, **job):
             'SELECT id FROM messages WHERE chat_id=? AND id>? AND id<=? ORDER BY id',
             (chat_id, row['summary_up_to_msg_id'] or 0, up_to_msg_id))]
     ends = ids[every - 1::every] if every else []
-    summaries._run_summary_job(chat_id, sorted({*ends, up_to_msg_id}), **job)
+    summaries._run_summary_job(chat_id, sorted({*ends, up_to_msg_id}), _claim(chat_id))
 
 
 def _plan(message_id):
@@ -988,7 +998,7 @@ def test_browser_batch_plan_checkpoints_every_message_once_even_after_a_retry(
         response = client.post(f'/api/chats/{cid}/summary/run', json=plan)
         assert response.status_code == 202
         chat, ends, token = jobs.pop()
-        summaries._run_summary_job(chat, ends, True, token)
+        summaries._run_summary_job(chat, ends, token)
         row = _chat_row(cid)
         assert row['summary_status'] == status
         assert row['summary_up_to_msg_id'] == end
@@ -1022,7 +1032,7 @@ def test_missing_batch_boundary_stops_before_any_messages_are_summarized(
     ids = _add_messages(client, cid, 5)
     assert client.delete(f'/api/messages/{ids[2]}').status_code in (200, 204)
     monkeypatch.setattr(summaries, 'call_summarizer', lambda *a, **k: pytest.fail('stale plan'))
-    summaries._run_summary_job(cid, [ids[1], ids[2], ids[3]])
+    summaries._run_summary_job(cid, [ids[1], ids[2], ids[3]], _claim(cid))
     row = _chat_row(cid)
     assert row['summary_status'] == 'error'
     assert row['summary_up_to_msg_id'] is None
@@ -1185,14 +1195,7 @@ def test_thinking_only_chunk_advances_without_model_call(
 def test_pause_discards_inflight_result_and_keeps_last_checkpoint(
         client, sample_chat, monkeypatch):
     cid = sample_chat['id']
-    client.put(f'/api/chats/{cid}', json={'summary_enabled': True})
     ids = _add_messages(client, cid, 2)
-    with shared.get_db() as conn:
-        conn.execute(
-            "UPDATE chats SET summary_status='running', summary_status_detail='Starting…' "
-            'WHERE id=?',
-            (cid,),
-        )
     calls = 0
 
     def pause_on_second_call(messages, cap_tokens=0, **_):
@@ -1204,7 +1207,7 @@ def test_pause_discards_inflight_result_and_keeps_last_checkpoint(
 
     monkeypatch.setattr(summaries, 'call_summarizer', pause_on_second_call)
 
-    _run_job(cid, ids[-1], every=1, require_running=True)
+    _run_job(cid, ids[-1], every=1)
 
     with shared.get_db() as conn:
         row = conn.execute(
@@ -1249,12 +1252,7 @@ def test_disable_reenable_new_run_cannot_revive_old_worker(
         return CANNED
 
     monkeypatch.setattr(summaries, 'call_summarizer', replace_run_during_old_call)
-    summaries._run_summary_job(
-        cid,
-        [message_id],
-        require_running=True,
-        job_token=old_token,
-    )
+    summaries._run_summary_job(cid, [message_id], old_token)
 
     assert len(spawned_tokens) == 2
     assert spawned_tokens[1] != old_token
@@ -1303,12 +1301,7 @@ def test_terminal_worker_releases_current_generation_when_status_cannot_change(
         'call_summarizer',
         lambda *args, **kwargs: pytest.fail('paused/deleted worker must not call the model'),
     )
-    summaries._run_summary_job(
-        cid,
-        [message_id],
-        require_running=True,
-        job_token=job_token,
-    )
+    summaries._run_summary_job(cid, [message_id], job_token)
 
     assert cid not in summaries._job_tokens
 
@@ -1440,14 +1433,7 @@ def test_cancel_endpoint_keeps_completed_batches_and_stops_the_rest(
         client, sample_chat, monkeypatch):
     """The point of the button: abandon a long backfill without losing its progress."""
     cid = sample_chat['id']
-    client.put(f'/api/chats/{cid}', json={'summary_enabled': True})
     ids = _add_messages(client, cid, 6)
-    with shared.get_db() as conn:
-        conn.execute(
-            "UPDATE chats SET summary_status='running', summary_status_detail='Starting…' "
-            'WHERE id=?',
-            (cid,),
-        )
     calls = 0
 
     def cancel_during_third_batch(messages, cap_tokens=0, **_):
@@ -1459,7 +1445,7 @@ def test_cancel_endpoint_keeps_completed_batches_and_stops_the_rest(
 
     monkeypatch.setattr(summaries, 'call_summarizer', cancel_during_third_batch)
 
-    _run_job(cid, ids[-1], every=1, require_running=True)
+    _run_job(cid, ids[-1], every=1)
 
     with shared.get_db() as conn:
         row = conn.execute(
@@ -1479,14 +1465,7 @@ def test_cancel_endpoint_keeps_completed_batches_and_stops_the_rest(
 def test_cancel_during_the_retry_pause_sends_no_second_request(
         client, sample_chat, monkeypatch):
     cid = sample_chat['id']
-    client.put(f'/api/chats/{cid}', json={'summary_enabled': True})
     ids = _add_messages(client, cid, 2)
-    with shared.get_db() as conn:
-        conn.execute(
-            "UPDATE chats SET summary_status='running', summary_status_detail='Starting…' "
-            'WHERE id=?',
-            (cid,),
-        )
     calls = []
 
     def unreachable(messages, cap_tokens=0, **_):
@@ -1499,7 +1478,7 @@ def test_cancel_during_the_retry_pause_sends_no_second_request(
         lambda seconds: client.post(f'/api/chats/{cid}/summary/cancel'),
     )
 
-    _run_job(cid, ids[-1], require_running=True)
+    _run_job(cid, ids[-1])
 
     assert len(calls) == 1
     row = _chat_row(cid)
@@ -1512,21 +1491,14 @@ def test_cancel_endpoint_blocks_a_later_publish_from_the_stopped_worker(
         client, sample_chat, monkeypatch):
     """Dropping the generation token, not just the status, is what makes cancel bite."""
     cid = sample_chat['id']
-    client.put(f'/api/chats/{cid}', json={'summary_enabled': True})
     ids = _add_messages(client, cid, 2)
-    token = 'live-token'
-    summaries._job_tokens[cid] = token
-    with shared.get_db() as conn:
-        conn.execute("UPDATE chats SET summary_status='running' WHERE id=?", (cid,))
+    token = _claim(cid)
 
     assert client.post(f'/api/chats/{cid}/summary/cancel').status_code == 200
 
     assert cid not in summaries._job_tokens
     with pytest.raises(summaries._SummaryPaused):
-        summaries._persist_summary(
-            cid, {'lines': [{'text': 'late work'}]}, ids[-1], 0,
-            require_running=True, job_token=token,
-        )
+        summaries._persist_summary(cid, token, {'lines': [{'text': 'late work'}]}, ids[-1], 0)
     with shared.get_db() as conn:
         row = conn.execute('SELECT summary_json FROM chats WHERE id=?', (cid,)).fetchone()
     assert row['summary_json'] == ''

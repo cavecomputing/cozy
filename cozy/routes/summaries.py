@@ -190,30 +190,24 @@ class _SummaryPaused(Exception):
 
 
 def _require_job_generation(chat_id, job_token):
-    if job_token is not None and _job_tokens.get(chat_id) != job_token:
+    if _job_tokens.get(chat_id) != job_token:
         raise _SummaryPaused
 
 
 def _release_job_generation(chat_id, job_token):
     """Drop only this worker's generation, never a replacement run's token."""
-    if job_token is None:
-        return
     with _job_tokens_lock:
         if _job_tokens.get(chat_id) == job_token:
             _job_tokens.pop(chat_id, None)
 
 
-def _check_job_active(row, require_running):
-    if not require_running:
-        return
+def _check_job_active(row):
     if row['summary_status'] != 'running' or not row['summary_enabled']:
         raise _SummaryPaused
 
 
-def _assert_summary_active(chat_id, require_running=False, job_token=None):
+def _assert_summary_active(chat_id, job_token):
     """Re-check the per-chat gate around every potentially slow model call."""
-    if not require_running:
-        return
     with _job_tokens_lock:
         _require_job_generation(chat_id, job_token)
         with get_db() as conn:
@@ -224,11 +218,10 @@ def _assert_summary_active(chat_id, require_running=False, job_token=None):
             ).fetchone()
         if not row:
             raise RuntimeError('Chat was deleted while its summary was running')
-        _check_job_active(row, require_running)
+        _check_job_active(row)
 
 
-def _set_status(chat_id, status=None, detail=None, require_running=False,
-                job_token=None):
+def _set_status(chat_id, job_token, status=None, detail=None):
     sets, params = [], []
     if status is not None:
         sets.append('summary_status=?')
@@ -239,24 +232,20 @@ def _set_status(chat_id, status=None, detail=None, require_running=False,
     if not sets:
         return
     params.append(chat_id)
-    where = 'id=?'
-    if require_running:
-        where += " AND summary_status='running'"
     with _job_tokens_lock:
-        if job_token is not None and _job_tokens.get(chat_id) != job_token:
+        if _job_tokens.get(chat_id) != job_token:
             return False
         with get_db() as conn:
             changed = conn.execute(
-                f"UPDATE chats SET {', '.join(sets)} WHERE {where}", params
+                f"UPDATE chats SET {', '.join(sets)} WHERE id=? AND summary_status='running'",
+                params
             ).rowcount
-        if (job_token is not None and status in ('idle', 'error')
-                and _job_tokens.get(chat_id) == job_token):
+        if status in ('idle', 'error'):
             _job_tokens.pop(chat_id, None)
         return bool(changed)
 
 
-def _persist_summary(chat_id, candidate, watermark, cap_tokens,
-                     require_running=False, job_token=None, source=None):
+def _persist_summary(chat_id, job_token, candidate, watermark, cap_tokens, source=None):
     """Publish one worker checkpoint, but only while the job is still the live one."""
     with _job_tokens_lock:
         _require_job_generation(chat_id, job_token)
@@ -270,7 +259,7 @@ def _persist_summary(chat_id, candidate, watermark, cap_tokens,
             ).fetchone()
             if not row:
                 raise RuntimeError('Chat was deleted while its summary was running')
-            _check_job_active(row, require_running)
+            _check_job_active(row)
             if source:
                 # The job read the transcript before the network call. The
                 # selected swipe may have changed or a message may be gone.
@@ -322,8 +311,7 @@ def _speaker_names(conn, chat):
     return char, (persona['name'] if persona and persona['name'] else 'User')
 
 
-def _summarize_batch(chat_id, summary_obj, chunk, cap_tokens, batch_label,
-                     require_running=False, job_token=None):
+def _summarize_batch(chat_id, job_token, summary_obj, chunk, cap_tokens, batch_label):
     """Ask the summarizer for one batch's delta. Returns ``(delta, warning)``.
 
     A batch gets ``BATCH_ATTEMPTS`` tries. A failed request is sent again after a pause,
@@ -342,13 +330,8 @@ def _summarize_batch(chat_id, summary_obj, chunk, cap_tokens, batch_label,
     for attempt in range(1, BATCH_ATTEMPTS + 1):
         final = attempt == BATCH_ATTEMPTS
         if attempt > 1:
-            _set_status(
-                chat_id, detail=f'Summarizing… ({batch_label}, retrying)',
-                require_running=require_running, job_token=job_token,
-            )
-        _assert_summary_active(
-            chat_id, require_running=require_running, job_token=job_token
-        )
+            _set_status(chat_id, job_token, detail=f'Summarizing… ({batch_label}, retrying)')
+        _assert_summary_active(chat_id, job_token)
         try:
             reply = call_summarizer(messages, entry_tokens, after_cutoff=cut_off)
         except RuntimeError as e:
@@ -361,9 +344,7 @@ def _summarize_batch(chat_id, summary_obj, chunk, cap_tokens, batch_label,
             continue
         # A disable may have committed while the HTTP request was in flight. Do not
         # parse or publish that now-stale result.
-        _assert_summary_active(
-            chat_id, require_running=require_running, job_token=job_token
-        )
+        _assert_summary_active(chat_id, job_token)
         try:
             delta = collapse_story_lines(parse_summarizer_output(reply), previous_story)
         except ValueError as e:
@@ -391,7 +372,7 @@ def _summarize_batch(chat_id, summary_obj, chunk, cap_tokens, batch_label,
         messages = [system, {**user, 'content': user['content'] + retry_note(problems)}]
 
 
-def _run_summary_job(chat_id, batch_end_ids, require_running=False, job_token=None):
+def _run_summary_job(chat_id, batch_end_ids, job_token):
     """Fold the messages after the watermark into the chat's running summary, one entry
     per batch, each batch ending at one of ``batch_end_ids``. Persists after each batch.
     Never raises out — terminal state is written to ``summary_status`` (``idle`` on
@@ -399,23 +380,17 @@ def _run_summary_job(chat_id, batch_end_ids, require_running=False, job_token=No
     warning = ''
     started = time.monotonic()
     try:
-        _assert_summary_active(
-            chat_id, require_running=require_running, job_token=job_token
-        )
+        _assert_summary_active(chat_id, job_token)
         settings = get_settings()
         cap_tokens = _cap_tokens(settings)
 
         with get_db() as conn:
             row = conn.execute(
-                'SELECT summary_json, summary_up_to_msg_id, summary_status, '
-                'character_id, persona_id FROM chats WHERE id=?', (chat_id,)
+                'SELECT summary_json, summary_up_to_msg_id, character_id, persona_id '
+                'FROM chats WHERE id=?', (chat_id,)
             ).fetchone()
             if not row:
-                if require_running:
-                    raise RuntimeError('Chat was deleted while its summary was running')
-                return
-            if require_running and row['summary_status'] != 'running':
-                raise _SummaryPaused
+                raise RuntimeError('Chat was deleted while its summary was running')
             summary_obj = parse_summary_json(row['summary_json'])
             watermark = row['summary_up_to_msg_id'] or 0
             char_name, user_name = _speaker_names(conn, row)
@@ -440,10 +415,7 @@ def _run_summary_job(chat_id, batch_end_ids, require_running=False, job_token=No
             batch.append({'role': msg['role'], 'content': content, 'name': speaker})
         ids = [m['id'] for m in msgs]
         if not batch:
-            _set_status(
-                chat_id, status='idle', detail='', require_running=require_running,
-                job_token=job_token,
-            )
+            _set_status(chat_id, job_token, status='idle', detail='')
             return
 
         # Always consume a contiguous prefix of the server's own messages.
@@ -460,12 +432,7 @@ def _run_summary_job(chat_id, batch_end_ids, require_running=False, job_token=No
             chunk = batch[start:stop]
             chunk_ids = ids[start:stop]
             batch_label = f'batch {bi + 1}/{total}'
-            _set_status(
-                chat_id,
-                detail=f'Summarizing… ({batch_label})',
-                require_running=require_running,
-                job_token=job_token,
-            )
+            _set_status(chat_id, job_token, detail=f'Summarizing… ({batch_label})')
 
             # A stored turn may consist entirely of hidden reasoning. Retire those
             # message ids without asking the model to invent visible memory for them.
@@ -476,12 +443,11 @@ def _run_summary_job(chat_id, batch_end_ids, require_running=False, job_token=No
             if not visible_chunk:
                 summary_obj, write_warning = _persist_summary(
                     chat_id,
+                    job_token,
                     summary_obj,
                     chunk_ids[-1],
                     cap_tokens,
                     source=msgs[start:stop],
-                    require_running=require_running,
-                    job_token=job_token,
                 )
                 if write_warning:
                     warning = write_warning
@@ -489,12 +455,11 @@ def _run_summary_job(chat_id, batch_end_ids, require_running=False, job_token=No
 
             delta, batch_warning = _summarize_batch(
                 chat_id,
+                job_token,
                 summary_obj,
                 visible_chunk,
                 cap_tokens,
                 batch_label,
-                require_running=require_running,
-                job_token=job_token,
             )
             candidate = append_summary(
                 summary_obj, delta, msg_range=(chunk_ids[0], chunk_ids[-1])
@@ -503,12 +468,11 @@ def _run_summary_job(chat_id, batch_end_ids, require_running=False, job_token=No
             # it stored, so the running object is trimmed exactly once per batch.
             summary_obj, write_warning = _persist_summary(
                 chat_id,
+                job_token,
                 candidate,
                 chunk_ids[-1],
                 cap_tokens,
                 source=msgs[start:stop],
-                require_running=require_running,
-                job_token=job_token,
             )
             # A reply the model could not fit is the cause of any cap trim that follows,
             # so it is the one worth reporting.
@@ -519,24 +483,12 @@ def _run_summary_job(chat_id, batch_end_ids, require_running=False, job_token=No
                  len(ids), chat_id, total, time.monotonic() - started)
         if warning:
             log.warning('Summary of chat %s: %s', chat_id, warning)
-        _set_status(
-            chat_id,
-            status='idle',
-            detail=warning or '',
-            require_running=require_running,
-            job_token=job_token,
-        )
+        _set_status(chat_id, job_token, status='idle', detail=warning or '')
     except _SummaryPaused:
         # Pausing is an expected control path, not a failed summary. Keep the last
         # committed checkpoint and clear progress so the UI can resume cleanly when
         # re-enabled.
-        _set_status(
-            chat_id,
-            status='idle',
-            detail='',
-            require_running=require_running,
-            job_token=job_token,
-        )
+        _set_status(chat_id, job_token, status='idle', detail='')
     except Exception as e:  # noqa: BLE001 — terminal state must always be recorded
         if isinstance(e, (RuntimeError, ValueError)):
             # The provider failed or answered out of format, or the chat was deleted
@@ -545,13 +497,7 @@ def _run_summary_job(chat_id, batch_end_ids, require_running=False, job_token=No
             log.debug('Summary job traceback', exc_info=True)
         else:
             log.exception('Summary job failed for chat %s', chat_id)
-        _set_status(
-            chat_id,
-            status='error',
-            detail=str(e)[:300],
-            require_running=require_running,
-            job_token=job_token,
-        )
+        _set_status(chat_id, job_token, status='error', detail=str(e)[:300])
     finally:
         # A pause may already have moved the row to idle, and deletion leaves no row to
         # update at all. Token ownership, rather than UPDATE rowcount, defines cleanup.
@@ -562,7 +508,7 @@ def _spawn_job(chat_id, batch_end_ids, job_token):
     """Start the worker in a daemon thread (indirection so tests can stub it out)."""
     threading.Thread(
         target=_run_summary_job,
-        args=(chat_id, batch_end_ids, True, job_token),
+        args=(chat_id, batch_end_ids, job_token),
         daemon=True,
     ).start()
 
@@ -635,10 +581,7 @@ def run_summary(chat_id):
         _spawn_job(chat_id, batch_end_ids, job_token)
     except Exception as e:  # thread creation failure must not leave a permanent claim
         log.exception('Could not start summary job for chat %s', chat_id)
-        _set_status(
-            chat_id, status='error', detail=str(e)[:300], require_running=True,
-            job_token=job_token,
-        )
+        _set_status(chat_id, job_token, status='error', detail=str(e)[:300])
         return jsonify({'error': 'Could not start summary job'}), 500
 
     return jsonify(_summary_state(row)), 202
