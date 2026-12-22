@@ -2,7 +2,7 @@ import { state, el } from './state.js';
 import { API } from './api.js';
 import { saveLLMSettings } from './llm-settings.js';
 import { cardPrompt } from './context-budget.js';
-import { downloadText, sanitize, showToast, flashSettingsSavedTick } from './utils.js';
+import { changedFields, downloadText, sanitize, showToast, flashSettingsSavedTick } from './utils.js';
 import { confirmDialog, promptDialog } from './confirm.js';
 import { previewChatPayload, previewRenderedPrompts } from './request-builder.js';
 import { newestPreset, splitVersion } from './preset-match.js';
@@ -53,24 +53,37 @@ function decorateOption(prompt) {
     opt.textContent = prompt.name;
 }
 
+// The two boxes as the server last had them from this page. A save sends only
+// a box that differs, so an edit made on another device since is left alone.
+let savedBoxes = {};
+
+const readBoxes = () => ({
+    content: el.syspromptContent?.value ?? '',
+    post_history_content: el.postHistoryContent?.value ?? '',
+});
+
 function setEditorValues(prompt) {
     if (el.syspromptContent) el.syspromptContent.value = prompt ? prompt.content : '';
     if (el.postHistoryContent) {
         el.postHistoryContent.value = prompt ? (prompt.post_history_content || '') : '';
     }
+    savedBoxes = readBoxes();
 }
 
 export async function savePromptFields() {
     if (!state.activeSystemPromptId) return;
-    const p = syncActivePromptFromEditors();
-    if (!p) return;
+    if (!syncActivePromptFromEditors()) return;
+    const saved = savedBoxes;
+    const changed = changedFields(saved, readBoxes());
+    if (!Object.keys(changed).length) return;
+    // Ahead of the answer, so a save that overlaps this one compares with it.
+    Object.assign(saved, changed);
     try {
-        await API.updateSystemPrompt(state.activeSystemPromptId, {
-            content: p.content || '',
-            post_history_content: p.post_history_content || '',
-        });
+        await API.updateSystemPrompt(state.activeSystemPromptId, changed);
         flashSettingsSavedTick();
     } catch (e) {
+        // Not saved after all, so the next save sends it again.
+        for (const box of Object.keys(changed)) delete saved[box];
         console.warn('Failed to update prompt:', e);
     }
 }

@@ -39,6 +39,13 @@ export function sanitize(text) {
     return d.innerHTML;
 }
 
+/** The fields of `after` that differ from `before`. A save sends these alone,
+ *  so it leaves the others as the server has them now. */
+export function changedFields(before, after) {
+    return Object.fromEntries(Object.entries(after)
+        .filter(([key, value]) => JSON.stringify(value) !== JSON.stringify(before[key])));
+}
+
 export function getInitials(name) {
     return (name || '?').trim().substring(0, 2).toUpperCase();
 }

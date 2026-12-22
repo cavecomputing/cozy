@@ -1,6 +1,6 @@
 import { state, el, icons } from './state.js';
 import { API } from './api.js';
-import { showToast, savePrefs, applyAvatar, AVATAR, closeRowMenu, toggleRowMenu } from './utils.js';
+import { showToast, savePrefs, applyAvatar, AVATAR, changedFields, closeRowMenu, toggleRowMenu } from './utils.js';
 import { confirmDialog } from './confirm.js';
 import { updateContextViews } from './context-meter.js';
 import { rerenderMessageText } from './messages.js';
@@ -468,6 +468,13 @@ export function showPersonaForm(editPersona = null, { versionOf = null, copyOf =
     if (!isVersion) applyAvatar(avatarPreview, from, '?', AVATAR.SM);
     saveBtnEl.firstElementChild.textContent = versionOf ? 'Create version' : copyOf ? 'Create persona' : 'Save';
     const first = isVersion ? versionInput : nameInput;
+    const readForm = () => {
+        const fields = { [isVersion ? 'version_name' : 'name']: first.value.trim() };
+        if (!taglineInput.hidden) fields.tagline = taglineInput.value.trim();
+        if (!descInput.hidden) fields.description = descInput.value.trim();
+        return fields;
+    };
+    const opened = readForm();
 
     // One controller owns every listener for this open; aborting it tears them
     // all down cleanly without replacing the buttons in the DOM.
@@ -543,16 +550,14 @@ export function showPersonaForm(editPersona = null, { versionOf = null, copyOf =
             first.focus();
             return;
         }
-        const fields = isVersion ? { version_name: name } : { name };
-        if (!taglineInput.hidden) fields.tagline = taglineInput.value.trim();
-        if (!descInput.hidden) fields.description = descInput.value.trim();
+        const fields = readForm();
 
         saveBtnEl.disabled = true;
         const chatId = state.activeChat?.id;
         let persona;
         try {
             persona = editPersona
-                ? await API.updatePersona(editPersona.id, fields)
+                ? await API.updatePersona(editPersona.id, changedFields(opened, fields))
                 : await API.createPersona({ ...fields, version_of: versionOf?.id });
         } catch (err) {
             // Nothing was saved, so the form stays open with what was typed.
