@@ -158,14 +158,8 @@ export function executeSlashCommand(rawText) {
 }
 
 function renderMenu() {
-    if (el.chatFlyout) {
-        el.chatFlyout.hidden = true;
-        el.chatFlyoutBtn?.setAttribute('aria-expanded', 'false');
-    }
-    if (el.memoryFlyout) {
-        el.memoryFlyout.hidden = true;
-        el.memoryFlyoutBtn?.setAttribute('aria-expanded', 'false');
-    }
+    Flyouts.close('chat');
+    Flyouts.close('memory');
     menuEl.innerHTML = '';
     visibleCommands.forEach((cmd, index) => {
         const button = document.createElement('button');

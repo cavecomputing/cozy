@@ -464,10 +464,7 @@ function updateComposerContextControls(hasChat, hasCharacter) {
             'aria-label',
             hasChat ? `Open chats. Current chat: ${label}` : 'Select a character to manage chats'
         );
-        if (!hasChat && el.chatFlyout) {
-            el.chatFlyout.hidden = true;
-            el.chatFlyoutBtn.setAttribute('aria-expanded', 'false');
-        }
+        if (!hasChat) Flyouts.close('chat');
     }
 
     if (el.memoryFlyoutBtn) {
@@ -477,10 +474,7 @@ function updateComposerContextControls(hasChat, hasCharacter) {
             ? `Memory: Author's Note, Auto Summary & lorebook (${label})`
             : (hasCharacter ? 'Create or select a chat to use memory' : 'Select a character to use memory');
         el.memoryFlyoutBtn.setAttribute('aria-label', el.memoryFlyoutBtn.title);
-        if (!hasChat && el.memoryFlyout) {
-            el.memoryFlyout.hidden = true;
-            el.memoryFlyoutBtn.setAttribute('aria-expanded', 'false');
-        }
+        if (!hasChat) Flyouts.close('memory');
     }
 }
 
@@ -613,19 +607,23 @@ export function applyAvatar(avatarEl, obj, fallbackName = '?', size = null) {
 // FLYOUT MANAGER — register flyouts so only one can be open at a time
 // ═══════════════════════════════════════════════════════════════════════════
 export const Flyouts = (() => {
-    const registry = {};  // name → { close }
+    const registry = {};  // name → the function that closes it
 
     function register(name, closeFn) {
-        registry[name] = { close: closeFn };
+        registry[name] = closeFn;
+    }
+
+    function close(name) {
+        registry[name]?.();
     }
 
     function closeAllExcept(name) {
-        for (const [key, entry] of Object.entries(registry)) {
-            if (key !== name) entry.close();
+        for (const key of Object.keys(registry)) {
+            if (key !== name) close(key);
         }
     }
 
-    return { register, closeAllExcept };
+    return { register, close, closeAllExcept };
 })();
 
 // ═══════════════════════════════════════════════════════════════════════════

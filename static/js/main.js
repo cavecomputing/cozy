@@ -1282,8 +1282,7 @@ function bindChatHandlers() {
         if (!el.chatFlyout.hidden &&
             !el.chatFlyout.contains(e.target) &&
             e.target !== el.chatFlyoutBtn) {
-            el.chatFlyout.hidden = true;
-            el.chatFlyoutBtn.setAttribute('aria-expanded', 'false');
+            Flyouts.close('chat');
         }
     });
     document.addEventListener('keydown', e => {
@@ -1338,8 +1337,7 @@ function bindChatHandlers() {
             toggleChatMenu(menuBtn, chatId, e.detail === 0);
         } else if (selectBtn && chat) {
             selectChat(chat);
-            el.chatFlyout.hidden = true;
-            el.chatFlyoutBtn.setAttribute('aria-expanded', 'false');
+            Flyouts.close('chat');
         }
     });
 
@@ -1392,9 +1390,7 @@ function bindMemoryHandlers() {
             && !el.memoryFlyout.contains(e.target)
             && e.target !== el.memoryFlyoutBtn
             && !el.memoryFlyoutBtn?.contains(e.target)) {
-            el.memoryFlyout.hidden = true;
-            el.memoryFlyoutBtn.setAttribute('aria-expanded', 'false');
-            flushAuthorNote();
+            Flyouts.close('memory');
         }
     });
     // Author's Note — debounced autosave while typing, flush on blur.
