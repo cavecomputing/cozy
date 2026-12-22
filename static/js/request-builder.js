@@ -1,6 +1,8 @@
 import { state, el, llm } from './state.js';
 import { API } from './api.js';
 import { SAMPLER_FIELDS, SAMPLER_DEFAULTS, FIELD_TO_GROUP, INT_PARAMS, API_PARAM_ALIASES } from './sampler.js';
+import { updateContextViews } from './context-meter.js';
+import { loadLLMSettings } from './llm-settings.js';
 import { activeSummaryText } from './summaries.js';
 import { analyzeContext } from './context-analysis.js';
 
@@ -79,6 +81,17 @@ export async function generateResponse(excludeLastN = 0, onToken, signal, chatId
     if (payload.messages.length === 0) throw new Error('No messages to send');
     if (typeof onToken !== 'function') throw new TypeError('Streaming token callback is required');
     if (sending) payload.user_message = sending;
+    payload.active_connection_id = state.activeConnectionId;
     llm.replyChatId = chatId;
-    return API.streamChatCompletion(payload, onToken, signal, chatId, { swipeOf, onSent, generationId });
+    try {
+        return await API.streamChatCompletion(payload, onToken, signal, chatId, { swipeOf, onSent, generationId });
+    } catch (err) {
+        // Refused because another device switched the connection. Show the new
+        // one before saying so, so that trying again is all there is to do.
+        if (err.status === 409) {
+            await loadLLMSettings();
+            updateContextViews();
+        }
+        throw err;
+    }
 }

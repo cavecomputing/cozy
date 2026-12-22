@@ -338,7 +338,8 @@ summarizer's. `get_settings()` and `PUT /api/settings` in
 page has always used, so the page saves a change in one request and never writes to a preset
 separately. A new sampler goes in `CONNECTION_EXTRAS`, any other new setting in `SETTINGS_KEYS`. The
 page sends the `active_connection_id` it shows with a save, and gets a 409 when another device has
-switched since, so an edit can't land on a preset it doesn't show.
+switched since, so an edit can't land on a preset it doesn't show. A chat request names it for the same reason:
+its model and samplers come from the page, its address and key from the row in use.
 
 ### Optional password
 
