@@ -10,11 +10,11 @@ import {
     updateScrollButton, closeExportMenu, bindExportMenu, openSettingsSection,
 } from './utils.js';
 import { applyTheme, loadThemeList, renderThemePicker } from './themes.js';
-import { loadCharacters, selectCharacter, deleteCharacter, renderCharList, toggleCharMenu, closeCharMenu, setArchived, toggleArchivedSection, refreshRecentTimes, toggleRecentMenu } from './characters.js';
+import { loadCharacters, refreshCharacters, selectCharacter, deleteCharacter, renderCharList, toggleCharMenu, closeCharMenu, setArchived, toggleArchivedSection, refreshRecentTimes, toggleRecentMenu } from './characters.js';
 import { selectChat, createNewChat, deleteChat, exportChat, startChatRename, importChat, handleChatImportFile, renderChats, refreshOpenChat, refreshChats, switchBranch, toggleChatMenu, closeChatMenu } from './chats.js';
 import { startEditing, finishEditing, handleSwipeAction, drawnMessages, drawOlderMessages, drawOlderNearTop, shownText, updateTopButtons } from './messages.js';
 import { Modal } from './modal.js';
-import { loadPersonas, showPersonaForm, closePersonaForm, closePersonaMenu, deletePersona } from './personas.js';
+import { loadPersonas, refreshPersonas, showPersonaForm, closePersonaForm, closePersonaMenu, deletePersona } from './personas.js';
 import { handleSend } from './send.js';
 import {
     loadLLMSettings, saveLLMSettings, queueLLMSettingsSave, queueMainApiKeySave,
@@ -33,7 +33,7 @@ import {
     exportSystemPrompt, exportPreviewPayload, switchPromptBuilderMode, showPromptBoxes,
     previewFilledPrompt, exportFilledPrompt,
 } from './system-prompts.js';
-import { loadLorebooks, renderLorebookList, selectLorebook, canLeaveLorebook, newLorebook, saveLorebook, deleteLorebook, addEntry, handleEntriesClick, filterEntries, renderLorebookFlyout, onLorebookSelectChange, importLorebook, handleImportFile, exportLorebook, loadAuthorNote, scheduleAuthorNoteSave, flushAuthorNote, updateAuthorNoteCounter } from './lorebooks.js';
+import { loadLorebooks, refreshLorebooks, renderLorebookList, selectLorebook, canLeaveLorebook, newLorebook, saveLorebook, deleteLorebook, addEntry, handleEntriesClick, filterEntries, renderLorebookFlyout, onLorebookSelectChange, importLorebook, handleImportFile, exportLorebook, loadAuthorNote, scheduleAuthorNoteSave, flushAuthorNote, updateAuthorNoteCounter } from './lorebooks.js';
 import { SAMPLER_FIELDS, SAMPLER_DEFAULTS, resetActiveSamplers, updateContextSizeWarning } from './sampler.js';
 import { initTooltips } from './tooltips.js';
 import { clearAllDrafts, saveDraft } from './drafts.js';
@@ -1231,7 +1231,8 @@ function bindRowMenuKeys(container, menu, triggerSelector, closeMenu) {
 }
 
 // The model, the prompt and the samplers are read at startup and sent from
-// this page's copy from then on. An installed app stays open for days, so one
+// this page's copy from then on, as is the rest of what a message is built
+// from, below. An installed app stays open for days, so one
 // changed on another device went on being sent as it was. Read again on every
 // return, unless Settings or the first-run setup is open here, where they are
 // being typed.
@@ -1239,6 +1240,21 @@ async function refreshSettings() {
     if (!el.settingsFlyout.hidden || setupOpen()) return;
     await flushLLMSettingsSave();
     await loadSystemPrompts(await loadLLMSettings());
+    updateContextViews();
+}
+
+// The same for the characters, the personas, the lorebooks, and the open
+// chat's Author's Note and choice of lorebook.
+async function refreshLibrary() {
+    if (setupOpen()) return;
+    try {
+        await Promise.all([refreshCharacters(), refreshPersonas(), refreshLorebooks(), refreshChats()]);
+    } catch (err) {
+        console.error('Could not refresh what another device changed:', err);
+    }
+    renderLorebookList();
+    renderLorebookFlyout();
+    updateComposerState();
     updateContextViews();
 }
 
@@ -1268,7 +1284,7 @@ function bindChatHandlers() {
             updateTabTitle();
             if (llm.reconnect) llm.reconnect();
             else refreshOpenChat();
-            await refreshSettings();
+            await Promise.all([refreshSettings(), refreshLibrary()]);
             reloadAfterUpdate();
         }, 0);
     };

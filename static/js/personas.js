@@ -598,18 +598,42 @@ export function showPersonaForm(editPersona = null, { versionOf = null, copyOf =
     if (copyOf && !isVersion) first.select();
 }
 
-/** Reload the personas after one was saved, and show it everywhere it appears. */
-export async function showSavedPersona(newId, chatId) {
-    state.personas = await API.getPersonas();
+function takePersonas(personas) {
+    state.personas = personas;
     // Live names follow the version id. Deleted versions keep their saved name.
     const names = new Map(state.personas.map(p => [p.id, p.name]));
     for (const { persona } of state.messages) {
         if (persona && names.has(persona.id)) persona.name = names.get(persona.id);
     }
+}
+
+/** Read the personas again, for what another device has changed since. */
+export async function refreshPersonas() {
+    const before = state.personas;
+    const personas = await API.getPersonas();
+    // One saved here meanwhile may not be in that answer.
+    if (state.personas !== before || JSON.stringify(personas) === JSON.stringify(before)) return;
+    takePersonas(personas);
+    const speaker = state.activePersona;
+    if (speaker && !personas.some(p => p.id === speaker.id)) {
+        // Deleted there, which left its chats to the oldest other version.
+        state.activePersona = null;
+        selectPersona(personaFamilies(personas).flat().find(p => p.family_id === speaker.family_id)
+            || personas.find(p => p.is_default) || personas[0]);
+    } else showPersonas();
+}
+
+/** Reload the personas after one was saved, and show it everywhere it appears. */
+export async function showSavedPersona(newId, chatId) {
+    takePersonas(await API.getPersonas());
     if (newId && chatId === state.activeChat?.id) {
         const created = state.personas.find(p => p.id === newId);
         if (created) return selectPersona(created);
     }
+    showPersonas();
+}
+
+function showPersonas() {
     state.activePersona = state.personas.find(p => p.id === state.activePersona?.id) || state.activePersona;
     updateUserProfile();
     rerenderMessageText();

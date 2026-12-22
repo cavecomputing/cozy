@@ -8,11 +8,11 @@ import {
 import { confirmDialog } from './confirm.js';
 import { renderMessages, flushEdit, revealMessage, refreshBranchPills, receiveSwipe } from './messages.js';
 import { receiveReply, showReplyFailure } from './send.js';
-import { renderLorebookFlyout, loadAuthorNote, flushAuthorNote } from './lorebooks.js';
+import { renderLorebookFlyout, loadAuthorNote, flushAuthorNote, authorNoteUntouched } from './lorebooks.js';
 import { clearDraft, restoreDraft, saveDraft, checkPendingDraft } from './drafts.js';
 import { getChatsWithSelections, restoreChatPersonas } from './personas.js';
 import { updateContextViews } from './context-meter.js';
-import { onChatSelected } from './summaries.js';
+import { applySummaryState, onChatSelected } from './summaries.js';
 
 // ═══════════════════════════════════════════════════════════════════════════
 // SIDEBAR — CHAT LIST
@@ -35,22 +35,47 @@ function lastUsedFirst() {
         (b.updated_at || '').localeCompare(a.updated_at || '') || b.id - a.id);
 }
 
+// The open chat's own settings, which another device can change under it. Who
+// speaks is left out: that stays as it was picked on this page.
+const sharedFields = chat => JSON.stringify(['name', 'author_note', 'active_lorebook_id', 'active_lorebook_embedded',
+    'summary_enabled', 'summary_up_to_msg_id', 'summary_status'].map(field => chat?.[field]));
+
+function takeSharedFields(chat, saved) {
+    // An Auto Summary being written is followed by its own polling.
+    if (chat.summary_status !== 'running' && saved.summary_status !== 'running') applySummaryState(saved);
+    // A note being typed here stays in its box, and is saved from there.
+    const untouched = authorNoteUntouched(chat);
+    applyChatFields(saved, 'name', 'author_note', 'active_lorebook_id', 'active_lorebook_embedded');
+    if (untouched) loadAuthorNote();
+    renderLorebookFlyout();
+    updateComposerState();
+    updateContextViews();
+}
+
 /**
  * Read this character's chats again, for a list about to be looked at: a chat
  * another device made, and a reply that landed in a chat this page had left,
  * which moves it up. The open chat keeps its own object, which the page writes
- * to, and takes only when it was last written in.
+ * to, and takes from the server's what another device has set on it.
  */
 export async function refreshChats() {
     const charId = state.activeCharacter?.id;
     if (!charId) return;
-    const listed = chats => JSON.stringify(chats.map(c => [c.id, c.name, c.updated_at, c.persona_id, c.scene_persona_ids]));
-    const chats = await getChatsWithSelections(charId);
-    // A redraw would close a rename in progress, and an unchanged list needs none.
-    if (state.activeCharacter?.id !== charId || listed(chats) === listed(state.chats)
-        || el.flyoutChatList.querySelector('.chat-rename-input')) return;
+    const listed = chats => JSON.stringify(chats.map(c => [c.id, c.updated_at, c.persona_id, c.scene_persona_ids, sharedFields(c)]));
     const open = state.activeChat;
-    state.chats = chats.map(c => (c.id === open?.id ? Object.assign(open, { updated_at: c.updated_at }) : c));
+    const before = sharedFields(open);
+    const chats = await getChatsWithSelections(charId);
+    if (state.activeCharacter?.id !== charId) return;
+    const saved = open && chats.find(c => c.id === open.id);
+    // Something set here meanwhile may not be in that answer.
+    if (saved && state.activeChat === open && sharedFields(open) === before && sharedFields(saved) !== before) {
+        takeSharedFields(open, saved);
+    }
+    // A redraw would close a rename in progress, and an unchanged list needs none.
+    if (listed(chats) === listed(state.chats)
+        || el.flyoutChatList.querySelector('.chat-rename-input')) return;
+    const current = state.activeChat;
+    state.chats = chats.map(c => (c.id === current?.id ? Object.assign(current, { updated_at: c.updated_at }) : c));
     renderChats();
     refreshBranchPills();
     el.flyoutChatList.querySelector('.chat-item.active')?.scrollIntoView({ block: 'nearest' });

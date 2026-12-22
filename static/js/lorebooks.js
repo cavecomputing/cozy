@@ -31,6 +31,14 @@ export async function loadLorebooks() {
     updateComposerState();
 }
 
+/** Read the lorebooks again, for what another device has changed since. */
+export async function refreshLorebooks() {
+    const before = state.lorebooks;
+    const lorebooks = await API.getLorebooks();
+    // One saved here meanwhile may not be in that answer.
+    if (state.lorebooks === before) state.lorebooks = lorebooks;
+}
+
 /** List items: every standalone book + every character whose card embeds a non-empty book. */
 function listEntries() {
     const out = [];
@@ -680,6 +688,12 @@ export function loadAuthorNote() {
     el.authorNoteInput.dataset.chatId = chat?.id ?? '';
     el.authorNoteInput.disabled = !chat;
     updateAuthorNoteCounter();
+}
+
+/** Whether the box shows the chat's note as saved, with nothing typed since. */
+export function authorNoteUntouched(chat) {
+    return el.authorNoteInput?.dataset.chatId === String(chat.id)
+        && el.authorNoteInput.value === (chat.author_note || '');
 }
 
 /** Refresh the "≈ N tokens" counter under the Author's Note box. */
