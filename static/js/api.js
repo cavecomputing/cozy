@@ -233,11 +233,11 @@ export const API = {
     async deleteCharacter(id) {
         return jsonRequest(`/api/characters/${id}`, { method: 'DELETE', fallback: 'Delete failed' });
     },
-    async toggleCharacterPin(id) {
-        return jsonRequest(`/api/characters/${id}/pin`, { method: 'POST', fallback: 'Pin toggle failed' });
+    async pinCharacter(id, pinned) {
+        return jsonRequest(`/api/characters/${id}/pin`, { method: 'POST', body: { pinned }, fallback: 'Pin failed' });
     },
-    async toggleCharacterArchive(id) {
-        return jsonRequest(`/api/characters/${id}/archive`, { method: 'POST', fallback: 'Archive toggle failed' });
+    async archiveCharacter(id, archived) {
+        return jsonRequest(`/api/characters/${id}/archive`, { method: 'POST', body: { archived }, fallback: 'Archive failed' });
     },
     async uploadAvatar(id, file) {
         return formRequest(`/api/characters/${id}/avatar`, { avatar: file }, 'Upload failed');

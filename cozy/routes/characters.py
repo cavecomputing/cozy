@@ -319,38 +319,36 @@ def get_character(char_id):
         return _char_json(row)
 
 
+# Both take the state wanted rather than flip the one there, which another
+# device may have changed since the page asking was loaded.
 @characters_bp.route('/api/characters/<int:char_id>/pin', methods=['POST'])
-def toggle_pin_character(char_id):
+def pin_character(char_id):
+    pinned = json_body().get('pinned')
+    if not isinstance(pinned, bool):
+        return jsonify({'error': 'pinned must be true or false'}), 400
     with get_db() as conn:
+        conn.execute(
+            'UPDATE characters SET pinned_at=CASE WHEN ? THEN COALESCE(pinned_at, CURRENT_TIMESTAMP) END WHERE id=?',
+            (pinned, char_id)
+        )
         row = conn.execute('SELECT * FROM characters WHERE id=?', (char_id,)).fetchone()
-        if not row:
-            return not_found('Character')
-        if row['pinned_at']:
-            conn.execute('UPDATE characters SET pinned_at=NULL WHERE id=?', (char_id,))
-        else:
-            conn.execute(
-                'UPDATE characters SET pinned_at=CURRENT_TIMESTAMP WHERE id=?', (char_id,)
-            )
-        row = conn.execute('SELECT * FROM characters WHERE id=?', (char_id,)).fetchone()
-        return _char_json(row)
+        return _char_json(row) if row else not_found('Character')
 
 
 @characters_bp.route('/api/characters/<int:char_id>/archive', methods=['POST'])
-def toggle_archive_character(char_id):
+def archive_character(char_id):
+    archived = json_body().get('archived')
+    if not isinstance(archived, bool):
+        return jsonify({'error': 'archived must be true or false'}), 400
     with get_db() as conn:
+        # Archiving takes a character out of the pinned group for good;
+        # unarchiving does not bring the pin back.
+        conn.execute(
+            'UPDATE characters SET archived=?, pinned_at=CASE WHEN ? THEN NULL ELSE pinned_at END WHERE id=?',
+            (archived, archived, char_id)
+        )
         row = conn.execute('SELECT * FROM characters WHERE id=?', (char_id,)).fetchone()
-        if not row:
-            return not_found('Character')
-        if row['archived']:
-            conn.execute('UPDATE characters SET archived=0 WHERE id=?', (char_id,))
-        else:
-            # Archiving takes a character out of the pinned group for good;
-            # unarchiving does not bring the pin back.
-            conn.execute(
-                'UPDATE characters SET archived=1, pinned_at=NULL WHERE id=?', (char_id,)
-            )
-        row = conn.execute('SELECT * FROM characters WHERE id=?', (char_id,)).fetchone()
-        return _char_json(row)
+        return _char_json(row) if row else not_found('Character')
 
 
 @characters_bp.route('/api/characters/<int:char_id>/export', methods=['GET'])

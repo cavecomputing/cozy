@@ -10,7 +10,7 @@ import {
     updateScrollButton, closeExportMenu, bindExportMenu, openSettingsSection,
 } from './utils.js';
 import { applyTheme, loadThemeList, renderThemePicker } from './themes.js';
-import { loadCharacters, selectCharacter, deleteCharacter, renderCharList, toggleCharMenu, closeCharMenu, toggleArchived, toggleArchivedSection, refreshRecentTimes, toggleRecentMenu } from './characters.js';
+import { loadCharacters, selectCharacter, deleteCharacter, renderCharList, toggleCharMenu, closeCharMenu, setArchived, toggleArchivedSection, refreshRecentTimes, toggleRecentMenu } from './characters.js';
 import { selectChat, createNewChat, deleteChat, exportChat, startChatRename, importChat, handleChatImportFile, renderChats, refreshOpenChat, refreshChats, switchBranch, toggleChatMenu, closeChatMenu } from './chats.js';
 import { startEditing, finishEditing, handleSwipeAction, drawnMessages, drawOlderMessages, drawOlderNearTop, shownText, updateTopButtons } from './messages.js';
 import { Modal } from './modal.js';
@@ -1154,7 +1154,7 @@ function bindCharacterHandlers() {
         if (action === 'edit') {
             if (char) openCharacterModal(char);
         } else if (action === 'pin') {
-            API.toggleCharacterPin(id)
+            API.pinCharacter(id, !char?.pinned)
                 .then(updated => {
                     // Replace the character in state and re-render so order updates
                     const idx = state.characters.findIndex(c => c.id === id);
@@ -1163,7 +1163,7 @@ function bindCharacterHandlers() {
                 })
                 .catch(err => showToast('Could not pin character: ' + err.message, 'error'));
         } else if (action === 'archive') {
-            toggleArchived(id);
+            setArchived(id, !char?.archived);
         } else {
             deleteCharacter(id, char?.name);
         }

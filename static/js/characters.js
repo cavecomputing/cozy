@@ -171,9 +171,9 @@ export function toggleArchivedSection() {
 
 /** Archive or unarchive a character. The one on screen stays open when
  *  archived, so the section unfolds with it rather than hiding its row. */
-export async function toggleArchived(charId) {
+export async function setArchived(charId, archived) {
     try {
-        const updated = await API.toggleCharacterArchive(charId);
+        const updated = await API.archiveCharacter(charId, archived);
         const idx = state.characters.findIndex(c => c.id === charId);
         if (idx !== -1) state.characters[idx] = updated;
         if (state.activeCharacter?.id === charId) {
