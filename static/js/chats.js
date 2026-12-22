@@ -1,7 +1,7 @@
 import { state, el, icons, llm, applyChatFields } from './state.js';
 import { API } from './api.js';
 import {
-    chatStamp, displayChatName, DEFAULT_CHAT_NAME_RE, downloadUrl, showToast, updateComposerState, savePrefs,
+    chatStamp, displayChatName, DEFAULT_CHAT_NAME_RE, downloadUrl, showToast, updateComposerState, focusComposer, savePrefs,
     branchesAt, parseDbStamp, timeAgo, closeRowMenu, toggleRowMenu, Flyouts, setSendButtonMode, beginGeneration,
     endGeneration,
 } from './utils.js';
@@ -312,12 +312,8 @@ export async function selectChat(chat) {
     onChatSelected();
     savePrefs();
     refreshOpenChat(true);
-    // Land in the composer, ready to type, as chat apps do on a switch and at
-    // startup. Not on touch shells, where focusing throws up the keyboard over
-    // the conversation before the user has asked for it.
-    if (!el.userInput.disabled && !window.matchMedia('(pointer: coarse)').matches) {
-        el.userInput.focus({ preventScroll: true });
-    }
+    // Land in the composer, as chat apps do on a switch and at startup.
+    focusComposer();
 }
 
 /** The server's message rows in the shape state.messages and appendMessage use. */
@@ -463,7 +459,7 @@ export async function createNewChat(silent = false) {
     // another stacked up chats that differ only in the minute they were made.
     if (!state.loadingChat && state.activeChat && state.messages.length <= 1 && state.messages.every(m => m.role === 'character')) {
         Flyouts.closeAllExcept(null);
-        if (!window.matchMedia('(pointer: coarse)').matches) el.userInput.focus({ preventScroll: true });
+        focusComposer();
         return state.activeChat;
     }
     const name = chatStamp();

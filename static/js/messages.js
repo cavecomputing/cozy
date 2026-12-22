@@ -3,7 +3,7 @@ import { API } from './api.js';
 import {
     applyAvatar, AVATAR, resolveTemplateVariables, showToast, showApiNotice,
     scrollToBottom, maybeScrollToBottom, glideToBottom, showEmptyState, hideEmptyState,
-    updateComposerState, setSendButtonMode, beginGeneration, endGeneration,
+    updateComposerState, focusComposer, setSendButtonMode, beginGeneration, endGeneration,
     branchesAt, displayChatName, parseDbStamp, fullStamp, shortStamp,
 } from './utils.js';
 import { parseThinkingContent, renderThinkingBlock, revealPastThinkingTag } from './thinking.js';
@@ -884,11 +884,7 @@ export function finishEditing(save) {
     // Either way focus leaves the text: Safari may otherwise keep it, and a
     // focused message holds its buttons up (the hover rule's :focus-visible
     // case in style.css).
-    if (!el.userInput.disabled && !window.matchMedia('(pointer: coarse)').matches) {
-        el.userInput.focus({ preventScroll: true });
-    } else {
-        contentDiv.blur();
-    }
+    if (!focusComposer()) contentDiv.blur();
     contentDiv.removeEventListener('keydown', messageEl._editHandler);
     delete messageEl._editHandler;
 

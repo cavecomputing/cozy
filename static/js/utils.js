@@ -478,6 +478,17 @@ function updateComposerContextControls(hasChat, hasCharacter) {
     }
 }
 
+/**
+ * Put the cursor in the composer, ready to type. Not on a touch device, where
+ * focusing throws up the keyboard over the conversation before it was asked
+ * for. Returns whether it did.
+ */
+export function focusComposer() {
+    if (el.userInput.disabled || window.matchMedia('(pointer: coarse)').matches) return false;
+    el.userInput.focus({ preventScroll: true });
+    return true;
+}
+
 export function updateComposerState() {
     if (!el.userInput || !el.sendBtn) return;
     const hasChat = !!state.activeCharacter && !!state.activeChat;
