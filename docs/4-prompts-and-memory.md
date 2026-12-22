@@ -217,11 +217,13 @@ if it has one.
 ### Where a lorebook is saved
 
 **Saved in** on the Lorebooks page decides this. Changing it and clicking
-**Save** moves the book.
+**Save** moves the book. Chats that use the book keep using it.
 
 - **Standalone:** saved in Cozy's database. Any chat can use it.
 - **Embedded:** saved inside one character's card file. It travels with the
-  card when you export or share it.
+  card when you export or share it. Only that character's chats can use it. If
+  chats with other characters use the book, Cozy says how many before it moves
+  the book, because they will be left with no lorebook.
 
 On **Lorebooks**, click **Help** in the Settings sidebar to open this guide
 inside Cozy. On a phone, tap **?** at the top right.

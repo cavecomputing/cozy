@@ -379,6 +379,43 @@ async function saveEmbedded(target, book) {
     return updated;
 }
 
+/** Save the book somewhere else, asking first when that costs something.
+ *  Resolves to where it is now, or null when the user decided against it. */
+async function moveLorebook(target, book, toCharId) {
+    const move = { book, to_character_id: toCharId };
+    let result = await API.moveLorebook(target.kind, target.id, move);
+    if (!result.moved) {
+        const { replaced_entries: replaced, losing_chats: losing } = result;
+        const name = state.characters.find(c => c.id === toCharId)?.name || 'that character';
+        const message = [];
+        if (replaced) {
+            message.push(`${name} already has an embedded lorebook with `
+                + `${replaced === 1 ? '1 entry' : `${replaced} entries`}. `
+                + 'Saving this book there replaces it. This cannot be undone.');
+        }
+        if (losing) {
+            message.push(`${losing === 1 ? '1 chat with another character uses' : `${losing} chats with other characters use`} `
+                + `this lorebook. Only chats with ${name} can use it from ${name}'s card, so `
+                + `${losing === 1 ? 'that chat' : 'those chats'} will have no lorebook.`);
+        }
+        const ok = await confirmDialog({
+            title: replaced ? `Replace ${name}'s lorebook?` : `Move this lorebook to ${name}'s card?`,
+            message: message.join(' '),
+            confirmLabel: replaced ? 'Replace' : 'Move',
+            danger: !!replaced,
+        });
+        if (!ok) return null;
+        result = await API.moveLorebook(target.kind, target.id, { ...move, confirmed: true });
+    }
+    if (target.kind === 'embedded') setCharBookInState(target.id, null);
+    if (toCharId !== null) setCharBookInState(toCharId, book);
+    for (const chat of result.chats) applyChatFields(chat, 'active_lorebook_id', 'active_lorebook_embedded');
+    await loadLorebooks();
+    return toCharId === null
+        ? { kind: 'standalone', id: result.lorebook_id, original: book }
+        : { kind: 'embedded', id: toCharId, original: book };
+}
+
 export async function saveLorebook() {
     // Another book can be opened while the requests are out, so the save works
     // on the book it started from and touches the editor only if that is
@@ -390,27 +427,9 @@ export async function saveLorebook() {
         showToast('Name is required', 'warning');
         return;
     }
-    // Destination conversion: if the user changed the dropdown, route
-    // accordingly and note where the book lives afterwards.
     const dest = el.lorebookDestination?.value || 'standalone';
-    const isStandalone = target.kind === 'standalone';
-    const wantsStandalone = dest === 'standalone';
-    const wantsEmbeddedCharId = dest.startsWith('embedded:') ? parseInt(dest.slice(9), 10) : null;
-    // A card holds one lorebook, so moving this one into a character replaces
-    // the book that character already has.
-    const movingIn = wantsEmbeddedCharId != null && !(target.kind === 'embedded' && target.id === wantsEmbeddedCharId);
-    const destination = movingIn && state.characters.find(c => c.id === wantsEmbeddedCharId);
-    const replaced = destination?.character_book?.entries?.length;
-    if (replaced) {
-        const ok = await confirmDialog({
-            title: `Replace ${destination.name}'s lorebook?`,
-            message: `${destination.name} already has an embedded lorebook with `
-                + `${replaced === 1 ? '1 entry' : `${replaced} entries`}. `
-                + 'Saving this book there replaces it. This cannot be undone.',
-            confirmLabel: 'Replace',
-        });
-        if (!ok) return;
-    }
+    const toCharId = dest === 'standalone' ? null : parseInt(dest.slice('embedded:'.length), 10);
+    const staying = target.kind === 'standalone' ? toCharId === null : toCharId === target.id;
     // What is being sent, so typing that lands while the request is out
     // still counts as unsaved.
     const sent = editorForm();
@@ -418,31 +437,13 @@ export async function saveLorebook() {
     let saved = target;
 
     try {
-        if (isStandalone && wantsStandalone) {
+        if (!staying) {
+            saved = await moveLorebook(target, book, toCharId);
+            if (!saved) return;
+        } else if (target.kind === 'standalone') {
             await saveStandalone(target, book);
-        } else if (!isStandalone && wantsEmbeddedCharId === target.id) {
+        } else {
             await saveEmbedded(target, book);
-        } else if (isStandalone && wantsEmbeddedCharId != null) {
-            // Move standalone → embedded in the chosen character, then drop the row.
-            await API.updateCharacter(wantsEmbeddedCharId, { character_book: book });
-            await API.deleteLorebook(target.id);
-            setCharBookInState(wantsEmbeddedCharId, book);
-            await loadLorebooks();
-            saved = { kind: 'embedded', id: wantsEmbeddedCharId, original: book };
-        } else if (!isStandalone && wantsStandalone) {
-            // Move embedded → new standalone DB row, then clear the embedded one.
-            const created = await API.createLorebook({ name: book.name, book });
-            await API.updateCharacter(target.id, { character_book: null });
-            setCharBookInState(target.id, null);
-            await loadLorebooks();
-            saved = { kind: 'standalone', id: created.id, original: book };
-        } else if (!isStandalone && wantsEmbeddedCharId !== target.id && wantsEmbeddedCharId != null) {
-            // Move from one character's card to another's.
-            await API.updateCharacter(wantsEmbeddedCharId, { character_book: book });
-            await API.updateCharacter(target.id, { character_book: null });
-            setCharBookInState(target.id, null);
-            setCharBookInState(wantsEmbeddedCharId, book);
-            saved = { kind: 'embedded', id: wantsEmbeddedCharId, original: book };
         }
         showToast('Saved', 'success');
         if (editing === target) {

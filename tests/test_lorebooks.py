@@ -106,27 +106,114 @@ class TestEmbedAndExtract:
         char_row = client.get(f'/api/characters/{sample_character["id"]}').get_json()
         assert char_row['character_book']['entries'][0]['content'] == 'Big.'
 
-    def test_moving_a_book_into_a_card_drops_the_row_and_its_selection(self, client, sample_character):
-        """The editor's move: write the book into the card, then delete the
-        standalone row, which clears it from the chats that had it selected."""
-        book = _make_book('Drop me', entries=[{'keys': ['k'], 'content': 'v'}])
-        created = client.post('/api/lorebooks', json={'name': 'Drop me', 'book': book}).get_json()
-        chat = client.post(
-            f'/api/characters/{sample_character["id"]}/chats',
-            json={'name': 'Selected standalone'},
-        ).get_json()
-        client.put(
-            f'/api/chats/{chat["id"]}',
-            json={'active_lorebook_id': created['id']},
-        )
 
-        client.put(f'/api/characters/{sample_character["id"]}', json={'character_book': book})
-        assert client.delete(f'/api/lorebooks/{created["id"]}').status_code == 200
-        # Standalone row is gone
-        assert client.get(f'/api/lorebooks/{created["id"]}').status_code == 404
-        chats = client.get(f'/api/characters/{sample_character["id"]}/chats').get_json()
-        updated_chat = next(item for item in chats if item['id'] == chat['id'])
-        assert updated_chat['active_lorebook_id'] is None
+class TestMove:
+    """Save a book in another place: one request, and the chats using it follow."""
+
+    BOOK = _make_book('World', entries=[{'keys': ['k'], 'content': 'v'}])
+
+    def _character(self, client, name):
+        return client.post('/api/characters', data={'data': json.dumps({'name': name})}).get_json()['id']
+
+    def _chat(self, client, char_id, **lorebook):
+        chat = client.post(f'/api/characters/{char_id}/chats', json={'name': 'c'}).get_json()
+        client.put(f'/api/chats/{chat["id"]}', json=lorebook)
+        return chat['id']
+
+    def _in_use(self, client, char_id):
+        """(standalone id, card's own) for each of a character's chats."""
+        return [(c['active_lorebook_id'], c['active_lorebook_embedded'])
+                for c in client.get(f'/api/characters/{char_id}/chats').get_json()]
+
+    def _card_book(self, client, char_id):
+        return client.get(f'/api/characters/{char_id}').get_json()['character_book']
+
+    def test_into_a_card_and_back_out(self, client, sample_character):
+        char_id = sample_character['id']
+        book_id = client.post('/api/lorebooks', json={'name': 'World', 'book': self.BOOK}).get_json()['id']
+        chat = self._chat(client, char_id, active_lorebook_id=book_id)
+        self._chat(client, char_id)
+
+        r = client.post(f'/api/lorebooks/{book_id}/move', json={'book': self.BOOK, 'to_character_id': char_id})
+        body = r.get_json()
+        assert body['moved'] is True
+        assert [(c['id'], c['active_lorebook_embedded']) for c in body['chats']] == [(chat, True)]
+        assert client.get('/api/lorebooks').get_json() == []
+        assert self._card_book(client, char_id)['entries'][0]['content'] == 'v'
+        # The chat that used it still does; the one that used none still doesn't.
+        assert self._in_use(client, char_id) == [(None, True), (None, False)]
+
+        body = client.post(f'/api/characters/{char_id}/lorebook/move',
+                           json={'book': self.BOOK, 'to_character_id': None}).get_json()
+        [standalone] = client.get('/api/lorebooks').get_json()
+        assert body['lorebook_id'] == standalone['id']
+        assert self._card_book(client, char_id) is None
+        assert self._in_use(client, char_id) == [(standalone['id'], False), (None, False)]
+
+        # Sent again by a page that missed the answer, it makes no second copy.
+        r = client.post(f'/api/characters/{char_id}/lorebook/move', json={'book': self.BOOK, 'to_character_id': None})
+        assert r.status_code == 404
+        assert len(client.get('/api/lorebooks').get_json()) == 1
+
+    def test_other_characters_chats_are_counted_before_they_lose_it(self, client):
+        ann, ben = self._character(client, 'Ann'), self._character(client, 'Ben')
+        book_id = client.post('/api/lorebooks', json={'name': 'World', 'book': self.BOOK}).get_json()['id']
+        for char_id in (ann, ben):
+            self._chat(client, char_id, active_lorebook_id=book_id)
+        url, move = f'/api/lorebooks/{book_id}/move', {'book': self.BOOK, 'to_character_id': ann}
+
+        assert client.post(url, json=move).get_json() == {'moved': False, 'replaced_entries': 0, 'losing_chats': 1}
+        assert self._card_book(client, ann) is None
+        assert self._in_use(client, ben) == [(book_id, False)]
+
+        assert client.post(url, json={**move, 'confirmed': True}).get_json()['moved'] is True
+        assert self._in_use(client, ann) == [(None, True)]
+        assert self._in_use(client, ben) == [(None, False)]
+
+    def test_from_one_card_to_another(self, client):
+        ann, ben = self._character(client, 'Ann'), self._character(client, 'Ben')
+        for char_id in (ann, ben):
+            client.put(f'/api/characters/{char_id}', json={'character_book': self.BOOK})
+            self._chat(client, char_id)   # starts on the card's own book
+        url = f'/api/characters/{ann}/lorebook/move'
+        move = {'book': {**self.BOOK, 'name': 'From Ann'}, 'to_character_id': ben}
+
+        assert client.post(url, json=move).get_json() == {'moved': False, 'replaced_entries': 1, 'losing_chats': 1}
+        client.post(url, json={**move, 'confirmed': True})
+        assert self._card_book(client, ann) is None
+        assert self._card_book(client, ben)['name'] == 'From Ann'
+        assert self._in_use(client, ann) == [(None, False)]
+        assert self._in_use(client, ben) == [(None, True)]
+
+    def test_a_card_that_cannot_be_written_moves_nothing(self, client, sample_character, monkeypatch):
+        char_id = sample_character['id']
+        book_id = client.post('/api/lorebooks', json={'name': 'World', 'book': self.BOOK}).get_json()['id']
+        self._chat(client, char_id, active_lorebook_id=book_id)
+
+        def full_disk(*args):
+            raise OSError('No space left on device')
+        monkeypatch.setattr('cozy.card_store.write_file_atomic', full_disk)
+        client.application.config['PROPAGATE_EXCEPTIONS'] = False
+        try:
+            r = client.post(f'/api/lorebooks/{book_id}/move', json={'book': self.BOOK, 'to_character_id': char_id})
+        finally:
+            client.application.config['PROPAGATE_EXCEPTIONS'] = None
+        assert r.status_code == 500
+        assert self._in_use(client, char_id) == [(book_id, False)]
+
+    def test_bad_moves_are_refused(self, client, sample_character):
+        char_id = sample_character['id']
+        client.put(f'/api/characters/{char_id}', json={'character_book': self.BOOK})
+        url = f'/api/characters/{char_id}/lorebook/move'
+        for body, status in (
+            ({'to_character_id': None}, 400),                             # no book
+            ({'book': self.BOOK, 'to_character_id': char_id}, 400),       # where it is
+            ({'book': self.BOOK, 'to_character_id': [1]}, 400),
+            ({'book': self.BOOK, 'to_character_id': 99999}, 404),
+        ):
+            assert client.post(url, json=body).status_code == status
+        assert client.post('/api/lorebooks/99999/move', json={'book': self.BOOK, 'to_character_id': char_id}).status_code == 404
+        assert self._card_book(client, char_id)['entries']
 
 
 class TestPerChatLorebookSelection:
@@ -273,11 +360,7 @@ class TestLorebookEdgeCases:
 
 class TestEmbedExtractRoundtrip:
     def test_round_trip_out_of_a_card_preserves_every_field(self, client, sample_character):
-        """Embed → move out to a standalone book must preserve every entry field.
-
-        The editor moves an embedded book out by creating a standalone book from
-        the card's character_book, so that is the path exercised here.
-        """
+        """Embed → move out to a standalone book must preserve every entry field."""
         original = _make_book('RT', entries=[
             {'keys': ['α'], 'secondary_keys': ['β'], 'content': 'γ',
              'enabled': True, 'constant': False, 'case_sensitive': True,
@@ -289,8 +372,9 @@ class TestEmbedExtractRoundtrip:
         client.put(f'/api/characters/{sample_character["id"]}', json={'character_book': original})
         embedded = client.get(f'/api/characters/{sample_character["id"]}').get_json()['character_book']
         # Step 2: move it out to a standalone row
-        r = client.post('/api/lorebooks', json={'name': 'RT', 'book': embedded})
-        body = r.get_json()
+        moved = client.post(f'/api/characters/{sample_character["id"]}/lorebook/move',
+                            json={'book': embedded, 'to_character_id': None}).get_json()
+        body = client.get(f'/api/lorebooks/{moved["lorebook_id"]}').get_json()
         # Compare every entry's relevant fields
         assert body['book']['entries'][0]['keys'] == ['α']
         assert body['book']['entries'][0]['secondary_keys'] == ['β']

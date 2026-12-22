@@ -528,6 +528,12 @@ export const API = {
     async deleteLorebook(id) {
         return jsonRequest(`/api/lorebooks/${id}`, { method: 'DELETE', fallback: 'Delete lorebook failed' });
     },
+    /** Move a book out of `kind` and `id`: 'standalone' and a lorebook, or
+     *  'embedded' and the character whose card holds it. */
+    async moveLorebook(kind, id, data) {
+        const from = kind === 'standalone' ? `/api/lorebooks/${id}` : `/api/characters/${id}/lorebook`;
+        return jsonRequest(`${from}/move`, { method: 'POST', body: data, fallback: 'Move failed' });
+    },
     async importLorebook(file, name) {
         return formRequest('/api/lorebooks/import', { file, name }, 'Import failed');
     },

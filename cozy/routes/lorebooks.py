@@ -2,8 +2,8 @@
 
 Standalone lorebooks store the same V2 ``character_book`` JSON object that
 embedded lorebooks use, so the frontend resolver works on both without
-modification. The page moves a book between a card and this table with a
-character update plus a create or a delete here, copying before it deletes.
+modification. ``move_lorebook()`` takes a book from one place to the other,
+and the chats using it along.
 """
 
 import json
@@ -11,7 +11,9 @@ import logging
 
 from flask import Blueprint, request, jsonify
 
-from cozy.card_store import get_character_card, normalize_character_book, safe_int
+from cozy.card_store import (
+    get_character_card, get_character_card_data, normalize_character_book, safe_int, update_character_card,
+)
 from cozy.shared import get_db, json_body, json_download, not_found, safe_download_name, text_field
 
 log = logging.getLogger('cozy')
@@ -179,6 +181,76 @@ def delete_lorebook(book_id):
             return not_found('Lorebook')
         conn.execute('DELETE FROM lorebooks WHERE id=?', (book_id,))
         return jsonify({'success': True})
+
+
+@lorebooks_bp.route('/api/lorebooks/<int:book_id>/move', methods=['POST'])
+@lorebooks_bp.route('/api/characters/<int:char_id>/lorebook/move', methods=['POST'])
+def move_lorebook(book_id=None, char_id=None):
+    """Save ``book`` in the card of ``to_character_id``, or as a standalone
+    lorebook when that is null, and remove it from where it was.
+
+    Every chat using the book keeps it if it can. One with another character
+    can't use a book inside a card, so it is left with none. When there are such
+    chats, or the card already holds a book, nothing is moved until the request
+    comes back with ``confirmed``: the answer counts both instead.
+    """
+    data = json_body()
+    to_char = data.get('to_character_id')
+    book = normalize_character_book(data.get('book'))
+    name = text_field(book or {}, 'name')
+    if not name:
+        return jsonify({'error': 'name is required'}), 400
+    if to_char is not None and type(to_char) is not int:
+        return jsonify({'error': 'to_character_id must be an integer or null'}), 400
+    if to_char == char_id:
+        return jsonify({'error': 'The lorebook is already there'}), 400
+
+    with get_db() as conn:
+        conn.execute('BEGIN IMMEDIATE')
+        if book_id is not None:
+            found = conn.execute('SELECT 1 FROM lorebooks WHERE id=?', (book_id,)).fetchone()
+            using, source = 'active_lorebook_id=?', book_id
+        else:
+            from_row, _ = get_character_card(conn, char_id)
+            found = get_character_card_data(conn, char_id).get('character_book')
+            using, source = 'active_lorebook_embedded=1 AND character_id=?', char_id
+        if not found:
+            return not_found('Lorebook')
+
+        chats = conn.execute(f'SELECT id, character_id, updated_at FROM chats WHERE {using}', (source,)).fetchall()
+        if to_char is not None:
+            to_row, _ = get_character_card(conn, to_char)
+            if not to_row:
+                return not_found('Character')
+            replaced = normalize_character_book(get_character_card_data(conn, to_char).get('character_book'))
+            entries = len(replaced['entries']) if replaced else 0
+            losing = sum(chat['character_id'] != to_char for chat in chats)
+            if (entries or losing) and data.get('confirmed') is not True:
+                return jsonify({'moved': False, 'replaced_entries': entries, 'losing_chats': losing})
+
+        new_id = None
+        if to_char is None:
+            new_id = conn.execute('INSERT INTO lorebooks (name, book) VALUES (?, ?)',
+                                  (name, json.dumps(book))).lastrowid
+        conn.execute(f'UPDATE chats SET active_lorebook_id=?, active_lorebook_embedded=(character_id IS ?) WHERE {using}',
+                     (new_id, to_char, source))
+        if book_id is not None:
+            conn.execute('DELETE FROM lorebooks WHERE id=?', (book_id,))
+        # The cards last, as a file can't be rolled back, and the copy before
+        # the removal: a failure can leave the book in both, never in neither.
+        if to_char is not None:
+            update_character_card(conn, to_row, {'character_book': book})
+        if char_id is not None:
+            update_character_card(conn, from_row, {'character_book': None})
+        return jsonify({
+            'moved': True,
+            'lorebook_id': new_id,
+            'chats': [
+                {'id': chat['id'], 'updated_at': chat['updated_at'], 'active_lorebook_id': new_id,
+                 'active_lorebook_embedded': chat['character_id'] == to_char}
+                for chat in chats
+            ],
+        })
 
 
 # ── Import / export ────────────────────────────────────────────────────────

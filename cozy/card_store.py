@@ -287,3 +287,17 @@ def write_character_card(path, card):
         png_bytes = write_png_chara(f.read(), card)
     write_file_atomic(path, png_bytes)
     return bytes_crc(png_bytes)
+
+
+def update_character_card(conn, row, fields):
+    """Set *fields* on the card of the character *row*, and return the card."""
+    path = os.path.join(shared.CHARACTERS_DIR, row['filename'])
+    existing_card = read_character_card(path) or {'data': {}}
+    card = {
+        'spec': 'chara_card_v2',
+        'spec_version': '2.0',
+        'data': {**existing_card.get('data', existing_card), **fields},
+    }
+    crc = write_character_card(path, card)
+    conn.execute('UPDATE characters SET crc=? WHERE id=?', (crc, row['id']))
+    return card
