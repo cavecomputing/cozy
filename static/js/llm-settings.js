@@ -74,7 +74,7 @@ export function queueMainApiKeySave(value) {
     // A rendered mask is only a placeholder for the stored secret. Empty is a
     // real edit and must reach the backend so users can clear the key.
     if (v && (v.startsWith('\u2022\u2022') || v.includes('\u2026'))) return false;
-    clearModelListCache();
+    clearPickerCache('main');
     queueLLMSettingsSave({ api_key: v });
     return true;
 }
@@ -231,7 +231,7 @@ function openModelSearchResults(profile, query) {
     setModelMenuOpen(profile, true);
 }
 
-async function fetchPickerModels(profile, { filter = '' } = {}) {
+export async function fetchPickerModels(profile, { filter = '' } = {}) {
     const { picker, input, button, menu } = pickerElements(profile);
     if (!button || !input || !menu) return;
 
@@ -256,7 +256,7 @@ async function fetchPickerModels(profile, { filter = '' } = {}) {
     }
 }
 
-function searchPickerModels(profile) {
+export function searchPickerModels(profile) {
     const { picker, input, menu } = pickerElements(profile);
     if (!input || !menu) return;
     clearTimeout(picker.searchTimer);
@@ -277,7 +277,7 @@ function searchPickerModels(profile) {
     }, MODEL_SEARCH_DEBOUNCE_MS);
 }
 
-function clearPickerCache(profile) {
+export function clearPickerCache(profile) {
     const { picker } = pickerElements(profile);
     picker.requestId += 1;
     picker.loaded = false;
@@ -290,16 +290,32 @@ function clearPickerCache(profile) {
     }
 }
 
-export const browseModels = () => fetchPickerModels('main');
-export const browseSummaryModels = () => fetchPickerModels('summary');
-export const searchModelsFromInput = () => searchPickerModels('main');
-export const searchSummaryModelsFromInput = () => searchPickerModels('summary');
-export const closeModelMenu = () => closePicker('main');
-export const closeSummaryModelMenu = () => closePicker('summary');
-export const selectModelFromMenu = name => selectPickerModel('main', name);
-export const selectSummaryModelFromMenu = name => selectPickerModel('summary', name);
-export const clearModelListCache = () => clearPickerCache('main');
-export const clearSummaryModelListCache = () => clearPickerCache('summary');
+/** Wire both pickers: the Browse button, the list, and a click elsewhere, which closes it. */
+export function bindModelPickers() {
+    for (const profile of Object.keys(modelPickers)) {
+        const { input, button, menu } = pickerElements(profile);
+        // Browse toggles its list: a second tap closes it rather than reloading it.
+        button.addEventListener('click', () => {
+            if (menu.hidden) fetchPickerModels(profile);
+            else closePicker(profile);
+        });
+        menu.addEventListener('click', e => {
+            const btn = e.target.closest('.model-picker-item');
+            if (btn) selectPickerModel(profile, btn.dataset.model);
+        });
+        document.addEventListener('click', e => {
+            if (menu.hidden || [menu, button, input].some(part => part.contains(e.target))) return;
+            closePicker(profile);
+        });
+    }
+}
+
+/** Close the model list that is open. Returns whether one was. */
+export function closeOpenModelMenu() {
+    const open = Object.keys(modelPickers).find(profile => !pickerElements(profile).menu.hidden);
+    if (open) closePicker(open);
+    return !!open;
+}
 
 export async function testLLMConnection() {
     if (!el.testApi) return;
@@ -443,7 +459,7 @@ export async function activatePreset(id) {
     try {
         await flushLLMSettingsSave({ strict: true });
         const s = await API.activatePreset(id);
-        clearModelListCache();
+        clearPickerCache('main');
         applySettingsToUI(s);
         loadSamplerSettings(s);
         updateContextSizeWarning();

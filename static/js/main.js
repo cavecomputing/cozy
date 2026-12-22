@@ -19,10 +19,8 @@ import { handleSend } from './send.js';
 import {
     loadLLMSettings, saveLLMSettings, queueLLMSettingsSave, queueMainApiKeySave,
     flushLLMSettingsSave,
-    browseModels, browseSummaryModels, closeModelMenu, closeSummaryModelMenu,
-    selectModelFromMenu, selectSummaryModelFromMenu, testLLMConnection,
-    activatePreset, createNewPreset, renamePreset, deletePreset, searchModelsFromInput,
-    searchSummaryModelsFromInput, clearModelListCache, clearSummaryModelListCache, showSummaryFallbacks,
+    bindModelPickers, closeOpenModelMenu, searchPickerModels, clearPickerCache, testLLMConnection,
+    activatePreset, createNewPreset, renamePreset, deletePreset, showSummaryFallbacks,
     showEndpointFormat, markExtraParams,
 } from './llm-settings.js';
 import {
@@ -135,8 +133,7 @@ function closeOpenSettingsMenu() {
         document.activeElement.blur();
         return true;
     }
-    if (el.modelPickerMenu?.hidden === false) { closeModelMenu(); return true; }
-    if (el.summaryModelPickerMenu?.hidden === false) { closeSummaryModelMenu(); return true; }
+    if (closeOpenModelMenu()) return true;
     const menu = el.settingsFlyout.hidden ? null : el.settingsFlyout.querySelector('.export-menu:not([hidden])');
     // Focus is on the trigger already when the menu was opened by click, but
     // not when the user tabbed into an item — and hiding the menu under a
@@ -869,7 +866,7 @@ function bindSettingsHandlers() {
     el.summaryEndpoint?.addEventListener('input', () => {
         state.summaryApiEndpoint = el.summaryEndpoint.value;
         showSummaryFallbacks();
-        clearSummaryModelListCache();
+        clearPickerCache('summary');
         queueLLMSettingsSave({ summary_api_endpoint: el.summaryEndpoint.value });
         renderMemorySummaryCard();
     });
@@ -877,26 +874,17 @@ function bindSettingsHandlers() {
     el.summaryKey?.addEventListener('input', () => {
         state.summaryApiKeySet = !!el.summaryKey.value;
         showSummaryFallbacks();
-        clearSummaryModelListCache();
+        clearPickerCache('summary');
         queueLLMSettingsSave({ summary_api_key: el.summaryKey.value });
     });
     el.summaryKey?.addEventListener('blur', flushLLMSettingsSave);
     el.summaryModel?.addEventListener('input', () => {
         state.summaryApiModel = el.summaryModel.value;
-        searchSummaryModelsFromInput();
+        searchPickerModels('summary');
         queueLLMSettingsSave({ summary_api_model: el.summaryModel.value });
         renderMemorySummaryCard();
     });
     el.summaryModel?.addEventListener('blur', flushLLMSettingsSave);
-    // Browse toggles its list: a second tap closes it rather than reloading it.
-    el.summaryRefreshModels?.addEventListener('click', () => {
-        if (el.summaryModelPickerMenu?.hidden === false) closeSummaryModelMenu();
-        else browseSummaryModels();
-    });
-    el.summaryModelPickerMenu?.addEventListener('click', e => {
-        const btn = e.target.closest('.model-picker-item');
-        if (btn) selectSummaryModelFromMenu(btn.dataset.model);
-    });
     el.summaryCapInput?.addEventListener('input', () => {
         state.summaryCapPct = el.summaryCapInput.value || '10';
         queueLLMSettingsSave({ summary_cap_pct: state.summaryCapPct });
@@ -907,7 +895,7 @@ function bindSettingsHandlers() {
 
     // LLM API settings — autosave while typing, then flush on blur.
     el.apiEndpoint?.addEventListener('input', () => {
-        clearModelListCache();
+        clearPickerCache('main');
         queueLLMSettingsSave({ api_endpoint: el.apiEndpoint.value });
         renderMemorySummaryCard();
         showEndpointFormat();
@@ -917,28 +905,7 @@ function bindSettingsHandlers() {
         queueMainApiKeySave(el.apiKey.value);
     });
     el.apiKey?.addEventListener('blur', flushLLMSettingsSave);
-    el.refreshModels?.addEventListener('click', () => {
-        if (el.modelPickerMenu?.hidden === false) closeModelMenu();
-        else browseModels();
-    });
-    el.modelPickerMenu?.addEventListener('click', e => {
-        const btn = e.target.closest('.model-picker-item');
-        if (btn) selectModelFromMenu(btn.dataset.model);
-    });
-    document.addEventListener('click', e => {
-        if (el.modelPickerMenu && !el.modelPickerMenu.hidden
-            && !el.modelPickerMenu.contains(e.target)
-            && !el.refreshModels?.contains(e.target)
-            && !el.apiModel?.contains(e.target)) {
-            closeModelMenu();
-        }
-        if (el.summaryModelPickerMenu && !el.summaryModelPickerMenu.hidden
-            && !el.summaryModelPickerMenu.contains(e.target)
-            && !el.summaryRefreshModels?.contains(e.target)
-            && !el.summaryModel?.contains(e.target)) {
-            closeSummaryModelMenu();
-        }
-    });
+    bindModelPickers();
     el.testApi?.addEventListener('click', testLLMConnection);
 
     // API presets
@@ -1092,7 +1059,7 @@ function bindSettingsHandlers() {
         state.modelContextLength = state.modelDetails[el.apiModel.value] ?? null;
         updateContextSizeWarning();
         updateContextMeterSoon();
-        searchModelsFromInput();
+        searchPickerModels('main');
         queueLLMSettingsSave({ api_model: el.apiModel.value });
         renderMemorySummaryCard();
     });

@@ -646,7 +646,7 @@ def test_connection_test_and_model_fetch_flush_settings_before_api_calls():
         import { state, el } from './static/js/state.js';
         import { API } from './static/js/api.js';
         import {
-            browseModels,
+            fetchPickerModels,
             queueLLMSettingsSave,
             testLLMConnection,
         } from './static/js/llm-settings.js';
@@ -696,7 +696,7 @@ def test_connection_test_and_model_fetch_flush_settings_before_api_calls():
         queueLLMSettingsSave({ api_endpoint: 'http://new.example/v1' });
         await testLLMConnection();
         queueLLMSettingsSave({ api_key: 'sk-new' });
-        await browseModels();
+        await fetchPickerModels('main');
 
         assert.deepEqual(order, [
             'save:api_endpoint',
