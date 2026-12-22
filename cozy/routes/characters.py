@@ -12,7 +12,7 @@ from cozy import shared
 from cozy.card_store import (
     CARD_DATA_DEFAULTS, bytes_crc, card_data_fields, ensure_png, file_crc_cached, get_character_card,
     has_placeholder_image, normalize_to_v2, normalize_character_book, read_character_card, read_character_card_cached,
-    write_character_card,
+    update_character_card,
 )
 from cozy.shared import avatar_upload, get_db, json_body, json_download, not_found, write_file_atomic
 from cozy.png_utils import make_minimal_png, parse_card, write_png_chara, extract_png_chara
@@ -319,38 +319,36 @@ def get_character(char_id):
         return _char_json(row)
 
 
+# Both take the state wanted rather than flip the one there, which another
+# device may have changed since the page asking was loaded.
 @characters_bp.route('/api/characters/<int:char_id>/pin', methods=['POST'])
-def toggle_pin_character(char_id):
+def pin_character(char_id):
+    pinned = json_body().get('pinned')
+    if not isinstance(pinned, bool):
+        return jsonify({'error': 'pinned must be true or false'}), 400
     with get_db() as conn:
+        conn.execute(
+            'UPDATE characters SET pinned_at=CASE WHEN ? THEN COALESCE(pinned_at, CURRENT_TIMESTAMP) END WHERE id=?',
+            (pinned, char_id)
+        )
         row = conn.execute('SELECT * FROM characters WHERE id=?', (char_id,)).fetchone()
-        if not row:
-            return not_found('Character')
-        if row['pinned_at']:
-            conn.execute('UPDATE characters SET pinned_at=NULL WHERE id=?', (char_id,))
-        else:
-            conn.execute(
-                'UPDATE characters SET pinned_at=CURRENT_TIMESTAMP WHERE id=?', (char_id,)
-            )
-        row = conn.execute('SELECT * FROM characters WHERE id=?', (char_id,)).fetchone()
-        return _char_json(row)
+        return _char_json(row) if row else not_found('Character')
 
 
 @characters_bp.route('/api/characters/<int:char_id>/archive', methods=['POST'])
-def toggle_archive_character(char_id):
+def archive_character(char_id):
+    archived = json_body().get('archived')
+    if not isinstance(archived, bool):
+        return jsonify({'error': 'archived must be true or false'}), 400
     with get_db() as conn:
+        # Archiving takes a character out of the pinned group for good;
+        # unarchiving does not bring the pin back.
+        conn.execute(
+            'UPDATE characters SET archived=?, pinned_at=CASE WHEN ? THEN NULL ELSE pinned_at END WHERE id=?',
+            (archived, archived, char_id)
+        )
         row = conn.execute('SELECT * FROM characters WHERE id=?', (char_id,)).fetchone()
-        if not row:
-            return not_found('Character')
-        if row['archived']:
-            conn.execute('UPDATE characters SET archived=0 WHERE id=?', (char_id,))
-        else:
-            # Archiving takes a character out of the pinned group for good;
-            # unarchiving does not bring the pin back.
-            conn.execute(
-                'UPDATE characters SET archived=1, pinned_at=NULL WHERE id=?', (char_id,)
-            )
-        row = conn.execute('SELECT * FROM characters WHERE id=?', (char_id,)).fetchone()
-        return _char_json(row)
+        return _char_json(row) if row else not_found('Character')
 
 
 @characters_bp.route('/api/characters/<int:char_id>/export', methods=['GET'])
@@ -393,26 +391,10 @@ def update_character(char_id):
         if not row or row['missing']:
             return not_found('Character')
 
-        filepath = os.path.join(shared.CHARACTERS_DIR, row['filename'])
-        existing_card = read_character_card(filepath) or {'data': {}}
-        existing_data = existing_card.get('data', existing_card)
-
-        for key in data:
-            if key in ALLOWED_UPDATE_KEYS:
-                existing_data[key] = (
-                    normalize_character_book(data[key])
-                    if key == 'character_book'
-                    else data[key]
-                )
-
-        card = {
-            'spec': 'chara_card_v2',
-            'spec_version': '2.0',
-            'data': existing_data,
-        }
-
-        crc = write_character_card(filepath, card)
-        conn.execute('UPDATE characters SET crc=? WHERE id=?', (crc, char_id))
+        card = update_character_card(conn, row, {
+            key: normalize_character_book(value) if key == 'character_book' else value
+            for key, value in data.items() if key in ALLOWED_UPDATE_KEYS
+        })
         row = conn.execute('SELECT * FROM characters WHERE id=?', (char_id,)).fetchone()
         return jsonify(_char_to_dict(row, card))
 

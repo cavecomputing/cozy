@@ -678,12 +678,20 @@ def llm_chat():
     page was stopped between the two: a phone locked straight after Send kept
     the message and never asked for the reply.
     """
-    endpoint, api_key, _ = _llm_settings()
-    if not endpoint:
-        return jsonify({'ok': False, 'error': 'No endpoint configured'}), 400
     data = json_body()
     if not data:
         return jsonify({'ok': False, 'error': 'Invalid or missing JSON body'}), 400
+    # The model and samplers in the body are the page's, and the address and key
+    # are the connection's in use. The page names the connection it took its own
+    # from, so that a request is never made of two.
+    settings = get_settings()
+    shown = data.pop('active_connection_id', None)
+    if shown is not None and shown != settings['active_connection_id']:
+        return jsonify({'ok': False, 'error': 'The API connection was switched on another device, so nothing was '
+                                              'sent. This page has the new one now. Try again.'}), 409
+    endpoint = settings['api_endpoint']
+    if not endpoint:
+        return jsonify({'ok': False, 'error': 'No endpoint configured'}), 400
     # Cozy's, not the model's, so it goes no further than here.
     sent = data.pop('user_message', None)
     if sent is not None and not (isinstance(sent, dict) and text_field(sent, 'content')):
@@ -710,7 +718,7 @@ def llm_chat():
         # The count of tokens the reply took, reasoning included, comes only
         # when asked for.
         data.setdefault('stream_options', {'include_usage': True})
-    url, headers = _upstream(endpoint, api_key, 'chat/completions')
+    url, headers = _upstream(endpoint, settings['api_key'], 'chat/completions')
 
     # Older pages did not supply an id. A new page knows it before the
     # first byte leaves, even if the acknowledgment never reaches the phone.

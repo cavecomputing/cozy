@@ -180,6 +180,50 @@ def test_prompt_editor_draft_syncs_active_prompt_before_persistence():
     run_node_module(code)
 
 
+def test_prompt_save_sends_only_the_box_that_changed():
+    """The page's copy of the other box may be older than the server's."""
+    code = BASE_NODE_SETUP + r"""
+        import { API } from './static/js/api.js';
+        import { loadSystemPrompts, savePromptFields } from './static/js/system-prompts.js';
+
+        globalThis.document = {
+            createElement: () => ({ dataset: {} }),
+            querySelectorAll: () => [],
+            getElementById: () => null,
+        };
+        el.syspromptSelect = { appendChild() {}, querySelector: () => null };
+        el.syspromptContent = { value: '' };
+        el.postHistoryContent = { value: '' };
+        API.getSystemPrompts = async () => [{ id: 2, name: 'Mine', content: 'system', post_history_content: 'post' }];
+        let fail = false;
+        const sent = [];
+        API.updateSystemPrompt = async (id, body) => {
+            sent.push(body);
+            if (fail) throw new Error('offline');
+        };
+        console.warn = () => {};
+        await loadSystemPrompts({ active_system_prompt: '2' });
+
+        // Clicking in and out of a box saves nothing.
+        await savePromptFields();
+        assert.deepEqual(sent, []);
+
+        el.syspromptContent.value = 'system edited';
+        await savePromptFields();
+        await savePromptFields();
+        assert.deepEqual(sent, [{ content: 'system edited' }]);
+
+        // One that failed goes out again with the next save.
+        fail = true;
+        el.postHistoryContent.value = 'post edited';
+        await savePromptFields();
+        fail = false;
+        await savePromptFields();
+        assert.deepEqual(sent.slice(1), [{ post_history_content: 'post edited' }, { post_history_content: 'post edited' }]);
+    """
+    run_node_module(code)
+
+
 def test_a_part_with_nothing_to_say_is_left_out_tag_and_all():
     """An empty tag is still a heading the model reads and tries to honour, so
     a part with no content takes its tag and its note with it. Imported cards
@@ -622,7 +666,6 @@ def test_context_analysis_attributes_every_semantic_source_and_reconciles_totals
             analysis.segments.reduce((sum, segment) => sum + segment.tokens, 0),
             analysis.maxTokens,
         );
-        assert.ok(analysis.summaryTokens > 0);
         assert.deepEqual(analysis.selectedMessageIds, [1, 2]);
         assert.match(JSON.stringify(analysis.messages), /Search the observatory\./);
     """

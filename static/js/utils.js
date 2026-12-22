@@ -39,6 +39,13 @@ export function sanitize(text) {
     return d.innerHTML;
 }
 
+/** The fields of `after` that differ from `before`. A save sends these alone,
+ *  so it leaves the others as the server has them now. */
+export function changedFields(before, after) {
+    return Object.fromEntries(Object.entries(after)
+        .filter(([key, value]) => JSON.stringify(value) !== JSON.stringify(before[key])));
+}
+
 export function getInitials(name) {
     return (name || '?').trim().substring(0, 2).toUpperCase();
 }
@@ -457,10 +464,7 @@ function updateComposerContextControls(hasChat, hasCharacter) {
             'aria-label',
             hasChat ? `Open chats. Current chat: ${label}` : 'Select a character to manage chats'
         );
-        if (!hasChat && el.chatFlyout) {
-            el.chatFlyout.hidden = true;
-            el.chatFlyoutBtn.setAttribute('aria-expanded', 'false');
-        }
+        if (!hasChat) Flyouts.close('chat');
     }
 
     if (el.memoryFlyoutBtn) {
@@ -470,11 +474,19 @@ function updateComposerContextControls(hasChat, hasCharacter) {
             ? `Memory: Author's Note, Auto Summary & lorebook (${label})`
             : (hasCharacter ? 'Create or select a chat to use memory' : 'Select a character to use memory');
         el.memoryFlyoutBtn.setAttribute('aria-label', el.memoryFlyoutBtn.title);
-        if (!hasChat && el.memoryFlyout) {
-            el.memoryFlyout.hidden = true;
-            el.memoryFlyoutBtn.setAttribute('aria-expanded', 'false');
-        }
+        if (!hasChat) Flyouts.close('memory');
     }
+}
+
+/**
+ * Put the cursor in the composer, ready to type. Not on a touch device, where
+ * focusing throws up the keyboard over the conversation before it was asked
+ * for. Returns whether it did.
+ */
+export function focusComposer() {
+    if (el.userInput.disabled || window.matchMedia('(pointer: coarse)').matches) return false;
+    el.userInput.focus({ preventScroll: true });
+    return true;
 }
 
 export function updateComposerState() {
@@ -606,19 +618,23 @@ export function applyAvatar(avatarEl, obj, fallbackName = '?', size = null) {
 // FLYOUT MANAGER — register flyouts so only one can be open at a time
 // ═══════════════════════════════════════════════════════════════════════════
 export const Flyouts = (() => {
-    const registry = {};  // name → { close }
+    const registry = {};  // name → the function that closes it
 
     function register(name, closeFn) {
-        registry[name] = { close: closeFn };
+        registry[name] = closeFn;
+    }
+
+    function close(name) {
+        registry[name]?.();
     }
 
     function closeAllExcept(name) {
-        for (const [key, entry] of Object.entries(registry)) {
-            if (key !== name) entry.close();
+        for (const key of Object.keys(registry)) {
+            if (key !== name) close(key);
         }
     }
 
-    return { register, closeAllExcept };
+    return { register, close, closeAllExcept };
 })();
 
 // ═══════════════════════════════════════════════════════════════════════════

@@ -233,11 +233,11 @@ export const API = {
     async deleteCharacter(id) {
         return jsonRequest(`/api/characters/${id}`, { method: 'DELETE', fallback: 'Delete failed' });
     },
-    async toggleCharacterPin(id) {
-        return jsonRequest(`/api/characters/${id}/pin`, { method: 'POST', fallback: 'Pin toggle failed' });
+    async pinCharacter(id, pinned) {
+        return jsonRequest(`/api/characters/${id}/pin`, { method: 'POST', body: { pinned }, fallback: 'Pin failed' });
     },
-    async toggleCharacterArchive(id) {
-        return jsonRequest(`/api/characters/${id}/archive`, { method: 'POST', fallback: 'Archive toggle failed' });
+    async archiveCharacter(id, archived) {
+        return jsonRequest(`/api/characters/${id}/archive`, { method: 'POST', body: { archived }, fallback: 'Archive failed' });
     },
     async uploadAvatar(id, file) {
         return formRequest(`/api/characters/${id}/avatar`, { avatar: file }, 'Upload failed');
@@ -483,11 +483,11 @@ export const API = {
             fallback: 'Create preset failed',
         });
     },
-    async updatePreset(id, data) {
+    async renamePreset(id, name) {
         return jsonRequest(`/api/presets/${id}`, {
             method: 'PUT',
-            body: data,
-            fallback: 'Update preset failed',
+            body: { name },
+            fallback: 'Rename preset failed',
         });
     },
     async deletePreset(id) {
@@ -528,8 +528,14 @@ export const API = {
     async deleteLorebook(id) {
         return jsonRequest(`/api/lorebooks/${id}`, { method: 'DELETE', fallback: 'Delete lorebook failed' });
     },
-    async importLorebook(file, name) {
-        return formRequest('/api/lorebooks/import', { file, name }, 'Import failed');
+    /** Move a book out of `kind` and `id`: 'standalone' and a lorebook, or
+     *  'embedded' and the character whose card holds it. */
+    async moveLorebook(kind, id, data) {
+        const from = kind === 'standalone' ? `/api/lorebooks/${id}` : `/api/characters/${id}/lorebook`;
+        return jsonRequest(`${from}/move`, { method: 'POST', body: data, fallback: 'Move failed' });
+    },
+    async importLorebook(file) {
+        return formRequest('/api/lorebooks/import', { file }, 'Import failed');
     },
     exportLorebookUrl(id) {
         return `/api/lorebooks/${id}/export`;

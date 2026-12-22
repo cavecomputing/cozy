@@ -90,8 +90,9 @@ You are done with this step when **Test connection** succeeds.
 
 ### Keep more than one connection (optional)
 
-A preset is a saved copy of everything on the API page. Use presets if you
-switch between servers.
+A preset is everything on the API page, saved under a name. Use presets if you
+switch between servers. While a preset is picked, each change you make on the
+page is saved in it.
 
 On a computer, the buttons beside a section's title show only an icon. Point
 at one to see its name.

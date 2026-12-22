@@ -1,5 +1,5 @@
 import { state, el } from './state.js';
-import { loadSamplerSettings, updateContextSizeWarning, SAMPLER_FIELDS } from './sampler.js';
+import { loadSamplerSettings, updateContextSizeWarning } from './sampler.js';
 import { API } from './api.js';
 import { showToast, withBusy, flashSettingsSavedTick } from './utils.js';
 import { confirmDialog, promptDialog } from './confirm.js';
@@ -61,7 +61,7 @@ export async function saveLLMSettings(fields) {
     }
 }
 
-/** Queue API/sampler edits so typing produces one settings + preset update. */
+/** Queue API/sampler edits so typing produces one save. */
 export function queueLLMSettingsSave(fields) {
     Object.assign(pendingSettings, fields);
     clearTimeout(settingsSaveTimer);
@@ -74,7 +74,7 @@ export function queueMainApiKeySave(value) {
     // A rendered mask is only a placeholder for the stored secret. Empty is a
     // real edit and must reach the backend so users can clear the key.
     if (v && (v.startsWith('\u2022\u2022') || v.includes('\u2026'))) return false;
-    clearModelListCache();
+    clearPickerCache('main');
     queueLLMSettingsSave({ api_key: v });
     return true;
 }
@@ -90,12 +90,11 @@ async function drainLLMSettingsQueue() {
 
         const fields = pendingSettings;
         pendingSettings = {};
-        const presetId = state.activePresetId ? String(state.activePresetId) : null;
 
         try {
-            const presetSnapshot = presetId ? collectPresetSettings() : null;
-            await API.saveSettings(fields);
-            if (presetId) await API.updatePreset(presetId, presetSnapshot);
+            // Naming the connection on the page keeps an edit off another one
+            // that a second device has switched to since.
+            await API.saveSettings({ ...fields, active_connection_id: state.activeConnectionId });
             saved = true;
         } catch (error) {
             // Newer edits accumulated while this snapshot was saving. They win
@@ -109,7 +108,7 @@ async function drainLLMSettingsQueue() {
     return { ok: true, error: null, saved };
 }
 
-/** Persist queued edits immediately, preserving their active-preset target. */
+/** Persist queued edits immediately. */
 export async function flushLLMSettingsSave({ strict = false } = {}) {
     clearTimeout(settingsSaveTimer);
     settingsSaveTimer = null;
@@ -232,18 +231,14 @@ function openModelSearchResults(profile, query) {
     setModelMenuOpen(profile, true);
 }
 
-async function fetchPickerModels(profile, { force = false, filter = '' } = {}) {
+export async function fetchPickerModels(profile, { filter = '' } = {}) {
     const { picker, input, button, menu } = pickerElements(profile);
     if (!button || !input || !menu) return;
-    if (!force && !filter && !menu.hidden) {
-        closePicker(profile);
-        return;
-    }
 
     button.classList.add('spinning');
     try {
         await flushLLMSettingsSave({ strict: true });
-        if (force || !picker.loaded) await loadModels(profile);
+        await loadModels(profile);
         if (filter) {
             openModelSearchResults(profile, filter);
         } else {
@@ -261,7 +256,7 @@ async function fetchPickerModels(profile, { force = false, filter = '' } = {}) {
     }
 }
 
-function searchPickerModels(profile) {
+export function searchPickerModels(profile) {
     const { picker, input, menu } = pickerElements(profile);
     if (!input || !menu) return;
     clearTimeout(picker.searchTimer);
@@ -282,7 +277,7 @@ function searchPickerModels(profile) {
     }, MODEL_SEARCH_DEBOUNCE_MS);
 }
 
-function clearPickerCache(profile) {
+export function clearPickerCache(profile) {
     const { picker } = pickerElements(profile);
     picker.requestId += 1;
     picker.loaded = false;
@@ -295,17 +290,32 @@ function clearPickerCache(profile) {
     }
 }
 
-export const fetchModels = options => fetchPickerModels('main', options);
-export const browseModels = () => fetchModels({ force: true });
-export const browseSummaryModels = () => fetchPickerModels('summary', { force: true });
-export const searchModelsFromInput = () => searchPickerModels('main');
-export const searchSummaryModelsFromInput = () => searchPickerModels('summary');
-export const closeModelMenu = () => closePicker('main');
-export const closeSummaryModelMenu = () => closePicker('summary');
-export const selectModelFromMenu = name => selectPickerModel('main', name);
-export const selectSummaryModelFromMenu = name => selectPickerModel('summary', name);
-export const clearModelListCache = () => clearPickerCache('main');
-export const clearSummaryModelListCache = () => clearPickerCache('summary');
+/** Wire both pickers: the Browse button, the list, and a click elsewhere, which closes it. */
+export function bindModelPickers() {
+    for (const profile of Object.keys(modelPickers)) {
+        const { input, button, menu } = pickerElements(profile);
+        // Browse toggles its list: a second tap closes it rather than reloading it.
+        button.addEventListener('click', () => {
+            if (menu.hidden) fetchPickerModels(profile);
+            else closePicker(profile);
+        });
+        menu.addEventListener('click', e => {
+            const btn = e.target.closest('.model-picker-item');
+            if (btn) selectPickerModel(profile, btn.dataset.model);
+        });
+        document.addEventListener('click', e => {
+            if (menu.hidden || [menu, button, input].some(part => part.contains(e.target))) return;
+            closePicker(profile);
+        });
+    }
+}
+
+/** Close the model list that is open. Returns whether one was. */
+export function closeOpenModelMenu() {
+    const open = Object.keys(modelPickers).find(profile => !pickerElements(profile).menu.hidden);
+    if (open) closePicker(open);
+    return !!open;
+}
 
 export async function testLLMConnection() {
     if (!el.testApi) return;
@@ -334,7 +344,7 @@ function updatePresetButtonStates() {
 
 function renderPresetDropdown() {
     if (!el.apiPreset) return;
-    const selected = el.apiPreset.value || (state.activePresetId ? String(state.activePresetId) : '');
+    const selected = String(state.activeConnectionId);
     const selectedExists = state.apiPresets.some(p => String(p.id) === selected);
     el.apiPreset.innerHTML = '';
 
@@ -371,7 +381,7 @@ function applySettingsToUI(s) {
     const apiEndpoint = s.api_endpoint || '';
     const apiKeySet = s.api_key_set || false;
     state.apiModel    = s.api_model || '';
-    state.activePresetId = s.active_api_preset || null;
+    state.activeConnectionId = s.active_connection_id;
     if (el.apiEndpoint) el.apiEndpoint.value = apiEndpoint;
     showEndpointFormat();
     if (el.apiKey) {
@@ -449,34 +459,16 @@ export async function activatePreset(id) {
     try {
         await flushLLMSettingsSave({ strict: true });
         const s = await API.activatePreset(id);
-        clearModelListCache();
+        clearPickerCache('main');
         applySettingsToUI(s);
         loadSamplerSettings(s);
         updateContextSizeWarning();
-        state.activePresetId = id;
         if (el.apiPreset) el.apiPreset.value = String(id);
         updatePresetButtonStates();
     } catch (e) {
         showToast('Could not activate preset: ' + e.message);
         console.warn(e);
     }
-}
-
-/** Snapshot the page's sampler/extra state so it can be bundled into
- *  a preset alongside the connection fields. */
-function collectPresetSettings() {
-    const out = {
-        api_endpoint: el.apiEndpoint?.value || '',
-        api_key: el.apiKey?.value || '',
-        api_model: el.apiModel?.value || '',
-        context_max_tokens: el.settingsContextTokens?.value || '32768',
-    };
-    for (const [key, elName] of Object.entries(SAMPLER_FIELDS)) {
-        if (el[elName]) out[key] = el[elName].value;
-    }
-    out.active_samplers = [...state.activeSamplers].join(',');
-    out.extra_request_params = el.extraParams?.value || '';
-    return out;
 }
 
 export async function createNewPreset() {
@@ -486,12 +478,10 @@ export async function createNewPreset() {
         await flushLLMSettingsSave({ strict: true });
         const created = await API.createPreset({
             name: name.trim(),
-            ...collectPresetSettings(),
+            active_connection_id: state.activeConnectionId,
         });
+        state.activeConnectionId = created.id;
         await loadPresets();
-        if (created?.id && el.apiPreset) {
-            await activatePreset(String(created.id));
-        }
         showToast('Preset saved', 'success');
     } catch (e) {
         showToast(e?.message || 'Could not create preset');
@@ -509,7 +499,7 @@ export async function renamePreset() {
     if (!name || !name.trim() || name.trim() === preset?.name) return;
     try {
         await flushLLMSettingsSave({ strict: true });
-        await API.updatePreset(id, { name: name.trim() });
+        await API.renamePreset(id, name.trim());
         await loadPresets();
         showToast('Preset renamed', 'success');
     } catch (e) {
@@ -526,7 +516,6 @@ export async function deletePreset() {
     try {
         await flushLLMSettingsSave({ strict: true });
         await API.deletePreset(id);
-        state.activePresetId = null;
         await loadPresets();
         showToast('Preset deleted', 'success');
     } catch (e) {

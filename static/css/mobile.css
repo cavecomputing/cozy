@@ -1326,13 +1326,13 @@ body:not(.mobile-drawer-open) #main-content > header {
 }
 
 .settings-card-header,
-.settings-card-header > :is(.preset-select-row, .prompt-select-row) {
+.settings-card-header > .preset-select-row {
     display: contents;
 }
 
 :is(.settings-card, .sampler-subsection) > *,
 .settings-card-header > *,
-.settings-card-header > :is(.preset-select-row, .prompt-select-row) > * {
+.settings-card-header > .preset-select-row > * {
     grid-column: 1 / -1;
 }
 
@@ -1515,7 +1515,7 @@ body:not(.mobile-drawer-open) #main-content > header {
 
 /* The picker is a group of its own: its name at the left, the choice at the
    right. The name is the select's own accessible one. */
-.settings-card-header > :is(.preset-select-row, .prompt-select-row) > .cozy-select {
+.settings-card-header > .preset-select-row > .cozy-select {
     order: 0;
     width: auto;
     max-width: none;
@@ -1526,7 +1526,7 @@ body:not(.mobile-drawer-open) #main-content > header {
 
 /* The picker is the whole cell, so it brings the cell's side padding and
    draws its chevron at the end of that, on the line the cells' icons end on. */
-:is(.preset-select-row, .prompt-select-row) > .cozy-select > .cozy-select-trigger {
+.preset-select-row > .cozy-select > .cozy-select-trigger {
     gap: var(--space-4);
     min-height: 54px;
     padding-left: var(--space-5);
@@ -1538,7 +1538,7 @@ body:not(.mobile-drawer-open) #main-content > header {
     box-shadow: none;
 }
 
-:is(.preset-select-row, .prompt-select-row) > .cozy-select > .cozy-select-trigger::before {
+.preset-select-row > .cozy-select > .cozy-select-trigger::before {
     content: attr(aria-label);
     flex: none;
     color: var(--fg);
@@ -1546,13 +1546,13 @@ body:not(.mobile-drawer-open) #main-content > header {
 
 /* A plain choice (an API preset) ends in an ellipsis at the right; one with
    parts (a prompt's version, a book's source) is a flex row of them. */
-:is(.preset-select-row, .prompt-select-row) .cozy-select-value {
+.preset-select-row .cozy-select-value {
     justify-content: flex-end;
     text-align: right;
     color: var(--fg-quiet);
 }
 
-:is(.preset-select-row, .prompt-select-row) .cozy-select-value > :is(.cozy-select-detail, .cozy-select-count) {
+.preset-select-row .cozy-select-value > :is(.cozy-select-detail, .cozy-select-count) {
     display: none;
 }
 
@@ -1562,7 +1562,7 @@ body:not(.mobile-drawer-open) #main-content > header {
 
 /* An action: its name at the left, its icon at the right end in the section
    icons' colour. */
-:is(.preset-select-row, .prompt-select-row) > :is(.icon-btn, .export-dropdown),
+.preset-select-row > :is(.icon-btn, .export-dropdown),
 .settings-actions > button {
     order: 1;
     width: 100%;
@@ -1575,8 +1575,8 @@ body:not(.mobile-drawer-open) #main-content > header {
     box-shadow: none;
 }
 
-:is(.preset-select-row, .prompt-select-row) > .icon-btn,
-.prompt-select-row .export-dropdown > .icon-btn,
+.preset-select-row > .icon-btn,
+.preset-select-row .export-dropdown > .icon-btn,
 .settings-actions > button {
     flex-direction: row-reverse;
     justify-content: space-between;
@@ -1586,13 +1586,13 @@ body:not(.mobile-drawer-open) #main-content > header {
     color: var(--fg);
 }
 
-.prompt-select-row .export-dropdown > .icon-btn {
+.preset-select-row .export-dropdown > .icon-btn {
     width: 100%;
     background: none;
     border: 0;
 }
 
-:is(.preset-select-row, .prompt-select-row, .settings-actions) svg {
+:is(.preset-select-row, .settings-actions) svg {
     width: 18px;
     height: 18px;
     color: var(--accent-alt, var(--status-success));
@@ -1604,13 +1604,13 @@ body:not(.mobile-drawer-open) #main-content > header {
     font-weight: 400;
 }
 
-:is(.preset-select-row, .prompt-select-row) > :nth-child(1 of :is(.icon-btn, .export-dropdown):not([hidden], [id$="-delete"])),
+.preset-select-row > :nth-child(1 of :is(.icon-btn, .export-dropdown):not([hidden], [id$="-delete"])),
 .settings-actions > :nth-child(1 of :not([hidden])) {
     border-top: 0;
     border-radius: var(--radius) var(--radius) 0 0;
 }
 
-:is(.preset-select-row, .prompt-select-row) > :nth-last-child(1 of :is(.icon-btn, .export-dropdown):not([hidden], [id$="-delete"])),
+.preset-select-row > :nth-last-child(1 of :is(.icon-btn, .export-dropdown):not([hidden], [id$="-delete"])),
 .settings-actions > :nth-last-child(1 of :not([hidden])) {
     margin-bottom: var(--space-5);
     border-bottom-left-radius: var(--radius);
@@ -1624,15 +1624,15 @@ body:not(.mobile-drawer-open) #main-content > header {
 }
 
 /* Delete is a group of its own, after the others, in the danger colour. */
-:is(.preset-select-row, .prompt-select-row) > [id$="-delete"] {
+.preset-select-row > [id$="-delete"] {
     order: 2;
     margin-bottom: var(--space-5);
     border-top: 0;
     border-radius: var(--radius);
 }
 
-:is(.preset-select-row, .prompt-select-row) > [id$="-delete"],
-:is(.preset-select-row, .prompt-select-row) > [id$="-delete"] svg {
+.preset-select-row > [id$="-delete"],
+.preset-select-row > [id$="-delete"] svg {
     color: var(--danger-color);
 }
 

@@ -4,7 +4,7 @@ import { confirmDialog } from './confirm.js';
 import { applyAvatar, AVATAR, compareCharacters, recentCharacters, parseDbStamp, timeAgo, showToast, updateComposerState, showEmptyState, savePrefs, closeMobileSidebar, closeRowMenu, toggleRowMenu, updateTabTitle } from './utils.js';
 import { loadChats, renderChats } from './chats.js';
 import { renderPersonaList, updateUserProfile } from './personas.js';
-import { renderMessages, flushEdit } from './messages.js';
+import { renderMessages, rerenderMessageText, flushEdit } from './messages.js';
 import { forgetCharacterLorebook } from './lorebooks.js';
 import { renderSetupCharacters } from './setup.js';
 
@@ -171,9 +171,9 @@ export function toggleArchivedSection() {
 
 /** Archive or unarchive a character. The one on screen stays open when
  *  archived, so the section unfolds with it rather than hiding its row. */
-export async function toggleArchived(charId) {
+export async function setArchived(charId, archived) {
     try {
-        const updated = await API.toggleCharacterArchive(charId);
+        const updated = await API.archiveCharacter(charId, archived);
         const idx = state.characters.findIndex(c => c.id === charId);
         if (idx !== -1) state.characters[idx] = updated;
         if (state.activeCharacter?.id === charId) {
@@ -222,6 +222,34 @@ export async function loadCharacters() {
         console.error('Could not load characters:', err);
         showToast('Could not load characters: ' + err.message);
     }
+}
+
+/** Read the characters again, for what another device has changed since. */
+export async function refreshCharacters() {
+    // The two times aren't on every row this page holds; lastChatAt has the first.
+    const cards = list => JSON.stringify([...list].sort((a, b) => a.id - b.id)
+        .map(({ last_chat_at, last_used_at, ...card }) => card));
+    const before = cards(state.characters);
+    const characters = await API.getCharacters();
+    // One saved here meanwhile may not be in that answer.
+    if (cards(state.characters) !== before) return;
+    const open = state.activeCharacter;
+    const now = characters.find(c => c.id === open?.id && !c.missing);
+    if (!now && (open || characters.some(c => !c.missing))) return loadCharacters();
+    if (cards(characters) === before
+        && characters.every(c => (c.last_chat_at || undefined) === lastChatAt.get(c.id))) return;
+    state.characters = characters;
+    lastChatAt.clear();
+    state.characters.forEach(c => c.last_chat_at && lastChatAt.set(c.id, c.last_chat_at));
+    renderCharList();
+    if (!now) return;
+    state.activeCharacter = now;
+    if (cards([now]) === cards([open])) return;
+    el.currentCharName.textContent = now.name;
+    updateTabTitle();
+    rerenderMessageText();
+    el.chatHistory.querySelectorAll('.message.character .avatar')
+        .forEach(avatar => applyAvatar(avatar, now, '?', AVATAR.SM));
 }
 
 // The character whose chats selectCharacter() is waiting on.

@@ -111,34 +111,20 @@ function close(result) {
 }
 
 /**
- * Show a styled confirm dialog. Resolves true on confirm, false on
- * cancel / Escape / backdrop click.
- *
- * @param {object} opts
- * @param {string} opts.title         — short question ("Delete Alice?")
- * @param {string} [opts.message]     — consequence line under the title
- * @param {string} [opts.confirmLabel='Delete']
- * @param {boolean} [opts.danger=true] — red confirm button when true
- * @returns {Promise<boolean>}
+ * Open the shared overlay as a confirm, or as a `prompt` with its text field,
+ * and wait for the answer. The caller moves focus into it.
  */
-export function confirmDialog({
-    title,
-    message = '',
-    confirmLabel = 'Delete',
-    danger = true,
-} = {}) {
+function open({ title, message = '', confirmLabel, danger = false, prompt = false }) {
     if (!overlay) build();
     if (resolveFn) close(false); // a second dialog replaces a pending one
-    // The overlay is shared, so put it back into confirm shape: a text field
-    // left over from a prompt would show up inside the next delete.
-    isPrompt = false;
-    overlay.querySelector('.confirm-input').hidden = true;
-    overlay.querySelector('.confirm-version').hidden = true;
+    isPrompt = prompt;
 
-    overlay.querySelector('.confirm-title').textContent = title || 'Are you sure?';
+    overlay.querySelector('.confirm-title').textContent = title;
     const msgEl = overlay.querySelector('.confirm-message');
     msgEl.textContent = message;
     msgEl.hidden = !message;
+    overlay.querySelector('.confirm-input').hidden = !prompt;
+    overlay.querySelector('.confirm-version').hidden = true;
     const accept = overlay.querySelector('.confirm-accept');
     accept.querySelector('span').textContent = confirmLabel;
     accept.disabled = false;
@@ -149,9 +135,24 @@ export function confirmDialog({
     returnRing = returnFocus?.matches(':focus-visible') ?? false;
     overlay.hidden = false;
     document.addEventListener('keydown', onKeydown, true);
-    overlay.querySelector('.confirm-cancel').focus({ focusVisible: returnRing });
-
     return new Promise(resolve => { resolveFn = resolve; });
+}
+
+/**
+ * Show a styled confirm dialog. Resolves true on confirm, false on
+ * cancel / Escape / backdrop click.
+ *
+ * @param {object} opts
+ * @param {string} opts.title         — short question ("Delete Alice?")
+ * @param {string} [opts.message]     — consequence line under the title
+ * @param {string} [opts.confirmLabel='Delete']
+ * @param {boolean} [opts.danger=true] — red confirm button when true
+ * @returns {Promise<boolean>}
+ */
+export function confirmDialog({ title, message, confirmLabel = 'Delete', danger = true }) {
+    const answer = open({ title, message, confirmLabel, danger });
+    overlay.querySelector('.confirm-cancel').focus({ focusVisible: returnRing });
+    return answer;
 }
 
 /**
@@ -168,36 +169,17 @@ export function confirmDialog({
  * @param {string} [opts.confirmLabel='Save']
  * @returns {Promise<string|null>}
  */
-export function promptDialog({ title, value = '', version, confirmLabel = 'Save' } = {}) {
-    if (!overlay) build();
-    if (resolveFn) close(false);
-    isPrompt = true;
-
-    overlay.querySelector('.confirm-title').textContent = title || 'Enter a name';
-    // The overlay is shared: a confirm's consequence line must not carry over.
-    overlay.querySelector('.confirm-message').hidden = true;
-
-    const accept = overlay.querySelector('.confirm-accept');
-    accept.querySelector('span').textContent = confirmLabel;
-    accept.disabled = !value.trim();
-    accept.classList.remove('btn-danger');
-    accept.classList.add('btn-primary');
-
-    const input = overlay.querySelector('.confirm-input');
-    input.hidden = false;
-    input.value = value;
+export function promptDialog({ title, value = '', version, confirmLabel = 'Save' }) {
+    const answer = open({ title, confirmLabel, prompt: true });
+    overlay.querySelector('.confirm-accept').disabled = !value.trim();
     const versionInput = overlay.querySelector('.confirm-version');
     versionInput.hidden = version === undefined;
     versionInput.value = version || '';
     versionInput.setAttribute('aria-invalid', 'false');
-
-    returnFocus = document.activeElement;
-    returnRing = returnFocus?.matches(':focus-visible') ?? false;
-    overlay.hidden = false;
-    document.addEventListener('keydown', onKeydown, true);
     // Focus the field, not Cancel: renaming starts by replacing what is there.
+    const input = overlay.querySelector('.confirm-input');
+    input.value = value;
     input.focus();
     input.select();
-
-    return new Promise(resolve => { resolveFn = resolve; });
+    return answer;
 }

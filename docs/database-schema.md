@@ -10,11 +10,11 @@ and the database holds only an index of those files.
 
 | Fact | Value |
 |---|---|
-| Tables | 13 |
+| Tables | 14 |
 | Explicit indexes | 10 |
 | Views | 2 |
-| Triggers | 2 |
-| Database version | 27 |
+| Triggers | 1 |
+| Database version | 28 |
 | Journal mode | WAL |
 | `synchronous` | NORMAL on startup (`init_db`), SQLite default (FULL) on request connections |
 | `foreign_keys` | ON, set on every connection |
@@ -31,7 +31,7 @@ On this page:
   [`messages`](#messages), [`message_swipes`](#message_swipes),
   [`personas`](#personas), [`persona_versions`](#persona_versions),
   [`chat_scene_versions`](#chat_scene_versions), [`lorebooks`](#lorebooks), [`settings`](#settings),
-  [`api_presets`](#api_presets), [`system_prompts`](#system_prompts),
+  [`connections`](#connections), [`app_state`](#app_state), [`system_prompts`](#system_prompts),
   [`reply_generations`](#reply_generations), [`schema_migrations`](#schema_migrations)
 - [Views](#views)
 - [Triggers](#triggers)
@@ -59,10 +59,12 @@ and the chat survives:
   survives, the delete route switches those chats to the oldest sibling first.
 - `chats.active_lorebook_id`, when its lorebook is deleted.
 
-Two settings rows name a row by its id, and a setting cannot hold a foreign
-key, so a [trigger](#triggers) sets each to `''` when that row is deleted:
-`active_system_prompt` (a `system_prompts.id`) and `active_api_preset` (an
-`api_presets.id`).
+Two foreign keys refuse the delete: `app_state.active_connection_id` and
+`app_state.summary_connection_id`. A connection in use cannot be deleted.
+
+One settings row names a row by its id: `active_system_prompt` (a
+`system_prompts.id`). A setting cannot hold a foreign key, so a
+[trigger](#triggers) sets it to `''` when that row is deleted.
 
 The remaining links are historical on purpose: they must keep the id after
 what it named is gone. SQLite does not know about these.
@@ -86,7 +88,7 @@ The tables fall into three groups:
 
 - **Story:** `characters`, `chats`, `messages`, `message_swipes`, `personas`,
   `persona_versions`, `chat_scene_versions`, `lorebooks`.
-- **Configuration:** `settings`, `api_presets`, `system_prompts`.
+- **Configuration:** `settings`, `connections`, `app_state`, `system_prompts`.
 - **Bookkeeping:** `reply_generations`, `schema_migrations`.
 
 In the **Default** column, "none" means the column has no `DEFAULT` clause.
@@ -98,7 +100,8 @@ The tables follow these conventions, which the database enforces:
 - A text column is `NOT NULL DEFAULT ''`, unless `NULL` means something of its
   own, such as "no picture" in `personas.avatar_path`.
 - A column that names a row of another table is a foreign key with an index,
-  unless it is in the historical list [above](#how-the-tables-are-linked).
+  unless it is in the historical list [above](#how-the-tables-are-linked). The
+  two in `app_state` have no index, since that table holds one row.
 - A name that the app treats as unique is `UNIQUE` in the database.
 - Times are UTC text, to the second, from `CURRENT_TIMESTAMP`. The one
   exception is `chats.opened_at`, which keeps milliseconds because it decides
@@ -348,8 +351,8 @@ CREATE TABLE lorebooks (
 ### `settings`
 
 One row per setting, values always TEXT: `'1'` and `'0'` stand in for booleans.
-The API key lives here in plain text and is masked on its way out of the
-routes. With `COZY_PASSWORD` set, `secret_key` holds the random half of the
+What is on the API page is not here but in [`connections`](#connections), though
+`/api/settings` reads and writes both. With `COZY_PASSWORD` set, `secret_key` holds the random half of the
 sign-in cookie's signing key: created on the first start with a password, never
 sent by any route, left out of backups, and kept by a restore.
 
@@ -365,32 +368,59 @@ CREATE TABLE settings (
 )
 ```
 
-### `api_presets`
+### `connections`
 
-A named connection plus the sampler state that goes with it. Activating one
-writes its columns back into `settings`.
+One row per connection, and the only copy of it: everything on the API page.
+A row with a name is a preset. Two rows can have none: the connection in use,
+until it is saved as a preset, and the summarizer's own, always.
+[`app_state`](#app_state) says which row is in use.
+
+`PUT /api/settings` changes the row in use, so a change is saved in one
+request and reaches the preset at the same time. Picking a preset changes only
+`app_state`. If the connection it replaces has no name, that row is deleted.
+Deleting the preset in use clears its name and keeps the row, so chats keep
+working.
 
 | Column | Type | Default | Notes |
 |---|---|---|---|
 | `id` | INTEGER | none | Primary key, autoincrement. |
-| `name` | TEXT | none | NOT NULL, UNIQUE. A clash is a 409, not a second row. |
-| `api_endpoint` | TEXT | `''` | OpenAI-compatible base URL, normally ending `/v1`. |
+| `name` | TEXT | `NULL` | The preset's name, UNIQUE. `NULL` when the connection is not a preset. A clash is a 409, not a second row. |
+| `api_endpoint` | TEXT | `''` | Base URL, normally ending `/v1`. For the summarizer, `''` means the endpoint in use. |
 | `api_key` | TEXT | `''` | Stored plain; masked in every response. |
-| `api_model` | TEXT | `''` | Model identifier sent with the request. |
-| `context_max_tokens` | TEXT | `'32768'` | History budget for this preset. |
-| `settings_json` | TEXT | `'{}'` | Every `sampler_*` value, the active-sampler selection, and extra request params. |
+| `api_model` | TEXT | `''` | Model identifier sent with the request. For the summarizer, `''` means the model in use. |
+| `context_max_tokens` | TEXT | `'32768'` | History budget. Not used on the summarizer's row. |
+| `settings_json` | TEXT | `'{}'` | Every `sampler_*` value, the active-sampler selection, and extra request params, by their names in `/api/settings`. A key that was never set is absent, and the page shows its default. Not used on the summarizer's row. |
 | `created_at` | DATETIME | `CURRENT_TIMESTAMP` | Creation; also the dropdown order. |
 
 ```sql
-CREATE TABLE api_presets (
-    id                   INTEGER PRIMARY KEY AUTOINCREMENT,
-    name                 TEXT NOT NULL UNIQUE,
-    api_endpoint         TEXT NOT NULL DEFAULT '',
-    api_key              TEXT NOT NULL DEFAULT '',
-    api_model            TEXT NOT NULL DEFAULT '',
-    context_max_tokens   TEXT NOT NULL DEFAULT '32768',
-    settings_json        TEXT NOT NULL DEFAULT '{}',
-    created_at           DATETIME DEFAULT CURRENT_TIMESTAMP
+CREATE TABLE connections (
+    id                 INTEGER PRIMARY KEY AUTOINCREMENT,
+    name               TEXT DEFAULT NULL UNIQUE,
+    api_endpoint       TEXT NOT NULL DEFAULT '',
+    api_key            TEXT NOT NULL DEFAULT '',
+    api_model          TEXT NOT NULL DEFAULT '',
+    context_max_tokens TEXT NOT NULL DEFAULT '32768',
+    settings_json      TEXT NOT NULL DEFAULT '{}',
+    created_at         DATETIME DEFAULT CURRENT_TIMESTAMP
+)
+```
+
+### `app_state`
+
+One row, which names the two connections in use. Both columns are foreign keys
+without `ON DELETE`, so SQLite refuses to delete a connection that is in use.
+
+| Column | Type | Default | Notes |
+|---|---|---|---|
+| `id` | INTEGER | none | Primary key, `CHECK (id = 1)`, so there is never a second row. |
+| `active_connection_id` | INTEGER | none | NOT NULL. The `connections` row that chats use. |
+| `summary_connection_id` | INTEGER | none | NOT NULL. The `connections` row with the summarizer's own endpoint, key and model. It does not change with the preset. |
+
+```sql
+CREATE TABLE app_state (
+    id                    INTEGER PRIMARY KEY CHECK (id = 1),
+    active_connection_id  INTEGER NOT NULL REFERENCES connections(id),
+    summary_connection_id INTEGER NOT NULL REFERENCES connections(id)
 )
 ```
 
@@ -489,14 +519,13 @@ CREATE VIEW message_texts AS
 
 ## Triggers
 
-Two settings rows hold the id of a row in another table. A setting cannot be a
+One settings row holds the id of a row in another table. A setting cannot be a
 foreign key, so a trigger does what `ON DELETE SET NULL` would: deleting the
 row sets the setting to `''`, and the page picks a default on its next load.
 
 | Trigger | When | Does |
 |---|---|---|
 | `forget_deleted_prompt` | A row of `system_prompts` is deleted | Sets `active_system_prompt` to `''` if it named that row. |
-| `forget_deleted_preset` | A row of `api_presets` is deleted | Sets `active_api_preset` to `''` if it named that row. |
 
 ```sql
 CREATE TRIGGER forget_deleted_prompt AFTER DELETE ON system_prompts
@@ -504,8 +533,6 @@ BEGIN
     UPDATE settings SET value = '' WHERE key = 'active_system_prompt' AND value = CAST(old.id AS TEXT);
 END
 ```
-
-`forget_deleted_preset` is the same on `api_presets` and `active_api_preset`.
 
 ## Indexes
 
@@ -531,7 +558,7 @@ rebuilds loses its indexes. SQLite also indexes unique constraints and composite
 A new database is created at version 21, which is the baseline, and
 `schema_migrations` records it as one row named `baseline`. The migrations in
 the registry in `cozy/schema.py` then run on it like on any other database.
-The next migration is number 28.
+The next migration is number 29.
 
 | Version | Name | What it does |
 |---|---|---|
@@ -540,7 +567,8 @@ The next migration is number 28.
 | 24 | `split_persona_versions` | Each existing persona keeps its id and gains one version with that same id. Live scene memberships move from JSON to `chat_scene_versions`. |
 | 25 | `track_replies` | Adds `reply_generations` and its chat index. Existing messages stay unchanged. |
 | 26 | `text_only_in_swipes` | Moves each message's text into its swipes alone: adds `message_swipes.selected` and marks the swipe `messages.selected_swipe_id` named, or the first where it named none of that message's own, then drops `messages.content` and `messages.selected_swipe_id`. A message with no swipe first gets one holding its text. Adds the `message_texts` view. |
-| 27 | `enforce_links` | Rebuilds `characters`, `persona_versions`, `chats` and `reply_generations` with the foreign keys and `CHECK`s above, adds the `forget_deleted_prompt` and `forget_deleted_preset` triggers, and the indexes `idx_chats_lorebook`, `idx_chats_persona`, `idx_scene_version` and `idx_system_prompt_name`. First it repairs rows those rules would refuse: a `NULL` in `characters.missing` or in a version's `tagline` or `description` becomes `0` or `''`, a chat's lorebook id is cleared when its lorebook is gone or the card's own book is in use, and a prompt that shares its name with an older one gets ` (<id>)` added to its name. |
+| 27 | `enforce_links` | Rebuilds `characters`, `persona_versions`, `chats` and `reply_generations` with the foreign keys and `CHECK`s above, adds the `forget_deleted_prompt` trigger and the indexes `idx_chats_lorebook`, `idx_chats_persona`, `idx_scene_version` and `idx_system_prompt_name`. First it repairs rows those rules would refuse: a `NULL` in `characters.missing` or in a version's `tagline` or `description` becomes `0` or `''`, a chat's lorebook id is cleared when its lorebook is gone or the card's own book is in use, and a prompt that shares its name with an older one gets ` (<id>)` added to its name. |
+| 28 | `one_copy_per_connection` | Turns `api_presets` into `connections`, ids kept, and adds `app_state`. The connection in use moves out of `settings` into the preset it was also saved in, or into a row without a name when no preset was picked. Where the two copies differ, the one in `settings` wins, because Cozy was using it. The summarizer's endpoint, key and model move into a row of their own. A preset that lacks a sampler value takes the one in use. The moved rows are deleted from `settings`. |
 
 Pending migrations run once, in order, inside `init_db()`'s startup transaction. An entry that has
 shipped is never renumbered, renamed or reordered.
@@ -571,7 +599,7 @@ database holds the one `baseline` row. Both are at version 21.
 There is no separate version number. The highest entry in the migration
 registry is the schema this build understands, or the baseline while the
 registry is empty. The highest row in a database's `schema_migrations` table
-is the schema that database is at. Both are currently 27.
+is the schema that database is at. Both are currently 28.
 
 Two other numbers are not the database version: the `version` in
 `pyproject.toml` is the release number, and the version on the About page
@@ -610,13 +638,8 @@ fresh install, in the order they are written:
 
 | Key | Value |
 |---|---|
-| `context_max_tokens` | `'32768'` |
 | `show_context_token_meter` | `'0'` |
 | `use_character_prompts` | `'0'` |
-| `extra_request_params` | `''` |
-| `summary_api_endpoint` | `''` |
-| `summary_api_key` | `''` |
-| `summary_api_model` | `''` |
 | `summary_cap_pct` | `'10'` |
 | `default_characters_seeded` | `'1'` |
 | `setup_pending` | `'1'` |
@@ -633,6 +656,9 @@ fresh install, in the order they are written:
   On a fresh install that is the bundled **NanoBear**.
 - With `COZY_PASSWORD` set there is one more row, `secret_key`. See
   [`settings`](#settings).
+
+**Two connections.** Both are empty and have no name. `app_state` names the
+first as the one in use and the second as the summarizer's.
 
 **One persona.** The shared name is "User". Its one version has the tagline
 "Change me!" and `is_default = 1`.

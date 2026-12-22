@@ -433,6 +433,25 @@ def test_a_message_sent_into_a_busy_chat_is_not_saved(client, sample_chat, model
     wait_for(lambda: texts(client, sample_chat) == ['first'])
 
 
+def test_a_page_showing_another_connection_sends_nothing(client, sample_chat, monkeypatch, model):
+    """Its model and samplers would go to the address and key of the one in use."""
+    upstream = model('[DONE]')
+    asked = []
+    monkeypatch.setattr(llm.http_requests, 'post', lambda url, json, **kwargs: asked.append(json) or upstream)
+    shown = client.get('/api/settings').get_json()['active_connection_id']
+    url = f'/api/llm/chat?chat_id={sample_chat["id"]}'
+    body = {**PAYLOAD, 'user_message': {'content': 'hi'}}
+
+    refused = client.post(url, json={**body, 'active_connection_id': shown + 1})
+    assert refused.status_code == 409
+    assert 'switched on another device' in refused.get_json()['error']
+    assert asked == [] and texts(client, sample_chat) == []
+
+    client.post(url, json={**body, 'active_connection_id': shown}).close()
+    wait_for(lambda: asked)
+    assert 'active_connection_id' not in asked[0]
+
+
 def test_the_message_sent_is_not_passed_to_the_model(client, sample_chat, monkeypatch, model):
     upstream = model('[DONE]')
     asked = {}

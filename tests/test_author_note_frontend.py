@@ -59,3 +59,35 @@ def test_edit_is_saved_for_the_loaded_chat():
         assert.deepEqual(saved, [[1, { author_note: 'New note.' }]]);
         assert.equal(state.activeChat.author_note, 'New note.');
     """)
+
+
+def test_a_note_and_lorebook_changed_elsewhere_are_taken_in():
+    """Coming back to a page reads the open chat's settings again. A note being
+    typed here is kept, and so is anything set here while the answer was out."""
+    run_node_module(AUTHOR_NOTE_SETUP + r"""
+        import { refreshChats } from './static/js/chats.js';
+
+        el.flyoutChatList = { querySelector: () => ({}) };   // a rename is open, so no redraw
+        el.chatHistory = { querySelectorAll: () => [], querySelector: () => null };
+        const row = { id: 1, name: 'c', updated_at: 'now', scene_persona_ids: [], active_lorebook_id: null, active_lorebook_embedded: false };
+        const open = { ...row, author_note: 'Old.' };
+        state.activeCharacter = { id: 5, name: 'Mira' };
+        state.activeChat = open;
+        state.chats = [open];
+        loadAuthorNote();
+
+        API.getChats = async () => [{ ...row, author_note: 'New.', active_lorebook_id: 7 }];
+        await refreshChats();
+        assert.equal(state.activeChat, open);
+        assert.equal(open.active_lorebook_id, 7);
+        assert.equal(el.authorNoteInput.value, 'New.');
+
+        el.authorNoteInput.value = 'New, and typing';
+        API.getChats = async () => [{ ...row, author_note: 'Newer.' }];
+        await refreshChats();
+        assert.equal(el.authorNoteInput.value, 'New, and typing');
+
+        API.getChats = async () => { open.active_lorebook_id = 9; return [{ ...row, active_lorebook_id: 7 }]; };
+        await refreshChats();
+        assert.equal(open.active_lorebook_id, 9);
+    """)

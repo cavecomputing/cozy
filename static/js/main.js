@@ -10,19 +10,17 @@ import {
     updateScrollButton, closeExportMenu, bindExportMenu, openSettingsSection,
 } from './utils.js';
 import { applyTheme, loadThemeList, renderThemePicker } from './themes.js';
-import { loadCharacters, selectCharacter, deleteCharacter, renderCharList, toggleCharMenu, closeCharMenu, toggleArchived, toggleArchivedSection, refreshRecentTimes, toggleRecentMenu } from './characters.js';
+import { loadCharacters, refreshCharacters, selectCharacter, deleteCharacter, renderCharList, toggleCharMenu, closeCharMenu, setArchived, toggleArchivedSection, refreshRecentTimes, toggleRecentMenu } from './characters.js';
 import { selectChat, createNewChat, deleteChat, exportChat, startChatRename, importChat, handleChatImportFile, renderChats, refreshOpenChat, refreshChats, switchBranch, toggleChatMenu, closeChatMenu } from './chats.js';
 import { startEditing, finishEditing, handleSwipeAction, drawnMessages, drawOlderMessages, drawOlderNearTop, shownText, updateTopButtons } from './messages.js';
 import { Modal } from './modal.js';
-import { loadPersonas, showPersonaForm, closePersonaForm, closePersonaMenu, deletePersona } from './personas.js';
+import { loadPersonas, refreshPersonas, showPersonaForm, closePersonaForm, closePersonaMenu, deletePersona } from './personas.js';
 import { handleSend } from './send.js';
 import {
     loadLLMSettings, saveLLMSettings, queueLLMSettingsSave, queueMainApiKeySave,
     flushLLMSettingsSave,
-    browseModels, browseSummaryModels, closeModelMenu, closeSummaryModelMenu,
-    selectModelFromMenu, selectSummaryModelFromMenu, testLLMConnection,
-    activatePreset, createNewPreset, renamePreset, deletePreset, searchModelsFromInput,
-    searchSummaryModelsFromInput, clearModelListCache, clearSummaryModelListCache, showSummaryFallbacks,
+    bindModelPickers, closeOpenModelMenu, searchPickerModels, clearPickerCache, testLLMConnection,
+    activatePreset, createNewPreset, renamePreset, deletePreset, showSummaryFallbacks,
     showEndpointFormat, markExtraParams,
 } from './llm-settings.js';
 import {
@@ -33,7 +31,7 @@ import {
     exportSystemPrompt, exportPreviewPayload, switchPromptBuilderMode, showPromptBoxes,
     previewFilledPrompt, exportFilledPrompt,
 } from './system-prompts.js';
-import { loadLorebooks, renderLorebookList, selectLorebook, canLeaveLorebook, newLorebook, saveLorebook, deleteLorebook, addEntry, handleEntriesClick, filterEntries, renderLorebookFlyout, onLorebookSelectChange, importLorebook, handleImportFile, exportLorebook, loadAuthorNote, scheduleAuthorNoteSave, flushAuthorNote, updateAuthorNoteCounter } from './lorebooks.js';
+import { loadLorebooks, refreshLorebooks, renderLorebookList, selectLorebook, canLeaveLorebook, newLorebook, saveLorebook, deleteLorebook, addEntry, handleEntriesClick, filterEntries, renderLorebookFlyout, onLorebookSelectChange, importLorebook, handleImportFile, exportLorebook, loadAuthorNote, scheduleAuthorNoteSave, flushAuthorNote, updateAuthorNoteCounter } from './lorebooks.js';
 import { SAMPLER_FIELDS, SAMPLER_DEFAULTS, resetActiveSamplers, updateContextSizeWarning } from './sampler.js';
 import { initTooltips } from './tooltips.js';
 import { clearAllDrafts, saveDraft } from './drafts.js';
@@ -135,8 +133,7 @@ function closeOpenSettingsMenu() {
         document.activeElement.blur();
         return true;
     }
-    if (el.modelPickerMenu?.hidden === false) { closeModelMenu(); return true; }
-    if (el.summaryModelPickerMenu?.hidden === false) { closeSummaryModelMenu(); return true; }
+    if (closeOpenModelMenu()) return true;
     const menu = el.settingsFlyout.hidden ? null : el.settingsFlyout.querySelector('.export-menu:not([hidden])');
     // Focus is on the trigger already when the menu was opened by click, but
     // not when the user tabbed into an item — and hiding the menu under a
@@ -869,7 +866,7 @@ function bindSettingsHandlers() {
     el.summaryEndpoint?.addEventListener('input', () => {
         state.summaryApiEndpoint = el.summaryEndpoint.value;
         showSummaryFallbacks();
-        clearSummaryModelListCache();
+        clearPickerCache('summary');
         queueLLMSettingsSave({ summary_api_endpoint: el.summaryEndpoint.value });
         renderMemorySummaryCard();
     });
@@ -877,26 +874,17 @@ function bindSettingsHandlers() {
     el.summaryKey?.addEventListener('input', () => {
         state.summaryApiKeySet = !!el.summaryKey.value;
         showSummaryFallbacks();
-        clearSummaryModelListCache();
+        clearPickerCache('summary');
         queueLLMSettingsSave({ summary_api_key: el.summaryKey.value });
     });
     el.summaryKey?.addEventListener('blur', flushLLMSettingsSave);
     el.summaryModel?.addEventListener('input', () => {
         state.summaryApiModel = el.summaryModel.value;
-        searchSummaryModelsFromInput();
+        searchPickerModels('summary');
         queueLLMSettingsSave({ summary_api_model: el.summaryModel.value });
         renderMemorySummaryCard();
     });
     el.summaryModel?.addEventListener('blur', flushLLMSettingsSave);
-    // Browse toggles its list: a second tap closes it rather than reloading it.
-    el.summaryRefreshModels?.addEventListener('click', () => {
-        if (el.summaryModelPickerMenu?.hidden === false) closeSummaryModelMenu();
-        else browseSummaryModels();
-    });
-    el.summaryModelPickerMenu?.addEventListener('click', e => {
-        const btn = e.target.closest('.model-picker-item');
-        if (btn) selectSummaryModelFromMenu(btn.dataset.model);
-    });
     el.summaryCapInput?.addEventListener('input', () => {
         state.summaryCapPct = el.summaryCapInput.value || '10';
         queueLLMSettingsSave({ summary_cap_pct: state.summaryCapPct });
@@ -907,7 +895,7 @@ function bindSettingsHandlers() {
 
     // LLM API settings — autosave while typing, then flush on blur.
     el.apiEndpoint?.addEventListener('input', () => {
-        clearModelListCache();
+        clearPickerCache('main');
         queueLLMSettingsSave({ api_endpoint: el.apiEndpoint.value });
         renderMemorySummaryCard();
         showEndpointFormat();
@@ -917,28 +905,7 @@ function bindSettingsHandlers() {
         queueMainApiKeySave(el.apiKey.value);
     });
     el.apiKey?.addEventListener('blur', flushLLMSettingsSave);
-    el.refreshModels?.addEventListener('click', () => {
-        if (el.modelPickerMenu?.hidden === false) closeModelMenu();
-        else browseModels();
-    });
-    el.modelPickerMenu?.addEventListener('click', e => {
-        const btn = e.target.closest('.model-picker-item');
-        if (btn) selectModelFromMenu(btn.dataset.model);
-    });
-    document.addEventListener('click', e => {
-        if (el.modelPickerMenu && !el.modelPickerMenu.hidden
-            && !el.modelPickerMenu.contains(e.target)
-            && !el.refreshModels?.contains(e.target)
-            && !el.apiModel?.contains(e.target)) {
-            closeModelMenu();
-        }
-        if (el.summaryModelPickerMenu && !el.summaryModelPickerMenu.hidden
-            && !el.summaryModelPickerMenu.contains(e.target)
-            && !el.summaryRefreshModels?.contains(e.target)
-            && !el.summaryModel?.contains(e.target)) {
-            closeSummaryModelMenu();
-        }
-    });
+    bindModelPickers();
     el.testApi?.addEventListener('click', testLLMConnection);
 
     // API presets
@@ -1092,7 +1059,7 @@ function bindSettingsHandlers() {
         state.modelContextLength = state.modelDetails[el.apiModel.value] ?? null;
         updateContextSizeWarning();
         updateContextMeterSoon();
-        searchModelsFromInput();
+        searchPickerModels('main');
         queueLLMSettingsSave({ api_model: el.apiModel.value });
         renderMemorySummaryCard();
     });
@@ -1154,7 +1121,7 @@ function bindCharacterHandlers() {
         if (action === 'edit') {
             if (char) openCharacterModal(char);
         } else if (action === 'pin') {
-            API.toggleCharacterPin(id)
+            API.pinCharacter(id, !char?.pinned)
                 .then(updated => {
                     // Replace the character in state and re-render so order updates
                     const idx = state.characters.findIndex(c => c.id === id);
@@ -1163,7 +1130,7 @@ function bindCharacterHandlers() {
                 })
                 .catch(err => showToast('Could not pin character: ' + err.message, 'error'));
         } else if (action === 'archive') {
-            toggleArchived(id);
+            setArchived(id, !char?.archived);
         } else {
             deleteCharacter(id, char?.name);
         }
@@ -1177,26 +1144,8 @@ function bindCharacterHandlers() {
     // The menu is placed once, so it can't follow the rows as the list scrolls.
     el.charList.parentElement.addEventListener('scroll', closeCharMenu, { passive: true });
     bindRowMenuKeys(el.sidebar, el.charRowMenu, '.char-menu-btn', closeCharMenu);
-    // The same keys while Recent is open, walking its characters and
-    // returning to the clock.
-    el.sidebar.addEventListener('keydown', e => {
-        if (el.recentChars.hidden) return;
-        const rows = [...el.recentList.querySelectorAll('.char-select-btn')];
-        const step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
-        if (e.key === 'Escape') {
-            e.preventDefault();
-            e.stopPropagation();
-            el.recentBtn.focus();
-            toggleRecentMenu(false);
-        } else if (step) {
-            e.preventDefault();
-            const at = rows.indexOf(document.activeElement);
-            rows[at === -1 ? (step > 0 ? 0 : rows.length - 1) : (at + step + rows.length) % rows.length].focus();
-        } else if (e.key === 'Tab' && el.recentChars.contains(document.activeElement)) {
-            el.recentBtn.focus();
-            toggleRecentMenu(false);
-        }
-    });
+    // The same keys while Recent is open, returning to the clock.
+    bindRowMenuKeys(el.sidebar, el.recentChars, '#recent-btn', () => toggleRecentMenu(false));
 }
 
 // Keys while a row's ⋯ menu is open. Escape closes it and stops there, instead
@@ -1231,7 +1180,8 @@ function bindRowMenuKeys(container, menu, triggerSelector, closeMenu) {
 }
 
 // The model, the prompt and the samplers are read at startup and sent from
-// this page's copy from then on. An installed app stays open for days, so one
+// this page's copy from then on, as is the rest of what a message is built
+// from, below. An installed app stays open for days, so one
 // changed on another device went on being sent as it was. Read again on every
 // return, unless Settings or the first-run setup is open here, where they are
 // being typed.
@@ -1239,6 +1189,21 @@ async function refreshSettings() {
     if (!el.settingsFlyout.hidden || setupOpen()) return;
     await flushLLMSettingsSave();
     await loadSystemPrompts(await loadLLMSettings());
+    updateContextViews();
+}
+
+// The same for the characters, the personas, the lorebooks, and the open
+// chat's Author's Note and choice of lorebook.
+async function refreshLibrary() {
+    if (setupOpen()) return;
+    try {
+        await Promise.all([refreshCharacters(), refreshPersonas(), refreshLorebooks(), refreshChats()]);
+    } catch (err) {
+        console.error('Could not refresh what another device changed:', err);
+    }
+    renderLorebookList();
+    renderLorebookFlyout();
+    updateComposerState();
     updateContextViews();
 }
 
@@ -1268,7 +1233,7 @@ function bindChatHandlers() {
             updateTabTitle();
             if (llm.reconnect) llm.reconnect();
             else refreshOpenChat();
-            await refreshSettings();
+            await Promise.all([refreshSettings(), refreshLibrary()]);
             reloadAfterUpdate();
         }, 0);
     };
@@ -1299,8 +1264,7 @@ function bindChatHandlers() {
         if (!el.chatFlyout.hidden &&
             !el.chatFlyout.contains(e.target) &&
             e.target !== el.chatFlyoutBtn) {
-            el.chatFlyout.hidden = true;
-            el.chatFlyoutBtn.setAttribute('aria-expanded', 'false');
+            Flyouts.close('chat');
         }
     });
     document.addEventListener('keydown', e => {
@@ -1355,8 +1319,7 @@ function bindChatHandlers() {
             toggleChatMenu(menuBtn, chatId, e.detail === 0);
         } else if (selectBtn && chat) {
             selectChat(chat);
-            el.chatFlyout.hidden = true;
-            el.chatFlyoutBtn.setAttribute('aria-expanded', 'false');
+            Flyouts.close('chat');
         }
     });
 
@@ -1381,7 +1344,7 @@ function bindChatHandlers() {
     bindRowMenuKeys(el.chatFlyout, el.chatRowMenu, '.chat-menu-btn', closeChatMenu);
 
     // New chat button (in flyout)
-    el.flyoutNewChatBtn.addEventListener('click', () => createNewChat(true, false));
+    el.flyoutNewChatBtn.addEventListener('click', () => createNewChat());
     el.flyoutImportChatBtn?.addEventListener('click', importChat);
     el.flyoutImportChatFile?.addEventListener('change', handleChatImportFile);
 }
@@ -1409,9 +1372,7 @@ function bindMemoryHandlers() {
             && !el.memoryFlyout.contains(e.target)
             && e.target !== el.memoryFlyoutBtn
             && !el.memoryFlyoutBtn?.contains(e.target)) {
-            el.memoryFlyout.hidden = true;
-            el.memoryFlyoutBtn.setAttribute('aria-expanded', 'false');
-            flushAuthorNote();
+            Flyouts.close('memory');
         }
     });
     // Author's Note — debounced autosave while typing, flush on blur.
@@ -1441,8 +1402,8 @@ function bindMemoryHandlers() {
         if (await canLeaveLorebook()) selectLorebook(kind, Number(id));
         else renderLorebookList();  // puts the picker back on the open book
     });
-    document.getElementById('settings-lorebook-export').addEventListener('click', () => exportLorebook());
-    document.getElementById('settings-lorebook-delete').addEventListener('click', () => deleteLorebook());
+    document.getElementById('settings-lorebook-export').addEventListener('click', exportLorebook);
+    document.getElementById('settings-lorebook-delete').addEventListener('click', deleteLorebook);
     el.lorebookNew?.addEventListener('click', newLorebook);
     // saveLorebook handles its own errors, so withBusy's restore always runs.
     el.lorebookSave?.addEventListener('click',
@@ -2011,9 +1972,7 @@ init().catch(err => {
             img.src = urlMatch[1];
         });
     });
-    // Also wait for web fonts
-    const fontReady = document.fonts ? document.fonts.ready : Promise.resolve();
-    return Promise.all([fontReady, ...imgPromises]);
+    return Promise.all(imgPromises);
 }).then(() => {
     const loader = document.getElementById('loading-screen');
     if (loader) {

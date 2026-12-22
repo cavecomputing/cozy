@@ -158,14 +158,8 @@ export function executeSlashCommand(rawText) {
 }
 
 function renderMenu() {
-    if (el.chatFlyout) {
-        el.chatFlyout.hidden = true;
-        el.chatFlyoutBtn?.setAttribute('aria-expanded', 'false');
-    }
-    if (el.memoryFlyout) {
-        el.memoryFlyout.hidden = true;
-        el.memoryFlyoutBtn?.setAttribute('aria-expanded', 'false');
-    }
+    Flyouts.close('chat');
+    Flyouts.close('memory');
     menuEl.innerHTML = '';
     visibleCommands.forEach((cmd, index) => {
         const button = document.createElement('button');
@@ -220,7 +214,7 @@ function retryLastAssistant() {
 
 async function newChat() {
     if (!state.activeCharacter) return showToast('Select a character first', 'warning');
-    await createNewChat(true, false);
+    await createNewChat();
 }
 
 function exportCurrentChat() {
@@ -334,7 +328,7 @@ function switchPromptPreset(args) {
 }
 
 async function switchApiPreset(args) {
-    const active = state.apiPresets.find(p => String(p.id) === String(state.activePresetId));
+    const active = state.apiPresets.find(p => String(p.id) === String(state.activeConnectionId));
     const preset = resolveTarget(state.apiPresets, args, {
         empty: 'No API presets yet. Create one in Settings → API',
         currentLabel: 'API preset',
@@ -345,7 +339,7 @@ async function switchApiPreset(args) {
     if (!preset) return;
     await activatePreset(String(preset.id));
     // activatePreset toasts on failure, so confirm only a real switch.
-    if (String(state.activePresetId) === String(preset.id)) {
+    if (String(state.activeConnectionId) === String(preset.id)) {
         showToast(`API preset: ${preset.name}`, 'success');
     }
 }

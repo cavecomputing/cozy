@@ -411,7 +411,7 @@ body.signin {
    the two padded pills add the space to their own padding. Browsers without
    trimming keep the plain line box. */
 @supports (text-box: trim-both cap alphabetic) {
-    :where(button, .swipe-nav, .cozy-select-value, .msg-header, .persona-default-badge, .tag-chip) > :where(span:not(:has(*))) {
+    :where(button, .swipe-nav, .cozy-select-value, .msg-header, .tag-chip) > :where(span:not(:has(*))) {
         text-box: trim-both cap alphabetic;
         padding-block: calc((1lh - 1cap) / 2);
     }
@@ -1012,11 +1012,6 @@ input[type="checkbox"]:checked::after {
 
 .help-tip-portal--visible {
     opacity: 1;
-}
-
-/* Tips are HTML from data-tip; their code samples take the app's mono. */
-.help-tip-portal code {
-    font-family: var(--font-mono);
 }
 
 /* ── Badges ──────────────────────────────────────────────────────────────── */
@@ -4915,7 +4910,7 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
 
 /* One rank for every box title: a settings card, a sub-group inside one, a
    sampler group, the prompt reference panel. Sentence case in mono and the
-   heading hue; a card's own title is sized in the next rule.
+   heading hue, with a card's own title a size apart from the rest.
    Uppercase small-caps is a different job entirely — it belongs to
    .section-label, which names app chrome, not content. */
 .settings-card-header h4,
@@ -4926,12 +4921,16 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     gap: var(--space-2);
     margin: 0;
     font-family: var(--font-mono);
-    font-size: var(--text-xl);
     font-weight: 700;
-    line-height: 1.3;
     text-transform: none;
     letter-spacing: 0;
     color: var(--fg-heading);
+}
+
+.preset-subhead,
+.sampler-group-header {
+    font-size: var(--text-xl);
+    line-height: 1.3;
 }
 
 .settings-card-header h4 {
@@ -5412,39 +5411,35 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
 /* A picker stays on its title line at every desktop width: it starts at a
    comfortable width and gives it up as the window narrows, down to a floor,
    while the title and the buttons keep theirs. */
-.settings-card-header > :is(.preset-select-row, .prompt-select-row) {
+.settings-card-header > .preset-select-row {
     flex: 1 1 auto;
     min-width: 0;
     justify-content: flex-end;
 }
 
-.settings-card-header > :is(.preset-select-row, .prompt-select-row) > .cozy-select {
+.settings-card-header > .preset-select-row > .cozy-select {
     flex: 0 1 18.25rem;
     min-width: 8rem;
 }
 
-.prompt-select-row,
 .preset-select-row {
     display: flex;
     align-items: center;
     gap: var(--space-3);
 }
 
-.prompt-select-row .cozy-select,
 .preset-select-row .cozy-select {
     flex: 1;
     min-width: 0;
 }
 
-.prompt-select-row .icon-btn,
-.prompt-select-row .export-dropdown,
-.preset-select-row .icon-btn {
+.preset-select-row :is(.icon-btn, .export-dropdown) {
     flex: none;
 }
 
 /* Delete's icon in the danger hue. Only the icon: as text on a button's fill
    the hue drops below 4.5:1 in most themes. */
-:is(.preset-select-row, .prompt-select-row) [id$="-delete"] svg { color: var(--status-danger); }
+.preset-select-row [id$="-delete"] svg { color: var(--status-danger); }
 
 /* ── Prompt page ─────────────────────────────────────────────────────────── */
 /* Prompt section: the preset's controls, then the editor. */
@@ -5489,7 +5484,7 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
 }
 
 /* Right-align the import/export menu so it doesn't overflow the row's edge */
-.prompt-select-row .export-menu {
+.preset-select-row .export-menu {
     left: auto;
     right: 0;
 }
@@ -6109,14 +6104,6 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
 }
 
 .settings-help-body > h3:first-of-type { margin-top: 0.6rem; }
-
-.settings-help-body h4 {
-    margin: 0.9rem 0 0.35rem;
-    font-family: var(--font-mono);
-    font-size: var(--text-lg);
-    color: var(--fg-heading);
-    font-weight: 700;
-}
 
 .settings-help-body code {
     font-family: var(--font-mono);

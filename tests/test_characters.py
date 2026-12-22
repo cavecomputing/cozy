@@ -366,7 +366,7 @@ class TestImportOver:
 
     def test_chats_and_pin_survive(self, client, sample_character, sample_chat):
         char_id = sample_character['id']
-        client.post(f'/api/characters/{char_id}/pin')
+        client.post(f'/api/characters/{char_id}/pin', json={'pinned': True})
 
         r = client.post(f'/api/characters/{char_id}/import', data={
             'file': (BytesIO(json.dumps(v2_card(name='TestChar v1.2')).encode('utf-8')),
@@ -1045,23 +1045,24 @@ class TestCharacterBookUpdate:
 # ── Pin / favourite ────────────────────────────────────────────────────────
 
 class TestPin:
-    def test_pin_toggle(self, client, sample_character):
-        # Pin
-        r = client.post(f'/api/characters/{sample_character["id"]}/pin')
-        assert r.status_code == 200
-        body = r.get_json()
+    def test_pin_and_unpin(self, client, sample_character):
+        url = f'/api/characters/{sample_character["id"]}/pin'
+        body = client.post(url, json={'pinned': True}).get_json()
         assert body['pinned'] is True
         assert body['pinned_at'] is not None
 
-        # Unpin
-        r2 = client.post(f'/api/characters/{sample_character["id"]}/pin')
-        assert r2.status_code == 200
-        body2 = r2.get_json()
-        assert body2['pinned'] is False
-        assert body2['pinned_at'] is None
+        # Asked again by a page that hadn't seen it pinned, it stays pinned.
+        assert client.post(url, json={'pinned': True}).get_json()['pinned_at'] == body['pinned_at']
+
+        body = client.post(url, json={'pinned': False}).get_json()
+        assert body['pinned'] is False
+        assert body['pinned_at'] is None
+
+    def test_pin_needs_the_state_wanted(self, client, sample_character):
+        assert client.post(f'/api/characters/{sample_character["id"]}/pin').status_code == 400
 
     def test_pin_404_for_missing_character(self, client):
-        r = client.post('/api/characters/99999/pin')
+        r = client.post('/api/characters/99999/pin', json={'pinned': True})
         assert r.status_code == 404
 
 
@@ -1071,37 +1072,40 @@ class TestArchive:
     def test_new_characters_are_not_archived(self, sample_character):
         assert sample_character['archived'] is False
 
-    def test_archive_toggle(self, client, sample_character):
+    def test_archive_and_unarchive(self, client, sample_character):
         char_id = sample_character['id']
-        r = client.post(f'/api/characters/{char_id}/archive')
-        assert r.status_code == 200
-        assert r.get_json()['archived'] is True
+        for _ in range(2):   # the second from a page that hadn't seen the first
+            r = client.post(f'/api/characters/{char_id}/archive', json={'archived': True})
+            assert r.status_code == 200
+            assert r.get_json()['archived'] is True
         listing = client.get('/api/characters').get_json()
         assert next(c for c in listing if c['id'] == char_id)['archived'] is True
 
-        r2 = client.post(f'/api/characters/{char_id}/archive')
-        assert r2.status_code == 200
-        assert r2.get_json()['archived'] is False
+        r = client.post(f'/api/characters/{char_id}/archive', json={'archived': False})
+        assert r.get_json()['archived'] is False
+
+    def test_archive_needs_the_state_wanted(self, client, sample_character):
+        assert client.post(f'/api/characters/{sample_character["id"]}/archive').status_code == 400
 
     def test_archiving_clears_the_pin_for_good(self, client, sample_character):
         char_id = sample_character['id']
-        client.post(f'/api/characters/{char_id}/pin')
+        client.post(f'/api/characters/{char_id}/pin', json={'pinned': True})
 
-        archived = client.post(f'/api/characters/{char_id}/archive').get_json()
+        archived = client.post(f'/api/characters/{char_id}/archive', json={'archived': True}).get_json()
         assert archived['pinned'] is False
 
-        restored = client.post(f'/api/characters/{char_id}/archive').get_json()
+        restored = client.post(f'/api/characters/{char_id}/archive', json={'archived': False}).get_json()
         assert restored['archived'] is False
         assert restored['pinned'] is False
 
     def test_archiving_keeps_chats(self, client, sample_character, sample_chat):
         char_id = sample_character['id']
-        client.post(f'/api/characters/{char_id}/archive')
+        client.post(f'/api/characters/{char_id}/archive', json={'archived': True})
         chats = client.get(f'/api/characters/{char_id}/chats').get_json()
         assert [c['id'] for c in chats] == [sample_chat['id']]
 
     def test_archive_404_for_missing_character(self, client):
-        r = client.post('/api/characters/99999/archive')
+        r = client.post('/api/characters/99999/archive', json={'archived': True})
         assert r.status_code == 404
 
 

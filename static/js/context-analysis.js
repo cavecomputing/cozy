@@ -106,7 +106,8 @@ function trackedMessage(role, fragments) {
     };
 }
 
-function mergeTrackedMessages(left, right, separator = '\n\n') {
+function mergeTrackedMessages(left, right) {
+    const separator = '\n\n';
     return {
         role: left.role,
         content: `${left.content}${separator}${right.content}`,
@@ -245,7 +246,7 @@ function assembleMessages(selectedMessages, inputs, resolvedLore) {
             ? `${message.personaName || names.user}: ` : '';
         messages.push(trackedMessage(
             message.role === 'user' ? 'user' : 'assistant',
-            [{ source: message._contextSource || 'message_history', text: speaker + content }],
+            [{ source: message._contextSource, text: speaker + content }],
         ));
     }
 
@@ -261,7 +262,6 @@ function assembleMessages(selectedMessages, inputs, resolvedLore) {
         // alternation shims.
         renderedPrompts: { system: system.content, postHistory: postHistory.content },
         tokenCounts: countTrackedTokens(trackedMessages),
-        lorebookContents,
     };
 }
 
@@ -390,7 +390,7 @@ function analyze(inputs) {
     if (unusedTokens > 0) segments.push(segment('unused', unusedTokens));
 
     const selectedMessageIds = selected
-        .filter(message => !message._isDraft && message.id != null)
+        .filter(message => message._contextSource !== 'current_draft' && message.id != null)
         .map(message => message.id);
 
     return {
@@ -399,7 +399,6 @@ function analyze(inputs) {
         selectedMessages: selected,
         selectedMessageIds,
         firstSelectedMessageId: selectedMessageIds[0] ?? null,
-        lorebookContents: assembled.lorebookContents,
         segments,
         promptTokens,
         responseTokens,
@@ -407,6 +406,5 @@ function analyze(inputs) {
         maxTokens,
         unusedTokens,
         overflowTokens,
-        summaryTokens: assembled.tokenCounts.get('auto_summary') || 0,
     };
 }

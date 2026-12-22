@@ -1,6 +1,6 @@
 import { state, el } from './state.js';
 import { API } from './api.js';
-import { applyAvatar, AVATAR, bindExportMenu, getInitials, showToast, Flyouts, updateComposerState, withBusy, updateTabTitle } from './utils.js';
+import { applyAvatar, AVATAR, bindExportMenu, changedFields, getInitials, showToast, Flyouts, updateComposerState, withBusy, updateTabTitle } from './utils.js';
 import { renderCharList, selectCharacter, deleteCharacter } from './characters.js';
 import { renderLorebookFlyout, renderLorebookList } from './lorebooks.js';
 import { renderMessages } from './messages.js';
@@ -52,7 +52,7 @@ const tagsWrap         = document.getElementById('tags-input-wrap');
 
 let editingCharId     = null;
 let pendingAvatarFile = null;
-let loadedForm        = '';   // the form as opened, for the unsaved-edits check
+let loadedForm        = {};   // the form as opened or last saved: a save sends only what differs
 
 const tagEditor = createTagEditor({
     chipList: tagsChipList,
@@ -182,7 +182,7 @@ function open(char = null) {
     deleteBtn.hidden = !char;                       // only show delete on edit, not create
     if (char) populate(char);
     else      clearForm();
-    loadedForm = JSON.stringify(collect());
+    loadedForm = collect();
     overlay.hidden = false;
     // Same rule as the composer: no autofocus on a touch device, where it
     // throws the keyboard over the sheet before the card has been read, and
@@ -195,7 +195,7 @@ function open(char = null) {
 /** True once the form has drifted from what was loaded. A picked-but-unsaved
  *  avatar counts — it is not part of the form snapshot. */
 function isDirty() {
-    return !!pendingAvatarFile || JSON.stringify(collect()) !== loadedForm;
+    return !!pendingAvatarFile || Object.keys(changedFields(loadedForm, collect())).length > 0;
 }
 
 /**
@@ -257,12 +257,14 @@ async function save() {
         await withBusy(saveBtn, 'Saving\u2026', async () => {
             let char;
             if (editingCharId) {
-                char = await API.updateCharacter(editingCharId, data);
-                if (pendingAvatarFile) char = await API.uploadAvatar(char.id, pendingAvatarFile);
+                const changed = changedFields(loadedForm, data);
+                if (Object.keys(changed).length) char = await API.updateCharacter(editingCharId, changed);
+                loadedForm = data;
+                if (pendingAvatarFile) char = await API.uploadAvatar(editingCharId, pendingAvatarFile);
             } else {
                 char = await API.createCharacter(data, pendingAvatarFile);
             }
-            await applyCharUpdate(char, !isEditing);
+            if (char) await applyCharUpdate(char, !isEditing);
         });
         close();
         showToast(isEditing ? 'Character saved' : 'Character created', 'success');
@@ -398,7 +400,7 @@ overlay.addEventListener('input', e => {
     input.removeAttribute('aria-describedby');
 });
 
-export const Modal = { open, close };
+export const Modal = { open };
 
 // Another flyout taking over asks the same question. It has already opened by
 // the time the answer comes back, but the editor sits above it, so cancelling
