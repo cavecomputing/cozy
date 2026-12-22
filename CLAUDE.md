@@ -105,7 +105,7 @@ or does — long enough to be unambiguous where it is *used*, short enough to re
 
 - Prefer the specific noun to the category: `watermark`, `agedOut`, `chunk_ids` over `value`,
   `data`, `items`.
-- Name a function for what it returns or does, not how it works — `oldestRetirableId()`,
+- Name a function for what it returns or does, not how it works — `focusComposer()`,
   `summariesActive()`, `enforce_cap()`.
 - Don't encode the type or the scope in the name (`summaryObjDict`, `tmpList`), and don't abbreviate
   past recognition (`sm_cap_tk`).
