@@ -510,12 +510,13 @@ export async function ensureSummaryReadyForSend(signal, {
     backfill = false,
 } = {}) {
     const chat = state.activeChat;
-    if (!summariesActive(chat)) return;
+    // The server refuses a prompt written from other messages than it has.
     if (historySaves.size) {
         const pending = [...historySaves.keys()].filter(save => historySaves.get(save) === chat.id);
         await Promise.allSettled(pending);
         assertSendStillActive(chat.id, signal);
     }
+    if (!summariesActive(chat)) return;
     if (agedOutUnsummarized(excludeLastN).length === 0) return;
     // After a failed run a send stops waiting on memory. The retry that starts after
     // each reply would most likely fail the same way, and waiting on it held every

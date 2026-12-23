@@ -244,7 +244,7 @@ def test_a_stranger_cannot_reach_the_model(anon, signed_in, monkeypatch, sample_
     def upstream(url, **kwargs):
         calls.append(url)
         raise llm.http_requests.ConnectionError('no model here')
-    monkeypatch.setattr(llm.http_requests, 'post', upstream)
+    monkeypatch.setattr(llm.http_requests.Session, 'post', staticmethod(upstream))
     monkeypatch.setattr(llm.http_requests, 'get', upstream)
     signed_in.put('/api/settings', json={'api_endpoint': 'http://model.invalid/v1'})
     chat = {'model': 'm', 'messages': [{'role': 'user', 'content': 'hi'}]}

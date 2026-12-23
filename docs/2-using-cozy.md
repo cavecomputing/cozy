@@ -63,7 +63,8 @@ phone or tablet, the keyboard's Enter key always starts a new line.
 
 **To stop a reply early:** while a reply is being written, the **Send** button
 becomes a **Stop** button. Click it. Cozy keeps the part of the reply that had
-already arrived.
+already arrived, and closes its request to the AI, even if no words had arrived
+yet.
 
 **To get a reply without writing anything:** click **Send** while the chat box
 is empty. The character writes the next message. Your side adds nothing.
@@ -81,6 +82,9 @@ the reply and saves it to the chat. You do not need to keep the page open:
   pauses it until you come back. If the page was closed meanwhile, your
   message is back in the chat box, not sent.
 - A second device that opens the same chat sees the same reply arrive.
+- If another device changed the chat and this page does not show that yet, Cozy
+  sends nothing. It loads the latest messages, puts your text back in the chat
+  box and says so. Read what is new, then click **Retry** or **Send**.
 - In a browser, the tab shows the open character's name. A dot in front of the
   name means a reply finished while you were on another tab.
 - Only **Stop** ends a reply early.

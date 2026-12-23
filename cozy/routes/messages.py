@@ -309,7 +309,8 @@ def update_message(msg_id):
                 (content, swipe['id']),
             )
         _show_swipe(conn, msg_id, swipe['id'])
-        return jsonify({'success': True, **changes})
+        edited_at = conn.execute('SELECT edited_at FROM message_swipes WHERE id=?', (swipe['id'],)).fetchone()[0]
+        return jsonify({'success': True, 'edited_at': edited_at, **changes})
 
 
 @messages_bp.route('/api/messages/<int:msg_id>', methods=['DELETE'])

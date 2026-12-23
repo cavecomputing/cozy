@@ -4,6 +4,7 @@ import { SAMPLER_FIELDS, SAMPLER_DEFAULTS, FIELD_TO_GROUP, INT_PARAMS, API_PARAM
 import { updateContextViews } from './context-meter.js';
 import { loadLLMSettings } from './llm-settings.js';
 import { activeSummaryText } from './summaries.js';
+import { showRecoveredReply } from './chats.js';
 import { analyzeContext } from './context-analysis.js';
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -82,14 +83,18 @@ export async function generateResponse(excludeLastN = 0, onToken, signal, chatId
     if (typeof onToken !== 'function') throw new TypeError('Streaming token callback is required');
     if (sending) payload.user_message = sending;
     payload.active_connection_id = state.activeConnectionId;
+    payload.shown_messages = state.messages.filter(m => m.id)
+        .map(m => [m.id, m.activeSwipeIndex, m.swipes[m.activeSwipeIndex].edited_at ?? null]);
     llm.replyChatId = chatId;
     try {
         return await API.streamChatCompletion(payload, onToken, signal, chatId, { swipeOf, onSent, generationId });
     } catch (err) {
-        // Refused because another device switched the connection. Show the new
-        // one before saying so, so that trying again is all there is to do.
+        // Refused because another device switched the connection or changed the
+        // chat. Show both as they are now before saying so, so that trying
+        // again is all there is to do.
         if (err.status === 409) {
             await loadLLMSettings();
+            showRecoveredReply(chatId, { history: await API.getMessages(chatId) });
             updateContextViews();
         }
         throw err;

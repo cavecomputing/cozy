@@ -39,6 +39,25 @@ def _back_to_version_27(conn):
     """)
 
 
+def _database_from(version, chat, monkeypatch):
+    """Put the database a build at ``version`` made in place of the test's own,
+    holding the same character and chat."""
+    with shared.get_db() as conn:
+        character = tuple(conn.execute('SELECT id, filename, crc FROM characters').fetchone())
+    os.remove(shared.DATABASE)
+    with shared.get_db() as conn, monkeypatch.context() as patch:
+        for table in schema.BASELINE_TABLES:
+            conn.execute(table)
+        conn.execute("INSERT INTO schema_migrations (version, name) VALUES (?, 'baseline')", (schema.BASELINE_VERSION,))
+        conn.execute('INSERT INTO characters (id, filename, crc) VALUES (?, ?, ?)', character)
+        conn.execute("INSERT INTO chats (id, character_id, name, author_note) VALUES (?, ?, 'Old', 'Keep me')",
+                     (chat['id'], character[0]))
+        patch.setattr(schema, 'MIGRATIONS', [m for m in schema.MIGRATIONS if m[0] <= version])
+        conn.commit()
+        conn.execute('PRAGMA foreign_keys=OFF')
+        schema._run_migrations(conn)
+
+
 class TestSchemaMigrationLedger:
     def test_a_new_database_starts_at_the_baseline(self, tmp_path, monkeypatch):
         fresh_db = tmp_path / 'fresh.db'
@@ -69,7 +88,7 @@ class TestSchemaMigrationLedger:
             conn.execute(ledger)
             conn.execute("INSERT INTO settings (key, value) VALUES ('older_probe', 'keep me')")
 
-        with pytest.raises(RuntimeError, match=schema.LAST_UPGRADING_COMMIT):
+        with pytest.raises(RuntimeError, match=schema.LAST_UPGRADING_RELEASE):
             schema.init_db()
 
         with shared.get_db() as conn:
@@ -190,23 +209,6 @@ class TestSchemaMigrationLedger:
 
         assert _migration_rows() == before
 
-    def test_migration_23_puts_the_version_into_the_prompt_name(self):
-        with shared.get_db() as conn:
-            conn.execute('DELETE FROM schema_migrations WHERE version=23')
-            conn.execute("ALTER TABLE system_prompts ADD COLUMN version TEXT NOT NULL DEFAULT ''")
-            conn.execute("ALTER TABLE system_prompts ADD COLUMN description TEXT NOT NULL DEFAULT ''")
-            conn.executemany(
-                'INSERT INTO system_prompts (name, version, description) VALUES (?, ?, ?)',
-                [('NanoBear', '3.0', 'The house prompt.'), ('Mine', '', '')],
-            )
-        schema.init_db()
-
-        with shared.get_db() as conn:
-            names = sorted(r['name'] for r in conn.execute('SELECT name FROM system_prompts'))
-            columns = {r['name'] for r in conn.execute('PRAGMA table_info(system_prompts)')}
-        assert names == ['Mine', 'NanoBear v3.0']
-        assert not {'version', 'description'} & columns
-
     def test_init_db_runs_twice_safely(self):
         """Running init_db repeatedly on an existing DB should be a no-op."""
         schema.init_db()
@@ -226,25 +228,10 @@ class TestSchemaMigrationLedger:
             assert {'lorebooks', 'schema_migrations'} <= tables
 
 
-def test_migration_24_preserves_existing_speaker_ids_and_history(client, sample_chat):
+def test_migration_24_preserves_existing_speaker_ids_and_history(client, sample_chat, monkeypatch):
+    _database_from(23, sample_chat, monkeypatch)
     with shared.get_db() as conn:
-        _back_to_version_27(conn)
         conn.executescript("""
-            DROP VIEW persona_profiles;
-            DROP TABLE chat_scene_versions;
-            DROP INDEX idx_chats_persona;
-            ALTER TABLE chats DROP COLUMN persona_id;
-            ALTER TABLE chats ADD COLUMN persona_id INTEGER DEFAULT NULL;
-            ALTER TABLE chats ADD COLUMN scene_persona_ids TEXT NOT NULL DEFAULT '[]';
-            DROP TABLE persona_versions;
-            DROP TABLE personas;
-            DROP TABLE reply_generations;
-            DELETE FROM schema_migrations WHERE version>=24;
-            CREATE TABLE personas (
-                id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, avatar_path TEXT,
-                tagline TEXT, description TEXT, is_default INTEGER DEFAULT 0,
-                created_at DATETIME DEFAULT CURRENT_TIMESTAMP, updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
-            );
             INSERT INTO personas (id, name, is_default) VALUES (1, 'User', 1);
             INSERT INTO personas (id, name, tagline, description, avatar_path)
                 VALUES (7, 'Luna', 'Wolf', 'At the gates.', 'luna.png');
@@ -252,9 +239,8 @@ def test_migration_24_preserves_existing_speaker_ids_and_history(client, sample_
             DELETE FROM personas WHERE id=99;
             UPDATE chats SET persona_id=7, scene_persona_ids='[1,99]';
         """)
-        message = conn.execute("INSERT INTO messages (chat_id, role, persona_id) VALUES (?, 'user', 7)",
-                               (sample_chat['id'],)).lastrowid
-        conn.execute("INSERT INTO message_swipes (message_id, content, selected) VALUES (?, 'Hi', 1)", (message,))
+        conn.execute("INSERT INTO messages (chat_id, role, content, persona_id) VALUES (?, 'user', 'Hi', 7)",
+                     (sample_chat['id'],))
     schema.init_db()
     schema.init_db()
     with sqlite3.connect(schema.before_update_path()) as before:
@@ -285,17 +271,15 @@ def test_migration_24_refuses_to_split_pre_release_families():
         )] == ['Guard', 'Student']
 
 
-def test_migration_25_keeps_existing_history_and_backs_up_version_24(client, sample_chat):
+def test_migration_25_keeps_existing_history_and_backs_up_version_24(client, sample_chat, monkeypatch):
     url = f'/api/chats/{sample_chat["id"]}/messages'
-    client.post(url, json={'role': 'user', 'content': 'A turn from version 24'})
-    before = client.get(url).get_json()
+    _database_from(24, sample_chat, monkeypatch)
     with shared.get_db() as conn:
-        _back_to_version_27(conn)
-        conn.execute('DROP TABLE reply_generations')
-        conn.execute('DELETE FROM schema_migrations WHERE version>=25')
+        conn.execute("INSERT INTO messages (chat_id, role, content) VALUES (?, 'user', 'A turn from version 24')",
+                     (sample_chat['id'],))
     schema.init_db()
     schema.init_db()
-    assert client.get(url).get_json() == before
+    assert [m['content'] for m in client.get(url).get_json()] == ['A turn from version 24']
     with sqlite3.connect(schema.before_update_path()) as backup:
         assert backup.execute('SELECT MAX(version) FROM schema_migrations').fetchone()[0] == 24
     with shared.get_db() as conn:
@@ -487,3 +471,26 @@ def test_migration_28_keeps_a_connection_that_is_no_preset(client, active):
     client.post('/api/presets/4/activate')
     s = get_settings()
     assert (s['api_model'], s['context_max_tokens'], s['sampler_temperature']) == ('old-model', '8192', '0.4')
+
+
+@pytest.mark.parametrize('version', range(schema.BASELINE_VERSION, schema.database_version() + 1))
+def test_a_later_rename_keeps_what_an_older_database_holds(version, sample_chat, monkeypatch, tmp_path):
+    """Each migration builds its tables as they were then. When they shared one
+    definition with new databases, renaming a column in it emptied that column
+    in any database upgraded from before the tables were rebuilt."""
+    _database_from(version, sample_chat, monkeypatch)
+    monkeypatch.setattr(schema, 'MIGRATIONS', (
+        *schema.MIGRATIONS,
+        (schema.database_version() + 1, 'rename_author_note',
+         lambda conn: conn.execute('ALTER TABLE chats RENAME COLUMN author_note TO note'))))
+    schema.init_db()
+
+    def tables():
+        with shared.get_db() as conn:
+            return {row['name']: row['sql'] for row in conn.execute('SELECT name, sql FROM sqlite_master')}
+    with shared.get_db() as conn:
+        assert conn.execute('SELECT note FROM chats').fetchone()['note'] == 'Keep me'
+    upgraded = tables()
+    monkeypatch.setattr(shared, 'DATABASE', str(tmp_path / 'new.db'))
+    schema.init_db()
+    assert upgraded == tables()

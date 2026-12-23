@@ -694,7 +694,7 @@ def test_unchanged_text_and_edits_after_summary_keep_memory(client, sample_chat)
     for index in (0, 2):
         text = 'msg 0' if index == 0 else 'changed'
         result = client.put(f'/api/messages/{ids[index]}', json={'swipe_index': 0, 'content': text})
-        assert result.get_json() == {'success': True}
+        assert 'memory' not in result.get_json()
     assert _chat_row(cid)['summary_up_to_msg_id'] == ids[1]
 
 
@@ -1833,19 +1833,3 @@ def test_startup_recovery_resets_running(client, sample_chat):
         ).fetchone()
     assert row['summary_status'] == 'idle'
     assert row['summary_status_detail'] == ''
-
-
-def test_migration_22_keeps_only_the_story_entries(client, sample_chat):
-    cid = sample_chat['id']
-    with shared.get_db() as conn:
-        conn.execute('DELETE FROM schema_migrations WHERE version=22')
-        conn.execute('UPDATE chats SET summary_json=? WHERE id=?', (json.dumps({'lines': [
-            {'section': 'story', 'text': 'A beat.', 'start_msg_id': 1, 'end_msg_id': 2},
-            {'section': 'bonds', 'text': 'A and B: allies.'},
-        ]}), cid))
-    schema.init_db()
-    with shared.get_db() as conn:
-        stored = conn.execute('SELECT summary_json FROM chats WHERE id=?', (cid,)).fetchone()
-    assert json.loads(stored['summary_json']) == {'lines': [
-        {'text': 'A beat.', 'start_msg_id': 1, 'end_msg_id': 2},
-    ]}

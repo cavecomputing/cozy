@@ -175,23 +175,22 @@ To return to the version you had before, see
 
 ## The database is too old
 
-Cozy opens a database at version 21 or later. On an older one it stops at
-start with an error that begins with the path of the database and says
-`is at database version`, followed by a number below 21. Cozy changes nothing
-in the database when this happens.
+Cozy opens a database from Cozy v1.0.0 or later, which is database version 23
+or later. On an older one it stops at start with an error that begins with the
+path of the database and says `is at database version`, followed by a number
+below 23. Cozy changes nothing in the database when this happens.
 
-The last Cozy that can update such a database is the Git commit `fc337a2`. To
-update the database:
+The last release that can update such a database is v1.2.2. It can update
+database versions 21 and 22. To update the database:
 
 1. Copy the `data/` folder to a safe place.
-2. Run `git checkout fc337a2`, then start Cozy once. It updates the database
-   to version 21.
+2. Run `git checkout v1.2.2`, then start Cozy once. It updates the database
+   to version 28.
 3. Stop Cozy.
 4. Run `git checkout main`, then follow [Update Cozy](6-running-cozy.md#update-cozy).
 
-A backup file made before version 21 is refused in the same way when you
-restore it. Restore it in the Cozy from commit `fc337a2` instead, then update
-as above.
+A backup file from before v1.0.0 is refused in the same way when you restore
+it. Restore it in Cozy v1.2.2 instead, then update as above.
 
 ## See more in the logs
 

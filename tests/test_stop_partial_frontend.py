@@ -328,7 +328,7 @@ SWIPE_SETUP = r"""
     state.activeSamplers = new Set();
     state.contextMaxTokens = '0';
     state.messages = [
-        { id: 1, role: 'user', text: 'hello there' },
+        { id: 1, role: 'user', text: 'hello there', swipes: [{ content: 'hello there' }], activeSwipeIndex: 0 },
         {
             id: 2, role: 'character', text: 'the original reply',
             swipes: [{ content: 'the original reply' }], activeSwipeIndex: 0,

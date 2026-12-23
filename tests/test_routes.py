@@ -949,7 +949,7 @@ class TestLLMProxy:
             captured['stream'] = stream
             return UpstreamResponse()
 
-        monkeypatch.setattr(llm_module.http_requests, 'post', fake_post)
+        monkeypatch.setattr(llm_module.http_requests.Session, 'post', staticmethod(fake_post))
         client.put('/api/settings', json={
             'api_endpoint': 'http://upstream.test/v1',
             'api_model': 'test-model',
@@ -990,7 +990,7 @@ class TestLLMProxy:
             )
             return upstream
 
-        monkeypatch.setattr(llm_module.http_requests, 'post', fake_post)
+        monkeypatch.setattr(llm_module.http_requests.Session, 'post', staticmethod(fake_post))
         client.put('/api/settings', json={
             'api_endpoint': 'http://me:hunter2@upstream.test/v1',
             'api_key': 'sk-secret',
@@ -1034,7 +1034,7 @@ class TestLLMProxy:
             upstream.raw = BytesIO(body)
             return upstream
 
-        monkeypatch.setattr(llm_module.http_requests, 'post', fake_post)
+        monkeypatch.setattr(llm_module.http_requests.Session, 'post', staticmethod(fake_post))
         client.put('/api/settings', json={'api_endpoint': 'http://upstream.test/v1'})
         r = client.post(f'/api/llm/chat?chat_id={sample_chat["id"]}', json={
             'model': 'test-model', 'messages': [{'role': 'user', 'content': 'hi'}],
@@ -1068,8 +1068,8 @@ class TestLLMProxy:
             def __exit__(self, exc_type, exc, tb):
                 return False
 
-        monkeypatch.setattr(llm_module.http_requests, 'post',
-                            lambda *a, **kw: ErrorResponse())
+        monkeypatch.setattr(llm_module.http_requests.Session, 'post',
+                            staticmethod(lambda *a, **kw: ErrorResponse()))
         client.put('/api/settings', json={
             'api_endpoint': 'http://upstream.test/v1',
             'api_model': 'test-model',
@@ -1097,8 +1097,8 @@ class TestLLMProxy:
             def __exit__(self, exc_type, exc, tb):
                 return False
 
-        monkeypatch.setattr(llm_module.http_requests, 'post',
-                            lambda *a, **kw: Unauthorized())
+        monkeypatch.setattr(llm_module.http_requests.Session, 'post',
+                            staticmethod(lambda *a, **kw: Unauthorized()))
         client.put('/api/settings', json={
             'api_endpoint': 'http://upstream.test/v1',
             'api_model': 'test-model',
@@ -1418,7 +1418,7 @@ class TestClaudeEndpoint:
             captured.update(url=url, json=json, headers=headers)
             return Upstream()
 
-        monkeypatch.setattr(llm_module.http_requests, 'post', fake_post)
+        monkeypatch.setattr(llm_module.http_requests.Session, 'post', staticmethod(fake_post))
         client.put('/api/settings', json={
             'api_endpoint': 'https://api.anthropic.com/v1',
             'api_key': 'sk-ant-test',
@@ -2240,6 +2240,7 @@ def test_no_route_fails_on_a_malformed_json_body(client, sample_chat, sample_per
     def unreachable(*args, **kwargs):
         raise llm_module.http_requests.ConnectionError('no upstream in tests')
     monkeypatch.setattr(llm_module.http_requests, 'post', unreachable)
+    monkeypatch.setattr(llm_module.http_requests.Session, 'post', staticmethod(unreachable))
     monkeypatch.setattr(llm_module.http_requests, 'get', unreachable)
 
     # One of everything a path can name, each with id 1.

@@ -12,10 +12,12 @@ api.js already reads.
 
 import json
 import logging
+import socket
 import sqlite3
 import threading
 import time
 import uuid
+from contextlib import suppress
 from urllib.parse import urlsplit
 
 import requests as http_requests
@@ -388,6 +390,41 @@ class Reply:
         # Provider details stay in memory. They can contain private text.
         self.error = None
         self.changed = threading.Condition()
+        # The socket of the request to the model, once it is connected.
+        self.socket = None
+
+    def hang_up(self):
+        """End the request to the model, which its thread may be waiting on."""
+        if self.socket:
+            with suppress(OSError):  # It ended on its own first.
+                self.socket.shutdown(socket.SHUT_RDWR)
+
+
+class StoppableAdapter(http_requests.adapters.HTTPAdapter):
+    """Hands a reply the socket its request goes out on.
+
+    requests gives nothing back until the model server answers, and a local
+    model answers only once it has read the whole prompt. Until then the socket
+    is the only thing a Stop can close.
+    """
+
+    def __init__(self, reply):
+        super().__init__()
+        self.reply = reply
+
+    def get_connection_with_tls_context(self, *args, **kwargs):
+        pool = super().get_connection_with_tls_context(*args, **kwargs)
+        reply = self.reply
+
+        class Connection(pool.ConnectionCls):
+            def connect(self):
+                super().connect()
+                reply.socket = self.sock
+                if reply.done:
+                    raise ConnectionAbortedError('Stopped before the request was sent')
+
+        pool.ConnectionCls = Connection
+        return pool
 
 
 # chat id -> its Reply. One at a time per chat.
@@ -515,7 +552,10 @@ def _write_reply(reply, url, headers, body, anthropic, logged_url):
         # on weak hardware) can take minutes on prompt prefill before the
         # first token; the user stops a runaway generation with the Stop
         # button instead. See issue #6.
-        with http_requests.post(url, json=body, headers=headers, timeout=(10, None), stream=True) as r:
+        session = http_requests.Session()
+        session.mount('http://', StoppableAdapter(reply))
+        session.mount('https://', StoppableAdapter(reply))
+        with session, session.post(url, json=body, headers=headers, timeout=(10, None), stream=True) as r:
             if not r.ok:
                 # Read the body before raising — the provider's actual
                 # complaint (bad model id, rejected parameter, …) lives
@@ -590,10 +630,11 @@ def _write_reply(reply, url, headers, body, anthropic, logged_url):
         stopped = reply.done
         took = time.monotonic() - started
         first = '' if first_chunk_after is None else f', first after {first_chunk_after:.1f}s'
-        if error:
-            log.error('Chat request failed after %.1fs: %s', took, error)
-        elif stopped:
+        if stopped:
+            # Before the error, which is only the request being hung up on.
             log.info('Chat reply stopped after %.1fs%s: %d chunks', took, first, token_count)
+        elif error:
+            log.error('Chat request failed after %.1fs: %s', took, error)
         elif not saw_done and finish_reason is None:
             # No [DONE] and no finish_reason: the upstream connection ended
             # mid-stream. Usually a reverse proxy / load balancer timeout or
@@ -666,6 +707,15 @@ def _follow(reply, resume=False):
     return Response(events(), content_type='text/event-stream', headers=headers)
 
 
+def _messages_on_show(conn, chat_id):
+    """What a page has to be showing for its prompt to be this chat's: each
+    message's id, which of its swipes is on show, and when that was last edited."""
+    return [list(row) for row in conn.execute('''
+        SELECT m.id, (SELECT COUNT(*) FROM message_swipes WHERE message_id = m.id AND id < s.id), s.edited_at
+        FROM messages m JOIN message_swipes s ON s.message_id = m.id AND s.selected = 1
+        WHERE m.chat_id = ? ORDER BY m.id''', (chat_id,))]
+
+
 @llm_bp.route('/api/llm/chat', methods=['POST'])
 def llm_chat():
     """Start the reply to a chat and follow it.
@@ -677,6 +727,10 @@ def llm_chat():
     Saved by a request of its own, it was parted from its reply whenever the
     page was stopped between the two: a phone locked straight after Send kept
     the message and never asked for the reply.
+
+    ``shown_messages`` is the messages the page wrote its prompt from, as
+    ``_messages_on_show()`` lists them. If another device has changed the chat
+    since, nothing is saved or asked.
     """
     data = json_body()
     if not data:
@@ -692,7 +746,8 @@ def llm_chat():
     endpoint = settings['api_endpoint']
     if not endpoint:
         return jsonify({'ok': False, 'error': 'No endpoint configured'}), 400
-    # Cozy's, not the model's, so it goes no further than here.
+    # Cozy's, not the model's, so they go no further than here.
+    shown_messages = data.pop('shown_messages', None)
     sent = data.pop('user_message', None)
     if sent is not None and not (isinstance(sent, dict) and text_field(sent, 'content')):
         return jsonify({'ok': False, 'error': 'user_message needs content'}), 400
@@ -743,6 +798,11 @@ def llm_chat():
                 return jsonify(_outcome(previous, running))
             if running and not running.done:
                 return jsonify({'ok': False, 'error': 'A reply is already being written in this chat'}), 409
+            # After the look for this same generation, whose own message the
+            # page asking again does not know is saved.
+            if shown_messages is not None and shown_messages != _messages_on_show(conn, chat_id):
+                return jsonify({'ok': False, 'error': 'This chat was changed on another device, so nothing was '
+                                                      'sent. This page has the latest now. Try again.'}), 409
             if sent:
                 reply.sent = insert_message(conn, chat_id, 'user', text_field(sent, 'content'), sent.get('persona_id'))
                 if reply.sent is None:
@@ -817,9 +877,10 @@ def stop_chat():
     """Stop the reply being written for a chat, keeping what has arrived of it.
 
     The pages following it hear the ending on their streams. The request to
-    the model is closed when its next chunk arrives and finds nobody waiting.
+    the model is closed at once, so a local model doesn't work on unheard.
     """
     reply = _replies.get(request.args.get('chat_id', type=int))
     if reply and request.args.get('generation_id', reply.id) == reply.id:
         _finish(reply)
+        reply.hang_up()
     return jsonify({'ok': True})

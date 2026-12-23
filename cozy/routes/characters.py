@@ -11,7 +11,7 @@ from werkzeug.utils import secure_filename
 from cozy import shared
 from cozy.card_store import (
     CARD_DATA_DEFAULTS, bytes_crc, card_data_fields, ensure_png, file_crc_cached, get_character_card,
-    has_placeholder_image, normalize_to_v2, normalize_character_book, read_character_card, read_character_card_cached,
+    has_placeholder_image, normalize_to_v2, normalize_character_book, read_character_card_cached,
     update_character_card,
 )
 from cozy.shared import avatar_upload, get_db, json_body, json_download, not_found, write_file_atomic
@@ -430,7 +430,9 @@ def upload_avatar(char_id):
 
         # Read card data from current file
         filepath = os.path.join(shared.CHARACTERS_DIR, row['filename'])
-        card_data = read_character_card(filepath)
+        with open(filepath, 'rb') as f:
+            old_png = f.read()
+        card_data = extract_png_chara(old_png)
         if not card_data:
             card_data = normalize_to_v2({'name': row['filename'].rsplit('.', 1)[0]})
 
@@ -439,5 +441,5 @@ def upload_avatar(char_id):
             png_bytes = ensure_png(file.read())
         except ValueError:
             return jsonify({'error': UNREADABLE_IMAGE}), 400
-        png_bytes = write_png_chara(png_bytes, card_data)
+        png_bytes = write_png_chara(png_bytes, card_data, extract_png_chara(old_png, 'ccv3'))
         return _replace_character_file(conn, row, png_bytes, card_data)
