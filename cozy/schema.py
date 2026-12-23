@@ -1,10 +1,9 @@
-"""Database schema: table creation, additive column upgrades, and migrations.
+"""Database schema: the tables of v1.0.0 and the migrations since.
 
-``init_db()`` must stay idempotent. Adding a column goes in its CREATE TABLE
-and, behind a column-presence check, at the marked spot after the script;
-changing existing rows goes in the MIGRATIONS tuple below, appended with the
-next version and a new name — a shipped entry must never be renumbered,
-renamed or reordered.
+``init_db()`` must stay idempotent. Every change to the database, a new column
+included, is an entry appended to the MIGRATIONS tuple below with the next
+version and a new name. A shipped entry must never be renumbered, renamed,
+reordered or changed in what it does.
 """
 
 import json
@@ -24,107 +23,107 @@ BASELINE_VERSION = 23
 LAST_UPGRADING_RELEASE = 'v1.2.2'
 
 
-# The tables a migration has rebuilt, as a new database creates them. The
-# startup script and the migration share each one, so an upgraded database
-# ends up with the same tables as a new one.
-CHARACTERS_TABLE = '''CREATE TABLE IF NOT EXISTS characters (
-                id         INTEGER PRIMARY KEY AUTOINCREMENT,
-                filename   TEXT     NOT NULL UNIQUE,
-                crc        TEXT     NOT NULL,
-                missing    INTEGER  NOT NULL DEFAULT 0 CHECK (missing IN (0, 1)),
-                pinned_at  DATETIME DEFAULT NULL,
-                archived   INTEGER  NOT NULL DEFAULT 0 CHECK (archived IN (0, 1)),
-                created_at DATETIME DEFAULT CURRENT_TIMESTAMP
-            )'''
-
-CHATS_TABLE = '''CREATE TABLE IF NOT EXISTS chats (
-                id                       INTEGER PRIMARY KEY AUTOINCREMENT,
-                character_id             INTEGER NOT NULL REFERENCES characters(id) ON DELETE CASCADE,
-                name                     TEXT    NOT NULL,
-                created_at               DATETIME DEFAULT CURRENT_TIMESTAMP,
-                updated_at               DATETIME DEFAULT CURRENT_TIMESTAMP,
-                active_lorebook_id       INTEGER DEFAULT NULL REFERENCES lorebooks(id) ON DELETE SET NULL,
-                active_lorebook_embedded INTEGER NOT NULL DEFAULT 0 CHECK (active_lorebook_embedded IN (0, 1)),
-                author_note              TEXT    NOT NULL DEFAULT '',
-                summary_enabled          INTEGER NOT NULL DEFAULT 0 CHECK (summary_enabled IN (0, 1)),
-                summary_json             TEXT    NOT NULL DEFAULT '',
-                summary_up_to_msg_id     INTEGER DEFAULT NULL,
-                summary_status           TEXT    NOT NULL DEFAULT 'idle'
-                                         CHECK (summary_status IN ('idle', 'running', 'error')),
-                summary_status_detail    TEXT    NOT NULL DEFAULT '',
-                persona_id               INTEGER DEFAULT NULL REFERENCES persona_versions(id) ON DELETE SET NULL,
-                parent_chat_id           INTEGER DEFAULT NULL,
-                parent_msg_id            INTEGER DEFAULT NULL,
-                fork_msg_id              INTEGER DEFAULT NULL,
-                opened_at                DATETIME DEFAULT NULL,
-                -- The card's own lorebook and a standalone one are never both in use.
-                CHECK (active_lorebook_id IS NULL OR active_lorebook_embedded = 0)
-            )'''
-
-MESSAGES_TABLE = '''CREATE TABLE IF NOT EXISTS messages (
-                id           INTEGER PRIMARY KEY AUTOINCREMENT,
-                chat_id      INTEGER NOT NULL REFERENCES chats(id) ON DELETE CASCADE,
-                role         TEXT    NOT NULL CHECK (role IN ('user', 'character')),
-                persona_id   INTEGER DEFAULT NULL,
-                persona_name TEXT    DEFAULT NULL,
-                created_at   DATETIME DEFAULT CURRENT_TIMESTAMP
-            )'''
-
-MESSAGE_SWIPES_TABLE = '''CREATE TABLE IF NOT EXISTS message_swipes (
-                id            INTEGER PRIMARY KEY AUTOINCREMENT,
-                message_id    INTEGER NOT NULL REFERENCES messages(id) ON DELETE CASCADE,
-                content       TEXT    NOT NULL,
-                selected      INTEGER NOT NULL DEFAULT 0 CHECK (selected IN (0, 1)),
-                created_at    DATETIME DEFAULT CURRENT_TIMESTAMP,
-                edited_at     DATETIME DEFAULT NULL,
-                output_tokens INTEGER DEFAULT NULL
-            )'''
-
-# Migration 24 made this table, and 27 rebuilds it to this definition.
-PERSONA_VERSIONS_TABLE = '''CREATE TABLE persona_versions (
+# The tables of v1.0.0, which a new database starts from. It then runs every
+# migration, as any other does, so all databases end up with the same tables.
+# Never edit these, or what a shipped migration does: a later change is a
+# migration of its own.
+BASELINE_TABLES = (
+    '''CREATE TABLE characters (
+        id         INTEGER PRIMARY KEY AUTOINCREMENT,
+        filename   TEXT    NOT NULL UNIQUE,
+        crc        TEXT    NOT NULL,
+        missing    INTEGER DEFAULT 0,
+        pinned_at  DATETIME DEFAULT NULL,
+        archived   INTEGER NOT NULL DEFAULT 0,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    )''',
+    '''CREATE TABLE chats (
         id           INTEGER PRIMARY KEY AUTOINCREMENT,
-        persona_id   INTEGER NOT NULL REFERENCES personas(id) ON DELETE CASCADE,
-        version_name TEXT    NOT NULL DEFAULT '' COLLATE NOCASE,
-        tagline      TEXT    NOT NULL DEFAULT '',
-        description  TEXT    NOT NULL DEFAULT '',
-        is_default   INTEGER NOT NULL DEFAULT 0 CHECK (is_default IN (0, 1)),
+        character_id INTEGER NOT NULL,
+        name         TEXT    NOT NULL,
         created_at   DATETIME DEFAULT CURRENT_TIMESTAMP,
         updated_at   DATETIME DEFAULT CURRENT_TIMESTAMP,
-        UNIQUE (persona_id, version_name)
-    )'''
-
-# Migration 25 made this table, and 27 rebuilds it to this definition.
-REPLY_GENERATIONS_TABLE = '''CREATE TABLE reply_generations (
-        id       TEXT    PRIMARY KEY NOT NULL,
-        chat_id  INTEGER NOT NULL REFERENCES chats(id) ON DELETE CASCADE,
-        sent_id  INTEGER DEFAULT NULL,
-        swipe_of INTEGER DEFAULT NULL,
-        saved_id INTEGER DEFAULT NULL,
-        status   TEXT    NOT NULL DEFAULT 'running'
-                 CHECK (status IN ('running', 'completed', 'empty', 'stopped', 'failed', 'interrupted')),
-        notified INTEGER NOT NULL DEFAULT 0 CHECK (notified IN (0, 1))
-    )'''
-
-# Migration 28 makes the next two. A connection is everything on the API page.
-# One with a name is a preset. The one in use has none until it is saved as a
-# preset, and the summarizer's own never has one.
-CONNECTIONS_TABLE = '''CREATE TABLE connections (
-        id                 INTEGER PRIMARY KEY AUTOINCREMENT,
-        name               TEXT DEFAULT NULL UNIQUE,
-        api_endpoint       TEXT NOT NULL DEFAULT '',
-        api_key            TEXT NOT NULL DEFAULT '',
-        api_model          TEXT NOT NULL DEFAULT '',
-        context_max_tokens TEXT NOT NULL DEFAULT '32768',
-        settings_json      TEXT NOT NULL DEFAULT '{}',
-        created_at         DATETIME DEFAULT CURRENT_TIMESTAMP
-    )'''
-
-# One row, naming the connections in use, which therefore can't be deleted.
-APP_STATE_TABLE = '''CREATE TABLE app_state (
-        id                    INTEGER PRIMARY KEY CHECK (id = 1),
-        active_connection_id  INTEGER NOT NULL REFERENCES connections(id),
-        summary_connection_id INTEGER NOT NULL REFERENCES connections(id)
-    )'''
+        active_lorebook_id INTEGER DEFAULT NULL,
+        active_lorebook_embedded INTEGER NOT NULL DEFAULT 0,
+        author_note TEXT NOT NULL DEFAULT '',
+        summary_enabled INTEGER NOT NULL DEFAULT 0,
+        summary_json TEXT NOT NULL DEFAULT '',
+        summary_up_to_msg_id INTEGER DEFAULT NULL,
+        summary_status TEXT NOT NULL DEFAULT 'idle',
+        summary_status_detail TEXT NOT NULL DEFAULT '',
+        persona_id INTEGER DEFAULT NULL,
+        scene_persona_ids TEXT NOT NULL DEFAULT '[]',
+        parent_chat_id INTEGER DEFAULT NULL,
+        parent_msg_id INTEGER DEFAULT NULL,
+        fork_msg_id INTEGER DEFAULT NULL,
+        opened_at DATETIME DEFAULT NULL,
+        FOREIGN KEY (character_id) REFERENCES characters(id) ON DELETE CASCADE
+    )''',
+    '''CREATE TABLE messages (
+        id         INTEGER PRIMARY KEY AUTOINCREMENT,
+        chat_id    INTEGER NOT NULL,
+        role       TEXT    NOT NULL CHECK(role IN ('user','character')),
+        content    TEXT    NOT NULL,
+        persona_id INTEGER DEFAULT NULL,
+        persona_name TEXT DEFAULT NULL,
+        selected_swipe_id INTEGER DEFAULT NULL,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (chat_id) REFERENCES chats(id) ON DELETE CASCADE
+    )''',
+    '''CREATE TABLE message_swipes (
+        id         INTEGER PRIMARY KEY AUTOINCREMENT,
+        message_id INTEGER NOT NULL,
+        content    TEXT    NOT NULL,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        edited_at  DATETIME DEFAULT NULL,
+        output_tokens INTEGER DEFAULT NULL,
+        FOREIGN KEY (message_id) REFERENCES messages(id) ON DELETE CASCADE
+    )''',
+    '''CREATE TABLE personas (
+        id          INTEGER PRIMARY KEY AUTOINCREMENT,
+        name        TEXT    NOT NULL,
+        tagline     TEXT    DEFAULT '',
+        description TEXT    DEFAULT '',
+        avatar_path TEXT    DEFAULT NULL,
+        is_default  INTEGER DEFAULT 0,
+        created_at  DATETIME DEFAULT CURRENT_TIMESTAMP,
+        updated_at  DATETIME DEFAULT CURRENT_TIMESTAMP
+    )''',
+    '''CREATE TABLE settings (
+        key   TEXT PRIMARY KEY,
+        value TEXT NOT NULL
+    )''',
+    '''CREATE TABLE schema_migrations (
+        version    INTEGER PRIMARY KEY,
+        name       TEXT NOT NULL UNIQUE,
+        applied_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+    )''',
+    '''CREATE TABLE system_prompts (
+        id         INTEGER PRIMARY KEY AUTOINCREMENT,
+        name       TEXT NOT NULL,
+        content    TEXT NOT NULL DEFAULT '',
+        post_history_content TEXT NOT NULL DEFAULT '',
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    )''',
+    '''CREATE TABLE api_presets (
+        id                   INTEGER PRIMARY KEY AUTOINCREMENT,
+        name                 TEXT NOT NULL UNIQUE,
+        api_endpoint         TEXT NOT NULL DEFAULT '',
+        api_key              TEXT NOT NULL DEFAULT '',
+        api_model            TEXT NOT NULL DEFAULT '',
+        context_max_tokens   TEXT NOT NULL DEFAULT '32768',
+        settings_json        TEXT NOT NULL DEFAULT '{}',
+        created_at           DATETIME DEFAULT CURRENT_TIMESTAMP
+    )''',
+    '''CREATE TABLE lorebooks (
+        id          INTEGER PRIMARY KEY AUTOINCREMENT,
+        name        TEXT    NOT NULL,
+        book        TEXT    NOT NULL DEFAULT '{}',
+        created_at  DATETIME DEFAULT CURRENT_TIMESTAMP,
+        updated_at  DATETIME DEFAULT CURRENT_TIMESTAMP
+    )''',
+)
 
 # Made after the migrations, which can rebuild the tables they are on. Every
 # column that names a row of another table has one, so deleting that row does
@@ -152,8 +151,7 @@ def _split_persona_versions(conn):
     if 'family_id' in old_columns:
         # Treating a pre-release backup as a release would split its families.
         raise RuntimeError('This dev database needs Cozy at commit b5e451a to upgrade its persona versions first.')
-    if old_columns:
-        conn.execute('ALTER TABLE personas RENAME TO legacy_personas')
+    conn.execute('ALTER TABLE personas RENAME TO legacy_personas')
 
     conn.execute('''CREATE TABLE personas (
         id          INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -186,8 +184,6 @@ def _split_persona_versions(conn):
                v.version_name, v.tagline, v.description, v.is_default, v.created_at,
                MAX(p.updated_at, v.updated_at) AS updated_at
         FROM persona_versions v JOIN personas p ON p.id=v.persona_id''')
-    if not old_columns:
-        return
 
     # The release has exactly one speaker per persona.
     conn.execute("""INSERT INTO personas (id, name, avatar_path, created_at, updated_at)
@@ -237,6 +233,9 @@ def _track_replies(conn):
 def _rebuild(conn, table, create_sql):
     """Give a table the definition ``create_sql``, keeping its rows and ids.
 
+    The definition is written out in the migration that wants it, never shared
+    with a later one: a column missing from it is dropped with what it holds.
+
     SQLite cannot add a constraint to a table it has, so the table is renamed
     away, made again under its name, and the columns both have copied across.
     The tables that point at it keep pointing at the name, and so at the new
@@ -263,19 +262,33 @@ def _text_only_in_swipes(conn):
     """Keep a message's text in its swipes alone, the one on show marked
     ``selected``, where the message used to carry a copy of that text and the
     swipe's id."""
-    if 'content' in {row['name'] for row in conn.execute('PRAGMA table_info(messages)')}:
-        # A message with no swipe of its own gets its text as its first.
-        conn.execute('''INSERT INTO message_swipes (message_id, content)
-            SELECT id, content FROM messages m
-            WHERE NOT EXISTS (SELECT 1 FROM message_swipes s WHERE s.message_id = m.id)''')
-        _rebuild(conn, 'message_swipes', MESSAGE_SWIPES_TABLE)
-        conn.execute('''UPDATE message_swipes SET selected = 1 WHERE id IN (
-            SELECT s.id FROM messages m
-            JOIN message_swipes s ON s.id = m.selected_swipe_id AND s.message_id = m.id)''')
-        # No recorded selection meant the first.
-        conn.execute('''UPDATE message_swipes SET selected = 1 WHERE id IN (
-            SELECT MIN(id) FROM message_swipes GROUP BY message_id HAVING MAX(selected) = 0)''')
-        _rebuild(conn, 'messages', MESSAGES_TABLE)
+    # A message with no swipe of its own gets its text as its first.
+    conn.execute('''INSERT INTO message_swipes (message_id, content)
+        SELECT id, content FROM messages m
+        WHERE NOT EXISTS (SELECT 1 FROM message_swipes s WHERE s.message_id = m.id)''')
+    _rebuild(conn, 'message_swipes', '''CREATE TABLE message_swipes (
+            id            INTEGER PRIMARY KEY AUTOINCREMENT,
+            message_id    INTEGER NOT NULL REFERENCES messages(id) ON DELETE CASCADE,
+            content       TEXT    NOT NULL,
+            selected      INTEGER NOT NULL DEFAULT 0 CHECK (selected IN (0, 1)),
+            created_at    DATETIME DEFAULT CURRENT_TIMESTAMP,
+            edited_at     DATETIME DEFAULT NULL,
+            output_tokens INTEGER DEFAULT NULL
+        )''')
+    conn.execute('''UPDATE message_swipes SET selected = 1 WHERE id IN (
+        SELECT s.id FROM messages m
+        JOIN message_swipes s ON s.id = m.selected_swipe_id AND s.message_id = m.id)''')
+    # No recorded selection meant the first.
+    conn.execute('''UPDATE message_swipes SET selected = 1 WHERE id IN (
+        SELECT MIN(id) FROM message_swipes GROUP BY message_id HAVING MAX(selected) = 0)''')
+    _rebuild(conn, 'messages', '''CREATE TABLE messages (
+            id           INTEGER PRIMARY KEY AUTOINCREMENT,
+            chat_id      INTEGER NOT NULL REFERENCES chats(id) ON DELETE CASCADE,
+            role         TEXT    NOT NULL CHECK (role IN ('user', 'character')),
+            persona_id   INTEGER DEFAULT NULL,
+            persona_name TEXT    DEFAULT NULL,
+            created_at   DATETIME DEFAULT CURRENT_TIMESTAMP
+        )''')
     # For everything that reads a chat without its swipes.
     conn.execute('''CREATE VIEW IF NOT EXISTS message_texts AS
         SELECT m.id, m.chat_id, m.role, s.content, m.persona_id, m.persona_name, m.created_at
@@ -293,10 +306,59 @@ def _enforce_links(conn):
     conn.execute('''UPDATE system_prompts SET name = name || ' (' || id || ')'
                     WHERE id NOT IN (SELECT MIN(id) FROM system_prompts GROUP BY name)''')
 
-    _rebuild(conn, 'characters', CHARACTERS_TABLE)
-    _rebuild(conn, 'persona_versions', PERSONA_VERSIONS_TABLE)
-    _rebuild(conn, 'chats', CHATS_TABLE)
-    _rebuild(conn, 'reply_generations', REPLY_GENERATIONS_TABLE)
+    _rebuild(conn, 'characters', '''CREATE TABLE characters (
+            id         INTEGER PRIMARY KEY AUTOINCREMENT,
+            filename   TEXT     NOT NULL UNIQUE,
+            crc        TEXT     NOT NULL,
+            missing    INTEGER  NOT NULL DEFAULT 0 CHECK (missing IN (0, 1)),
+            pinned_at  DATETIME DEFAULT NULL,
+            archived   INTEGER  NOT NULL DEFAULT 0 CHECK (archived IN (0, 1)),
+            created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+        )''')
+    _rebuild(conn, 'persona_versions', '''CREATE TABLE persona_versions (
+            id           INTEGER PRIMARY KEY AUTOINCREMENT,
+            persona_id   INTEGER NOT NULL REFERENCES personas(id) ON DELETE CASCADE,
+            version_name TEXT    NOT NULL DEFAULT '' COLLATE NOCASE,
+            tagline      TEXT    NOT NULL DEFAULT '',
+            description  TEXT    NOT NULL DEFAULT '',
+            is_default   INTEGER NOT NULL DEFAULT 0 CHECK (is_default IN (0, 1)),
+            created_at   DATETIME DEFAULT CURRENT_TIMESTAMP,
+            updated_at   DATETIME DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE (persona_id, version_name)
+        )''')
+    _rebuild(conn, 'chats', '''CREATE TABLE chats (
+            id                       INTEGER PRIMARY KEY AUTOINCREMENT,
+            character_id             INTEGER NOT NULL REFERENCES characters(id) ON DELETE CASCADE,
+            name                     TEXT    NOT NULL,
+            created_at               DATETIME DEFAULT CURRENT_TIMESTAMP,
+            updated_at               DATETIME DEFAULT CURRENT_TIMESTAMP,
+            active_lorebook_id       INTEGER DEFAULT NULL REFERENCES lorebooks(id) ON DELETE SET NULL,
+            active_lorebook_embedded INTEGER NOT NULL DEFAULT 0 CHECK (active_lorebook_embedded IN (0, 1)),
+            author_note              TEXT    NOT NULL DEFAULT '',
+            summary_enabled          INTEGER NOT NULL DEFAULT 0 CHECK (summary_enabled IN (0, 1)),
+            summary_json             TEXT    NOT NULL DEFAULT '',
+            summary_up_to_msg_id     INTEGER DEFAULT NULL,
+            summary_status           TEXT    NOT NULL DEFAULT 'idle'
+                                     CHECK (summary_status IN ('idle', 'running', 'error')),
+            summary_status_detail    TEXT    NOT NULL DEFAULT '',
+            persona_id               INTEGER DEFAULT NULL REFERENCES persona_versions(id) ON DELETE SET NULL,
+            parent_chat_id           INTEGER DEFAULT NULL,
+            parent_msg_id            INTEGER DEFAULT NULL,
+            fork_msg_id              INTEGER DEFAULT NULL,
+            opened_at                DATETIME DEFAULT NULL,
+            -- The card's own lorebook and a standalone one are never both in use.
+            CHECK (active_lorebook_id IS NULL OR active_lorebook_embedded = 0)
+        )''')
+    _rebuild(conn, 'reply_generations', '''CREATE TABLE reply_generations (
+            id       TEXT    PRIMARY KEY NOT NULL,
+            chat_id  INTEGER NOT NULL REFERENCES chats(id) ON DELETE CASCADE,
+            sent_id  INTEGER DEFAULT NULL,
+            swipe_of INTEGER DEFAULT NULL,
+            saved_id INTEGER DEFAULT NULL,
+            status   TEXT    NOT NULL DEFAULT 'running'
+                     CHECK (status IN ('running', 'completed', 'empty', 'stopped', 'failed', 'interrupted')),
+            notified INTEGER NOT NULL DEFAULT 0 CHECK (notified IN (0, 1))
+        )''')
 
     # A setting cannot hold a foreign key, so this does what ON DELETE SET NULL would.
     conn.execute('''CREATE TRIGGER IF NOT EXISTS forget_deleted_prompt AFTER DELETE ON system_prompts
@@ -320,13 +382,27 @@ def _one_copy_per_connection(conn):
                 if key.startswith('sampler_') or key in ('active_samplers', 'extra_request_params')}
     extras = extras_in(live)
 
-    if conn.execute("SELECT 1 FROM sqlite_master WHERE name='api_presets'").fetchone():
-        conn.execute('DROP TRIGGER IF EXISTS forget_deleted_preset')
-        conn.execute('ALTER TABLE api_presets RENAME TO connections')
-        _rebuild(conn, 'connections', CONNECTIONS_TABLE)
-    else:
-        conn.execute(CONNECTIONS_TABLE)
-    conn.execute(APP_STATE_TABLE)
+    conn.execute('DROP TRIGGER IF EXISTS forget_deleted_preset')
+    conn.execute('ALTER TABLE api_presets RENAME TO connections')
+    # A connection is everything on the API page. One with a name is a preset.
+    # The one in use has none until it is saved as a preset, and the
+    # summarizer's own never has one.
+    _rebuild(conn, 'connections', '''CREATE TABLE connections (
+            id                 INTEGER PRIMARY KEY AUTOINCREMENT,
+            name               TEXT DEFAULT NULL UNIQUE,
+            api_endpoint       TEXT NOT NULL DEFAULT '',
+            api_key            TEXT NOT NULL DEFAULT '',
+            api_model          TEXT NOT NULL DEFAULT '',
+            context_max_tokens TEXT NOT NULL DEFAULT '32768',
+            settings_json      TEXT NOT NULL DEFAULT '{}',
+            created_at         DATETIME DEFAULT CURRENT_TIMESTAMP
+        )''')
+    # One row, naming the connections in use, which therefore can't be deleted.
+    conn.execute('''CREATE TABLE app_state (
+            id                    INTEGER PRIMARY KEY CHECK (id = 1),
+            active_connection_id  INTEGER NOT NULL REFERENCES connections(id),
+            summary_connection_id INTEGER NOT NULL REFERENCES connections(id)
+        )''')
 
     # A preset from before presets kept the samplers left them as they were
     # when it was picked, so it takes the ones in use now.
@@ -458,56 +534,20 @@ def init_db():
         conn.execute('PRAGMA journal_mode=WAL')
         conn.execute('PRAGMA synchronous=NORMAL')
 
-        conn.executescript(f'''
-            {CHARACTERS_TABLE};
-
-            {CHATS_TABLE};
-
-            {MESSAGES_TABLE};
-
-            {MESSAGE_SWIPES_TABLE};
-
-            CREATE TABLE IF NOT EXISTS settings (
-                key   TEXT PRIMARY KEY,
-                value TEXT NOT NULL
-            );
-
-            CREATE TABLE IF NOT EXISTS schema_migrations (
-                version    INTEGER PRIMARY KEY,
-                name       TEXT NOT NULL UNIQUE,
-                applied_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
-            );
-
-            CREATE TABLE IF NOT EXISTS system_prompts (
-                id         INTEGER PRIMARY KEY AUTOINCREMENT,
-                name       TEXT NOT NULL,
-                content    TEXT NOT NULL DEFAULT '',
-                post_history_content TEXT NOT NULL DEFAULT '',
-                created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-                updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
-            );
-
-            CREATE TABLE IF NOT EXISTS lorebooks (
-                id          INTEGER PRIMARY KEY AUTOINCREMENT,
-                name        TEXT    NOT NULL,
-                book        TEXT    NOT NULL DEFAULT '{{}}',
-                created_at  DATETIME DEFAULT CURRENT_TIMESTAMP,
-                updated_at  DATETIME DEFAULT CURRENT_TIMESTAMP
-            );
-
-        ''')
-
         # A migration that rebuilds a table drops the old one, and with foreign
         # keys on that deletes every row pointing at it. So, as SQLite's own
         # procedure for this has it, they are off for the startup transaction
         # and checked before it commits.
         conn.execute('PRAGMA foreign_keys=OFF')
-        # executescript() commits implicitly. Serialize everything after it so
-        # concurrent startup processes cannot both observe a pending migration.
+        # One transaction, so concurrent startup processes cannot both observe a
+        # pending migration.
         conn.execute('BEGIN IMMEDIATE')
 
-        # A column added since the baseline goes here, behind a check that the
-        # database lacks it: a new database already has it from the script above.
+        if not conn.execute('SELECT 1 FROM sqlite_master').fetchone():
+            for table in BASELINE_TABLES:
+                conn.execute(table)
+            conn.execute("INSERT INTO schema_migrations (version, name) VALUES (?, 'baseline')",
+                         (BASELINE_VERSION,))
 
         # A server restart kills any in-flight summary thread; clear stale state so
         # a chat isn't stuck showing "running" forever. Partial progress is safe:
@@ -517,11 +557,6 @@ def init_db():
             "WHERE summary_status='running'"
         )
 
-        if fresh_install:
-            conn.execute(
-                "INSERT OR IGNORE INTO schema_migrations (version, name) VALUES (?, 'baseline')",
-                (BASELINE_VERSION,),
-            )
         applied = _run_migrations(conn)
         if applied and conn.execute('PRAGMA foreign_key_check').fetchone():
             raise RuntimeError('The database update left a link to a row that does not exist, '

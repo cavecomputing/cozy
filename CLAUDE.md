@@ -230,30 +230,31 @@ prompts are not.
 A seeded character is ordinary user data afterwards — deleting it keeps it deleted.
 A seeded prompt is a copy of a file that outranks it.
 
-### Two upgrade mechanisms, not interchangeable
+### Changing the database
 
-`init_db()` must stay idempotent.
+`init_db()` must stay idempotent. A new database is made with the tables of v1.0.0
+(`BASELINE_TABLES` in [cozy/schema.py](cozy/schema.py)) and then runs every migration, so new and
+upgraded databases get their tables from the same code.
 
-- **Adding a column** → the `CREATE TABLE` in `init_db()` in [cozy/schema.py](cozy/schema.py), plus
-  an `ALTER TABLE ADD COLUMN` at the marked spot after the script, guarded by a `PRAGMA table_info`
-  column-presence check, since a new database already has the column.
-- **Changing existing rows** (rewriting a stock template, renaming, deleting a retired setting) →
-  the `MIGRATIONS` tuple in [cozy/schema.py](cozy/schema.py). Append with the next version and a new
-  name; a shipped entry must **never be renumbered, renamed or reordered**, because
-  `_run_migrations()` raises on versions that aren't unique and increasing or on a recorded name
-  that no longer matches. Migrations touching stock prompts check for user edits first and skip
-  customized rows.
-- **Adding a constraint or foreign key** to a table that exists → also a migration, one that calls
-  `_rebuild()` with the table's new definition, kept in a constant the `init_db()` script uses too,
-  so an upgraded database gets the same table as a new one. `init_db()` runs migrations with
-  foreign keys off, because dropping the old table with them on deletes every row pointing at it,
-  and checks them before it commits. Indexes go in `INDEXES`, made after the migrations, because a
-  rebuilt table loses its own.
+- **Every change is a migration**, a new column or table as much as a rewritten row. Append it to
+  the `MIGRATIONS` tuple with the next version and a new name. Never edit `BASELINE_TABLES`.
+- A shipped entry must **never be renumbered, renamed or reordered**, because `_run_migrations()`
+  raises on versions that aren't unique and increasing or on a recorded name that no longer
+  matches. What it does must not change either: databases that already ran it won't run it again.
+- **A migration writes out the tables it makes, in full, in its own code.** Never share a table
+  definition between migrations or keep the current one in a constant. `_rebuild()` copies only the
+  columns the old and new table both have, so an old migration that picked up a later rename would
+  drop that column's data without an error.
+- **Adding a constraint or foreign key** to a table that exists means calling `_rebuild()` with the
+  table's new definition. `init_db()` runs migrations with foreign keys off, because dropping the
+  old table with them on deletes every row pointing at it, and checks them before it commits.
+  Indexes go in `INDEXES`, made after the migrations, because a rebuilt table loses its own.
+- Migrations touching stock prompts check for user edits first and skip customized rows.
 
 Migrations start at v1.0.0, by the owner's decision: nothing older is supported.
 `BASELINE_VERSION` (23, the database of v1.0.0) is what a new database is created at and the oldest one
 `init_db()` opens: on an older one it raises, before touching it, and names `LAST_UPGRADING_RELEASE`,
-the last release that can still upgrade it. There is no column upgrade at the moment.
+the last release that can still upgrade it.
 `MIGRATIONS` holds 24 through 28, and the next migration is 29. Migration 24 separates
 `personas` from `persona_versions` and moves the former JSON scene list to
 `chat_scene_versions`. The API's `family_id` is the shared persona id. A speaker id,

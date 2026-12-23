@@ -555,9 +555,10 @@ rebuilds loses its indexes. SQLite also indexes unique constraints and composite
 
 ## Migrations
 
-A new database is created at version 23, which is the baseline, and
-`schema_migrations` records it as one row named `baseline`. The migrations in
-the registry in `cozy/schema.py` then run on it like on any other database.
+A new database is created with the tables of version 23, which is the baseline,
+and `schema_migrations` records it as one row named `baseline`. The migrations
+in the registry in `cozy/schema.py` then run on it like on any other database,
+so a new database and an upgraded one end up with the same tables.
 The next migration is number 29.
 
 | Version | Name | What it does |
@@ -569,13 +570,14 @@ The next migration is number 29.
 | 28 | `one_copy_per_connection` | Turns `api_presets` into `connections`, ids kept, and adds `app_state`. The connection in use moves out of `settings` into the preset it was also saved in, or into a row without a name when no preset was picked. Where the two copies differ, the one in `settings` wins, because Cozy was using it. The summarizer's endpoint, key and model move into a row of their own. A preset that lacks a sampler value takes the one in use. The moved rows are deleted from `settings`. |
 
 Pending migrations run once, in order, inside `init_db()`'s startup transaction. An entry that has
-shipped is never renumbered, renamed or reordered.
+shipped is never renumbered, renamed or reordered, and what it does never changes. Each one holds its
+own copy of the tables it makes, so a later change to a table cannot reach back into it.
 
 SQLite cannot add a column constraint or a foreign key to a table it already
 has, so a migration that needs one rebuilds the table with `_rebuild()` in
-`cozy/schema.py`: it renames the table away, creates it again from the same
-definition a new database uses, copies the rows across with their ids, and
-drops the old one. That is SQLite's own procedure, and it needs foreign keys
+`cozy/schema.py`: it renames the table away, creates it again from the
+definition written in that migration, copies the rows across with their ids,
+and drops the old one. That is SQLite's own procedure, and it needs foreign keys
 off: with them on, dropping the old table would delete every row that points
 at it. So `init_db()` turns foreign keys off for its startup transaction, and
 after any migration has run it checks them with `PRAGMA foreign_key_check`
