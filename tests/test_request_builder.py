@@ -1036,7 +1036,8 @@ def test_a_message_being_sent_goes_in_the_prompt_and_with_the_request():
         state.activeChat = { id: 7 };
         usePrompt('');
         state.messages = [
-            { id: 1, role: 'character', text: 'Hello.' },
+            { id: 1, role: 'character', text: 'Hello.', activeSwipeIndex: 1,
+                swipes: [{ content: 'Hi.' }, { content: 'Hello.', edited_at: '2026-01-02 03:04:05' }] },
             { role: 'user', text: 'Not saved yet' },
         ];
         let asked;
@@ -1054,6 +1055,8 @@ def test_a_message_being_sent_goes_in_the_prompt_and_with_the_request():
         assert.deepEqual(asked.payload.user_message, { content: 'Not saved yet', persona_id: 3 });
         assert.equal(asked.chatId, 7);
         assert.deepEqual(sent, [{ id: 2 }]);
+        // What the server has to hold too, or it refuses: the saved messages.
+        assert.deepEqual(asked.payload.shown_messages, [[1, 1, '2026-01-02 03:04:05']]);
 
         // A new swipe carries no message of its own.
         await generateResponse(1, () => {}, null, 7, { swipeOf: 1 });

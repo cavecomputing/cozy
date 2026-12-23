@@ -694,7 +694,7 @@ def test_unchanged_text_and_edits_after_summary_keep_memory(client, sample_chat)
     for index in (0, 2):
         text = 'msg 0' if index == 0 else 'changed'
         result = client.put(f'/api/messages/{ids[index]}', json={'swipe_index': 0, 'content': text})
-        assert result.get_json() == {'success': True}
+        assert 'memory' not in result.get_json()
     assert _chat_row(cid)['summary_up_to_msg_id'] == ids[1]
 
 

@@ -477,6 +477,44 @@ def test_a_page_showing_another_connection_sends_nothing(client, sample_chat, mo
     assert 'active_connection_id' not in asked[0]
 
 
+def test_a_page_showing_an_older_chat_sends_nothing(client, sample_chat, monkeypatch, model):
+    """The prompt comes from the page, so the model would answer a chat without
+    what another device wrote, and the answer would be saved after it."""
+    upstream = model('[DONE]')
+    asked = []
+    monkeypatch.setattr(llm.http_requests.Session, 'post',
+                        staticmethod(lambda url, json, **kwargs: asked.append(json) or upstream))
+    chat_id = sample_chat['id']
+    url = f'/api/llm/chat?chat_id={chat_id}'
+    first, reply = (client.post(f'/api/chats/{chat_id}/messages', json={'role': role, 'content': 'hi'}).get_json()['id']
+                    for role in ('user', 'character'))
+
+    def send(*shown, **extra):
+        return client.post(url, json={**PAYLOAD, 'shown_messages': shown, **extra})
+
+    def refused(*shown):
+        response = send(*shown, user_message={'content': 'too late'})
+        assert response.status_code == 409
+        assert 'changed on another device' in response.get_json()['error']
+        assert asked == [] and 'too late' not in texts(client, sample_chat)
+
+    refused([first, 0, None])                          # a message added
+    refused([first, 0, None], [reply, 0, None], [reply + 1, 0, None])  # one deleted
+    client.post(f'/api/messages/{reply}/swipes', json={'content': 'hi'})
+    refused([first, 0, None], [reply, 0, None])        # another swipe on show
+    edited = client.put(f'/api/messages/{first}', json={'swipe_index': 0, 'content': 'hello'}).get_json()['edited_at']
+    assert edited
+    refused([first, 0, None], [reply, 1, None])        # one edited
+
+    # As it is now, it goes, and asking again for the same one is still not a new send.
+    named = f'{url}&generation_id=' + 'f' * 32
+    body = {**PAYLOAD, 'shown_messages': [[first, 0, edited], [reply, 1, None]], 'user_message': {'content': 'in time'}}
+    client.post(named, json=body).get_data()
+    assert 'shown_messages' not in asked[0]
+    assert client.post(named, json=body).get_json()['status'] == 'empty'
+    assert texts(client, sample_chat) == ['hello', 'hi', 'in time']
+
+
 def test_the_message_sent_is_not_passed_to_the_model(client, sample_chat, monkeypatch, model):
     upstream = model('[DONE]')
     asked = {}

@@ -82,6 +82,9 @@ the reply and saves it to the chat. You do not need to keep the page open:
   pauses it until you come back. If the page was closed meanwhile, your
   message is back in the chat box, not sent.
 - A second device that opens the same chat sees the same reply arrive.
+- If another device changed the chat and this page does not show that yet, Cozy
+  sends nothing. It loads the latest messages, puts your text back in the chat
+  box and says so. Read what is new, then click **Retry** or **Send**.
 - In a browser, the tab shows the open character's name. A dot in front of the
   name means a reply finished while you were on another tab.
 - Only **Stop** ends a reply early.

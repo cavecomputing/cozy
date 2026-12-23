@@ -1373,6 +1373,8 @@ def test_swipe_generation_waits_for_summary_at_regen_context_boundary():
             id: i + 1,
             role: i % 2 ? 'character' : 'user',
             text: `message-${i}-abcdefghijklmno`,
+            swipes: [{}],
+            activeSwipeIndex: 0,
         }));
         state.activeChat = {
             id: 7,

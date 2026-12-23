@@ -845,7 +845,10 @@ export function finishEditing(save) {
             setActiveSwipe(msg, idx);
         }
         if (edited && msg.id) {
-            trackHistorySave(API.updateMessage(msg.id, rawText, idx)).catch(err => {
+            trackHistorySave(API.updateMessage(msg.id, rawText, idx)).then(saved => {
+                // The server's time, which the next send names this edit by.
+                msg.swipes[idx].edited_at = saved.edited_at;
+            }).catch(err => {
                 console.error('Edit save failed:', err);
                 showToast('Could not save the edit: ' + err.message);
                 // The server still has the old text, and the next catch-up

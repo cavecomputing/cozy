@@ -707,6 +707,15 @@ def _follow(reply, resume=False):
     return Response(events(), content_type='text/event-stream', headers=headers)
 
 
+def _messages_on_show(conn, chat_id):
+    """What a page has to be showing for its prompt to be this chat's: each
+    message's id, which of its swipes is on show, and when that was last edited."""
+    return [list(row) for row in conn.execute('''
+        SELECT m.id, (SELECT COUNT(*) FROM message_swipes WHERE message_id = m.id AND id < s.id), s.edited_at
+        FROM messages m JOIN message_swipes s ON s.message_id = m.id AND s.selected = 1
+        WHERE m.chat_id = ? ORDER BY m.id''', (chat_id,))]
+
+
 @llm_bp.route('/api/llm/chat', methods=['POST'])
 def llm_chat():
     """Start the reply to a chat and follow it.
@@ -718,6 +727,10 @@ def llm_chat():
     Saved by a request of its own, it was parted from its reply whenever the
     page was stopped between the two: a phone locked straight after Send kept
     the message and never asked for the reply.
+
+    ``shown_messages`` is the messages the page wrote its prompt from, as
+    ``_messages_on_show()`` lists them. If another device has changed the chat
+    since, nothing is saved or asked.
     """
     data = json_body()
     if not data:
@@ -733,7 +746,8 @@ def llm_chat():
     endpoint = settings['api_endpoint']
     if not endpoint:
         return jsonify({'ok': False, 'error': 'No endpoint configured'}), 400
-    # Cozy's, not the model's, so it goes no further than here.
+    # Cozy's, not the model's, so they go no further than here.
+    shown_messages = data.pop('shown_messages', None)
     sent = data.pop('user_message', None)
     if sent is not None and not (isinstance(sent, dict) and text_field(sent, 'content')):
         return jsonify({'ok': False, 'error': 'user_message needs content'}), 400
@@ -784,6 +798,11 @@ def llm_chat():
                 return jsonify(_outcome(previous, running))
             if running and not running.done:
                 return jsonify({'ok': False, 'error': 'A reply is already being written in this chat'}), 409
+            # After the look for this same generation, whose own message the
+            # page asking again does not know is saved.
+            if shown_messages is not None and shown_messages != _messages_on_show(conn, chat_id):
+                return jsonify({'ok': False, 'error': 'This chat was changed on another device, so nothing was '
+                                                      'sent. This page has the latest now. Try again.'}), 409
             if sent:
                 reply.sent = insert_message(conn, chat_id, 'user', text_field(sent, 'content'), sent.get('persona_id'))
                 if reply.sent is None:
