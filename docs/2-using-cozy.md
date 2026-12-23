@@ -63,7 +63,8 @@ phone or tablet, the keyboard's Enter key always starts a new line.
 
 **To stop a reply early:** while a reply is being written, the **Send** button
 becomes a **Stop** button. Click it. Cozy keeps the part of the reply that had
-already arrived.
+already arrived, and closes its request to the AI, even if no words had arrived
+yet.
 
 **To get a reply without writing anything:** click **Send** while the chat box
 is empty. The character writes the next message. Your side adds nothing.
