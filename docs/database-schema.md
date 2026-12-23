@@ -555,15 +555,13 @@ rebuilds loses its indexes. SQLite also indexes unique constraints and composite
 
 ## Migrations
 
-A new database is created at version 21, which is the baseline, and
+A new database is created at version 23, which is the baseline, and
 `schema_migrations` records it as one row named `baseline`. The migrations in
 the registry in `cozy/schema.py` then run on it like on any other database.
 The next migration is number 29.
 
 | Version | Name | What it does |
 |---|---|---|
-| 22 | `drop_summary_bonds` | Deletes the **Bonds** entries from every saved Auto Summary and the `section` key from its story entries, since Auto Summary keeps only the story. |
-| 23 | `version_into_prompt_name` | Adds each prompt's `version` to the end of its name, so `NanoBear` at `3.0` becomes `NanoBear v3.0`, then drops the `version` and `description` columns from `system_prompts`. Does nothing on a database created without them. |
 | 24 | `split_persona_versions` | Each existing persona keeps its id and gains one version with that same id. Live scene memberships move from JSON to `chat_scene_versions`. |
 | 25 | `track_replies` | Adds `reply_generations` and its chat index. Existing messages stay unchanged. |
 | 26 | `text_only_in_swipes` | Moves each message's text into its swipes alone: adds `message_swipes.selected` and marks the swipe `messages.selected_swipe_id` named, or the first where it named none of that message's own, then drops `messages.content` and `messages.selected_swipe_id`. A message with no swipe first gets one holding its text. Adds the `message_texts` view. |
@@ -587,12 +585,13 @@ a version recorded in `schema_migrations` has a name that no longer matches
 the registry, or when the registry holds a version that is not above the
 baseline.
 
-Cozy does not open a database below version 21. The 21 migrations that led up
-to the baseline were removed, so nothing in this build can upgrade one. On
-such a database Cozy stops at start, changes nothing, and names the last
-commit that still has those migrations, `fc337a2`. A database that was
-upgraded through them holds their 21 rows in `schema_migrations` where a new
-database holds the one `baseline` row. Both are at version 21.
+The baseline is the database of Cozy v1.0.0, the first release. Cozy does not
+open one below version 23. The migrations that led up to the baseline were
+removed, so nothing in this build can upgrade one. On such a database Cozy
+stops at start, changes nothing, and names v1.2.2, the last release that has
+migrations 22 and 23. A database that was upgraded through the removed
+migrations still holds their rows in `schema_migrations`, where a new database
+holds the one `baseline` row. That makes no difference to Cozy.
 
 ## The database version, and backups
 
@@ -612,8 +611,8 @@ directory with a `cozy-backup.json` file that names it.
 
 | The backup's version is | What restore does |
 |---|---|
-| Below 21 | Refuses with 409, because nothing in this build upgrades it. |
-| Lower, and 21 or above | Restores it, then `init_db()` migrates it up. |
+| Below 23 | Refuses with 409, because nothing in this build upgrades it. |
+| Lower, and 23 or above | Restores it, then `init_db()` migrates it up. |
 | Equal | Restores it as it is. |
 | Higher | Refuses with 409, because that backup has migrations this build does not know. |
 

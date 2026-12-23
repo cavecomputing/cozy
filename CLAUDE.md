@@ -250,11 +250,11 @@ A seeded prompt is a copy of a file that outranks it.
   and checks them before it commits. Indexes go in `INDEXES`, made after the migrations, because a
   rebuilt table loses its own.
 
-On 2026-11-14 the owner had the 21 migrations and every column upgrade removed, since theirs was
-the only install. `BASELINE_VERSION` (21) is what a new database is created at and the oldest one
-`init_db()` opens: on an older one it raises, before touching it, and names `LAST_UPGRADING_COMMIT`,
-the last build that can still upgrade it. The remaining column upgrade is `message_swipes.output_tokens`.
-`MIGRATIONS` holds 22 through 28, and the next migration is 29. Migration 24 separates
+Migrations start at v1.0.0, by the owner's decision: nothing older is supported.
+`BASELINE_VERSION` (23, the database of v1.0.0) is what a new database is created at and the oldest one
+`init_db()` opens: on an older one it raises, before touching it, and names `LAST_UPGRADING_RELEASE`,
+the last release that can still upgrade it. There is no column upgrade at the moment.
+`MIGRATIONS` holds 24 through 28, and the next migration is 29. Migration 24 separates
 `personas` from `persona_versions` and moves the former JSON scene list to
 `chat_scene_versions`. The API's `family_id` is the shared persona id. A speaker id,
 including `chats.persona_id` and `messages.persona_id`, is a version id.

@@ -338,7 +338,7 @@ What Cozy checks, and what it does not:
 
 - **A backup from an older version of Cozy works.** Cozy updates its database
   during the restore, the same way it does when it starts after an update.
-  The one exception is a backup made before database version 21. Cozy refuses
+  The one exception is a backup made before Cozy v1.0.0. Cozy refuses
   it and changes nothing. See
   [The database is too old](7-troubleshooting.md#the-database-is-too-old).
 - **A backup from a newer version of Cozy is refused.** Update Cozy first.
@@ -399,7 +399,7 @@ releases. Any other build, such as one from the `dev` branch, reads like
    ```
 
 When Cozy starts, it updates its database by itself. You do not run anything
-else. The one exception is a database older than version 21. Cozy does not
+else. The one exception is a database from before Cozy v1.0.0. Cozy does not
 start on it. See
 [The database is too old](7-troubleshooting.md#the-database-is-too-old).
 

@@ -69,7 +69,7 @@ class TestSchemaMigrationLedger:
             conn.execute(ledger)
             conn.execute("INSERT INTO settings (key, value) VALUES ('older_probe', 'keep me')")
 
-        with pytest.raises(RuntimeError, match=schema.LAST_UPGRADING_COMMIT):
+        with pytest.raises(RuntimeError, match=schema.LAST_UPGRADING_RELEASE):
             schema.init_db()
 
         with shared.get_db() as conn:
@@ -189,23 +189,6 @@ class TestSchemaMigrationLedger:
             schema.init_db()
 
         assert _migration_rows() == before
-
-    def test_migration_23_puts_the_version_into_the_prompt_name(self):
-        with shared.get_db() as conn:
-            conn.execute('DELETE FROM schema_migrations WHERE version=23')
-            conn.execute("ALTER TABLE system_prompts ADD COLUMN version TEXT NOT NULL DEFAULT ''")
-            conn.execute("ALTER TABLE system_prompts ADD COLUMN description TEXT NOT NULL DEFAULT ''")
-            conn.executemany(
-                'INSERT INTO system_prompts (name, version, description) VALUES (?, ?, ?)',
-                [('NanoBear', '3.0', 'The house prompt.'), ('Mine', '', '')],
-            )
-        schema.init_db()
-
-        with shared.get_db() as conn:
-            names = sorted(r['name'] for r in conn.execute('SELECT name FROM system_prompts'))
-            columns = {r['name'] for r in conn.execute('PRAGMA table_info(system_prompts)')}
-        assert names == ['Mine', 'NanoBear v3.0']
-        assert not {'version', 'description'} & columns
 
     def test_init_db_runs_twice_safely(self):
         """Running init_db repeatedly on an existing DB should be a no-op."""

@@ -18,10 +18,10 @@ from cozy.shared import get_db
 log = logging.getLogger('cozy')
 
 # The version a new database is created at, and the oldest one this build
-# opens. The steps that brought an older database up to it are gone: the last
-# build that has them is LAST_UPGRADING_COMMIT.
-BASELINE_VERSION = 21
-LAST_UPGRADING_COMMIT = 'fc337a2'
+# opens: v1.0.0's. The steps that brought an older database up to it are gone,
+# and LAST_UPGRADING_RELEASE is the last release that has them.
+BASELINE_VERSION = 23
+LAST_UPGRADING_RELEASE = 'v1.2.2'
 
 
 # The tables a migration has rebuilt, as a new database creates them. The
@@ -146,36 +146,6 @@ INDEXES = (
 )
 
 
-def _drop_summary_bonds(conn):
-    """Keep only the story entries of each saved summary: Auto Summary no longer
-    keeps a Bonds section, so its lines no longer carry a section either."""
-    rows = conn.execute("SELECT id, summary_json FROM chats WHERE summary_json != ''")
-    for row in rows.fetchall():
-        try:
-            lines = json.loads(row['summary_json'])['lines']
-        except (ValueError, TypeError, KeyError):
-            continue  # parse_summary_json already reads it as empty.
-        story = [
-            {key: value for key, value in line.items() if key != 'section'}
-            for line in lines
-            if isinstance(line, dict) and line.get('section') != 'bonds'
-        ]
-        conn.execute('UPDATE chats SET summary_json=? WHERE id=?',
-                     (json.dumps({'lines': story}, ensure_ascii=False), row['id']))
-
-
-def _version_into_prompt_name(conn):
-    """Make a prompt's version part of its name, "NanoBear" at 3.0 becoming
-    "NanoBear v3.0", and drop the version and description columns: the name is
-    all a prompt carries besides its two boxes now."""
-    columns = {row[1] for row in conn.execute('PRAGMA table_info(system_prompts)')}
-    if 'version' not in columns:
-        return  # Created without them, as every new database is.
-    conn.execute("UPDATE system_prompts SET name = name || ' v' || version WHERE version != ''")
-    conn.execute('ALTER TABLE system_prompts DROP COLUMN version')
-    conn.execute('ALTER TABLE system_prompts DROP COLUMN description')
-
-
 def _split_persona_versions(conn):
     """Keep speaker ids stable for chats, messages and browser preferences."""
     old_columns = {row['name'] for row in conn.execute('PRAGMA table_info(personas)')}
@@ -243,14 +213,12 @@ def _split_persona_versions(conn):
     conn.execute('ALTER TABLE chats DROP COLUMN old_speaker')
 
     # The old JSON scene list can still name versions since deleted.
-    # Older databases that predate scenes have no such column.
-    if 'scene_persona_ids' in {row['name'] for row in conn.execute('PRAGMA table_info(chats)')}:
-        live = {row['id'] for row in conn.execute('SELECT id FROM persona_versions')}
-        for chat in conn.execute("SELECT id, scene_persona_ids FROM chats WHERE scene_persona_ids != '[]'"):
-            scene = dict.fromkeys(json.loads(chat['scene_persona_ids']))
-            conn.executemany('INSERT INTO chat_scene_versions (chat_id, version_id, position) VALUES (?,?,?)',
-                             [(chat['id'], v, i) for i, v in enumerate(scene) if v in live])
-        conn.execute('ALTER TABLE chats DROP COLUMN scene_persona_ids')
+    live = {row['id'] for row in conn.execute('SELECT id FROM persona_versions')}
+    for chat in conn.execute("SELECT id, scene_persona_ids FROM chats WHERE scene_persona_ids != '[]'"):
+        scene = dict.fromkeys(json.loads(chat['scene_persona_ids']))
+        conn.executemany('INSERT INTO chat_scene_versions (chat_id, version_id, position) VALUES (?,?,?)',
+                         [(chat['id'], v, i) for i, v in enumerate(scene) if v in live])
+    conn.execute('ALTER TABLE chats DROP COLUMN scene_persona_ids')
 
 
 def _track_replies(conn):
@@ -388,8 +356,6 @@ def _one_copy_per_connection(conn):
 
 # (version, name, function taking the connection), numbered from the baseline up.
 MIGRATIONS = (
-    (22, 'drop_summary_bonds', _drop_summary_bonds),
-    (23, 'version_into_prompt_name', _version_into_prompt_name),
     (24, 'split_persona_versions', _split_persona_versions),
     (25, 'track_replies', _track_replies),
     (26, 'text_only_in_swipes', _text_only_in_swipes),
@@ -478,7 +444,7 @@ def init_db():
             raise RuntimeError(
                 f'{shared.DATABASE} is at database version {version}. This Cozy opens '
                 f'version {BASELINE_VERSION} and later, and no longer upgrades an older '
-                f'one. Start Cozy at commit {LAST_UPGRADING_COMMIT} once to upgrade it, '
+                f'one. Start Cozy at release {LAST_UPGRADING_RELEASE} once to upgrade it, '
                 'then update again.'
             )
         if version < database_version():
@@ -542,9 +508,6 @@ def init_db():
 
         # A column added since the baseline goes here, behind a check that the
         # database lacks it: a new database already has it from the script above.
-        swipe_columns = {row[1] for row in conn.execute('PRAGMA table_info(message_swipes)')}
-        if 'output_tokens' not in swipe_columns:
-            conn.execute('ALTER TABLE message_swipes ADD COLUMN output_tokens INTEGER DEFAULT NULL')
 
         # A server restart kills any in-flight summary thread; clear stale state so
         # a chat isn't stuck showing "running" forever. Partial progress is safe:
