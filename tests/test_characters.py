@@ -465,6 +465,234 @@ class TestExport:
         assert new_char['character_book']['entries'][0]['content'] == 'Brave.'
 
 
+# ── The V3 copy ────────────────────────────────────────────────────────────
+
+V3_ONLY = {
+    'nickname': 'Lu',
+    'group_only_greetings': ['Hello, all.'],
+    'creator_notes_multilingual': {'de': 'Hallo'},
+    'source': ['https://example.com/luna'],
+    'assets': [{'type': 'icon', 'uri': 'ccdefault:', 'name': 'main', 'ext': 'png'}],
+    'creation_date': 1700000000,
+    'modification_date': 1700000001,
+    'made_up_field': {'kept': True},
+}
+
+
+def _book(*entries, **book):
+    return {'name': 'World', 'extensions': {}, 'entries': [
+        {'keys': ['gate'], 'content': 'Shut.', 'enabled': True, 'insertion_order': 1, 'extensions': {}, **entry}
+        for entry in entries], **book}
+
+
+def _v3_card(**data):
+    shared_fields = {key: value for key, value in v2_card()['data'].items() if key != 'character_book'}
+    return {'spec': 'chara_card_v3', 'spec_version': '3.0', 'data': {**shared_fields, **V3_ONLY, **data}}
+
+
+def _png_chunks(png):
+    """[(type, data)] of a PNG, with every chunk's checksum checked."""
+    chunks, pos = [], 8
+    while pos < len(png):
+        length, = struct.unpack('>I', png[pos:pos + 4])
+        body = png[pos + 4:pos + 8 + length]
+        assert struct.pack('>I', zlib.crc32(body)) == png[pos + 8 + length:pos + 12 + length]
+        chunks.append((body[:4], body[4:]))
+        pos += 12 + length
+    return chunks
+
+
+def _add_chunk(png, kind, data):
+    """A PNG with one more chunk, put before the image data."""
+    chunk = struct.pack('>I', len(data)) + kind + data + struct.pack('>I', zlib.crc32(kind + data))
+    return png[:33] + chunk + png[33:]
+
+
+class TestV3Copy:
+    """A PNG can hold a V3 copy of its card in a ccv3 chunk, and apps that know
+    V3 read that one first. An edit that left it alone never reached them."""
+
+    @pytest.fixture
+    def import_png(self, client):
+        def imported(png):
+            r = client.post('/api/characters/import', data={'file': (BytesIO(png), 'luna.png', 'image/png')},
+                            content_type='multipart/form-data')
+            assert r.status_code == 201
+            return r.get_json()['id']
+        return imported
+
+    @pytest.fixture
+    def exported(self, client):
+        """The V2 card and the V3 copy in a character's exported PNG."""
+        def cards(char_id):
+            png = client.get(f'/api/characters/{char_id}/export?fmt=png').data
+            names = [data.split(b'\0')[0].lower() for kind, data in _png_chunks(png) if kind in (b'tEXt', b'iTXt')]
+            assert len(names) == len(set(names))
+            Image.open(BytesIO(png)).load()
+            return extract_png_chara(png), extract_png_chara(png, 'ccv3')
+        return cards
+
+    @pytest.mark.parametrize('field,value', [
+        ('name', 'Renamed'),
+        ('description', 'New text, with \u201equotes\u201c, 日本語 and 🐺.'),
+        ('personality', 'Calm'),
+        ('scenario', ''),
+        ('first_mes', 'Hi {{user}}.\n\n*waves*'),
+        ('mes_example', '<START>'),
+        ('creator_notes', 'Notes'),
+        ('system_prompt', 'Be brief.'),
+        ('post_history_instructions', 'Stay in character.'),
+        ('alternate_greetings', ['One', 'Two']),
+        ('tags', []),
+        ('creator', 'Someone'),
+        ('character_version', '2'),
+        ('extensions', {'other': 1}),
+    ])
+    def test_an_edit_reaches_both_copies_and_nothing_else(self, client, import_png, exported, field, value):
+        before = _v3_card(extensions={'app': 'data'})
+        char_id = import_png(write_png_chara(make_minimal_png(), v2_card(extensions={'app': 'data'}), before))
+        assert client.put(f'/api/characters/{char_id}', json={field: value}).status_code == 200
+
+        v2, v3 = exported(char_id)
+        assert v2['data'][field] == value
+        assert v3 == {**before, 'data': {**before['data'], field: value}}
+        assert not V3_ONLY.keys() & v2['data'].keys()
+
+    def test_an_edit_puts_right_a_copy_an_earlier_edit_left_behind(self, client, import_png, exported):
+        char_id = import_png(write_png_chara(
+            make_minimal_png(), v2_card(description='Edited last week.'), _v3_card(description='Original.')))
+        client.put(f'/api/characters/{char_id}', json={'personality': 'Calm'})
+        assert exported(char_id)[1]['data']['description'] == 'Edited last week.'
+
+    def test_extensions_only_the_v3_copy_has_are_kept(self, client, import_png, exported):
+        char_id = import_png(write_png_chara(
+            make_minimal_png(), v2_card(extensions={}), _v3_card(extensions={'risuai': {'x': 1}})))
+        client.put(f'/api/characters/{char_id}', json={'name': 'Renamed'})
+        assert exported(char_id)[1]['data']['extensions'] == {'risuai': {'x': 1}}
+
+    def test_old_text_outside_data_is_not_kept(self, client, import_png, exported):
+        """SillyTavern repeats the V1 fields beside `data`."""
+        char_id = import_png(write_png_chara(
+            make_minimal_png(), v2_card(), {**_v3_card(), 'name': 'Old', 'description': 'Old'}))
+        client.put(f'/api/characters/{char_id}', json={'name': 'Renamed'})
+        assert exported(char_id)[1].keys() == {'spec', 'spec_version', 'data'}
+
+    def test_lorebook_edits_keep_what_only_v3_entries_say(self, client, import_png, exported):
+        char_id = import_png(write_png_chara(
+            make_minimal_png(),
+            v2_card(character_book=_book({}, {'keys': ['/w[ao]lf/']})),
+            _v3_card(character_book=_book({'use_regex': False}, {'keys': ['/w[ao]lf/'], 'use_regex': True}))))
+        client.put(f'/api/characters/{char_id}', json={'character_book': _book(
+            {'content': 'Open.'}, {'keys': ['/w[ao]lf/'], 'content': 'Howls.'}, {'keys': ['new']},
+            {'keys': ['own'], 'use_regex': True})})
+
+        v2, v3 = exported(char_id)
+        entries = v3['data']['character_book']['entries']
+        assert [(e['content'], e['use_regex']) for e in entries] == [
+            ('Open.', False), ('Howls.', True), ('Shut.', False), ('Shut.', True)]
+        assert [e['content'] for e in v2['data']['character_book']['entries']] == [e['content'] for e in entries]
+        assert 'use_regex' not in v2['data']['character_book']['entries'][0]
+
+    def test_a_removed_lorebook_leaves_both_copies(self, client, import_png, exported):
+        char_id = import_png(write_png_chara(
+            make_minimal_png(), v2_card(character_book=_book({})), _v3_card(character_book=_book({}))))
+        client.put(f'/api/characters/{char_id}', json={'character_book': None})
+        v2, v3 = exported(char_id)
+        assert v2['data']['character_book'] is None
+        assert 'character_book' not in v3['data']
+
+    def test_moving_a_lorebook_updates_both_cards(self, client, import_png, exported):
+        book = _book({'content': 'Moved.'})
+        giver = import_png(write_png_chara(
+            make_minimal_png(), v2_card(name='Giver', character_book=book), _v3_card(name='Giver', character_book=book)))
+        taker = import_png(write_png_chara(_solid_png((2, 2), (9, 9, 9)), v2_card(name='Taker'), _v3_card(name='Taker')))
+        r = client.post(f'/api/characters/{giver}/lorebook/move', json={'to_character_id': taker, 'book': book})
+        assert r.get_json()['moved'] is True
+        assert 'character_book' not in exported(giver)[1]['data']
+        moved = exported(taker)[1]['data']
+        assert moved['character_book']['entries'][0]['content'] == 'Moved.'
+        assert moved['nickname'] == 'Lu'
+
+    def test_a_new_picture_carries_the_copy_across(self, client, import_png, exported):
+        """And brings in nothing of the card the picture itself may hold."""
+        char_id = import_png(write_png_chara(make_minimal_png(), v2_card(name='Luna'), _v3_card(name='Luna')))
+        picture = write_png_chara(_solid_png((3, 3), (1, 2, 3)), v2_card(name='Other'), _v3_card(name='Other'))
+        r = client.post(f'/api/characters/{char_id}/avatar', data={'avatar': (BytesIO(picture), 'n.png', 'image/png')},
+                        content_type='multipart/form-data')
+        assert r.status_code == 200
+        v2, v3 = exported(char_id)
+        assert v2['data']['name'] == 'Luna'
+        assert v3 == _v3_card(name='Luna')
+
+    def test_a_card_without_a_copy_gains_none(self, client, import_png, exported):
+        char_id = import_png(_png_with_card(v2_card(name='Luna')))
+        client.put(f'/api/characters/{char_id}', json={'name': 'Renamed'})
+        assert exported(char_id)[1] is None
+        picture = write_png_chara(_solid_png((3, 3), (1, 2, 3)), v2_card(name='Other'), _v3_card(name='Other'))
+        client.post(f'/api/characters/{char_id}/avatar', data={'avatar': (BytesIO(picture), 'n.png', 'image/png')},
+                    content_type='multipart/form-data')
+        assert exported(char_id)[1] is None
+
+    def test_a_new_character_takes_only_the_picture_from_a_card(self, client, exported):
+        picture = write_png_chara(make_minimal_png(), v2_card(name='Other'), _v3_card(name='Other'))
+        char = client.post('/api/characters', data={
+            'data': json.dumps({'name': 'Luna'}), 'image': (BytesIO(picture), 'n.png', 'image/png'),
+        }, content_type='multipart/form-data').get_json()
+        v2, v3 = exported(char['id'])
+        assert (v2['data']['name'], v3) == ('Luna', None)
+
+    def test_a_json_card_imported_over_one_leaves_no_old_copy(self, client, import_png, exported):
+        char_id = import_png(write_png_chara(make_minimal_png(), v2_card(name='Luna'), _v3_card(name='Luna')))
+        client.post(f'/api/characters/{char_id}/import', data={
+            'file': (BytesIO(json.dumps(v2_card(name='Newer')).encode()), 'n.json', 'application/json'),
+        }, content_type='multipart/form-data')
+        v2, v3 = exported(char_id)
+        assert (v2['data']['name'], v3) == ('Newer', None)
+
+    def test_a_png_card_imported_over_one_brings_its_own_copy(self, client, import_png, exported):
+        char_id = import_png(write_png_chara(make_minimal_png(), v2_card(name='Luna'), _v3_card(name='Luna')))
+        newer = write_png_chara(make_minimal_png(), v2_card(name='Newer'), _v3_card(name='Newer', nickname='N'))
+        client.post(f'/api/characters/{char_id}/import', data={'file': (BytesIO(newer), 'n.png', 'image/png')},
+                    content_type='multipart/form-data')
+        assert exported(char_id)[1]['data']['nickname'] == 'N'
+
+    @pytest.mark.parametrize('kind,head', [
+        (b'tEXt', b'CCV3\0'),
+        (b'iTXt', b'ccv3\0\0\0\0\0'),
+    ])
+    def test_a_copy_written_another_way_is_found(self, client, import_png, exported, kind, head):
+        payload = base64.b64encode(json.dumps(_v3_card()).encode())
+        char_id = import_png(_add_chunk(_png_with_card(v2_card()), kind, head + payload))
+        client.put(f'/api/characters/{char_id}', json={'name': 'Renamed'})
+        v3 = exported(char_id)[1]
+        assert (v3['data']['name'], v3['data']['nickname']) == ('Renamed', 'Lu')
+
+    @pytest.mark.parametrize('payload', [
+        b'not base64 json', base64.b64encode(b'[1]'), base64.b64encode(b'{"data": 5}'), b''])
+    def test_a_copy_nothing_can_read_is_dropped(self, client, import_png, exported, payload):
+        char_id = import_png(_add_chunk(_png_with_card(v2_card()), b'tEXt', b'ccv3\0' + payload))
+        r = client.put(f'/api/characters/{char_id}', json={'name': 'Renamed'})
+        assert r.status_code == 200
+        v2, v3 = exported(char_id)
+        assert (v2['data']['name'], v3) == ('Renamed', None)
+
+    def test_other_chunks_and_the_picture_survive(self, client, import_png):
+        png = _add_chunk(write_png_chara(_solid_png((4, 4), (7, 8, 9)), v2_card(), _v3_card()), b'tEXt', b'Artist\0Me')
+        char_id = import_png(png)
+        client.put(f'/api/characters/{char_id}', json={'name': 'Renamed'})
+        after = client.get(f'/api/characters/{char_id}/export?fmt=png').data
+
+        def others(data):
+            return [c for c in _png_chunks(data) if not c[1].startswith((b'chara\0', b'ccv3\0'))]
+        assert others(after) == others(png)
+
+    def test_repeated_edits_do_not_pile_up(self, client, import_png, exported):
+        char_id = import_png(write_png_chara(make_minimal_png(), v2_card(), _v3_card()))
+        for name in ('One', 'Two', 'Three'):
+            client.put(f'/api/characters/{char_id}', json={'name': name})
+        assert exported(char_id)[1] == _v3_card(name='Three')
+
+
 # ── Avatar upload ──────────────────────────────────────────────────────────
 
 class TestAvatarUpload:

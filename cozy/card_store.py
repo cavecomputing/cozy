@@ -281,23 +281,44 @@ def ensure_png(image_bytes):
     return buf.getvalue()
 
 
-def write_character_card(path, card):
-    """Embed card data in an existing PNG file and return its CRC."""
-    with open(path, 'rb') as f:
-        png_bytes = write_png_chara(f.read(), card)
-    write_file_atomic(path, png_bytes)
-    return bytes_crc(png_bytes)
+def _updated_v3_copy(v3_card, data, edited):
+    """The V3 copy of a card with the text of its V2 *data*.
+
+    Every field the two formats share is set, not only the *edited* ones, so
+    that a copy left behind by an earlier edit is put right too. The fields only
+    V3 has stay as they are, and so do extensions, which hold other apps' data.
+    """
+    v3_data = dict(v3_card.get('data', v3_card))
+    old_book = v3_data.get('character_book')
+    v3_data.update({key: data[key] for key in CARD_DATA_DEFAULTS
+                    if key in data and (key != 'extensions' or key in edited)})
+    if isinstance(data.get('character_book'), dict):
+        # V3 wants use_regex on every entry. A V2 book may lack it, and then
+        # the entry with the same keys in the old copy says what it was.
+        old_entries = _book_entries_as_list(old_book.get('entries')) if isinstance(old_book, dict) else []
+        regex_keys = [entry['keys'] for entry in old_entries if entry.get('use_regex') is True]
+        entries = _book_entries_as_list(data['character_book'].get('entries'))
+        for entry in entries:
+            entry.setdefault('use_regex', entry['keys'] in regex_keys)
+        v3_data['character_book'] = {**data['character_book'], 'entries': entries}
+    elif 'character_book' in data:
+        del v3_data['character_book']  # V3 leaves it out where V2 may hold a null.
+    return {'spec': 'chara_card_v3', 'spec_version': v3_card.get('spec_version', '3.0'), 'data': v3_data}
 
 
 def update_character_card(conn, row, fields):
     """Set *fields* on the card of the character *row*, and return the card."""
     path = os.path.join(shared.CHARACTERS_DIR, row['filename'])
-    existing_card = read_character_card(path) or {'data': {}}
+    with open(path, 'rb') as f:
+        png_bytes = f.read()
+    existing_card = extract_png_chara(png_bytes) or {'data': {}}
     card = {
         'spec': 'chara_card_v2',
         'spec_version': '2.0',
         'data': {**existing_card.get('data', existing_card), **fields},
     }
-    crc = write_character_card(path, card)
-    conn.execute('UPDATE characters SET crc=? WHERE id=?', (crc, row['id']))
+    v3_card = extract_png_chara(png_bytes, 'ccv3')
+    png_bytes = write_png_chara(png_bytes, card, v3_card and _updated_v3_copy(v3_card, card['data'], fields))
+    write_file_atomic(path, png_bytes)
+    conn.execute('UPDATE characters SET crc=? WHERE id=?', (bytes_crc(png_bytes), row['id']))
     return card

@@ -1,4 +1,8 @@
-"""PNG Character Card utilities — read/write 'chara' tEXt chunks in PNG files."""
+"""PNG Character Card utilities: read and write the tEXt chunks that hold a card.
+
+'chara' holds the V2 card, the one Cozy reads. A card made by another app can
+also carry a V3 copy in 'ccv3', which apps that know V3 read first.
+"""
 
 import json
 import base64
@@ -28,21 +32,27 @@ def make_minimal_png() -> bytes:
     return sig + ihdr + idat + iend
 
 
-def write_png_chara(png_bytes: bytes, card: dict) -> bytes:
+def _card_chunk(keyword: bytes, card: dict) -> bytes:
+    """A tEXt chunk holding the card as base64 JSON, the format readers like
+    SillyTavern expect."""
+    json_str = json.dumps(card, ensure_ascii=False)
+    raw_data = keyword + b'\x00' + base64.b64encode(json_str.encode('utf-8'))
+    crc_val  = struct.pack('>I', zlib.crc32(b'tEXt' + raw_data) & 0xFFFFFFFF)
+    return struct.pack('>I', len(raw_data)) + b'tEXt' + raw_data + crc_val
+
+
+def write_png_chara(png_bytes: bytes, card: dict, v3_card: dict = None) -> bytes:
     """
-    Inject a 'chara' tEXt chunk into a PNG byte string, replacing any
-    'chara' chunk (tEXt or iTXt) already there.
-    The card dict is serialised to JSON, base64-encoded, and stored as the
-    chunk value — exactly the format readers like SillyTavern expect.
+    Put a card in a PNG byte string, with its V3 copy when it has one. Any
+    card chunk (tEXt or iTXt) already there goes, a V3 copy included: one left
+    behind would show other apps the text of the card before this.
     """
     if png_bytes[:8] != b'\x89PNG\r\n\x1a\n':
         raise ValueError('Not a valid PNG')
 
-    json_str  = json.dumps(card, ensure_ascii=False)
-    b64_val   = base64.b64encode(json_str.encode('utf-8')).decode('ascii')
-    raw_data  = b'chara\x00' + b64_val.encode('latin-1')
-    crc_val   = struct.pack('>I', zlib.crc32(b'tEXt' + raw_data) & 0xFFFFFFFF)
-    chara_chunk = struct.pack('>I', len(raw_data)) + b'tEXt' + raw_data + crc_val
+    card_chunks = _card_chunk(b'chara', card)
+    if v3_card:
+        card_chunks += _card_chunk(b'ccv3', v3_card)
 
     out = bytearray(png_bytes[:8])   # PNG signature
     pos = 8
@@ -53,22 +63,22 @@ def write_png_chara(png_bytes: bytes, card: dict) -> bytes:
         except struct.error:
             break
 
-        # Skip any existing 'chara' chunk so we don't duplicate. iTXt counts
+        # Skip any existing card chunk so we don't duplicate. iTXt counts
         # too: extract_png_chara() returns the first one in the file, so an
         # old iTXt card left ahead of ours would shadow every edit.
         if ctype in (b'tEXt', b'iTXt'):
             chunk_data = png_bytes[pos + 8:pos + 8 + clen]
             try:
                 nul = chunk_data.index(b'\x00')
-                if chunk_data[:nul].decode('latin-1').lower() == 'chara':
+                if chunk_data[:nul].decode('latin-1').lower() in ('chara', 'ccv3'):
                     pos += 12 + clen
                     continue
             except (ValueError, UnicodeDecodeError):
                 pass
 
-        # Insert our chunk immediately before IEND
+        # Insert our chunks immediately before IEND
         if ctype == b'IEND':
-            out += chara_chunk
+            out += card_chunks
 
         out += png_bytes[pos:pos + 12 + clen]
         pos += 12 + clen
@@ -90,7 +100,7 @@ def parse_card(text):
 
 def _decode_card(b64_text: str) -> dict:
     """
-    Decode a 'chara' chunk's base64 JSON. Raises ValueError unless it is a
+    Decode a card chunk's base64 JSON. Raises ValueError unless it is a
     card: an object whose `data`, when it has one, is an object too. Every
     reader indexes into both, so anything else has to count as no card.
     """
@@ -102,9 +112,10 @@ def _decode_card(b64_text: str) -> dict:
     return card
 
 
-def extract_png_chara(file_bytes: bytes):
+def extract_png_chara(file_bytes: bytes, keyword: str = 'chara'):
     """
-    Pull Character Card V2 JSON out of a PNG's tEXt or iTXt 'chara' chunk.
+    Pull card JSON out of a PNG's tEXt or iTXt chunk named *keyword*: the V2
+    card in 'chara', or its V3 copy in 'ccv3'.
     Returns a parsed dict, or None if nothing found.
     """
     if file_bytes[:8] != b'\x89PNG\r\n\x1a\n':
@@ -124,7 +135,7 @@ def extract_png_chara(file_bytes: bytes):
                 nul  = chunk_data.index(b'\x00')
                 key  = chunk_data[:nul].decode('latin-1')
                 val  = chunk_data[nul + 1:].decode('latin-1')
-                if key.lower() == 'chara':          # case-insensitive: older TavernAI used "Chara"
+                if key.lower() == keyword:          # case-insensitive: older TavernAI used "Chara"
                     return _decode_card(val)
             except ValueError:
                 pass
@@ -143,7 +154,7 @@ def extract_png_chara(file_bytes: bytes):
                 if comp_flag:
                     val_bytes = zlib.decompress(val_bytes)
                 val = val_bytes.decode('utf-8')
-                if key.lower() == 'chara':          # case-insensitive match
+                if key.lower() == keyword:          # case-insensitive match
                     return _decode_card(val)
             except (ValueError, IndexError, zlib.error):
                 pass

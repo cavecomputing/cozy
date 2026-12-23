@@ -178,8 +178,10 @@ The menu way, which also works on a phone:
 4. Look over the fields, then click **Save**.
 
 Imported cards are stored as PNG files in `data/characters/`, so other apps
-can still read them. The same **Import/Export** menu saves the character you
-are editing to a `.json` or `.png` file.
+can still read them. Some cards hold a second copy of their text in the newer
+V3 format, which apps such as SillyTavern read first. When you save a change to
+such a card, Cozy updates both copies. The same **Import/Export** menu saves
+the character you are editing to a `.json` or `.png` file.
 
 ### Replace a card with a newer version
 
