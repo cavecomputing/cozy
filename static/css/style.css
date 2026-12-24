@@ -193,6 +193,13 @@ body {
     -webkit-tap-highlight-color: transparent;
 }
 
+/* Picking a theme fades the page to its new colours (fadeToTheme() in
+   themes.js). */
+::view-transition-group(root) {
+    animation-duration: 0.5s;
+    animation-timing-function: linear;
+}
+
 /* ═══════════════════════════════════════════════════════════════════════════
    LOADING SCREEN
    ═══════════════════════════════════════════════════════════════════════════ */

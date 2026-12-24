@@ -9,7 +9,7 @@ import {
     withBusy, flashSettingsSavedTick, toggleSidebar, dismissApiNotice, updateTabTitle, keepChatBottom,
     updateScrollButton, closeExportMenu, bindExportMenu, openSettingsSection,
 } from './utils.js';
-import { applyTheme, loadThemeList, renderThemePicker } from './themes.js';
+import { applyTheme, fadeToTheme, loadThemeList, renderThemePicker } from './themes.js';
 import { loadCharacters, refreshCharacters, selectCharacter, deleteCharacter, renderCharList, toggleCharMenu, closeCharMenu, setArchived, toggleArchivedSection, refreshRecentTimes, toggleRecentMenu } from './characters.js';
 import { selectChat, createNewChat, deleteChat, exportChat, startChatRename, importChat, handleChatImportFile, renderChats, refreshOpenChat, refreshChats, switchBranch, toggleChatMenu, closeChatMenu } from './chats.js';
 import { startEditing, finishEditing, handleSwipeAction, drawnMessages, drawOlderMessages, drawOlderNearTop, shownText, updateTopButtons } from './messages.js';
@@ -835,7 +835,7 @@ function bindSettingsHandlers() {
     });
 
     el.settingsThemeSelect?.addEventListener('change', () => {
-        applyTheme(el.settingsThemeSelect.value);
+        fadeToTheme(el.settingsThemeSelect.value);
         savePrefs();
         flashSettingsSavedTick();
     });

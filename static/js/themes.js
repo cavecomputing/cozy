@@ -4,14 +4,31 @@ import { state, el } from './state.js';
 // THEMES
 // ═══════════════════════════════════════════════════════════════════════════
 export function applyTheme(name) {
+    state.theme = name;
+    syncThemeColor();
+    loadThemeSheet(name).then(syncThemeColor);
+}
+
+// Fades the whole page from the theme on show to the one picked, so going from
+// dark to light in a dark room isn't a flash. The browser fades between two
+// pictures of the page, at the speed set by ::view-transition-group(root) in
+// style.css. The browser bar can't be in the picture, so it changes last. A
+// browser without view transitions changes at once.
+export function fadeToTheme(name) {
+    if (!document.startViewTransition) return applyTheme(name);
+    state.theme = name;
+    document.startViewTransition(() => loadThemeSheet(name)).finished.then(syncThemeColor);
+}
+
+// Settles when the sheet is in use, or has failed to load. Asking for another
+// one before then leaves it unsettled.
+function loadThemeSheet(name) {
     const link = document.getElementById('theme-stylesheet');
-    if (link) {
-        link.addEventListener('load', syncThemeColor, { once: true });
+    return new Promise(settle => {
+        link.onload = link.onerror = settle;
         // themeHref() is the page's own, from the head of index.html.
         link.href = themeHref(name);
-    }
-    syncThemeColor();
-    state.theme = name;
+    });
 }
 
 // The browser bar and an installed app's status or title bar take theme-color,
