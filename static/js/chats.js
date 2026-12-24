@@ -3,7 +3,7 @@ import { API } from './api.js';
 import {
     chatStamp, displayChatName, DEFAULT_CHAT_NAME_RE, downloadUrl, showToast, updateComposerState, focusComposer, savePrefs,
     branchesAt, parseDbStamp, timeAgo, closeRowMenu, toggleRowMenu, Flyouts, setSendButtonMode, beginGeneration,
-    endGeneration,
+    endGeneration, MOBILE_SHELL_QUERY,
 } from './utils.js';
 import { confirmDialog } from './confirm.js';
 import { renderMessages, flushEdit, revealMessage, refreshBranchPills, receiveSwipe } from './messages.js';
@@ -306,6 +306,10 @@ export async function selectChat(chat) {
     if (superseded()) return;
     state.loadingChat = null;
     renderMessages();
+    // On a phone the sidebar sliding away is the motion of a switch.
+    if (!window.matchMedia(MOBILE_SHELL_QUERY).matches) {
+        el.chatHistory.animate({ opacity: [0, 1] }, { duration: 180, easing: 'ease-out' });
+    }
     updateComposerState();
     renderLorebookFlyout();
     updateContextViews();
