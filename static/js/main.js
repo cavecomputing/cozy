@@ -613,6 +613,10 @@ function goBack() {
     }
 }
 
+function finishTransitions(motions) {
+    for (const motion of motions) if (motion instanceof CSSTransition) motion.finish();
+}
+
 function bindBackButton() {
     window.addEventListener('popstate', e => {
         if (leavingBackEntry) {
@@ -620,9 +624,7 @@ function bindBackButton() {
         } else if (coarsePointer.matches && (panelOpen() || confirmOpen())) {
             goBack();
             // Swiped back, the page has already slid away with the finger.
-            if (e.hasUAVisualTransition) {
-                for (const motion of document.getAnimations()) if (motion instanceof CSSTransition) motion.finish();
-            }
+            if (e.hasUAVisualTransition) finishTransitions(document.getAnimations());
         }
         // Whatever is still open gets a fresh entry, and a leftover one
         // landed on is left in turn.
@@ -667,6 +669,10 @@ function bindSettingsHandlers() {
         exitSettingsDetail();
         focusSettingsList();
         renderThemePicker();
+        // It opens at its list, or at the page openSettingsSection() turns to
+        // right after this, with no slide between the two.
+        await null;
+        finishTransitions(el.settingsShell.getAnimations({ subtree: true }));
         const s = await loadLLMSettings();
         await loadSystemPrompts(s);
         showSettingsListValues();
