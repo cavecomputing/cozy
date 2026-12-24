@@ -26,7 +26,6 @@
     /* Shadows */
     --shadow-md:          0 4px 16px rgba(0, 0, 0, 0.45);
     --accent-edit-bg:     rgba(167, 192, 128, 0.08);
-    --input-shadow:       inset 0 1px 3px rgba(0, 0, 0, 0.25);
 
     /* RP markdown accent colors */
     --rp-dialogue-color:  #b2cb8a;   /* everforest green — quoted dialogue */

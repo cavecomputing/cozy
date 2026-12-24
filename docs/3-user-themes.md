@@ -272,7 +272,6 @@ imported value until it sets its own.
 | `--backdrop-bg` | The dim layer behind a dialog, and behind the sidebar on a phone. | `rgba(0, 0, 0, 0.35)` |
 | `--card-shadow` | The shadow under a card. | A shadow made for dark themes |
 | `--lift-shadow` | The shadow under a card or button while the pointer is on it. | A shadow made for dark themes |
-| `--input-shadow` | A shadow on text fields. | `none` |
 | `--rp-intense-shadow` | A glow on `***bold italic***` text. | A faint red glow |
 | `--rp-dialogue-weight` | How bold speech in quotation marks is. | `500` |
 | `--rp-dialogue-shadow` | A glow on speech in quotation marks. | `none` |

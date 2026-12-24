@@ -137,10 +137,8 @@
        uppercase labels above them (.section-label), active rows and focus. */
     --fg-heading: var(--text-color);
 
-    /* Two derived surfaces for boxes inside a panel: a card on the pane, and
-       something inset within that card (a lorebook entry). */
-    --surface-card:  var(--surface-raised);
-    --surface-inset: color-mix(in srgb, var(--bg-color) 82%, var(--input-bg));
+    /* A card on the pane. */
+    --surface-card: var(--surface-raised);
     /* The counterpart to --fg-heading, for reference and preview affordances
        so they read apart from the settings content itself. A theme may name its
        cool hue as --cool-color; otherwise it leans off the action colour. */
@@ -418,16 +416,17 @@ body.signin {
 }
 
 /* ── Buttons ─────────────────────────────────────────────────────────────── */
-/* Mono, small-cornered, and lifted a pixel under the pointer. The primary
-   rests on the card shadow and brightens rather than changing hue. */
+/* As tall and as round as a field, and lifted a pixel under the pointer. The
+   primary rests on the card shadow and brightens rather than changing hue. */
 .btn {
     display: inline-flex;
     align-items: center;
     gap: 0.5rem;
+    min-height: 40px;
     padding: 0.5rem 1rem;
-    border-radius: var(--radius-control);
+    border-radius: 14px;
     border: 1px solid transparent;
-    font-family: var(--font-mono);
+    font-family: inherit;
     font-size: var(--text-md);
     font-weight: 600;
     line-height: 1.2;
@@ -458,9 +457,8 @@ body.signin {
 }
 
 .btn-secondary {
-    background-color: var(--surface-quiet);
+    background-color: var(--surface-field);
     color: var(--text-color);
-    border-color: var(--border-color);
 }
 
 @media (hover: hover) {
@@ -513,12 +511,6 @@ body.signin {
 /* Starts on its hairline, as the rail's eyebrow does. */
 .panel-header .panel-title--left {
     text-align: left;
-}
-
-.panel-divider {
-    height: 1px;
-    background-color: var(--border-color);
-    margin: 0 1rem;
 }
 
 /* ── Section label ───────────────────────────────────────────────────────── */
@@ -678,16 +670,18 @@ input[type="checkbox"]:checked::after {
     margin-left: 0;
 }
 
+/* A filled, round-cornered box with no edge, on every page, sheet, form and
+   dialog. */
 .form-input,
 .form-textarea,
 .settings-select {
     width: 100%;
     min-width: 0;
     max-width: 100%;
-    background-color: var(--input-bg);
-    border: 1px solid var(--line);
-    border-radius: var(--radius-control);
-    padding: 0.35rem 0.6rem;
+    background-color: var(--surface-field);
+    border: 1px solid transparent;
+    border-radius: 14px;
+    padding: 0.35rem 12px;
     color: var(--fg);
     font-family: inherit;
     font-size: var(--text-lg);
@@ -697,8 +691,13 @@ input[type="checkbox"]:checked::after {
        wearing .settings-select — including the custom picker's trigger, which
        is a button, not a field. The fields' own opt-out is the explicit rule
        at the top of this section. */
-    box-shadow: var(--input-shadow, none);
     transition: border-color var(--motion-base), box-shadow var(--motion-base);
+}
+
+/* A long text sets its own height. */
+.form-input,
+.settings-select {
+    min-height: 40px;
 }
 
 /* A number field's native stepper shows on hover as a light box the themes
@@ -3128,8 +3127,9 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
 
 .setup-title {
     margin-top: var(--space-1);
-    font-family: var(--font-mono);
     font-size: var(--text-4xl);
+    font-weight: 600;
+    letter-spacing: -0.01em;
     color: var(--fg-heading);
 }
 
@@ -4270,12 +4270,11 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     flex-wrap: wrap;
     align-items: center;
     gap: var(--space-1);
-    background-color: var(--input-bg);
-    border: 1px solid var(--line);
-    border-radius: var(--radius-control);
+    background-color: var(--surface-field);
+    border: 1px solid transparent;
+    border-radius: 14px;
     padding: 0.3rem 0.6rem;
     cursor: text;
-    box-shadow: var(--input-shadow, none);
     transition: border-color var(--motion-base), box-shadow var(--motion-base);
     min-height: 40px;
 }
@@ -4373,9 +4372,9 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
 
 .confirm-title {
     margin: 0;
-    font-family: var(--font-mono);
     font-size: var(--text-2xl);
-    font-weight: 700;
+    font-weight: 600;
+    letter-spacing: -0.01em;
     color: var(--fg-heading);
 }
 
@@ -4495,12 +4494,9 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     padding: 0.75rem 1rem 1rem;
 }
 
-/* The way back is the header's X, except on the desktop (below). */
-.settings-help-back { display: none; }
-
 /* On a desktop a help page takes the place of the page it came from, beside
    the menu, in the same centred column, its title on the section titles' edge.
-   A back button naming that page stands over the title in place of the X. */
+   A back button naming that page stands over the title. */
 @media (min-width: 769px) and (min-height: 501px), (min-width: 769px) and (hover: hover) {
     .settings-submodal {
         left: var(--settings-nav-width);
@@ -4514,7 +4510,6 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
         /* The column's side margin, never less than the gutter. */
         --help-side: calc(var(--settings-gutter) + max(0px, (100% - var(--settings-column)) / 2));
     }
-    .settings-submodal .panel-divider { display: none; }
     .settings-submodal .modal-header {
         display: grid;
         grid-template-columns: minmax(0, 1fr) auto;
@@ -4523,9 +4518,7 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
         height: auto;
         padding: 1.25rem var(--help-side) 0;
     }
-    .settings-submodal .modal-header-actions > [data-submodal-close] { display: none; }
     .settings-help-back {
-        display: inline-flex;
         grid-column: 1 / -1;
         justify-self: start;
         gap: var(--space-1);
@@ -5107,9 +5100,6 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
         min-height: 40px;
     }
 
-    /* On the desktop every button is sans, wherever it stands. */
-    .btn { font-family: var(--font-sans); }
-
     /* The first-run page borrows the connection's rows, ruled apart. */
     .setup .settings-row--field {
         padding-block: 9px;
@@ -5133,35 +5123,16 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     .settings-group .settings-row-text { padding-block: 4px; }
     .settings-row-label { font-weight: 500; }
 
-    /* On the desktop a field is a filled, round-cornered box with no edge,
-       on a settings page, in the character editor, a sheet, a form or a
-       dialog alike. The phone keeps its own (mobile.css). */
-    :is(.form-input, .form-textarea, .settings-select, .tags-input-wrap, .btn-secondary) {
-        background-color: var(--surface-field);
-        border-color: transparent;
-        box-shadow: none;
-    }
-    /* A button among the fields (a lorebook's Save, Connect, Manage
-       lorebooks) is as tall and as round as a field. The row of buttons that
-       closes a form (the editor's, the persona form's, a dialog's) is a title
-       line's in height and corner. */
-    :is(.form-input, .form-textarea, .settings-select, .tags-input-wrap, .btn) { border-radius: 14px; }
-    .btn { min-height: 40px; }
+    /* The row of buttons that closes a form (the editor's, the persona form's,
+       a dialog's) is a title line's in height and corner. */
     :is(.modal-footer, .confirm-actions, .pf-buttons) .btn {
         min-height: 34px;
         border-radius: 10px;
     }
-    :is(.form-input, .settings-select) {
-        min-height: 40px;
-        padding-left: 12px;
-    }
-    /* A long text starts on the same edge as a one-line field above or below it. */
-    :is(.form-input, .form-textarea) { padding-right: 12px; }
-    .form-textarea { padding-left: 12px; }
-    /* Focus lifts the field to the raised surface inside a thin accent ring. */
+    /* Focus lifts the field to the raised surface inside a thin accent ring.
+       A phone marks no focus (mobile.css). */
     :is(.form-input, .form-textarea, .settings-select):focus,
     .tags-input-wrap:focus-within {
-        border-color: transparent;
         background-color: var(--surface-raised);
         box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent-color) 55%, transparent);
     }
@@ -5199,12 +5170,10 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     }
 
     /* Panel titles use sans, in their own case. */
-    :is(.modal-header h2, .confirm-title, .setup-title) {
+    .modal-header h2 {
         font-family: var(--font-sans);
         font-weight: 600;
         letter-spacing: -0.01em;
-    }
-    .modal-header h2 {
         font-size: 1.0625rem;
         text-transform: none;
         color: var(--fg-heading);
@@ -6062,47 +6031,41 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
 }
 
 /* ── Help panels ─────────────────────────────────────────────────────────── */
-/* Shared by every settings help panel — the prose ones (Prompt syntax) and the
-   reference ones, which nest their content in .sampler-help-section boxes. */
+/* Shared by every settings help panel: the prose ones (Prompt syntax) and the
+   reference ones, which group their content in .sampler-help-section. Set for
+   reading: no boxes, titles in the page's pastel like its section titles, and
+   a narrow term column so the explanation gets the width. */
 .settings-help-body {
-    font-size: var(--text-xl);
-    line-height: 1.55;
-    color: var(--text-color);
+    font-size: var(--text-lg);
+    line-height: 1.7;
+    color: var(--fg);
 }
 
 /* :where() keeps this at the weight of a bare `p`, so a paragraph with a class
    of its own (the callout, a topic's intro and footnote) sets its own margin
    and colour. */
-:where(.settings-help-body) p { margin: 0 0 0.6rem; color: var(--text-secondary); }
+:where(.settings-help-body) p { margin: 0 0 0.9rem; color: var(--fg-quiet); }
 
-.settings-help-body strong { color: var(--text-color); }
+.settings-help-body strong { color: var(--fg); }
 
-.settings-help-body em { color: var(--text-color); font-style: italic; }
+.settings-help-body em { color: var(--fg); font-style: italic; }
 
-/* The panel's lead note, as a callout: a raised card on the panel rather
-   than a tinted strip with an accent edge. */
+/* The panel's lead note, in larger type. */
 .prompt-help-callout {
-    margin: 0 0 1rem;
-    padding: 0.625rem 0.875rem;
-    background: var(--surface-raised);
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
+    margin: 0 0 2rem;
     color: var(--fg);
-    font-size: var(--text-lg);
+    font-size: 1.125rem;
+    line-height: 1.65;
 }
 
-/* Prose heading. The reference panels put every h3 inside a
-   .sampler-help-section, which restyles it as an uppercase box header. */
 .settings-help-body h3 {
-    margin: 1.125rem 0 0.5rem;
-    font-size: var(--text-2xl);
-    color: var(--fg-heading);
+    margin: 2.25rem 0 0.6rem;
+    font-size: inherit;
     font-weight: 700;
-    padding-bottom: 0.3rem;
-    border-bottom: 1px solid var(--line);
+    color: var(--page-hue);
 }
 
-.settings-help-body > h3:first-of-type { margin-top: 0.6rem; }
+.settings-help-body > h3:first-of-type { margin-top: 0; }
 
 .settings-help-body code {
     font-family: var(--font-mono);
@@ -6114,18 +6077,15 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     color: var(--fg-cool);
 }
 
-.prompt-help-note {
-    font-size: var(--text-md);
-    font-style: italic;
-}
+.prompt-help-note { font-size: var(--text-md); }
 
 .prompt-help-tips {
     margin: 0.3rem 0 0.4rem;
-    padding-left: 1.2rem;
-    color: var(--text-secondary);
+    padding-left: 1.25rem;
+    color: var(--fg-quiet);
 }
 
-.prompt-help-tips li { margin-bottom: 0.35rem; }
+.prompt-help-tips li { margin-bottom: 0.5rem; }
 
 .prompt-preview-content {
     white-space: pre-wrap;
@@ -6141,14 +6101,7 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     margin: 0;
 }
 
-/* Each help topic is a card on the modal, titled like a settings card. */
-.sampler-help-section {
-    background-color: var(--surface-card);
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    padding: 0.85rem 1rem;
-    margin: 0 0 1rem;
-}
+.sampler-help-section { margin: 0 0 2.25rem; }
 
 .sampler-help-section:last-child {
     margin-bottom: 0.4rem;
@@ -6156,29 +6109,21 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
 
 .sampler-help-intro {
     margin: 0 0 0.5rem;
-    font-size: var(--text-lg);
+    color: var(--fg-quiet);
 }
 
-/* An aside under a topic's list: a callout inset in the topic's card. */
+/* An aside under a topic's list. */
 .sampler-help-footnote {
-    margin: 0.6rem 0 0;
-    padding: 0.625rem 0.875rem;
-    background-color: var(--surface-inset);
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
+    margin: 0.9rem 0 0;
+    color: var(--fg-quiet);
     font-size: var(--text-md);
 }
 
 .sampler-help-section h3 {
-    margin: 0 0 0.5rem;
-    font-size: var(--text-xl);
-    font-weight: 700;
-    color: var(--fg-heading);
+    margin-top: 0;
     display: flex;
     align-items: center;
     gap: 0.5rem;
-    border-bottom: 1px solid var(--line);
-    padding-bottom: var(--space-2);
 }
 
 .sampler-help-list {
@@ -6191,9 +6136,9 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
 .sampler-help-row {
     display: grid;
     grid-template-columns: 9.5rem minmax(0, 1fr);
-    gap: 0.3rem 1rem;
-    padding: 0.55rem 0;
-    border-bottom: 1px solid var(--line-soft);
+    gap: 0.25rem 1.5rem;
+    padding: 0.75rem 0;
+    border-bottom: 1px solid var(--line-faint);
     align-items: baseline;
 }
 
@@ -6227,57 +6172,6 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
 .sampler-help-list--urls .sampler-help-row dt { min-width: 0; }
 
 .sampler-help-list--urls .sampler-help-row dt code { overflow-wrap: anywhere; }
-
-/* A desktop's help page is set for reading: no boxes, the chat's text size
-   and line height, titles set like the page's section titles in its pastel,
-   and a narrow term column so the explanation gets the width. */
-@media (min-width: 769px) and (min-height: 501px), (min-width: 769px) and (hover: hover) {
-    .settings-help-body {
-        font-size: var(--text-lg);
-        line-height: 1.7;
-        color: var(--fg);
-    }
-    :where(.settings-help-body) p { margin: 0 0 0.9rem; }
-    .prompt-help-callout {
-        margin: 0 0 2rem;
-        padding: 0;
-        background: none;
-        border: 0;
-        font-size: 1.125rem;
-        line-height: 1.65;
-    }
-    .sampler-help-section {
-        margin: 0 0 2.25rem;
-        padding: 0;
-        background: none;
-        border: 0;
-        border-radius: 0;
-    }
-    :is(.settings-help-body, .sampler-help-section) h3 {
-        margin: 2.25rem 0 0.6rem;
-        padding: 0;
-        border: 0;
-        font-size: var(--text-lg);
-        color: var(--page-hue);
-    }
-    .sampler-help-section h3 { margin-top: 0; }
-    .sampler-help-intro { color: var(--fg-quiet); }
-    .sampler-help-row {
-        gap: 0.25rem 1.5rem;
-        padding: 0.75rem 0;
-        border-bottom-color: var(--line-faint);
-    }
-    .sampler-help-footnote {
-        margin-top: 0.9rem;
-        padding: 0;
-        background: none;
-        border: 0;
-        color: var(--fg-quiet);
-    }
-    .prompt-help-tips { padding-left: 1.25rem; color: var(--fg-quiet); }
-    .prompt-help-tips li { margin-bottom: 0.5rem; }
-    .prompt-help-note { font-style: normal; }
-}
 
 /* ── Narrow panes ────────────────────────────────────────────────────────── */
 /* These answer to the settings pane's own width, not the viewport's: the

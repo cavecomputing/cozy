@@ -318,8 +318,8 @@ function openSettingsSubmodal(modal) {
     // Each opens at its top: a preview is drawn afresh, and a page left
     // scrolled would reopen partway down.
     modal.querySelector('.modal-body').scrollTop = 0;
-    // The first button showing: the back button on a desktop, the X on a phone.
-    [...modal.querySelectorAll('button')].find(button => button.checkVisibility())?.focus({ focusVisible: submodalByKeyboard });
+    // The way back.
+    modal.querySelector('button').focus({ focusVisible: submodalByKeyboard });
 }
 
 function closeSettingsSubmodal(modal) {
@@ -974,7 +974,7 @@ function bindSettingsHandlers() {
     el.promptRenderedExport?.addEventListener('click', exportFilledPrompt);
     // Every help panel opens and closes the same way, so the markup carries the
     // wiring: data-help names the panel to open, data-submodal-close is the
-    // header X. The request preview shares the close half.
+    // header's way back. The request preview shares the close half.
     document.addEventListener('click', e => {
         const opener = e.target.closest('[data-help]');
         if (opener) {
