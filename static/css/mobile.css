@@ -1005,10 +1005,22 @@ body:not(.mobile-drawer-open) #main-content > header {
 :is(.modal-name-wrap, .tab-panel .form-group) > :is(.form-input, .form-textarea, .tags-input-wrap) {
     padding-inline: 0;
     background-color: transparent;
+    border-inline: 0;
     font-size: var(--text-3xl);
 }
 
 .tab-panel .form-group > :is(.form-input, .form-textarea) {
+.tags-chip-list:empty + .tags-text-input { padding-left: 0; }
+
+/* The × in a tag is small, so its tap target takes in the tag's end. */
+.tag-chip-remove { position: relative; }
+
+.tag-chip-remove::after {
+    content: '';
+    position: absolute;
+    inset: -1rem -0.75rem -1rem -0.5rem;
+}
+
     min-height: 0;
     padding-block: 0.25rem 0.4rem;
     resize: none;
@@ -1462,7 +1474,7 @@ body:not(.mobile-drawer-open) #main-content > header {
 
 /* A value too long for its line ends in an ellipsis, as a picker's does,
    so it does not look like the whole of it. */
-.settings-pane .settings-row :is(.form-input, .form-textarea) { padding-right: 0; text-overflow: ellipsis; }
+.settings-pane .settings-row :is(.form-input, .form-textarea) { padding-right: 0; border-inline: 0; text-overflow: ellipsis; }
 
 /* A picker keeps enough right padding for its chevron, which ends where the
    other cells' values and icons end: at the cell's padding, so it is placed
@@ -1856,6 +1868,7 @@ body:has(> #settings-flyout:not([hidden])) > #main-content { visibility: hidden;
     white-space: normal;
 }
 
+    border-inline: 0;
 .lorebook-entry-field { font-size: var(--text-3xl); }
 
 .lorebook-entry-field span { color: var(--fg); }

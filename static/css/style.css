@@ -4286,7 +4286,9 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     min-height: 40px;
 }
 
-.tags-chip-list {
+.tags-chip-list:empty { display: none; }
+
+.tags-chip-list:not(:empty) {
     display: flex;
     flex-wrap: wrap;
     gap: var(--space-1);
