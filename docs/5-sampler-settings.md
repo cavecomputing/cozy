@@ -53,11 +53,11 @@ value. Drag the slider or type the number.
 | Setting | Default | On in a fresh install | What it changes |
 |---|---:|:---:|---|
 | Temperature | 1.0 | yes | Higher values add variation. Lower values are more predictable. |
-| Dynamic temperature (**Dynamic Temp** in the list) | Range 0, Exponent 1.0 | no | Varies the temperature while the reply is written. A range of `0` turns it off. |
+| Dynamic temperature | Range 0, Exponent 1.0 | no | Varies the temperature while the reply is written. A range of `0` turns it off. |
 | Top-P | 0.95 | no | Keeps only the most likely words, up to this total probability. `1.0` turns the filter off on most servers. |
 | Min-P | 0.05 | yes | Removes words that are much less likely than the most likely word. `0` usually turns it off. |
 | Top-K | 0 | no | Keeps only the K most likely words. `0` usually turns it off. |
-| Repetition penalty (**Rep. Penalty** in the list) | 1.0 | no | Makes words that were already used less likely. `1.0` turns it off. |
+| Repetition penalty | 1.0 | no | Makes words that were already used less likely. `1.0` turns it off. |
 | Last N tokens | 64 | no | How far back the repetition penalty looks. It appears when **Repetition penalty** is on. |
 
 **Max response tokens** (512 by default) is not a sampler. It is the longest

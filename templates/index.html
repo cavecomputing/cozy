@@ -243,7 +243,7 @@
                     <label class="pf-label" for="pf-tagline">Tagline</label>
                     <input type="text" id="pf-tagline" class="form-input" placeholder="Tagline (shown below name)">
                     <label class="pf-label" for="pf-description">Description <span hidden>· Sent to the model</span></label>
-                    <textarea id="pf-description" class="form-textarea pf-textarea" rows="2" placeholder="Description (sent to LLM)"></textarea>
+                    <textarea id="pf-description" class="form-textarea pf-textarea" rows="2" placeholder="Description (sent to the model)"></textarea>
                     <div class="pf-buttons">
                         <button id="pf-cancel" class="btn btn-secondary btn-sm"><span>Cancel</span></button>
                         <button id="pf-save" class="btn btn-primary btn-sm"><span>Save</span></button>
@@ -1282,7 +1282,7 @@
                             <dd>How "wild" the writing is. Low (0.5) = safe and predictable. High (1.3+) = creative but risks nonsense. Most models like 0.7–1.0.</dd>
                         </div>
                         <div class="sampler-help-row">
-                            <dt>Dynamic Temp</dt>
+                            <dt>Dynamic temperature</dt>
                             <dd>Lets temperature flex up or down on the fly based on how confident the model is. <em>Range</em> sets how far it can swing; <em>Exponent</em> shapes the curve. Off when range is 0.</dd>
                         </div>
                         <div class="sampler-help-row">
@@ -1298,7 +1298,7 @@
                             <dd>Drop any word whose probability is less than this fraction of the top word's. Modern alternative to Top-P that adapts better to the model's confidence. 0.05–0.1 is typical.</dd>
                         </div>
                         <div class="sampler-help-row">
-                            <dt>Rep. Penalty</dt>
+                            <dt>Repetition penalty</dt>
                             <dd>Discourages the model from repeating tokens it has recently used. 1.0 = off; 1.1–1.15 nudges it to use fresh words. <em>Last N</em> = how far back to look.</dd>
                         </div>
                     </dl>

@@ -56,14 +56,14 @@ export const SAMPLER_FIELDS = {
 
 const SAMPLER_GROUPS = {
     temperature:        { label: 'Temperature',        fields: ['sampler_temperature'] },
-    dynatemp:           { label: 'Dynamic Temp',       fields: ['sampler_dynatemp_range', 'sampler_dynatemp_exponent'] },
+    dynatemp:           { label: 'Dynamic temperature', fields: ['sampler_dynatemp_range', 'sampler_dynatemp_exponent'] },
     top_p:              { label: 'Top-P',              fields: ['sampler_top_p'] },
     top_k:              { label: 'Top-K',              fields: ['sampler_top_k'] },
     min_p:              { label: 'Min-P',              fields: ['sampler_min_p'] },
     top_n_sigma:        { label: 'Top-N Sigma',        fields: ['sampler_top_n_sigma'] },
-    repetition_penalty: { label: 'Rep. Penalty',       fields: ['sampler_repetition_penalty', 'sampler_repeat_last_n'] },
-    presence_penalty:   { label: 'Presence Penalty',   fields: ['sampler_presence_penalty'] },
-    frequency_penalty:  { label: 'Frequency Penalty',  fields: ['sampler_frequency_penalty'] },
+    repetition_penalty: { label: 'Repetition penalty', fields: ['sampler_repetition_penalty', 'sampler_repeat_last_n'] },
+    presence_penalty:   { label: 'Presence penalty',   fields: ['sampler_presence_penalty'] },
+    frequency_penalty:  { label: 'Frequency penalty',  fields: ['sampler_frequency_penalty'] },
     dry:                { label: 'DRY',                fields: ['sampler_dry_multiplier', 'sampler_dry_base', 'sampler_dry_allowed_length', 'sampler_dry_penalty_last_n'] },
     xtc:                { label: 'XTC',                fields: ['sampler_xtc_probability', 'sampler_xtc_threshold'] },
     seed:               { label: 'Seed',               fields: ['sampler_seed'] },
