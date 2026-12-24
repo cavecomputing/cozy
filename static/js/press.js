@@ -25,7 +25,9 @@ function pressedBox(target) {
     if (control.matches('.char-select-btn, .chat-select-btn, .swipe-btn')) return control.parentElement;
     // Its button also draws the dimmed page around the enlarged picture, which
     // would shrink with it from under the finger; what is in the button doesn't.
-    if (control.matches('#header-avatar')) return control.firstElementChild;
+    // Enlarged, the picture shows no press: it would spring back out from one
+    // just as it starts to shrink into the header.
+    if (control.matches('#header-avatar')) return control.matches('.enlarged') ? null : control.firstElementChild;
     return control.closest('.persona-actions') ? control : control.closest('.persona-option, .persona-version') ?? control;
 }
 
