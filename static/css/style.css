@@ -6301,7 +6301,7 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
    the whole of its size at rest, or of the 44px a smaller button is tapped by:
    at the smallest scale, 0.84, a fifth more than that. */
 [data-press-size]:not([data-press-size="cell"])::before,
-[data-press-size] > :is(.char-select-btn, .chat-select-btn)::before,
+[data-press-size] > :is(.char-select-btn, .chat-select-btn, .swipe-btn)::before,
 [data-press-size="cell"] > .cozy-select > .cozy-select-trigger::before {
     content: '';
     position: absolute;

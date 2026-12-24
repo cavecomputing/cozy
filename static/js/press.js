@@ -21,7 +21,8 @@ function pressedBox(target) {
     if (control.matches('.cozy-select-trigger, [type="checkbox"]')) {
         return control.closest('.settings-pane .settings-row, .sampler-popover-row') ?? control;
     }
-    if (control.matches('.char-select-btn, .chat-select-btn')) return control.parentElement;
+    // The swipe arrows are drawn as one button, the pill they share.
+    if (control.matches('.char-select-btn, .chat-select-btn, .swipe-btn')) return control.parentElement;
     return control.closest('.persona-actions') ? control : control.closest('.persona-option, .persona-version') ?? control;
 }
 
