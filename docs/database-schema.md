@@ -703,7 +703,7 @@ The directory, not the database, is the source of truth for which presets exist.
 
 A bundled file holds only `content` and `post_history_content`. The preset's
 name is the **filename** minus `.json`, version included: `NanoBear v4.0.json`
-seeds as `NanoBear v4.0`.
+seeds as `NanoBear v4.0`. An imported file is named the same way.
 
 So a revision ships as a **new file named for the new version**, with the old
 file deleted: an install holding `NanoBear v4.0` gains `NanoBear v4.1` beside

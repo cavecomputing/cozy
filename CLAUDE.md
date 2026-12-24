@@ -213,7 +213,8 @@ prompts are not.
   in [cozy/bundled/prompts/](cozy/bundled/prompts/) missing from `system_prompts` is reinserted, so the
   directory is the source of truth and a deleted preset comes back — removing one means deleting
   its file. A preset's name is the **filename**, version included: `NanoBear v4.0.json` holds only
-  `content` and `post_history_content` and seeds as `NanoBear v4.0`. There is no version or
+  `content` and `post_history_content` and seeds as `NanoBear v4.0`. Import and Export follow the
+  same rule (`preset_name()`), so nothing reads a name from inside a file. There is no version or
   description field. A trailing ` v<major>.<minor>` (digits only) is the version, read off
   the name by `VERSIONED_NAME_RE` in [cozy/defaults.py](cozy/defaults.py), mirrored by
   `splitVersion()` in [preset-match.js](static/js/preset-match.js): the picker shows it as a pill,

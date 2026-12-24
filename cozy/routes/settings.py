@@ -3,6 +3,7 @@
 import json
 import logging
 import os
+import re
 import shutil
 import sqlite3
 import stat
@@ -15,9 +16,11 @@ from datetime import datetime, timezone
 from flask import Blueprint, request, jsonify, Response
 
 from cozy import shared
-from cozy.defaults import VERSIONED_NAME_RE, plain_prompt, seed_default_prompts, version_key
+from cozy.defaults import (
+    VERSIONED_NAME_RE, plain_prompt, preset_name, seed_default_prompts, version_key,
+)
 from cozy.schema import BASELINE_VERSION, before_update_path, database_version, init_db
-from cozy.shared import get_db, json_body, json_download, not_found, safe_download_name, text_field
+from cozy.shared import get_db, json_body, json_download, not_found, text_field
 
 log = logging.getLogger('cozy')
 
@@ -358,13 +361,14 @@ def import_system_prompt():
     """Create a paired prompt from an uploaded JSON file.
 
     Expects multipart upload with a ``file`` field whose contents parse as
-    ``{"name": str, "content": str, "post_history_content": str}``. A file
+    ``{"content": str, "post_history_content": str}``. A file
     exported before the fixed layout holds two templates, and comes in as their
     plain text (plain_prompt() in cozy/defaults.py).
 
-    The name carries the version ("NanoBear v3.1"), so a newer edition of one
-    already installed sits beside it, while a name already taken is refused
-    with 409.
+    The filename is the preset's name, version included ("NanoBear v3.1.json"),
+    as for the bundled presets, and a name inside the file is not read. So a
+    newer edition of one already installed sits beside it, while a name already
+    taken is refused with 409.
     """
     if not request.files or 'file' not in request.files:
         return jsonify({'error': 'No file uploaded'}), 400
@@ -378,7 +382,9 @@ def import_system_prompt():
     fields, invalid = _prompt_text(payload, NEW_PROMPT_TEXT)
     if invalid:
         return invalid
-    name = text_field(payload, 'name') or 'Imported Prompt'
+    name = preset_name(request.files['file'].filename)
+    if not name:
+        return jsonify({'error': 'The file has no name'}), 400
     fields['content'], fields['post_history_content'] = plain_prompt(
         fields['content'], fields['post_history_content'])
 
@@ -392,7 +398,7 @@ def import_system_prompt():
 
 @settings_bp.route('/api/system-prompts/<int:prompt_id>/export', methods=['GET'])
 def export_system_prompt(prompt_id):
-    """Download a paired prompt as a {name, content, post_history_content} JSON file."""
+    """Download a paired prompt as a {content, post_history_content} JSON file."""
     with get_db() as conn:
         row = conn.execute(
             'SELECT name, content, post_history_content FROM system_prompts WHERE id = ?',
@@ -402,18 +408,13 @@ def export_system_prompt(prompt_id):
             return not_found('System prompt')
 
     body = {
-        'name': row['name'],
         'content': row['content'],
         'post_history_content': row['post_history_content'],
     }
-    # The version is put back after sanitizing, because safe_download_name()
-    # drops its dot and two editions would share "NanoBear v30.json". A version
-    # is digits and at most one dot, so it carries nothing the quoted
-    # Content-Disposition header needs protecting from.
-    match = VERSIONED_NAME_RE.match(row['name'])
-    stem = safe_download_name(match.group(1) if match else row['name'], 'prompt')
-    if match:
-        stem = f'{stem} v{match.group(2)}'
+    # Import names the preset by this filename, so it keeps all of the name but
+    # the characters a file can't be called by. safe_download_name() would drop
+    # the version's dot.
+    stem = re.sub(r'[<>:"/\\|?*\x00-\x1f\x7f]', '', row['name']).strip() or 'prompt'
     return json_download(body, f'{stem}.json')
 
 

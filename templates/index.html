@@ -1192,6 +1192,15 @@
                 <h3>Use character prompts</h3>
                 <p>Some cards come with a system prompt or post-history instructions of their own. Cozy keeps them with the card and sends yours. Turn on <strong>Use character prompts</strong>, under the editor, and a card that has one replaces the matching box while you chat with that character. The tab then shows the card's text, and your own is kept for every other character.</p>
 
+                <h3>Preset names and versions</h3>
+                <p>You can keep several presets. Click the preset's name at the top of the page to switch, and use the … menu beside it to make, rename, import, export or delete one.</p>
+                <p>Cozy reads a preset's version from the end of its name: a space, a small <code>v</code>, then two numbers with a dot between them. <code>NanoBear v4.0</code> is listed as NanoBear with the version v4.0 beside it.</p>
+                <ul class="prompt-help-tips">
+                    <li><strong>Import</strong> uses the file's own name: <code>NanoBear v4.0.json</code> becomes NanoBear with the version v4.0. <strong>Export</strong> saves a file named the same way.</li>
+                    <li>Any other ending, such as <code>v4</code>, <code>V4.0</code>, <code>v4.0b</code> or <code>v4.0 (1)</code>, is not a version. The preset still works, and the ending stays part of its name.</li>
+                    <li>A file whose name you already have is not imported. Change the version in the file's name, such as to <code>NanoBear v4.1.json</code>, and both stay in the list.</li>
+                </ul>
+
                 <h3>The one thing Cozy adds</h3>
                 <p>Everything in the request comes from that layout and your chat, with a single exception. A request can't open on the character's turn, because strict endpoints reject it, so when the oldest message still in context is one of theirs, Cozy puts a one-line user turn reading <code>[Start]</code> in front of it. Chats whose oldest message is yours never see it.</p>
 
@@ -1199,7 +1208,6 @@
                 <ul class="prompt-help-tips">
                     <li>Choose <strong>Preview prompt</strong> on the Prompt page to see both boxes in their tags with this chat's data: System on top, Post-History below. The <code>[Start]</code> turn is in the API page's preview.</li>
                     <li>Choose <strong>Preview request</strong> on the API page to preview exactly what will be sent for the current character and persona.</li>
-                    <li>You can keep several presets. Click the preset's name at the top of the page to switch, and use the … menu beside it to make, rename, import, export or delete one.</li>
                 </ul>
 
             </div>
