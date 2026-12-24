@@ -41,6 +41,7 @@ import { enhanceSettingsSelects, closeOpenSelectMenu } from './custom-select.js'
 import { openSetup } from './setup.js';
 import { dialogueStart, matchDialogue } from './rp-dialogue.js';
 import { confirmDialog } from './confirm.js';
+import { bindPressFeedback } from './press.js';
 import { initStorageStats, loadStorageStats } from './storage-stats.js';
 import {
     initSummaryHandlers, renderMemorySummaryCard, setSummaryBudgetChangeHandler, trackHistorySave,
@@ -1961,6 +1962,7 @@ async function init() {
     bindComposerHandlers();
     bindPersonaHandlers();
     bindScrollHandlers();
+    bindPressFeedback();
     enhanceSettingsSelects();
     // After the selects are themed: the setup borrows the Theme picker.
     if (settings?.setup_pending === '1') openSetup();
