@@ -218,8 +218,8 @@ example with comments.
 | Variable | What it colors |
 |---|---|
 | `--bg-color` | The main surface: the page, the chat and the Settings pages. |
-| `--app-bg` | The darkest ground: the loading screen, and quote blocks in your own messages. |
-| `--sidebar-bg` | The sidebar. The built-in themes set it to `var(--bg-color)`, since no line divides the sidebar from the chat. |
+| `--app-bg` | The darkest ground: the loading screen, the sidebar on a phone, and quote blocks in your own messages. |
+| `--sidebar-bg` | The sidebar. The built-in themes set it to `var(--bg-color)`, since no line divides the sidebar from the chat. On a phone the chat slides off the sidebar, which takes `--app-bg` instead. |
 | `--char-msg-bg` | Raised surfaces, such as your own message bubble. |
 | `--input-bg` | Text fields and other sunken areas. |
 | `--hover-bg` | The fill under the pointer on buttons and rows. |
@@ -269,7 +269,7 @@ imported value until it sets its own.
 | `--btn-danger-hover-color` | Text on a danger button while the pointer is on it. | `white` |
 | `--avatar-text-color` | The initials on an avatar that has no picture. | `white` |
 | `--overlay-bg`, `--overlay-color` | The label that appears over an avatar in an editor when you point at it. | Half-transparent black, `white` |
-| `--backdrop-bg` | The dim layer behind a dialog, and behind the sidebar on a phone. | `rgba(0, 0, 0, 0.35)` |
+| `--backdrop-bg` | The dim layer behind a dialog, and behind a panel that opens from the bottom of a phone's screen. | `rgba(0, 0, 0, 0.35)` |
 | `--card-shadow` | The shadow under a card. | A shadow made for dark themes |
 | `--lift-shadow` | The shadow under a card or button while the pointer is on it. | A shadow made for dark themes |
 | `--rp-intense-shadow` | A glow on `***bold italic***` text. | A faint red glow |

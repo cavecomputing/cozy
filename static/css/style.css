@@ -6218,12 +6218,13 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
    hides, and the touch-screen rule below. */
 
 /* ── Phone-only ──────────────────────────────────────────────────────────── */
-.mobile-only { display: none; }
-
-/* ── Backdrops ───────────────────────────────────────────────────────────── */
-/* Shared by the mobile sidebar drawer (#mobile-backdrop) and bottom sheets
-   (#sheet-backdrop); both fade with the panel in front of them, out as well as in. */
+.mobile-only,
+.sidebar-title,
 #mobile-backdrop,
+.char-list .recent-time { display: none; }
+
+/* ── Backdrop ───────────────────────────────────────────────────────────── */
+/* Behind the bottom sheets, fading with the sheet in front of it, out as well as in. */
 #sheet-backdrop {
     display: none;
     position: fixed;
@@ -6235,12 +6236,9 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     transition-property: opacity, display;
     transition-duration: var(--motion-base);
     transition-behavior: allow-discrete;
+    z-index: 310;
 }
 
-#mobile-backdrop { z-index: 99; }
-#sheet-backdrop { z-index: 310; }
-
-#mobile-backdrop.show,
 #sheet-backdrop.show {
     opacity: 1;
     pointer-events: auto;

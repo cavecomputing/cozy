@@ -138,7 +138,6 @@
     <!-- ================================================================
          SIDEBAR
     ================================================================ -->
-    <div id="mobile-backdrop"></div>
     <!-- Backdrop behind mobile bottom sheets (chat / lorebook flyouts) -->
     <div id="sheet-backdrop"></div>
     <aside id="sidebar" tabindex="-1">
@@ -146,7 +145,8 @@
              last few characters you wrote to. renderCharList() fills Recent
              and shows the clock. It stays put above the scrolling list. -->
         <div class="sidebar-top">
-            <button type="button" id="new-char-btn" class="add-row new-char-row">
+            <h2 class="sidebar-title">Characters</h2>
+            <button type="button" id="new-char-btn" class="add-row new-char-row" aria-label="New character">
                 <span class="add-row-icon" aria-hidden="true">
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
                 </span>
@@ -1147,6 +1147,8 @@
             </div>
         </div>
     </main>
+    <!-- On a phone, dims the chat while the sidebar is open, and takes its taps -->
+    <div id="mobile-backdrop"></div>
 
     <div id="toast-container" aria-live="polite" role="status"></div>
 

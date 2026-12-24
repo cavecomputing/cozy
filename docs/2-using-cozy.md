@@ -27,7 +27,7 @@ The other sections use these names for the parts of the screen.
 |---|---|---|
 | Sidebar | The left column. On a phone it is hidden until you swipe right. | Your characters. Click one to open your latest chat with it. |
 | Persona card | The bottom of the sidebar, showing your persona's name. | Click it to [choose a speaker, add participants or edit a persona](1-getting-started.md#4-set-up-your-persona). |
-| **Settings** button | Under the persona card. | Opens Settings. |
+| **Settings** button | Under the persona card. On a phone it is the round gear button beside it. | Opens Settings. |
 | Sidebar button | Beside **Settings**, a box with a bar down its left side. On a computer only. | Hides the sidebar, so the chat has the whole window. While the sidebar is hidden, the same button sits at the left end of the chat box, and clicking it brings the sidebar back. |
 | Chat | The large area. | The messages. Yours are in a box on the right. The character's are plain text on the left. |
 | Context meter | The thin colored bar above the chat box. | Shows how full the AI's memory is. See [The context meter](4-prompts-and-memory.md#the-context-meter). |
@@ -249,10 +249,16 @@ These work on a computer.
 
 Cozy works the same on a phone, with these differences:
 
-- **The sidebar is hidden.** Tap **☰** at the top left to open it, or swipe
-  right on the chat. Start the swipe a finger's width in from the left edge,
-  because the very edge of the screen belongs to the phone's own Back gesture.
-  Swipe the sidebar left to close it.
+- **The sidebar is under the chat.** Tap the two lines at the top left, or
+  swipe right on the chat, and the chat slides aside. Start the swipe a
+  finger's width in from the left edge, because the very edge of the screen
+  belongs to the phone's own Back gesture. To close the sidebar, tap the part
+  of the chat that still shows, or swipe left.
+- **The + at the top of the sidebar makes a new character.** On a computer it
+  is the **New character** row. Beside a character's name is when you last
+  wrote to them.
+- **Press and hold a character to pin, edit, archive or delete them.** The
+  open character also shows the **⋯** button, which opens the same menu.
 - **Press and hold a message to see its buttons.** The newest reply always
   shows its own, under its last line.
 - **The chats panel and the memory panel open from the bottom.** Pull one down

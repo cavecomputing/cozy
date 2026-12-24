@@ -745,27 +745,6 @@ export function toggleRowMenu({
     }
 }
 
-export function closeMobileSidebar({ restoreFocus = true, immediate = false } = {}) {
-    const wasOpen = el.sidebar.classList.contains('mobile-open');
-    if (immediate) {
-        el.sidebar.classList.add('mobile-closing-immediate');
-    }
-    el.sidebar.classList.remove('mobile-open');
-    el.mobileBackdrop.classList.remove('show');
-    el.mobileMenuBtn?.setAttribute('aria-expanded', 'false');
-    document.body.classList.remove('mobile-drawer-open');
-    if (el.mainContent) {
-        el.mainContent.inert = false;
-        el.mainContent.removeAttribute('aria-hidden');
-    }
-    if (wasOpen && restoreFocus) el.mobileMenuBtn?.focus();
-    if (immediate) {
-        requestAnimationFrame(() => {
-            el.sidebar.classList.remove('mobile-closing-immediate');
-        });
-    }
-}
-
 // ═══════════════════════════════════════════════════════════════════════════
 // CLIPBOARD
 // ═══════════════════════════════════════════════════════════════════════════

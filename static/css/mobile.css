@@ -9,7 +9,7 @@
    the notch, the status bar and the home indicator (all zero in a plain
    upright tab). Every full-screen view (the modals, the settings) fills this
    same box rather than the viewport, and since the box already clears the
-   insets none of them add their own. The drawer and the bottom sheets are
+   insets none of them add their own. The sidebar and the bottom sheets are
    the exception: they run to the screen's edge and pad their contents in
    instead, or the chat shows as a band beneath them by the home indicator. */
 :root {
@@ -120,53 +120,110 @@ input[type="checkbox"]:checked::after { transform: translateX(18px); }
     overflow-wrap: anywhere;
 }
 
-/* ── Sidebar: an off-screen drawer ───────────────────────────────────── */
-/* Pinned inside the page rather than to the screen, so it shrinks with the
-   page to the view the keyboard leaves and the persona form at its foot
-   stays above the keyboard. It takes the page's own top and bottom padding
-   for the same reason: the home indicator's inset only while it shows. */
+/* ── Sidebar: under the chat ─────────────────────────────────────────── */
+/* The chat is a card that slides off it to the right (drawer.js), so it has
+   a ground of its own, the theme's --app-bg. Pinned inside the page rather than to the
+   screen, so it shrinks with the page to the view the keyboard leaves and
+   the persona form at its foot stays above the keyboard. It takes the page's
+   own top and bottom padding for the same reason: the home indicator's inset
+   only while it shows. */
+:root {
+    --drawer-width: calc(min(84vw, 340px) + var(--frame-left));
+}
+
 #sidebar {
+    --sidebar-bg: var(--app-bg);
+    --card-overlap: 0px;   /* the persona sits on the sidebar itself */
     position: absolute;
     top: 0;
-    left: var(--frame-left);
+    left: 0;
     bottom: 0;
     padding-block: inherit;
-    width: min(88vw, 360px);
-    max-width: 100vw;
+    padding-left: var(--frame-left);
+    width: var(--drawer-width);
     margin: 0;
-    z-index: 100;
-    transform: translateX(calc(-100% - var(--frame-left)));
+    z-index: 0;
     visibility: hidden;
-    pointer-events: none;
     /* Its list scrolls up and down as the browser does it; a drag to the
-       left is Cozy's, to close the drawer (bindDragToClose in main.js). */
+       left is Cozy's, to close it. */
     touch-action: pan-y;
-    /* visibility rides along so the drawer is still there to slide out. */
-    transition: transform var(--motion-slow) cubic-bezier(0.4, 0, 0.2, 1),
-                visibility var(--motion-slow);
-    box-shadow: var(--shadow-md);
 }
 
+/* From the first moment the chat moves until it is back in place. */
 #sidebar.mobile-open {
-    transform: translateX(0);
     visibility: visible;
-    pointer-events: auto;
     overflow-x: hidden;
+    will-change: transform;
 }
 
-#sidebar.mobile-closing-immediate {
-    transition: none;
+/* The chat runs to the screen's edges while it is a card, with the page's
+   insets inside it, so nothing in it moves. */
+#sidebar.mobile-open ~ #main-content {
+    z-index: 1;
+    margin: calc(-1 * var(--frame-top)) calc(-1 * var(--frame-right)) calc(-1 * var(--frame-bottom-uncovered)) calc(-1 * var(--frame-left));
+    padding: inherit;
+    overflow: hidden;
+    background-color: var(--bg-color);
+    border-radius: 32px;
+    box-shadow: 0 0 0 1px var(--line), -2px 0 12px rgba(0, 0, 0, 0.22);
+    will-change: transform;
 }
 
-#mobile-backdrop.show { display: block; }
+/* Over the chat and moving with it. */
+#sidebar.mobile-open ~ #mobile-backdrop {
+    display: block;
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    background-color: color-mix(in srgb, var(--app-bg) 30%, transparent);
+    border-radius: 32px;
+    opacity: 0;
+    touch-action: none;
+    will-change: transform, opacity;
+}
 
-/* As far from the top as the persona card is from the bottom, and inset
-   as far as the list below it. */
+/* Sliding shut, it is out of the way of a tap already. */
+body:not(.mobile-drawer-open) #mobile-backdrop { pointer-events: none; }
+
+/* The heading, then Recent and New character as round buttons like those at
+   the top of Settings (see there). As far from the top as the persona is from
+   the bottom, and inset as far as the list below it. */
 .sidebar-top {
+    gap: var(--space-3);
+    min-height: 52px;
     margin: 0.6rem 0.6rem 0;
+    padding-right: 0.35rem;
 }
 
-/* The drawer's own pan-y (above) stops at the nearest scroller, which is
+.sidebar-title {
+    display: block;
+    flex: 1;
+    padding-left: 0.6rem;
+    font-size: var(--text-4xl);
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    color: var(--fg);
+}
+
+.new-char-row {
+    order: 1;
+    flex: none;
+}
+
+.new-char-row .add-row-icon {
+    width: auto;
+    height: auto;
+    border: 0;
+    background: none;
+}
+
+.new-char-row .add-row-icon + span { display: none; }
+
+.recent-btn {
+    margin: 0;
+}
+
+/* The sidebar's own pan-y (above) stops at the nearest scroller, which is
    this list, so it needs the same to leave a leftward drag to Cozy. */
 .sidebar-scrollable {
     padding-inline: 0.6rem;
@@ -177,28 +234,41 @@ input[type="checkbox"]:checked::after { transform: translateX(18px); }
     margin-bottom: 1rem;
 }
 
-.char-item,
-.new-char-row {
-    font-size: var(--text-2xl);
+.char-item {
+    font-family: var(--font-sans);
+    font-size: var(--text-3xl);
+    color: var(--fg);
 }
 
 .char-select-btn .avatar,
-.new-char-row .add-row-icon {
-    width: 36px;
-    height: 36px;
-    border-radius: var(--radius-control);
+#user-profile .avatar {
+    width: 40px;
+    height: 40px;
+    border-radius: 10px;
 }
 
-.recent-btn {
-    position: relative;
-    width: 28px;
-    height: 28px;
-    border-radius: var(--radius-control);
+/* When you last wrote, where the open character has its ⋯. */
+.char-list .char-item:not(.active) .recent-time {
+    display: block;
+    font-size: var(--text-md);
+    font-weight: 400;
 }
 
-.recent-btn svg {
-    width: 20px;
-    height: 20px;
+/* On a touch phone only the open character shows its ⋯. Holding any other row
+   opens the same menu (bindHeldActions in main.js), and shows the row's ⋯ in
+   place of the time while it is open. A character whose file is missing can't
+   be opened, so its ⋯ stays. */
+@media (hover: none) {
+    .char-item:not(.active, .missing) .char-item-actions:not(:has([aria-expanded="true"])),
+    .char-list .char-item:has([aria-expanded="true"]) .recent-time {
+        display: none;
+    }
+
+    .char-item {
+        -webkit-user-select: none;
+        user-select: none;
+        -webkit-touch-callout: none;
+    }
 }
 
 .recent-list .char-select-btn {
@@ -211,8 +281,6 @@ input[type="checkbox"]:checked::after { transform: translateX(18px); }
     height: 28px;
 }
 
-.char-select-btn,
-.new-char-row,
 .chat-select-btn,
 .persona-option {
     padding-top: 0.45rem;
@@ -224,8 +292,8 @@ input[type="checkbox"]:checked::after { transform: translateX(18px); }
     min-height: 48px;
 }
 
-.char-select-btn,
-.new-char-row {
+.char-select-btn {
+    gap: var(--space-4);
     min-height: 52px;
 }
 
@@ -260,7 +328,6 @@ input[type="checkbox"]:checked::after { transform: translateX(18px); }
     padding: 0;
 }
 
-.recent-btn::after,
 .char-item-actions .icon-btn::after,
 .chat-item-actions .icon-btn::after,
 .persona-actions .persona-menu-btn::after {
@@ -280,21 +347,33 @@ input[type="checkbox"]:checked::after { transform: translateX(18px); }
     inset: -14px;
 }
 
+/* One line on the sidebar's own surface: who you are, and Settings as a round
+   button like those at the top. */
 #user-profile-container {
-    margin: calc(-1 * var(--card-overlap)) 0.6rem 0.6rem;
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    margin: 0 0.6rem 0.6rem;
+    padding: 0;
+    background: none;
 }
 
-/* The drawer puts itself away; hiding the rail is for a wide screen. */
+#user-profile {
+    flex: 1;
+    min-width: 0;
+    min-height: 52px;
+    gap: var(--space-4);
+    border-radius: 16px;
+}
+
+.profile-settings-row {
+    margin: 0 0.35rem 0 0;
+}
+
+#settings-btn .section-label { display: none; }
+
+/* The sidebar puts itself away; hiding the rail is for a wide screen. */
 #sidebar-hide-btn { display: none; }
-
-/* Settings keeps its 30px look, and takes a touch over the gap above it and
-   the card's foot below, which makes the 44px tap target. */
-#settings-btn { position: relative; }
-#settings-btn::after {
-    content: '';
-    position: absolute;
-    inset: -4px 0 -10px;
-}
 
 #persona-dropup.dropup-content {
     position: absolute;
@@ -327,7 +406,7 @@ input[type="checkbox"]:checked::after { transform: translateX(18px); }
 #persona-dropup:has(#persona-inline-form:not([hidden])) {
     inset: 0;
     max-height: none;
-    padding: calc(var(--frame-top) + var(--space-4)) var(--space-4) 0;   /* the buttons pad the foot */
+    padding: calc(var(--frame-top) + var(--space-4)) var(--space-4) 0 calc(var(--frame-left) + var(--space-4));   /* the buttons pad the foot */
     border: 0;
     border-radius: 0;
 }
@@ -413,8 +492,8 @@ input[type="checkbox"]:checked::after { transform: translateX(18px); }
 }
 
 /* ── Chat ────────────────────────────────────────────────────────────── */
-/* A sideways drag on the chat is Cozy's, to bring the drawer in from the
-   left (bindSwipeToOpen in main.js); up and down still scroll. */
+/* A sideways drag on the chat is Cozy's, to slide it off the sidebar
+   (drawer.js); up and down still scroll. */
 #main-content {
     width: 100%;
     min-width: 0;
@@ -434,10 +513,10 @@ input[type="checkbox"]:checked::after { transform: translateX(18px); }
    and later gets a system blur over its top edge unless the box found
    there is fixed or sticky, full width and one plain colour, which WebKit
    then carries up into the status bar instead (fixedContainerEdges).
-   Only while the drawer is shut: with it open the drawer is the box at
+   Only while the sidebar is shut: with it open the sidebar is the box at
    the top edge and keeps that colour, and a sticky header beneath it had
-   iPhones dropping rows from the drawer's list as it scrolled. */
-body:not(.mobile-drawer-open) #main-content > header {
+   iPhones dropping rows from the sidebar's list as it scrolled. */
+#sidebar:not(.mobile-open) ~ #main-content > header {
     position: sticky;
     top: 0;
 }
@@ -1258,9 +1337,10 @@ body:not(.mobile-drawer-open) #main-content > header {
 
 /* The way back and the page's help are round buttons, filled and ringed with
    a faint wash of the text colour, their tap target reaching past the ring, as
-   are a help page's way back, a preview's download and the character editor's
-   Import/Export and Close. */
-:is(#settings-back-btn, #settings-page-help, #export-card-btn, #modal-close-btn, .settings-submodal .modal-header .icon-btn) {
+   are a help page's way back, a preview's download, the character editor's
+   Import/Export and Close, and the sidebar's Recent, New character and
+   Settings. */
+:is(#settings-back-btn, #settings-page-help, #export-card-btn, #modal-close-btn, .settings-submodal .modal-header .icon-btn, .sidebar-top > button, #settings-btn) {
     position: relative;
     width: 40px;
     min-width: 40px;
@@ -1273,13 +1353,13 @@ body:not(.mobile-drawer-open) #main-content > header {
     border-radius: 50%;
 }
 
-:is(#settings-back-btn, #settings-page-help, #export-card-btn, #modal-close-btn, .settings-submodal .modal-header .icon-btn)::after {
+:is(#settings-back-btn, #settings-page-help, #export-card-btn, #modal-close-btn, .settings-submodal .modal-header .icon-btn, .sidebar-top > button, #settings-btn)::after {
     content: '';
     position: absolute;
     inset: -3px;
 }
 
-:is(#settings-back-btn, #settings-page-help, #export-card-btn, #modal-close-btn, .settings-submodal .modal-header .icon-btn) svg {
+:is(#settings-back-btn, #settings-page-help, #export-card-btn, #modal-close-btn, .settings-submodal .modal-header .icon-btn, .sidebar-top > button, #settings-btn) svg {
     width: 20px;
     height: 20px;
 }

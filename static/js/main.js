@@ -4,11 +4,12 @@
 import { state, el, llm, icons, initElements } from './state.js';
 import { API, prefetchSelection, dropPrefetched, serverBuild } from './api.js';
 import {
-    autoResize, scrollToBottom, showToast, Flyouts, savePrefs, closeMobileSidebar,
+    autoResize, scrollToBottom, showToast, Flyouts, savePrefs,
     debounce, updateComposerState, atGlidePosition, copyText, stopGeneration, MOBILE_SHELL_QUERY,
     withBusy, flashSettingsSavedTick, toggleSidebar, dismissApiNotice, updateTabTitle, keepChatBottom,
     updateScrollButton, closeExportMenu, bindExportMenu, openSettingsSection,
 } from './utils.js';
+import { openMobileSidebar, closeMobileSidebar, bindDrawerDrag } from './drawer.js';
 import { applyTheme, fadeToTheme, loadThemeList, renderThemePicker } from './themes.js';
 import { loadCharacters, refreshCharacters, selectCharacter, deleteCharacter, renderCharList, toggleCharMenu, closeCharMenu, setArchived, toggleArchivedSection, refreshRecentTimes, toggleRecentMenu } from './characters.js';
 import { selectChat, createNewChat, deleteChat, exportChat, startChatRename, importChat, handleChatImportFile, renderChats, refreshOpenChat, refreshChats, switchBranch, toggleChatMenu, closeChatMenu } from './chats.js';
@@ -273,10 +274,10 @@ function closeInnerLayer() {
     return closeOpenSettingsMenu();
 }
 
-// The drawer counts once it is open, which the body's class says; the
-// sidebar's own is already on while a finger is still bringing it in from the
-// edge. A Back entry pushed in the middle of that drag would give iOS
-// something to go back to, and the rest of the swipe to its own Back.
+// The sidebar counts once it is open, which the body's class says; its own is
+// already on while a finger is still bringing it in. A Back entry pushed in the
+// middle of that drag would give iOS something to go back to, and the rest of
+// the swipe to its own Back.
 const panelOpen = () => !el.settingsFlyout.hidden || !el.chatFlyout.hidden
     || el.memoryFlyout?.hidden === false || el.personaDropup.classList.contains('show')
     || !document.getElementById('char-modal').hidden || document.body.classList.contains('mobile-drawer-open');
@@ -351,20 +352,6 @@ function closeSettingsFlyout() {
 // ═══════════════════════════════════════════════════════════════════════════
 // SIDEBAR HELPERS
 // ═══════════════════════════════════════════════════════════════════════════
-function openMobileSidebar() {
-    el.sidebar.classList.add('mobile-open');
-    el.mobileBackdrop.classList.add('show');
-    el.mobileMenuBtn?.setAttribute('aria-expanded', 'true');
-    document.body.classList.add('mobile-drawer-open');
-    if (el.mainContent) {
-        el.mainContent.inert = true;
-        el.mainContent.setAttribute('aria-hidden', 'true');
-    }
-    // Into the drawer, so the keyboard is there too. It has no button of its
-    // own to land on; a tap outside or a drag to the left closes it.
-    el.sidebar.focus({ preventScroll: true });
-}
-
 function bindResponsiveShellHandlers() {
     // On mobile, move modals out of sidebar so CSS fixed positioning works
     // (transform on sidebar creates a new containing block that breaks fixed)
@@ -410,71 +397,38 @@ function bindSheetBackdropHandlers() {
     const observer = new MutationObserver(sync);
     sheets.forEach(s => observer.observe(s, { attributes: true, attributeFilter: ['hidden'] }));
     backdrop.addEventListener('click', () => Flyouts.closeAllExcept(null));
+    sheets.forEach(s => bindSheetDrag(s, backdrop));
     sync();
 }
 
-// A panel dragged toward the edge it came from follows the finger, then either
-// carries on out or springs back. The drawer goes left, and can be taken
-// anywhere since a vertical touch on it is the list's to scroll (the browser
-// takes that one over and cancels ours); a sheet goes down, from its grabber.
-// The drawer also comes in the same way, dragged to the right across the chat.
-// Touch and pen only: a mouse has the buttons.
+// A sheet dragged down by its grabber follows the finger, then either carries on
+// out or springs back. Touch and pen only: a mouse has the buttons. The sidebar's
+// own drags are in drawer.js.
 const DRAG_SLOP_PX = 8;            // before it is a drag at all
 const DRAG_CLOSE_PX = 80;          // far enough to mean it
 const DRAG_FLICK_PX_PER_MS = 0.5;  // or quick enough to mean it from less
-// A drag to the right opens the drawer from anywhere on the chat but the
-// screen's very edge. iOS keeps that edge for its own Back whenever there is
-// an entry to go back to, in a Safari tab or in the installed app, and a drag
-// begun there showed the drawer for a moment before iOS cancelled it and went
-// back.
-const DRAG_OPEN_FROM_PX = 20;
-// It takes less to bring the drawer in than to put it away: a drag begun
-// under a right thumb runs out of screen before it has gone far.
-const DRAG_OPEN_PX = 40;
 
-const flicked = (dist, ms) => dist > 20 && dist / ms > DRAG_FLICK_PX_PER_MS;
-
-// Carries a dragged panel the rest of the way from wherever the finger left it,
-// then hands it back to its classes.
-function settleDrag(panel, backdrop, transform, opacity, done) {
-    panel.style.transition = 'transform var(--motion-base) ease-out';
-    panel.style.transform = transform;
-    if (backdrop) {
-        backdrop.style.transition = 'opacity var(--motion-base)';
-        backdrop.style.opacity = opacity;
-    }
-    setTimeout(() => {
-        done();
-        panel.style.transition = panel.style.transform = '';
-        if (backdrop) backdrop.style.transition = backdrop.style.opacity = '';
-    }, 180);
-}
-
-function bindDragToClose(panel, handle, { vertical, close, backdrop, when = () => true }) {
-    const toward = vertical ? 1 : -1;   // which way along the axis is out
-    const axis = vertical ? 'Y' : 'X';
+function bindSheetDrag(sheet, backdrop) {
+    const handle = sheet.querySelector('.sheet-grabber');
     let drag = null;                    // the touch being followed
 
     handle.addEventListener('pointerdown', e => {
-        if (e.pointerType === 'mouse' || !when()) return;
-        drag = { id: e.pointerId, x: e.clientX, y: e.clientY, at: e.timeStamp, dist: 0, live: false };
+        if (e.pointerType === 'mouse') return;
+        drag = { id: e.pointerId, y: e.clientY, at: e.timeStamp, dist: 0, live: false };
     });
 
     handle.addEventListener('pointermove', e => {
         if (e.pointerId !== drag?.id) return;
-        const dist = toward * (vertical ? e.clientY - drag.y : e.clientX - drag.x);
+        const dist = e.clientY - drag.y;
         if (!drag.live) {
             if (dist < DRAG_SLOP_PX) return;
             drag.live = true;
             handle.setPointerCapture(e.pointerId);
-            panel.style.transition = 'none';
-            if (backdrop) backdrop.style.transition = 'none';
+            sheet.style.transition = backdrop.style.transition = 'none';
         }
         drag.dist = Math.max(0, dist);
-        panel.style.transform = `translate${axis}(${toward * drag.dist}px)`;
-        if (backdrop) {
-            backdrop.style.opacity = 1 - Math.min(1, drag.dist / (vertical ? panel.offsetHeight : panel.offsetWidth));
-        }
+        sheet.style.transform = `translateY(${drag.dist}px)`;
+        backdrop.style.opacity = 1 - Math.min(1, drag.dist / sheet.offsetHeight);
     });
 
     const release = e => {
@@ -482,94 +436,23 @@ function bindDragToClose(panel, handle, { vertical, close, backdrop, when = () =
         const { live, dist, at } = drag;
         drag = null;
         if (!live) return;
-        const away = e.type === 'pointerup' && (dist > DRAG_CLOSE_PX || flicked(dist, e.timeStamp - at));
-        settleDrag(panel, backdrop, `translate${axis}(${away ? toward * 100 : 0}%)`, away ? 0 : 1,
-            () => { if (away) close(); });
+        const flicked = dist > 20 && dist / (e.timeStamp - at) > DRAG_FLICK_PX_PER_MS;
+        const away = e.type === 'pointerup' && (dist > DRAG_CLOSE_PX || flicked);
+        // The rest of the way from wherever the finger left it, then back to its classes.
+        sheet.style.transition = 'transform var(--motion-base) ease-out';
+        sheet.style.transform = `translateY(${away ? 100 : 0}%)`;
+        backdrop.style.transition = 'opacity var(--motion-base)';
+        backdrop.style.opacity = away ? 0 : 1;
+        setTimeout(() => {
+            if (away) Flyouts.closeAllExcept(null);
+            for (const part of [sheet, backdrop]) part.style.transition = part.style.transform = part.style.opacity = '';
+        }, 180);
     };
     handle.addEventListener('pointerup', release);
     handle.addEventListener('pointercancel', release);
     // Closed from under the finger. Taking the capture fires one of these at
     // the row the touch began on too, which bubbles here and is not an end.
     handle.addEventListener('lostpointercapture', e => e.target === handle && release(e));
-}
-
-// The drawer shows while the finger brings it in, but is only opened (focus,
-// the chat made inert) once let go far enough; short of that it goes back.
-function bindSwipeToOpen() {
-    const panel = el.sidebar, backdrop = el.mobileBackdrop;
-    const drawerShell = window.matchMedia(MOBILE_SHELL_QUERY);
-    const offset = dist => `translateX(calc(-100% - var(--frame-left) + ${dist}px))`;
-    let drag = null;
-
-    el.mainContent.addEventListener('pointerdown', e => {
-        // A second finger makes it a pinch.
-        if (!e.isPrimary) {
-            if (!drag?.live) drag = null;
-            return;
-        }
-        // Sideways belongs to a code block, which scrolls that way, and to
-        // text being typed or edited, where it moves the caret.
-        if (e.pointerType === 'mouse' || e.clientX < DRAG_OPEN_FROM_PX || !drawerShell.matches || panelOpen()
-            || e.target.isContentEditable || e.target.closest('pre, textarea, input')) return;
-        drag = { id: e.pointerId, x: e.clientX, y: e.clientY, at: e.timeStamp, dist: 0, live: false };
-    });
-
-    el.mainContent.addEventListener('pointermove', e => {
-        if (e.pointerId !== drag?.id) return;
-        const dist = e.clientX - drag.x;
-        if (!drag.live) {
-            // More sideways than up or down, or it is the start of a scroll.
-            if (dist < DRAG_SLOP_PX || dist < Math.abs(e.clientY - drag.y)) return;
-            drag.live = true;
-            panel.style.transition = backdrop.style.transition = 'none';
-            panel.classList.add('mobile-open');
-            backdrop.classList.add('show');
-        }
-        drag.dist = Math.min(Math.max(0, dist), panel.offsetWidth);
-        panel.style.transform = offset(drag.dist);
-        backdrop.style.opacity = drag.dist / panel.offsetWidth;
-    });
-
-    // Once the drawer is following the finger the touch stays Cozy's. Left to
-    // itself iOS starts scrolling the chat as soon as the touch has strayed
-    // 10px up or down from where it began, however far sideways it has gone,
-    // and a thumb swings in an arc: the drag was cancelled part-way and the
-    // drawer sprang back shut. touch-action can't say this, since it is read
-    // when the touch starts, so it takes a touchmove listener that isn't
-    // passive.
-    el.mainContent.addEventListener('touchmove', e => {
-        if (drag?.live && e.cancelable) e.preventDefault();
-    }, { passive: false });
-
-    const release = e => {
-        if (e.pointerId !== drag?.id) return;
-        const { live, dist, at } = drag;
-        drag = null;
-        if (!live) return;
-        // Far enough counts even when the browser took the touch away.
-        const open = dist > DRAG_OPEN_PX || (e.type === 'pointerup' && flicked(dist, e.timeStamp - at));
-        settleDrag(panel, backdrop, open ? 'translateX(0)' : offset(0), open ? 1 : 0,
-            () => open ? openMobileSidebar() : closeMobileSidebar({ restoreFocus: false }));
-    };
-    el.mainContent.addEventListener('pointerup', release);
-    el.mainContent.addEventListener('pointercancel', release);
-}
-
-function bindSwipeToClose() {
-    bindDragToClose(el.sidebar, el.sidebar, {
-        vertical: false,
-        close: closeMobileSidebar,
-        backdrop: el.mobileBackdrop,
-        when: () => el.sidebar.classList.contains('mobile-open'),
-    });
-    const sheetBackdrop = document.getElementById('sheet-backdrop');
-    for (const sheet of [el.chatFlyout, el.memoryFlyout].filter(Boolean)) {
-        bindDragToClose(sheet, sheet.querySelector('.sheet-grabber'), {
-            vertical: true,
-            close: () => Flyouts.closeAllExcept(null),
-            backdrop: sheetBackdrop,
-        });
-    }
 }
 
 /**
@@ -649,7 +532,7 @@ function bindSidebarHandlers() {
     el.mobileMenuBtn?.addEventListener('click', openMobileSidebar);
     el.mobileBackdrop?.addEventListener('click', closeMobileSidebar);
     document.addEventListener('keydown', e => {
-        if (e.key === 'Escape' && el.sidebar.classList.contains('mobile-open')) {
+        if (e.key === 'Escape' && document.body.classList.contains('mobile-drawer-open')) {
             closeMobileSidebar();
         }
     });
@@ -1584,7 +1467,8 @@ function bindMessageHandlers() {
 // On a touch phone a message's buttons stay hidden until it is pressed and
 // held (mobile.css decides which rows hide). The bar
 // opens just above the finger, or below it when the finger is too near the top
-// of the transcript for the bar to fit above.
+// of the transcript for the bar to fit above. A character's ⋯ hides the same
+// way, and holding the row opens its menu.
 const HOLD_MS = 450;
 const heldQuery = window.matchMedia('(max-width: 768px) and (hover: none), (max-height: 500px) and (hover: none)');
 let heldContainer = null;
@@ -1597,15 +1481,25 @@ function closeHeldActions() {
 function bindHeldActions() {
     let timer = 0;
     let start = null;
+    let heldRow = false;
     document.addEventListener('touchstart', e => {
         clearTimeout(timer);
+        heldRow = false;
+        const { clientX, clientY } = e.touches[0];
+        start = { clientX, clientY };
+        const row = e.target.closest('#char-list .char-item');
+        if (row && heldQuery.matches && !e.target.closest('.char-menu-btn')) {
+            timer = setTimeout(() => {
+                heldRow = true;
+                toggleCharMenu(row.querySelector('.char-menu-btn'), state.characters.find(c => c.id === Number(row.dataset.charId)));
+            }, HOLD_MS);
+            return;
+        }
         if (heldContainer && !heldContainer.querySelector('.msg-actions').contains(e.target)) closeHeldActions();
         const container = e.target.closest('#chat-scroll .message-container');
         const bar = container?.querySelector('.msg-actions');
         if (!heldQuery.matches || !bar || getComputedStyle(bar).display !== 'none'
             || e.target.closest('button, a, .avatar, [contenteditable="true"], [contenteditable="plaintext-only"]')) return;
-        const { clientX, clientY } = e.touches[0];
-        start = { clientX, clientY };
         timer = setTimeout(() => {
             container.classList.add('actions-open');
             heldContainer = container;
@@ -1620,7 +1514,10 @@ function bindHeldActions() {
         const t = e.touches[0];
         if (start && Math.hypot(t.clientX - start.clientX, t.clientY - start.clientY) > 10) clearTimeout(timer);
     }, { passive: true });
-    document.addEventListener('touchend', () => clearTimeout(timer), { passive: true });
+    document.addEventListener('touchend', e => {
+        clearTimeout(timer);
+        if (heldRow) e.preventDefault();   // or it ends in a tap, which would open the character
+    }, { passive: false });
     document.addEventListener('touchcancel', () => clearTimeout(timer), { passive: true });
     el.chatHistory.addEventListener('scroll', closeHeldActions, { passive: true });
 }
@@ -1947,9 +1844,8 @@ async function init() {
     bindFlyoutHandlers();
     bindSheetBackdropHandlers();
     bindSidebarHandlers();
-    bindSwipeToClose();
     bindPageScrollLock();
-    bindSwipeToOpen();
+    bindDrawerDrag(panelOpen);
     bindBackButton();
     bindSettingsHandlers();
     initStorageStats();

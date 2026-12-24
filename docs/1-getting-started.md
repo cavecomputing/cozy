@@ -169,8 +169,8 @@ character.
 
 The menu way, which also works on a phone:
 
-1. Click **New character** at the top of the sidebar. The character editor
-   opens.
+1. Click **New character** at the top of the sidebar. On a phone it is the
+   round **+** button. The character editor opens.
 2. Click **Import/Export** at the top of the editor. On a phone it is the
    round download button at the top left.
 3. Choose **From file (.json / .png)** and select the card file.
@@ -187,7 +187,8 @@ the character you are editing to a `.json` or `.png` file.
 When the author of a character you already have publishes an update, put the
 new card on top of the old one. This keeps your chats.
 
-1. Point at the character in the sidebar, click **⋯**, then **Edit**.
+1. Point at the character in the sidebar, click **⋯**, then **Edit**. On a
+   phone, press and hold the character instead of clicking **⋯**.
 2. Click **Import/Export**, choose **From file (.json / .png)**, and select
    the new file. Or drop the file onto the window while the editor is open.
 3. Cozy asks you to confirm. Confirm.
@@ -203,8 +204,8 @@ Two warnings:
 
 ### Make a character yourself
 
-1. Click **New character** at the top of the sidebar. The character editor
-   opens.
+1. Click **New character** at the top of the sidebar. On a phone it is the
+   round **+** button. The character editor opens.
 2. Type a **Name**. This is the only required field.
 3. Fill in any other fields you want. They are on four tabs:
 
@@ -233,7 +234,8 @@ them.
 
 ### Edit, delete, pin or archive a character
 
-Point at a character in the sidebar and click **⋯** next to its name.
+Point at a character in the sidebar and click **⋯** next to its name. On a
+phone, press and hold the character.
 
 | Choice | What it does |
 |---|---|

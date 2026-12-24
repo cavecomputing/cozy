@@ -94,7 +94,7 @@ change something later, these are the same steps in Settings:
 8. Set the `Context & generation` settings you would like to use. The sampler defaults next to them
    work for most models, so there is nothing to change there unless your model's documentation
    says otherwise.
-9. Chat with the default character or create a new character by clicking **New character** in the character sidebar.
+9. Chat with the default character or create a new character by clicking **New character** in the character sidebar (the round **+** on a phone).
 
 The server must provide an OpenAI-style streaming `/chat/completions` endpoint, or be
 Anthropic's Claude API, which Cozy detects from the address.

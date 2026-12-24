@@ -1,7 +1,8 @@
 import { state, el, icons } from './state.js';
 import { API } from './api.js';
 import { confirmDialog } from './confirm.js';
-import { applyAvatar, AVATAR, compareCharacters, recentCharacters, parseDbStamp, timeAgo, showToast, updateComposerState, showEmptyState, savePrefs, closeMobileSidebar, closeRowMenu, toggleRowMenu, updateTabTitle } from './utils.js';
+import { applyAvatar, AVATAR, compareCharacters, recentCharacters, parseDbStamp, timeAgo, showToast, updateComposerState, showEmptyState, savePrefs, closeRowMenu, toggleRowMenu, updateTabTitle } from './utils.js';
+import { closeMobileSidebar } from './drawer.js';
 import { loadChats, renderChats } from './chats.js';
 import { renderPersonaList, updateUserProfile } from './personas.js';
 import { renderMessages, rerenderMessageText, flushEdit } from './messages.js';
@@ -53,15 +54,15 @@ export function renderCharList() {
             el.charList.appendChild(toggle);
         }
         if (char.archived && !archivedOpen) return;
-        el.charList.appendChild(charRow(char));
+        el.charList.appendChild(charRow(char, lastChatAt.get(char.id), true));
     });
     renderSetupCharacters();
 }
 
 /** One character's row, in Recent or the list: avatar, name, a star if pinned,
- *  then when you last wrote to them if `lastWrote` is given (Recent), or the
- *  ⋯ menu if not (the list, where the same character's row has one). */
-function charRow(char, lastWrote) {
+ *  when you last wrote to them if you have (which the list shows on a phone
+ *  only), then the ⋯ menu if `withMenu`, as in the list. */
+function charRow(char, lastWrote, withMenu = false) {
     const active = char.id === state.activeCharacter?.id;
     const li = document.createElement('li');
     li.className = `char-item${active ? ' active' : ''}${char.missing ? ' missing' : ''}${char.archived ? ' archived' : ''}`;
@@ -93,8 +94,8 @@ function charRow(char, lastWrote) {
         time.className = 'recent-time';
         time.textContent = timeAgo(parseDbStamp(lastWrote), new Date(), true);
         selectBtn.append(time);
-        return li;
     }
+    if (!withMenu) return li;
 
     const actions = document.createElement('div');
     actions.className = 'char-item-actions';
@@ -114,11 +115,11 @@ export function toggleRecentMenu(open = el.recentChars.hidden, fromKeyboard = fa
     if (open) (fromKeyboard ? el.recentList.querySelector('.char-select-btn') : el.recentBtn)?.focus({ preventScroll: true, focusVisible: fromKeyboard });
 }
 
-/** Move Recent's "5 minutes ago" on, in place, so a focused row keeps focus. */
+/** Move each "5 minutes ago" on, in place, so a focused row keeps focus. */
 export function refreshRecentTimes() {
-    el.recentList.querySelectorAll('.char-item').forEach(li => {
-        li.querySelector('.recent-time').textContent =
-            timeAgo(parseDbStamp(lastChatAt.get(Number(li.dataset.charId))), new Date(), true);
+    el.sidebar.querySelectorAll('.recent-time').forEach(time => {
+        const { charId } = time.closest('.char-item').dataset;
+        time.textContent = timeAgo(parseDbStamp(lastChatAt.get(Number(charId))), new Date(), true);
     });
 }
 
