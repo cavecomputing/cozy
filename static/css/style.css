@@ -4368,7 +4368,7 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     padding: 1rem;
     background: var(--backdrop-bg, rgba(0, 0, 0, 0.35));
     backdrop-filter: blur(2px);
-    animation: fadeIn 0.15s ease-out;
+    animation: backdropIn var(--motion-base) ease-out;
     transition-property: opacity, display;
     transition-duration: var(--motion-fast);
     transition-timing-function: ease-in;
@@ -4390,6 +4390,11 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     display: flex;
     flex-direction: column;
     gap: 0.5rem;
+    animation: dialogIn var(--motion-base) ease-out;
+}
+
+@keyframes dialogIn {
+    from { transform: scale(0.94); }
 }
 
 .confirm-title {
