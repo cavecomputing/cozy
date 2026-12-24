@@ -163,11 +163,13 @@ export function streamInto(msgBody, contentEl) {
         /**
          * Wait for the reveal to catch up and the last words to finish fading
          * in, so the finished reply doesn't pop into place. Not in a hidden
-         * tab, where frames stall and the save would wait on them.
+         * tab, where frames stall and the save would wait on them, nor after
+         * Stop, which is asked for to happen now.
          */
         async settle(signal) {
-            while (frame && !signal.aborted && !document.hidden) await new Promise(requestAnimationFrame);
-            if (!signal.aborted && !document.hidden) await new Promise(r => setTimeout(r, STREAM_FADE_MS));
+            const hurried = () => signal.aborted || document.hidden || llm.stopRequested;
+            while (frame && !hurried()) await new Promise(requestAnimationFrame);
+            if (!hurried()) await new Promise(r => setTimeout(r, STREAM_FADE_MS));
         },
         /** Drop any draw still queued, so it can't repaint the bubble after the stream has ended. */
         stop() { cancelAnimationFrame(frame); },

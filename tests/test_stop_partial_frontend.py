@@ -590,6 +590,23 @@ def test_streaming_reveal_does_not_flash_partial_thinking_tags():
     """)
 
 
+def test_stop_ends_a_reply_without_waiting_for_its_words_to_fade_in():
+    run_node_module(SWIPE_SETUP + r"""
+        import { streamInto } from './static/js/messages.js';
+
+        const stream = streamInto(msgBody, contentEl);
+        const { signal } = new AbortController();
+        globalThis.requestAnimationFrame = () => 1;   // a draw that is never reached
+        stream.onToken('Words still on their way');
+        llm.stopRequested = true;
+        const ended = await Promise.race([
+            stream.settle(signal).then(() => 'at once'),
+            new Promise(resolve => setTimeout(resolve, 100, 'still waiting')),
+        ]);
+        assert.equal(ended, 'at once');
+    """)
+
+
 def test_quiet_stream_rearms_deadline_and_rejoins_without_a_visibility_event():
     run_node_module(STREAM_SETUP + r"""
         const timers = new Map();
