@@ -774,10 +774,13 @@ body:not(.mobile-drawer-open) #mobile-backdrop { pointer-events: none; }
         border: 1px solid var(--line);
         border-radius: var(--radius);
         box-shadow: var(--shadow-md);
+        transform-origin: left;
+        animation: rowMenuIn var(--motion-fast) ease-out;
     }
     .message-container.user.actions-open .msg-actions {
         left: auto;
         right: 0;
+        transform-origin: right;
     }
 }
 
