@@ -194,10 +194,10 @@ function buildEntryRow(entry, origIndex = -1) {
         <textarea class="form-textarea lorebook-entry-content" data-field="content"
             rows="3" placeholder="The lore text injected when this entry triggers…"></textarea>
         <div class="lorebook-entry-meta">
-            <label class="lorebook-entry-toggle"><input type="checkbox" data-field="enabled"> Enabled</label>
-            <label class="lorebook-entry-toggle"><input type="checkbox" data-field="constant"> Always include</label>
-            <label class="lorebook-entry-toggle"><input type="checkbox" data-field="case_sensitive"> Case-sensitive</label>
-            <label class="lorebook-entry-toggle"><input type="checkbox" data-field="selective"> Require secondary keys</label>
+            <label class="lorebook-entry-toggle"><input type="checkbox" switch data-field="enabled"> Enabled</label>
+            <label class="lorebook-entry-toggle"><input type="checkbox" switch data-field="constant"> Always include</label>
+            <label class="lorebook-entry-toggle"><input type="checkbox" switch data-field="case_sensitive"> Case-sensitive</label>
+            <label class="lorebook-entry-toggle"><input type="checkbox" switch data-field="selective"> Require secondary keys</label>
         </div>
         <div class="lorebook-entry-row">
             <label class="lorebook-entry-field">

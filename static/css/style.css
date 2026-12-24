@@ -602,7 +602,9 @@ select.settings-select:focus-visible {
 
 /* Every on/off control in the app is this pill switch: settings rows, lorebook
    entry flags, sampler toggles, and the Auto Summary switch in the
-   memory flyout, which used to be the only one drawn this way. Styling the bare
+   memory flyout, which used to be the only one drawn this way. Each is marked
+   `switch` in its markup, for the tick an iPhone gives the finger that flips
+   one. Styling the bare
    input keeps it that way with no wrapper markup at any call site. Off is an
    inset track with a quiet knob; on fills the track with the accent. */
 input[type="checkbox"] {

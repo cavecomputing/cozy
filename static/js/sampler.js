@@ -110,6 +110,7 @@ function renderSamplerPopover() {
         row.className = 'sampler-popover-row';
         const cb = document.createElement('input');
         cb.type = 'checkbox';
+        cb.switch = true;
         cb.checked = state.activeSamplers.has(group);
         cb.addEventListener('change', () => toggleSampler(group, cb.checked));
         const span = document.createElement('span');
