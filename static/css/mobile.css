@@ -442,6 +442,8 @@ body:not(.mobile-drawer-open) #main-content > header {
     top: 0;
 }
 
+#mobile-menu-btn { color: var(--fg); }
+
 #main-content > header #current-char-name {
     flex: 1;
     min-width: 0;
