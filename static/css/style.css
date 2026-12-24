@@ -2962,9 +2962,11 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
 }
 
 /* Streamed reply text fades in as it arrives; createTextFader() in messages.js
-   applies it with its own duration and delay. */
+   applies it with its own duration and delay. The colour fades rather than the
+   opacity: browsers give each piece of text whose opacity moves a layer of its
+   own, and the few dozen fading at once dropped frames through a whole reply. */
 @keyframes streamFade {
-    from { opacity: 0; }
+    from { color: transparent; }
 }
 
 /* ── Thinking block ──────────────────────────────────────────────────────── */
