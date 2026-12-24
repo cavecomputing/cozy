@@ -12,21 +12,21 @@ from werkzeug.exceptions import HTTPException
 from werkzeug.middleware.proxy_fix import ProxyFix
 from werkzeug.serving import get_interface_ip, is_running_from_reloader
 
-from cozy import auth
-from cozy import banner
-from cozy import shared
-from cozy import defaults
-from cozy import schema
-from cozy import thumbs
+from nanook import auth
+from nanook import banner
+from nanook import shared
+from nanook import defaults
+from nanook import schema
+from nanook import thumbs
 
 # Here rather than under __main__, so gunicorn's workers log the way
 # `uv run app.py` does; set up under __main__ alone, `docker logs` showed
-# nothing below a warning. COZY_LOG_LEVEL takes a level name, and DEBUG adds
+# nothing below a warning. NANOOK_LOG_LEVEL takes a level name, and DEBUG adds
 # the opening words of each prompt and reply.
 logging.basicConfig(format='%(asctime)s %(levelname)-7s %(message)s',
                     datefmt='%Y-%m-%d %H:%M:%S')
-log = logging.getLogger('cozy')
-log.setLevel(os.environ.get('COZY_LOG_LEVEL', 'INFO').upper())
+log = logging.getLogger('nanook')
+log.setLevel(os.environ.get('NANOOK_LOG_LEVEL', 'INFO').upper())
 
 app = Flask(__name__)
 app.config['TEMPLATES_AUTO_RELOAD'] = True
@@ -49,13 +49,15 @@ def handle_exception(e):
 def name_the_build(response):
     # A page left open across an update reads this on its way back to the
     # front, and loads itself again when it isn't the build it was served.
+    response.headers['X-Nanook-Build'] = shared.BUILD_INFO.display
+    # The name a page left open since before v2.0.0 reads it by.
     response.headers['X-Cozy-Build'] = shared.BUILD_INFO.display
     return response
 
 
 @app.after_request
 def refuse_framing_and_sniffing(response):
-    # No page may show Cozy in a frame, where a page on another site could get
+    # No page may show Nanook in a frame, where a page on another site could get
     # it clicked through unseen. And the browser takes every response as the
     # type it is served as, so nothing uploaded is run as a page or a script.
     response.headers['Content-Security-Policy'] = "frame-ancestors 'none'"
@@ -64,12 +66,12 @@ def refuse_framing_and_sniffing(response):
 
 
 # ── Same-origin writes only ───────────────────────────────────────────────
-# Without COZY_PASSWORD Cozy has no login, so any other page open in the same
+# Without NANOOK_PASSWORD Nanook has no login, so any other page open in the same
 # browser can send it requests; with it, a page served from another port on the
 # same host still gets the cookie. A file upload needs no CORS preflight, which
 # put every upload route in reach — /api/backup/restore among them, which
 # replaces the whole data directory. Browsers say where a request came from;
-# writes that did not come from Cozy's own page are refused.
+# writes that did not come from Nanook's own page are refused.
 @app.before_request
 def refuse_cross_site_writes():
     if request.method in ('GET', 'HEAD', 'OPTIONS'):
@@ -98,8 +100,8 @@ def serve_persona_avatar(filename):
 
 
 # Downscaled copies of the above, generated on demand. The URL names the source
-# file and the wanted size; cozy/thumbs.py maps that to a content-addressed cache
-# entry, so callers never need to know the key. See cozy/thumbs.py.
+# file and the wanted size; nanook/thumbs.py maps that to a content-addressed cache
+# entry, so callers never need to know the key. See nanook/thumbs.py.
 @app.route('/thumbs/characters/<int:size>/<path:filename>')
 def serve_character_thumb(size, filename):
     return thumbs.serve(shared.CHARACTERS_DIR, size, filename)
@@ -169,9 +171,16 @@ def list_themes():
     return jsonify(sorted(_theme_files()))
 
 
+# The default themes' names before v2.0.0, when the app was called Cozy. A user
+# theme may import one, and a browser may still have one saved.
+RENAMED_THEMES = {'cozy.css': 'nanook.css', 'cozy-light.css': 'nanook-light.css'}
+
+
 @app.route('/themes/<path:filename>')
 def serve_theme(filename):
     """Serve theme CSS — user themes in DATA_DIR take precedence over built-in."""
+    if not os.path.isfile(os.path.join(shared.THEMES_DIR, filename)):
+        filename = RENAMED_THEMES.get(filename, filename)
     user_path = os.path.join(shared.THEMES_DIR, filename)
     directory = shared.THEMES_DIR if os.path.isfile(user_path) else shared.BUILTIN_THEMES_DIR
     resp = send_from_directory(directory, filename)
@@ -188,14 +197,14 @@ def serve_theme(filename):
 
 
 # ── Register blueprints ────────────────────────────────────────────────────
-from cozy.routes.characters import characters_bp
-from cozy.routes.chats import chats_bp
-from cozy.routes.messages import messages_bp
-from cozy.routes.personas import personas_bp
-from cozy.routes.settings import settings_bp
-from cozy.routes.llm import llm_bp
-from cozy.routes.lorebooks import lorebooks_bp
-from cozy.routes.summaries import summaries_bp
+from nanook.routes.characters import characters_bp
+from nanook.routes.chats import chats_bp
+from nanook.routes.messages import messages_bp
+from nanook.routes.personas import personas_bp
+from nanook.routes.settings import settings_bp
+from nanook.routes.llm import llm_bp
+from nanook.routes.lorebooks import lorebooks_bp
+from nanook.routes.summaries import summaries_bp
 
 for blueprint in (
     characters_bp,
@@ -216,8 +225,8 @@ defaults.seed_default_characters()
 defaults.seed_default_prompts()
 
 
-# ── Optional password (COZY_PASSWORD) ──────────────────────────────────────
-# Installed only when the password is set; see cozy/auth.py. After the DB
+# ── Optional password (NANOOK_PASSWORD) ──────────────────────────────────────
+# Installed only when the password is set; see nanook/auth.py. After the DB
 # exists, since the signing key lives in it, and after refuse_cross_site_writes,
 # so another site can't post a sign-in either.
 if auth.PASSWORD:
@@ -228,7 +237,7 @@ if auth.PASSWORD:
     app.config.update(
         # Cookies ignore the port, so a plain "session" would collide with
         # another app on the same host.
-        SESSION_COOKIE_NAME='cozy_session',
+        SESSION_COOKIE_NAME='nanook_session',
         SESSION_COOKIE_SAMESITE='Lax',
         PERMANENT_SESSION_LIFETIME=auth.REMEMBER_FOR,
         # Re-signing a remembered cookie on every response would change it on
@@ -252,7 +261,7 @@ if __name__ == '__main__':
     BIND_HOST = args.host
     BIND_PORT = args.port
 
-    # The banner says where Cozy is, which is all Flask's and werkzeug's own
+    # The banner says where Nanook is, which is all Flask's and werkzeug's own
     # start-up lines said, and a line per request (avatars and scripts
     # included) is for development. werkzeug's warnings and errors still show.
     if not args.debug:
@@ -271,8 +280,8 @@ if __name__ == '__main__':
     # auto-reload on template/static changes.
     #
     # Debug is opt-in because this is also how the README tells everyone to
-    # run Cozy: it serves Werkzeug's PIN-locked Python console at /console,
-    # outside COZY_PASSWORD's reach, and --host 0.0.0.0 would put that on the
+    # run Nanook: it serves Werkzeug's PIN-locked Python console at /console,
+    # outside NANOOK_PASSWORD's reach, and --host 0.0.0.0 would put that on the
     # network.
     extra = [
         *glob.glob('static/**/*', recursive=True),

@@ -11,10 +11,10 @@ import logging
 import os
 import sqlite3
 
-from cozy import shared
-from cozy.shared import get_db
+from nanook import shared
+from nanook.shared import get_db
 
-log = logging.getLogger('cozy')
+log = logging.getLogger('nanook')
 
 # The version a new database is created at, and the oldest one this build
 # opens: v1.0.0's. The steps that brought an older database up to it are gone,
@@ -150,7 +150,7 @@ def _split_persona_versions(conn):
     old_columns = {row['name'] for row in conn.execute('PRAGMA table_info(personas)')}
     if 'family_id' in old_columns:
         # Treating a pre-release backup as a release would split its families.
-        raise RuntimeError('This dev database needs Cozy at commit b5e451a to upgrade its persona versions first.')
+        raise RuntimeError('This dev database needs Nanook at commit b5e451a to upgrade its persona versions first.')
     conn.execute('ALTER TABLE personas RENAME TO legacy_personas')
 
     conn.execute('''CREATE TABLE personas (
@@ -372,7 +372,7 @@ def _one_copy_per_connection(conn):
     also saved in, or a row of its own without one, and name it in ``app_state``.
 
     Saving wrote the two copies in two requests, so they could differ. The one
-    in ``settings`` is what Cozy was using and showing, so it wins.
+    in ``settings`` is what Nanook was using and showing, so it wins.
     """
     live = {row['key']: row['value'] for row in conn.execute('SELECT key, value FROM settings')}
     columns = ('api_endpoint', 'api_key', 'api_model', 'context_max_tokens')
@@ -509,7 +509,23 @@ def _copy_before_migrating(version):
     log.info('Kept the database as it was at version %d: %s', version, before_update_path())
 
 
+def adopt_cozy_database(folder):
+    """Give a database from before v2.0.0, when the app was called Cozy, its new name.
+
+    The database goes last, so a start that stops partway finds it under the old
+    name and finishes the job: its -wal can hold changes it does not.
+    """
+    renamed = os.path.join(folder, os.path.splitext(os.path.basename(shared.DATABASE))[0])
+    if os.path.exists(f'{renamed}.db'):
+        return
+    for ending in ('.before-update.db', '.db-shm', '.db-wal', '.db'):
+        old = os.path.join(folder, f'cozy_chat{ending}')
+        if os.path.exists(old):
+            os.replace(old, renamed + ending)
+
+
 def init_db():
+    adopt_cozy_database(shared.DATA_DIR)
     # Whether this call is creating the database for the first time. Only a
     # brand-new install gets the bundled character cards; upgrading an existing
     # install must not drop a character into a library the user already curates.
@@ -518,9 +534,9 @@ def init_db():
         version = _version_on_disk()
         if version < BASELINE_VERSION:
             raise RuntimeError(
-                f'{shared.DATABASE} is at database version {version}. This Cozy opens '
+                f'{shared.DATABASE} is at database version {version}. This Nanook opens '
                 f'version {BASELINE_VERSION} and later, and no longer upgrades an older '
-                f'one. Start Cozy at release {LAST_UPGRADING_RELEASE} once to upgrade it, '
+                f'one. Start Nanook at release {LAST_UPGRADING_RELEASE} once to upgrade it, '
                 'then update again.'
             )
         if version < database_version():

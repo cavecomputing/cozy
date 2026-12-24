@@ -85,7 +85,7 @@
     --settings-title-inset: clamp(34px, 3.2vw, 40px);
     --settings-column: 760px;
 
-    /* One radius, which a theme names --radius-md: the Cozy and Gruvbox
+    /* One radius, which a theme names --radius-md: the Nanook and Gruvbox
        themes set 10px, the other bundled themes take the 8px fallback. */
     --radius: var(--radius-md, 8px);
     --radius-pill: 999px;   /* circles stay 50%: that is geometry, not a token */
@@ -264,7 +264,7 @@ body {
 /* ═══════════════════════════════════════════════════════════════════════════
    SIGN-IN PAGE
    ═══════════════════════════════════════════════════════════════════════════ */
-/* templates/login.html, served only when COZY_PASSWORD is set: the logo, the
+/* templates/login.html, served only when NANOOK_PASSWORD is set: the logo, the
    wordmark and one field on the bare surface. The field and its button are the
    composer's (see #input-wrapper and #send-btn), so they change with it. Auto
    margins rather than grid centring, so a column taller than the window (a
@@ -431,7 +431,7 @@ body.signin {
    the two padded pills add the space to their own padding. Browsers without
    trimming keep the plain line box. */
 @supports (text-box: trim-both cap alphabetic) {
-    :where(button, .swipe-nav, .cozy-select-value, .cozy-select-option, .msg-header, .tag-chip) > :where(span:not(:has(*))) {
+    :where(button, .swipe-nav, .nanook-select-value, .nanook-select-option, .msg-header, .tag-chip) > :where(span:not(:has(*))) {
         text-box: trim-both cap alphabetic;
         padding-block: calc((1lh - 1cap) / 2);
     }
@@ -756,19 +756,19 @@ input[type="checkbox"]:checked::after {
 }
 
 /* ── Custom select (a listbox in place of the native popup) ──────────────── */
-.cozy-select {
+.nanook-select {
     position: relative;
     width: 100%;
 }
 
 /* Hiding the native select hides the whole picker, so a caller can toggle it
    before or after the select is enhanced. */
-.cozy-select:has(> .cozy-select__native[hidden]) {
+.nanook-select:has(> .nanook-select__native[hidden]) {
     display: none;
 }
 
 /* The native <select> is kept as the data model + event source, but hidden */
-.cozy-select__native {
+.nanook-select__native {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -782,14 +782,14 @@ input[type="checkbox"]:checked::after {
 }
 
 /* Trigger reuses .settings-select for the themed field look + chevron */
-.cozy-select-trigger {
+.nanook-select-trigger {
     display: flex;
     align-items: center;
     text-align: left;
     padding-right: var(--space-6);
 }
 
-.cozy-select-value {
+.nanook-select-value {
     flex: 1;
     min-width: 0;
     overflow: hidden;
@@ -797,7 +797,7 @@ input[type="checkbox"]:checked::after {
     white-space: nowrap;
 }
 
-.cozy-select-menu {
+.nanook-select-menu {
     position: absolute;
     top: calc(100% + 4px);
     left: 0;
@@ -814,7 +814,7 @@ input[type="checkbox"]:checked::after {
     box-shadow: var(--shadow-md);
 }
 
-.cozy-select-option {
+.nanook-select-option {
     padding: 0.4rem 0.6rem;
     border-radius: var(--radius-control);
     font-size: var(--text-lg);
@@ -825,16 +825,16 @@ input[type="checkbox"]:checked::after {
     text-overflow: ellipsis;
 }
 
-.cozy-select-option.active {
+.nanook-select-option.active {
     background-color: var(--surface-quiet);
 }
 
-.cozy-select-option.selected {
+.nanook-select-option.selected {
     color: var(--fg-accent);
     font-weight: 600;
 }
 
-.cozy-select-option.disabled {
+.nanook-select-option.disabled {
     color: var(--fg-quiet);
     font-style: italic;
     cursor: default;
@@ -1086,7 +1086,7 @@ input[type="checkbox"]:checked::after {
     margin-top: var(--space-3);
 }
 
-/* An endpoint in Claude's format gets no samplers (cozy/routes/llm.py drops
+/* An endpoint in Claude's format gets no samplers (nanook/routes/llm.py drops
    them), so the card says so and its controls fade back until the endpoint
    changes again. */
 .sampler-unsent-note {
@@ -3155,7 +3155,7 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     font-size: var(--text-lg);
 }
 
-.setup-theme .cozy-select { width: 11rem; }
+.setup-theme .nanook-select { width: 11rem; }
 
 /* The padding is room to tap, pulled back out of the bar's end so the word
    ends on the page's edge as "Theme" starts on it. */
@@ -3577,7 +3577,7 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
 }
 
 /* The composer's well, which the sign-in page's password field wears too so
-   the first thing typed into Cozy looks like every message after it. */
+   the first thing typed into Nanook looks like every message after it. */
 #input-wrapper,
 .signin-field {
     /* A sunken well, like every other text field. */
@@ -5001,9 +5001,9 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
    lorebook), the name of the one in use is the section's title: pressed, it
    lists the others, and the … at the line's end holds what can be done with
    it. With nothing saved yet the plain title stands. */
-.preset-title h4:has(+ .cozy-select > .cozy-select__native:not([hidden])) { display: none; }
+.preset-title h4:has(+ .nanook-select > .nanook-select__native:not([hidden])) { display: none; }
 
-.preset-title > .cozy-select {
+.preset-title > .nanook-select {
     flex: 0 1 auto;
     width: auto;
     min-width: 0;
@@ -5011,7 +5011,7 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     margin-right: auto;
 }
 
-.preset-title > .cozy-select > .cozy-select-trigger {
+.preset-title > .nanook-select > .nanook-select-trigger {
     gap: var(--space-3);
     min-height: 40px;
     padding: 0;
@@ -5024,7 +5024,7 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     font-weight: 600;
 }
 
-.preset-title > .cozy-select > .cozy-select-trigger::after {
+.preset-title > .nanook-select > .nanook-select-trigger::after {
     content: "";
     flex: none;
     width: 13px;
@@ -5141,7 +5141,7 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     overflow-wrap: anywhere;
 }
 
-.settings-row > .cozy-select { flex-basis: 200px; }
+.settings-row > .nanook-select { flex-basis: 200px; }
 
 /* A desktop page is a centred column of groups, each title starting on the
    edge its rows' labels do. */
@@ -5169,20 +5169,20 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
        others under it, their names below its own and the arrow gone until it
        closes. The card starts on the groups' edge (their padding, the icon and
        the gap) and is as wide as the title or its longest choice. */
-    .preset-title :is(.cozy-select-menu, .export-menu) {
+    .preset-title :is(.nanook-select-menu, .export-menu) {
         --line: color-mix(in srgb, var(--fg) 9%, transparent);
         padding: 5px;
         border-radius: 14px;
         background-color: color-mix(in srgb, var(--fg) 3%, var(--surface-raised));
     }
-    .preset-title :is(.cozy-select-option, .export-menu button) {
+    .preset-title :is(.nanook-select-option, .export-menu button) {
         min-height: 38px;
         border-radius: 10px;
         font-size: 0.9375rem;
         font-weight: 500;
     }
-    .preset-title :is(.cozy-select-option.active, .export-menu button:hover) { background-color: color-mix(in srgb, var(--fg) 7%, transparent); }
-    .preset-title .cozy-select-menu {
+    .preset-title :is(.nanook-select-option.active, .export-menu button:hover) { background-color: color-mix(in srgb, var(--fg) 7%, transparent); }
+    .preset-title .nanook-select-menu {
         top: -4px;
         left: calc(-36px - var(--space-3));
         right: auto;
@@ -5195,14 +5195,14 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
         animation: backdropIn var(--motion-fast) ease-out;
     }
     .preset-title > .settings-card-icon,
-    .preset-title > .cozy-select > .cozy-select-trigger {
+    .preset-title > .nanook-select > .nanook-select-trigger {
         position: relative;
         z-index: 41;   /* over the open card (40) */
     }
-    .preset-title > .cozy-select > .cozy-select-trigger::after { transition: opacity var(--motion-fast); }
-    .preset-title > .cozy-select > .cozy-select-trigger[aria-expanded="true"]::after { opacity: 0; }
+    .preset-title > .nanook-select > .nanook-select-trigger::after { transition: opacity var(--motion-fast); }
+    .preset-title > .nanook-select > .nanook-select-trigger[aria-expanded="true"]::after { opacity: 0; }
     /* The title's line, ruled off. It stays while a long list scrolls under it. */
-    .preset-title .cozy-select-menu::before {
+    .preset-title .nanook-select-menu::before {
         content: "";
         position: sticky;
         top: 0;
@@ -5213,13 +5213,13 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
         background: linear-gradient(var(--line), var(--line)) center bottom / calc(100% - 36px) 1px no-repeat;
         background-color: inherit;
     }
-    .preset-title .cozy-select-option {
+    .preset-title .nanook-select-option {
         display: flex;
         align-items: center;
         padding: 0 13px 0 calc(30px + var(--space-3));
     }
-    .preset-title .cozy-select-option.selected { display: none; }
-    .preset-title .cozy-select-menu:not(:has(.cozy-select-option:not(.selected)))::after {
+    .preset-title .nanook-select-option.selected { display: none; }
+    .preset-title .nanook-select-menu:not(:has(.nanook-select-option:not(.selected)))::after {
         content: "No others saved yet";
         display: block;
         font-size: 0.9375rem;
@@ -5273,18 +5273,18 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
 
     /* In a group a value has no box until it is pointed at or typed in: it
        ends on the group's edge, and the box shows around it. */
-    .settings-row--field:has(> .cozy-select) { grid-template-columns: minmax(0, 1fr) minmax(0, 16rem); }
-    .settings-group .settings-row :is(.form-input, .form-textarea, .cozy-select) {
+    .settings-row--field:has(> .nanook-select) { grid-template-columns: minmax(0, 1fr) minmax(0, 16rem); }
+    .settings-group .settings-row :is(.form-input, .form-textarea, .nanook-select) {
         justify-self: end;
         margin-right: -10px;
     }
-    .settings-group .settings-row :is(.form-input, .form-textarea, .cozy-select-trigger) {
+    .settings-group .settings-row :is(.form-input, .form-textarea, .nanook-select-trigger) {
         padding-inline: 10px;
         text-align: right;
         color: color-mix(in srgb, var(--fg) 78%, var(--bg-color));
     }
-    .settings-group .settings-row :is(.form-input, .form-textarea, .cozy-select-trigger):not(:hover, :focus) { background-color: transparent; }
-    .settings-group .settings-row .cozy-select-trigger { padding-right: 32px; }
+    .settings-group .settings-row :is(.form-input, .form-textarea, .nanook-select-trigger):not(:hover, :focus) { background-color: transparent; }
+    .settings-group .settings-row .nanook-select-trigger { padding-right: 32px; }
     .settings-group :is(.settings-model-row, .lorebook-name-row) .form-input { margin-right: 0; }
     .settings-group .settings-model-row { gap: 0; }
     .settings-group .settings-model-row .icon-btn {
@@ -5595,29 +5595,29 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
 
 /* The name, then its version in plain type, in both the title and the open
    menu, where the versions line up at the right. */
-.prompt-picker :is(.cozy-select-value:has(> *), .cozy-select-option) {
+.prompt-picker :is(.nanook-select-value:has(> *), .nanook-select-option) {
     display: flex;
     align-items: center;
     gap: var(--space-3);
 }
 
-.preset-title .cozy-select-label {
+.preset-title .nanook-select-label {
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
 }
 
-.prompt-picker .cozy-select-option > .cozy-select-label { margin-right: auto; }
+.prompt-picker .nanook-select-option > .nanook-select-label { margin-right: auto; }
 
 /* The same badge carries the lorebook picker's source. */
-.cozy-select-badge {
+.nanook-select-badge {
     flex: none;
     font-size: 0.8125rem;
     font-weight: 400;
     font-variant-numeric: tabular-nums;
 }
 
-.cozy-select-option > :not(.cozy-select-label) { color: color-mix(in srgb, var(--fg) 84%, var(--surface-raised)); }
+.nanook-select-option > :not(.nanook-select-label) { color: color-mix(in srgb, var(--fg) 84%, var(--surface-raised)); }
 
 /* The editor's System / Post-History switch sits in the title line: two
    segments in a soft well, the open one a step lighter. */
@@ -5834,9 +5834,9 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
 
 /* Lorebook picker: the title is the book's name alone, and an option adds its
    source, character and entry count, wrapping where they need to. */
-.lorebook-picker .cozy-select-value > :not(.cozy-select-label) { display: none; }
+.lorebook-picker .nanook-select-value > :not(.nanook-select-label) { display: none; }
 
-.lorebook-picker .cozy-select-option {
+.lorebook-picker .nanook-select-option {
     display: flex;
     align-items: center;
     gap: var(--space-1) var(--space-3);
@@ -5844,23 +5844,23 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     white-space: normal;
 }
 
-.lorebook-picker .cozy-select-option > .cozy-select-label {
+.lorebook-picker .nanook-select-option > .nanook-select-label {
     flex: 1 1 auto;
     overflow-wrap: anywhere;
 }
 
-.lorebook-picker .cozy-select-detail {
+.lorebook-picker .nanook-select-detail {
     flex: 0 1 auto;
     max-width: 40%;
     overflow-wrap: anywhere;
 }
 
-.lorebook-picker :is(.cozy-select-detail, .cozy-select-count) {
+.lorebook-picker :is(.nanook-select-detail, .nanook-select-count) {
     font-size: 0.8125rem;
     font-weight: 400;
 }
 
-.lorebook-picker .cozy-select-count {
+.lorebook-picker .nanook-select-count {
     white-space: nowrap;
     margin-left: auto;
 }
@@ -5925,7 +5925,7 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
 .about-credit strong { color: var(--fg-heading); }
 
 /* Local storage: proportional overview plus exact, readable figures. Palette
-   names alias each other differently per theme (Cozy's emphasis is its
+   names alias each other differently per theme (Nanook's emphasis is its
    accent, Everforest's success is its accent), so a theme that tunes the
    context meter lends the hues it gave the same things there: the database is
    mostly message history. Other themes take palette colours that stay apart
@@ -6399,7 +6399,7 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
    at the smallest scale, 0.84, a fifth more than that. */
 [data-press-size]:not([data-press-size="cell"])::before,
 [data-press-size] > :is(.char-select-btn, .chat-select-btn, .swipe-btn)::before,
-[data-press-size="cell"] > .cozy-select > .cozy-select-trigger::before {
+[data-press-size="cell"] > .nanook-select > .nanook-select-trigger::before {
     content: '';
     position: absolute;
     inset: calc((100% - 1.2 * max(100%, var(--mobile-tap-target))) / 2);
@@ -6411,8 +6411,8 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
    only the value shrinks. */
 [data-press-size="cell"] { --press-scale: 0.96; animation: var(--press-fill); }
 
-[data-press-size="cell"] > :not(.cozy-select),
-[data-press-size="cell"] > .cozy-select > .cozy-select-trigger { animation: var(--press-shrink); }
+[data-press-size="cell"] > :not(.nanook-select),
+[data-press-size="cell"] > .nanook-select > .nanook-select-trigger { animation: var(--press-shrink); }
 
 @keyframes pressShrink { to { scale: var(--press-scale); } }
 @keyframes releaseShrink { from { scale: var(--press-scale); } }

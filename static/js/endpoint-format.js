@@ -7,7 +7,7 @@
 /**
  * Whether *endpoint* speaks Claude's Messages API rather than Chat
  * Completions: an anthropic.com address, or a path ending in /messages.
- * Mirrors is_anthropic() in cozy/routes/llm.py, which makes the real choice.
+ * Mirrors is_anthropic() in nanook/routes/llm.py, which makes the real choice.
  */
 export function isClaudeEndpoint(endpoint) {
     const text = String(endpoint ?? '').trim();

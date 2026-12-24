@@ -3,8 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
-    <title>Cozy</title>
-    <link id="theme-stylesheet" rel="stylesheet" href="/themes/cozy.css?v={{ theme_versions.get('cozy', '') }}">
+    <title>Nanook</title>
+    <link id="theme-stylesheet" rel="stylesheet" href="/themes/nanook.css?v={{ theme_versions.get('nanook', '') }}">
     <script>
         // A theme's stylesheet, named with the version of the file as it was
         // when this page was served. The server lets the browser keep a sheet
@@ -19,12 +19,18 @@
         // Point the theme stylesheet at the saved theme before the first paint.
         // The choice is a localStorage preference, so the server cannot render
         // it, and applyTheme() does not run until the module graph has loaded —
-        // long enough for cozy.css to paint over everything, the loading screen
+        // long enough for nanook.css to paint over everything, the loading screen
         // included, since #loading-screen is drawn in the theme's --app-bg.
         // Inline and blocking on purpose: a module would be too late to help.
         // With JS off, or nothing saved, the default above stands.
         try {
-            var prefs = JSON.parse(localStorage.getItem('cozy/prefs') || '{}');
+            // What this browser saved before v2.0.0, when the app was called Cozy.
+            Object.keys(localStorage).forEach(function (key) {
+                if (key.indexOf('cozy/') !== 0) return;
+                localStorage.setItem(key.replace('cozy/', 'nanook/'), localStorage.getItem(key));
+                localStorage.removeItem(key);
+            });
+            var prefs = JSON.parse(localStorage.getItem('nanook/prefs') || '{}');
             if (prefs.theme) document.getElementById('theme-stylesheet').href = themeHref(prefs.theme);
             // The hidden rail too, or it would show for a moment first.
             if (prefs.sidebarHidden) document.documentElement.classList.add('sidebar-hidden');
@@ -54,7 +60,7 @@
 <body>
     <noscript>
         <div style="display:flex;align-items:center;justify-content:center;height:100vh;font-family:system-ui,sans-serif;color:#888">
-            <p>Cozy requires JavaScript to run. Please enable it in your browser settings.</p>
+            <p>Nanook requires JavaScript to run. Please enable it in your browser settings.</p>
         </div>
     </noscript>
     <!-- Loading screen — hidden once all assets are ready -->
@@ -76,14 +82,14 @@
         </div>
         <div class="setup-inner">
             <img src="{{ url_for('static', filename='favicon.svg') }}" alt="" width="72" height="72">
-            <h1 class="setup-title">Welcome to Cozy</h1>
+            <h1 class="setup-title">Welcome to Nanook</h1>
             <p class="setup-lead">Three steps before your first chat.</p>
             <ol class="setup-steps">
                 <li class="setup-step" id="setup-step-connect">
                     <span class="setup-step-num" aria-hidden="true">1</span>
                     <div>
                         <h2 class="setup-step-title">Connect an AI server</h2>
-                        <p class="setup-step-text">Cozy has no AI of its own. Pick the service you use, or Other for any server that speaks the OpenAI format.</p>
+                        <p class="setup-step-text">Nanook has no AI of its own. Pick the service you use, or Other for any server that speaks the OpenAI format.</p>
                         <div class="setup-step-act" id="setup-connect-fields">
                             <div class="settings-row settings-row--field">
                                 <label class="settings-row-label" for="setup-service">Service</label>
@@ -123,7 +129,7 @@
                     <span class="setup-step-num" aria-hidden="true">3</span>
                     <div>
                         <h2 class="setup-step-title">Pick a character</h2>
-                        <p class="setup-step-text">Start with a character that came with Cozy, or import a card of your own.</p>
+                        <p class="setup-step-text">Start with a character that came with Nanook, or import a card of your own.</p>
                         <div class="setup-step-act">
                             <ul class="setup-characters" id="setup-characters"></ul>
                             <button type="button" class="btn btn-secondary btn-sm setup-import" id="setup-import">Import a card</button>
@@ -321,7 +327,7 @@
                                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
                                     <img class="settings-nav-logo" src="{{ url_for('static', filename='favicon.svg') }}" alt="" width="46" height="46">
                                     <span id="settings-about-label">About</span>
-                                    <span class="settings-nav-head">Cozy<small>v{{ build_info.version }}{% if not build_info.release %}+dev{% endif %} · About and backups</small></span>
+                                    <span class="settings-nav-head">Nanook<small>v{{ build_info.version }}{% if not build_info.release %}+dev{% endif %} · About and backups</small></span>
                                 </button>
                             </nav>
                             <div class="settings-actions" id="settings-actions" hidden>
@@ -776,7 +782,7 @@
                         <div class="settings-section-body settings-section-stack">
                             <section class="settings-card about-identity">
                                 <img class="about-logo" src="{{ url_for('static', filename='favicon.png') }}" alt="" width="28" height="28">
-                                <h4>Cozy</h4>
+                                <h4>Nanook</h4>
                                 <p class="about-build">{% if build_info.release %}Version <a href="https://github.com/cavecomputing/cozy/releases/tag/{{ build_info.display }}"{% else %}Build <a href="https://github.com/cavecomputing/cozy/commit/{{ build_info.commit }}"{% endif %} target="_blank" rel="noopener noreferrer"><code>{{ build_info.display }}</code></a> · <a href="https://www.apache.org/licenses/LICENSE-2.0" target="_blank" rel="noopener noreferrer">Apache License 2.0</a></p>
                                 <a class="about-repo" href="https://github.com/cavecomputing/cozy" target="_blank" rel="noopener noreferrer">
                                     <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5C5.73.5.7 5.53.7 11.8c0 4.95 3.21 9.15 7.66 10.63.56.1.77-.24.77-.54 0-.27-.01-1.16-.02-2.1-3.12.68-3.78-1.33-3.78-1.33-.51-1.3-1.25-1.65-1.25-1.65-1.02-.7.08-.68.08-.68 1.13.08 1.72 1.16 1.72 1.16 1 1.72 2.63 1.22 3.27.94.1-.73.39-1.22.71-1.5-2.49-.28-5.11-1.25-5.11-5.56 0-1.23.44-2.23 1.16-3.02-.12-.29-.5-1.44.11-3 0 0 .95-.3 3.1 1.15a10.7 10.7 0 0 1 5.65 0c2.15-1.45 3.1-1.15 3.1-1.15.61 1.56.23 2.71.11 3 .72.79 1.16 1.79 1.16 3.02 0 4.32-2.63 5.28-5.13 5.55.4.35.76 1.03.76 2.08 0 1.5-.01 2.71-.01 3.08 0 .3.2.65.78.54 4.44-1.49 7.65-5.68 7.65-10.63C23.3 5.53 18.27.5 12 .5Z"/></svg>
@@ -828,8 +834,8 @@
                                             </span>
                                         </a>
                                     </div>
-                                    <p class="settings-card-desc">Cozy is open source. Redistributions and derivative works must preserve the attribution in <code>NOTICE</code>, including a reference to the original repository.</p>
-                                    <p class="settings-hint">If you fork Cozy or build on its ideas, a link back to the original repository is appreciated.</p>
+                                    <p class="settings-card-desc">Nanook is open source. Redistributions and derivative works must preserve the attribution in <code>NOTICE</code>, including a reference to the original repository.</p>
+                                    <p class="settings-hint">If you fork Nanook or build on its ideas, a link back to the original repository is appreciated.</p>
                                 </div>
                             </section>
                             <section class="settings-card">
@@ -839,10 +845,10 @@
                                 </header>
                                 <div class="settings-group">
                                     <div class="settings-row about-credit">
-                                        <p>The character card included with a fresh install was created by <strong>Chunchunmaru</strong> and is used here with their permission. The original is <a href="https://chub.ai/characters/Chunchunmaru/sasha-your-new-innocent-warden-756ba28f7556" target="_blank" rel="noopener noreferrer">Sasha - Your new innocent warden</a>. She is an ordinary character card in Cozy like any other: edit or delete her and she stays gone.</p>
+                                        <p>The character card included with a fresh install was created by <strong>Chunchunmaru</strong> and is used here with their permission. The original is <a href="https://chub.ai/characters/Chunchunmaru/sasha-your-new-innocent-warden-756ba28f7556" target="_blank" rel="noopener noreferrer">Sasha - Your new innocent warden</a>. She is an ordinary character card in Nanook like any other: edit or delete her and she stays gone.</p>
                                     </div>
                                     <div class="settings-row about-credit">
-                                        <p><strong>Pyrxpia</strong> (<a href="https://github.com/Pyrxpia" target="_blank" rel="noopener noreferrer">Pyrxpia</a> on GitHub) made the <a href="https://pyrxpia.github.io/sola-hub/" target="_blank" rel="noopener noreferrer">Sola</a> preset, which was the starting point for the NanoBear Story preset that comes with Cozy.</p>
+                                        <p><strong>Pyrxpia</strong> (<a href="https://github.com/Pyrxpia" target="_blank" rel="noopener noreferrer">Pyrxpia</a> on GitHub) made the <a href="https://pyrxpia.github.io/sola-hub/" target="_blank" rel="noopener noreferrer">Sola</a> preset, which was the starting point for the NanoBear Story preset that comes with Nanook.</p>
                                     </div>
                                     <div class="settings-row about-credit">
                                         <p><strong>Marinara</strong> (<a href="https://github.com/SpicyMarinara" target="_blank" rel="noopener noreferrer">SpicyMarinara</a> on GitHub) helped me with the original LittleBear preset I wrote for SillyTavern a long time ago. None of that preset ships here (the Bear naming is all that carried over), but it's where I got into making roleplay content in the first place.</p>
@@ -999,7 +1005,7 @@
                 </svg>
             </button>
             <button id="header-avatar" class="mobile-only" aria-expanded="false" hidden><span class="header-avatar-press"><span class="avatar"><img alt="" loading="lazy" draggable="false"></span></span></button>
-            <h1 id="current-char-name">Cozy</h1>
+            <h1 id="current-char-name">Nanook</h1>
         </header>
 
         <section id="chat-history">
@@ -1161,7 +1167,7 @@
                 <h2 id="prompt-help-title" class="section-label panel-title panel-title--left">How the prompt is built</h2>
             </div>
             <div class="modal-body settings-help-body">
-                <p class="prompt-help-callout"><strong>You write two things and Cozy places the rest.</strong> The System box says how the model should tell the story, and the Post-History box is a last word before each reply. The character, your persona, the lorebook and the chat's memory go around them in one fixed layout.</p>
+                <p class="prompt-help-callout"><strong>You write two things and Nanook places the rest.</strong> The System box says how the model should tell the story, and the Post-History box is a last word before each reply. The character, your persona, the lorebook and the chat's memory go around them in one fixed layout.</p>
 
                 <h3>What is sent, in order</h3>
                 <ol class="prompt-help-tips">
@@ -1180,7 +1186,7 @@
                 </ul>
 
                 <h3>In the two boxes</h3>
-                <p>Write plain text. Cozy adds the tags, and fills in a few variables:</p>
+                <p>Write plain text. Nanook adds the tags, and fills in a few variables:</p>
                 <ul class="prompt-help-tips">
                     <li><code>&#123;&#123;char&#125;&#125;</code> and <code>&#123;&#123;user&#125;&#125;</code> become the character's name and your persona's name.</li>
                     <li><code>&#123;&#123;time&#125;&#125;</code> and <code>&#123;&#123;date&#125;&#125;</code> become the current local time and date.</li>
@@ -1189,19 +1195,19 @@
                 <p class="prompt-help-note">Any other <code>&#123;&#123;variable&#125;&#125;</code> in a box is removed. The same few work in cards, personas and lorebook entries.</p>
 
                 <h3>Use character prompts</h3>
-                <p>Some cards come with a system prompt or post-history instructions of their own. Cozy keeps them with the card and sends yours. Turn on <strong>Use character prompts</strong>, under the editor, and a card that has one replaces the matching box while you chat with that character. The tab then shows the card's text, and your own is kept for every other character.</p>
+                <p>Some cards come with a system prompt or post-history instructions of their own. Nanook keeps them with the card and sends yours. Turn on <strong>Use character prompts</strong>, under the editor, and a card that has one replaces the matching box while you chat with that character. The tab then shows the card's text, and your own is kept for every other character.</p>
 
                 <h3>Preset names and versions</h3>
                 <p>You can keep several presets. Click the preset's name at the top of the page to switch, and use the … menu beside it to make, rename, import, export or delete one.</p>
-                <p>Cozy reads a preset's version from the end of its name: a space, a small <code>v</code>, then two numbers with a dot between them. <code>NanoBear v4.0</code> is listed as NanoBear with the version v4.0 beside it.</p>
+                <p>Nanook reads a preset's version from the end of its name: a space, a small <code>v</code>, then two numbers with a dot between them. <code>NanoBear v4.0</code> is listed as NanoBear with the version v4.0 beside it.</p>
                 <ul class="prompt-help-tips">
                     <li><strong>Import</strong> uses the file's own name: <code>NanoBear v4.0.json</code> becomes NanoBear with the version v4.0. <strong>Export</strong> saves a file named the same way.</li>
                     <li>Any other ending, such as <code>v4</code>, <code>V4.0</code>, <code>v4.0b</code> or <code>v4.0 (1)</code>, is not a version. The preset still works, and the ending stays part of its name.</li>
                     <li>A file whose name you already have is not imported. Change the version in the file's name, such as to <code>NanoBear v4.1.json</code>, and both stay in the list.</li>
                 </ul>
 
-                <h3>The one thing Cozy adds</h3>
-                <p>Everything in the request comes from that layout and your chat, with a single exception. A request can't open on the character's turn, because strict endpoints reject it, so when the oldest message still in context is one of theirs, Cozy puts a one-line user turn reading <code>[Start]</code> in front of it. Chats whose oldest message is yours never see it.</p>
+                <h3>The one thing Nanook adds</h3>
+                <p>Everything in the request comes from that layout and your chat, with a single exception. A request can't open on the character's turn, because strict endpoints reject it, so when the oldest message still in context is one of theirs, Nanook puts a one-line user turn reading <code>[Start]</code> in front of it. Chats whose oldest message is yours never see it.</p>
 
                 <h3>Check your work</h3>
                 <ul class="prompt-help-tips">
@@ -1223,13 +1229,13 @@
                 <h2 id="api-help-title" class="section-label panel-title panel-title--left">How the API page works</h2>
             </div>
             <div class="modal-body settings-help-body">
-                <p class="prompt-help-callout"><strong>Cozy is a chat interface, not a model.</strong> Every reply comes from an OpenAI-compatible server, hosted or running on your own machine. This page tells Cozy where that server is and which model to ask.</p>
+                <p class="prompt-help-callout"><strong>Nanook is a chat interface, not a model.</strong> Every reply comes from an OpenAI-compatible server, hosted or running on your own machine. This page tells Nanook where that server is and which model to ask.</p>
 
                 <div class="sampler-help-section">
                     <h3>Connection</h3>
-                    <p class="sampler-help-intro">These four fields are everything Cozy needs to reach your model. Get them right once, save them as a preset, and you rarely need to come back.</p>
+                    <p class="sampler-help-intro">These four fields are everything Nanook needs to reach your model. Get them right once, save them as a preset, and you rarely need to come back.</p>
                     <dl class="sampler-help-list">
-                        <div class="sampler-help-row"><dt>Endpoint</dt><dd>The server's base URL, which normally ends in <code>/v1</code>. Cozy appends <code>/models</code> to list models and <code>/chat/completions</code> to chat, and the chat endpoint must support streaming. An address on <code>anthropic.com</code>, or one ending in <code>/messages</code>, gets Claude's own format instead.</dd></div>
+                        <div class="sampler-help-row"><dt>Endpoint</dt><dd>The server's base URL, which normally ends in <code>/v1</code>. Nanook appends <code>/models</code> to list models and <code>/chat/completions</code> to chat, and the chat endpoint must support streaming. An address on <code>anthropic.com</code>, or one ending in <code>/messages</code>, gets Claude's own format instead.</dd></div>
                         <div class="sampler-help-row"><dt>API key</dt><dd>Sent as an auth header with each request. Keys live in your data directory, are saved in backups, and are masked in API responses. Leave it blank if your server needs none, as a local server usually does.</dd></div>
                         <div class="sampler-help-row"><dt>Model</dt><dd>The model identifier to send with each request. Type it, or click the arrow beside it to list what the server reports via <code>/models</code>. If the list comes up empty, type the identifier by hand.</dd></div>
                         <div class="sampler-help-row"><dt>Test connection</dt><dd>Sends a short "say hello" request capped at 10 tokens (1024 for Claude, which thinks first) and shows the reply. A failure usually names the cause. Check the endpoint, key, and model name first.</dd></div>
@@ -1245,14 +1251,14 @@
                         <div class="sampler-help-row"><dt><code>https://openrouter.ai/api/v1</code></dt><dd>OpenRouter, a gateway where one key reaches models from many providers. Model ids are prefixed with the vendor, e.g. <code>anthropic/claude-sonnet-4</code>.</dd></div>
                         <div class="sampler-help-row"><dt><code>http://localhost:8080/v1</code></dt><dd>A local <code>llama-server</code> (llama.cpp), which serves <code>/v1/chat/completions</code> and <code>/v1/models</code> on port 8080 by default. No key needed unless you set one.</dd></div>
                     </dl>
-                    <p class="sampler-help-footnote">If Cozy runs in Docker while the model server runs on the host, <code>localhost</code> inside the container means the container itself, so use an address Docker can reach, such as <code>host.docker.internal</code> on Docker Desktop.</p>
+                    <p class="sampler-help-footnote">If Nanook runs in Docker while the model server runs on the host, <code>localhost</code> inside the container means the container itself, so use an address Docker can reach, such as <code>host.docker.internal</code> on Docker Desktop.</p>
                 </div>
 
                 <div class="sampler-help-section">
                     <h3>Context and response size</h3>
                     <p class="sampler-help-intro">Two budgets control how much text goes in and how much comes out. When replies get cut off or old messages vanish too soon, one of these is usually the cause.</p>
                     <dl class="sampler-help-list">
-                        <div class="sampler-help-row"><dt>Max context tokens</dt><dd>The total budget for one request: the prompt plus reserved reply space. Set it to the model's real context window (default 32768). Old messages are left out so the prompt fits inside it. <code>0</code> means no cap, and Cozy never trims.</dd></div>
+                        <div class="sampler-help-row"><dt>Max context tokens</dt><dd>The total budget for one request: the prompt plus reserved reply space. Set it to the model's real context window (default 32768). Old messages are left out so the prompt fits inside it. <code>0</code> means no cap, and Nanook never trims.</dd></div>
                         <div class="sampler-help-row"><dt>Max response tokens</dt><dd>How long a single reply may run (default 512). It is also the allowance reused for summary runs. Reasoning models spend their thinking tokens from this same allowance before writing a word, so a low value cuts replies and summaries off mid-write. Raise it if runs keep failing with <em>cut off by its completion token limit</em>.</dd></div>
                     </dl>
                 </div>
@@ -1332,7 +1338,7 @@
 
                 <div class="sampler-help-section">
                     <h3>Extra request parameters</h3>
-                    <p>A JSON object whose fields are merged into the request body. Use it to override a value Cozy sends, or to add a sampler your backend knows that has no field here, such as <code>{"top_a": 0.5}</code>. Values can be nested objects: llama-server takes template arguments under <code>chat_template_kwargs</code>, so <code>{"chat_template_kwargs": {"enable_thinking": false}}</code> turns off Qwen3's reasoning.</p>
+                    <p>A JSON object whose fields are merged into the request body. Use it to override a value Nanook sends, or to add a sampler your backend knows that has no field here, such as <code>{"top_a": 0.5}</code>. Values can be nested objects: llama-server takes template arguments under <code>chat_template_kwargs</code>, so <code>{"chat_template_kwargs": {"enable_thinking": false}}</code> turns off Qwen3's reasoning.</p>
                     <p>Keys and string values need double quotes. Anything that is not a JSON object is not sent, and the box is marked in red.</p>
                 </div>
 
@@ -1358,7 +1364,7 @@
                     <p class="sampler-help-intro">An entry has 3 parts: keywords, text, and 4 checkboxes. Here is what each part does.</p>
                     <dl class="sampler-help-list">
                         <div class="sampler-help-row"><dt>Keywords</dt><dd>The words that select this entry. Type words with commas between them. Example: <code>tavern, barkeep, ale</code>. The entry is used when one of these words appears as a whole word in the checked messages. The keyword <code>tavern</code> matches "the old tavern". It does not match "taverns". An entry with an empty keyword box is never selected by keywords.</dd></div>
-                        <div class="sampler-help-row"><dt>Text</dt><dd>The fact the model reads. This is the only box on an entry that is sent to the model. Every other box is an instruction for Cozy, or a note for you.</dd></div>
+                        <div class="sampler-help-row"><dt>Text</dt><dd>The fact the model reads. This is the only box on an entry that is sent to the model. Every other box is an instruction for Nanook, or a note for you.</dd></div>
                         <div class="sampler-help-row"><dt>Enabled</dt><dd>Checked: the entry can be used. Unchecked: the entry is skipped completely. The entry is not deleted. Use this to switch an entry off for a while.</dd></div>
                         <div class="sampler-help-row"><dt>Always include</dt><dd>Checked: this entry is sent with every message. The keywords are ignored.</dd></div>
                         <div class="sampler-help-row"><dt>Case-sensitive</dt><dd>Unchecked: <code>TAVERN</code>, <code>Tavern</code>, and <code>tavern</code> all match. This is the normal setting. Checked: only the exact capital letters match.</dd></div>
@@ -1374,7 +1380,7 @@
                     <dl class="sampler-help-list">
                         <div class="sampler-help-row"><dt>Name</dt><dd>The title shown in the list. It is never sent to the model.</dd></div>
                         <div class="sampler-help-row"><dt>Description</dt><dd>Notes about the book. It is never sent to the model.</dd></div>
-                        <div class="sampler-help-row"><dt>Scan depth</dt><dd>How many past messages Cozy checks for keywords. The default is 20. Only these last messages can select entries.</dd></div>
+                        <div class="sampler-help-row"><dt>Scan depth</dt><dd>How many past messages Nanook checks for keywords. The default is 20. Only these last messages can select entries.</dd></div>
                         <div class="sampler-help-row"><dt>Max entries</dt><dd>The largest number of entries sent with one message. The default is 20. If more entries are selected, only the first ones by insertion order are sent. Two entries with identical text are sent once, not twice.</dd></div>
                         <div class="sampler-help-row"><dt>Saved in</dt><dd>Where the book is stored. Changing it and pressing <strong>Save</strong> moves the book there. See <strong>Where books are saved</strong> below.</dd></div>
                     </dl>
@@ -1393,7 +1399,7 @@
                 <div class="sampler-help-section">
                     <h3>Where books are saved</h3>
                     <dl class="sampler-help-list">
-                        <div class="sampler-help-row"><dt>Standalone</dt><dd>Saved in Cozy's database file inside your data directory. These books exist on their own and any chat can use them. Deleting one removes it from every chat that used it.</dd></div>
+                        <div class="sampler-help-row"><dt>Standalone</dt><dd>Saved in Nanook's database file inside your data directory. These books exist on their own and any chat can use them. Deleting one removes it from every chat that used it.</dd></div>
                         <div class="sampler-help-row"><dt>Embedded</dt><dd>Saved inside a character's PNG card file. The book travels with the card when you import or export it. Editing a character's book here and pressing <strong>Save</strong> writes the change back into that PNG file.</dd></div>
                     </dl>
                 </div>
@@ -1418,8 +1424,8 @@
                     <p class="sampler-help-intro">Summaries build up in small steps, then roll forward as the chat grows.</p>
                     <dl class="sampler-help-list">
                         <div class="sampler-help-row"><dt>Nothing at first</dt><dd>While the whole chat still fits in the context window, nothing is summarized. Work starts the moment the oldest message falls outside it.</dd></div>
-                        <div class="sampler-help-row"><dt>Batch size</dt><dd>Each entry covers up to six exchanges. Your message and the reply count as one exchange, as does a standalone greeting. Long replies can fill a batch sooner. Cozy aims for 4,000 tokens or 20% of the space available for conversation, whichever is smaller. The newest saved message stays in the conversation.</dd></div>
-                        <div class="sampler-help-row"><dt>Story entries</dt><dd>Each entry focuses on discoveries, feelings and events, with room for everyday details. Cozy asks for about 150 tokens and accepts up to 300. Both numbers shrink with a small summary cap.</dd></div>
+                        <div class="sampler-help-row"><dt>Batch size</dt><dd>Each entry covers up to six exchanges. Your message and the reply count as one exchange, as does a standalone greeting. Long replies can fill a batch sooner. Nanook aims for 4,000 tokens or 20% of the space available for conversation, whichever is smaller. The newest saved message stays in the conversation.</dd></div>
+                        <div class="sampler-help-row"><dt>Story entries</dt><dd>Each entry focuses on discoveries, feelings and events, with room for everyday details. Nanook asks for about 150 tokens and accepts up to 300. Both numbers shrink with a small summary cap.</dd></div>
                         <div class="sampler-help-row"><dt>Rolling window</dt><dd>New entries are appended on the end. When the summary reaches its size cap, the oldest entries roll off to make room. The summary remembers the recent past, not the whole chat.</dd></div>
                         <div class="sampler-help-row"><dt>Where it is sent</dt><dd>The summary is sent in the system prompt, as <code>&lt;story_so_far&gt;</code> inside <code>&lt;memory&gt;</code>, after the Author's Note.</dd></div>
                     </dl>
@@ -1478,7 +1484,7 @@
                 </div>
             </div>
             <div class="modal-body">
-                <p class="settings-hint">Both boxes filled in for this chat, in the tags Cozy sends them in. <strong>Preview request</strong> on the API page shows the whole request.</p>
+                <p class="settings-hint">Both boxes filled in for this chat, in the tags Nanook sends them in. <strong>Preview request</strong> on the API page shows the whole request.</p>
                 <div id="prompt-rendered-body" class="prompt-rendered-body"></div>
             </div>
         </div>

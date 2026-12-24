@@ -3,7 +3,7 @@
 This guide explains what the AI is told with each message, and how you change
 it.
 
-Each time you send a message, Cozy sends the AI these parts, in this order:
+Each time you send a message, Nanook sends the AI these parts, in this order:
 
 1. Your **System** text, from **Settings → Prompt**.
 2. The character: its description and personality, then its example messages.
@@ -16,15 +16,15 @@ Each time you send a message, Cozy sends the AI these parts, in this order:
    each of your messages starts with the name of the persona who sent it.
 7. Your **Post-History** text, from **Settings → Prompt**.
 
-Cozy wraps each part in a labeled tag, so the AI can tell the parts apart. A
+Nanook wraps each part in a labeled tag, so the AI can tell the parts apart. A
 part with nothing in it is left out. You cannot change the order.
 
-You do not have to change anything here to chat. Cozy's defaults work.
+You do not have to change anything here to chat. Nanook's defaults work.
 
 Go to the part you need:
 
 - [The prompt](#the-prompt): the two texts you write.
-- [Placeholders](#placeholders): codes such as `{{char}}` that Cozy fills in.
+- [Placeholders](#placeholders): codes such as `{{char}}` that Nanook fills in.
 - [Author's Note](#authors-note): text the AI gets with every message in one
   chat.
 - [Lorebooks](#lorebooks): facts the AI gets only when the chat mentions them.
@@ -36,7 +36,7 @@ Go to the part you need:
 ## The prompt
 
 The prompt is the set of instructions the AI gets with every message. You
-write two pieces of text. Cozy adds the other parts in the list above.
+write two pieces of text. Nanook adds the other parts in the list above.
 
 Open **Settings → Prompt**. The page holds two texts, and the **System** /
 **Post-History** switch at the top picks which one you see:
@@ -46,7 +46,7 @@ Open **Settings → Prompt**. The page holds two texts, and the **System** /
 | **System** | First, before everything else. | How the AI should tell the story. |
 | **Post-History** | Last, after the chat, just before each reply. | A short reminder. It is the last thing the AI reads before it writes. |
 
-Cozy comes with two ready-made presets, **NanoBear** and **NanoBear Story**.
+Nanook comes with two ready-made presets, **NanoBear** and **NanoBear Story**.
 A fresh install uses **NanoBear**.
 
 ### See what will be sent
@@ -77,7 +77,7 @@ The **…** button on the same line opens a menu of what you can do:
 | **Export** | Saves the preset in use to a file. |
 | **Delete** | Deletes the preset in use. |
 
-Cozy comes with two presets:
+Nanook comes with two presets:
 
 - **NanoBear** is the default. It is ordinary roleplay: you play your persona
   and the AI plays the character and everyone else, in replies of about 150 to
@@ -92,7 +92,7 @@ show after the name. **New** and **Rename** ask for it in the **Version** box
 beside the name. A version is two numbers with a dot between them, such as
 `1.0` or `2.10`, and nothing else; leave the box empty for no version.
 
-Cozy keeps the version on the end of the name: a space, a small `v`, then the
+Nanook keeps the version on the end of the name: a space, a small `v`, then the
 two numbers, as in `NanoBear v4.0`. Typing ` v4.0` at the end of a name does the
 same as filling in the box. Any other ending, such as `v4`, `V4.0`, `v4.0b` or
 `v4.0 (1)`, is not a version, and stays part of the name.
@@ -111,17 +111,17 @@ like this:
 
 Two presets cannot have the same name, so a file whose name you already have is
 not imported. Change the version in the file's name, such as to
-`NanoBear v4.1.json`, and both stay in the list. An update to Cozy can add a
+`NanoBear v4.1.json`, and both stay in the list. An update to Nanook can add a
 newer version of a bundled preset, and the older version stays.
 
-Do not rename or delete **NanoBear** or **NanoBear Story**. Cozy puts the
+Do not rename or delete **NanoBear** or **NanoBear Story**. Nanook puts the
 bundled presets back each time it starts. To make your own version, open
 the **…** menu, choose **New** and edit the copy.
 
 ### Use character prompts
 
 Some character cards include a system prompt or post-history instructions of
-their own. By default Cozy does not send them. It sends yours.
+their own. By default Nanook does not send them. It sends yours.
 
 To send the card's text instead, turn on **Use character prompts**, under the
 editor. Then, while you chat with a character whose card has its own text:
@@ -135,9 +135,9 @@ Your own text is not changed, and it is still used for every other character.
 
 ## Placeholders
 
-A placeholder is a short code that Cozy replaces before the text is sent.
+A placeholder is a short code that Nanook replaces before the text is sent.
 
-| You write | Cozy sends |
+| You write | Nanook sends |
 |---|---|
 | `{{char}}` | The character's name. |
 | `{{user}}` | Your persona's name. In a persona's own description, that persona's name. |
@@ -197,7 +197,7 @@ Each chat uses one lorebook at a time, or none.
 7. Click **Save**, next to the name.
 
 Nothing on this page is saved until you click **Save**. If you leave with
-unsaved changes, Cozy asks first.
+unsaved changes, Nanook asks first.
 
 To change a lorebook later, pick it from the list at the top of the page.
 
@@ -213,7 +213,7 @@ if it has one.
 
 ### How an entry is chosen
 
-- Cozy checks the last 20 messages for keywords. **Scan depth** changes that
+- Nanook checks the last 20 messages for keywords. **Scan depth** changes that
   number.
 - A keyword matches a whole word only. The keyword `tavern` matches "the old
   tavern". It does not match "taverns".
@@ -239,14 +239,14 @@ if it has one.
 **Saved in** on the Lorebooks page decides this. Changing it and clicking
 **Save** moves the book. Chats that use the book keep using it.
 
-- **Standalone:** saved in Cozy's database. Any chat can use it.
+- **Standalone:** saved in Nanook's database. Any chat can use it.
 - **Embedded:** saved inside one character's card file. It travels with the
   card when you export or share it. Only that character's chats can use it. If
-  chats with other characters use the book, Cozy says how many before it moves
+  chats with other characters use the book, Nanook says how many before it moves
   the book, because they will be left with no lorebook.
 
 On **Lorebooks**, click **Help** in the Settings sidebar to open this guide
-inside Cozy. On a phone, tap **?** at the top right.
+inside Nanook. On a phone, tap **?** at the top right.
 
 ## The context meter
 
@@ -263,7 +263,7 @@ The context meter shows how much of it the next message will use.
 - The label turns to a warning color at 70% full, and to the danger color at
   90%.
 
-**When a chat no longer fits:** Cozy leaves out the oldest messages. Nothing
+**When a chat no longer fits:** Nanook leaves out the oldest messages. Nothing
 is deleted. They are still in the chat, but the AI does not see them. A line
 labeled **Context window** appears in the chat above the oldest message the AI
 still sees. To jump to that line, click the **Message history** segment of the
@@ -278,7 +278,7 @@ context token meter**.
 ## Auto Summaries
 
 An Auto Summary is a short summary of the old messages that no longer fit in
-the context. Cozy writes it by asking an AI model, and sends it with every
+the context. Nanook writes it by asking an AI model, and sends it with every
 message, so the AI still knows what happened earlier in the story.
 
 Auto Summary is off for a new chat. You turn it on for each chat that should
@@ -296,9 +296,9 @@ turns it off.
 What happens next depends on the chat:
 
 - **The whole chat still fits in the context.** Nothing is summarized yet. The
-  panel says "No aged-out history yet". Cozy starts by itself when the oldest
+  panel says "No aged-out history yet". Nanook starts by itself when the oldest
   message no longer fits.
-- **Some messages already do not fit.** Cozy summarizes all of them now. The
+- **Some messages already do not fit.** Nanook summarizes all of them now. The
   panel shows the progress, such as "Summarizing… (batch 1/12)".
 
 Summarizing sends your old chat messages to an AI server. With a paid
@@ -309,7 +309,7 @@ service, this costs money. With a model on your own computer, it takes time.
 While Auto Summary is on, the **Auto Summary** part of the memory panel shows:
 
 - **A status line.** “Up to date · 24 messages processed · ≈ 310 / 6,553 tokens”
-  means Cozy has processed the first 24 messages. Some earlier entries may
+  means Nanook has processed the first 24 messages. Some earlier entries may
   already have rolled off. The token counts show the estimated summary size
   and its limit.
 - **Story so far.** A list of entries, oldest first. Each entry is a few
@@ -337,7 +337,7 @@ endpoint or model uses the value from **Settings → API**.
 
 A blank API key uses the main key only when the protocol, host and port
 match the main endpoint. For a different server, enter its own key or leave
-the field blank to send no key. Use the final endpoint URL. Cozy does not
+the field blank to send no key. Use the final endpoint URL. Nanook does not
 follow redirects for summaries or the summarizer model list.
 
 A small model is enough. It only has to write a few sentences.
@@ -348,12 +348,12 @@ While a summary is being written, a **Stop** button (a square) appears next to
 the **Auto Summary** switch. Click it when a long run takes more time than you
 want to wait.
 
-- Cozy summarizes in batches, and saves after each batch. Every batch that was
+- Nanook summarizes in batches, and saves after each batch. Every batch that was
   already finished is kept.
 - The request that was already sent to the summarizer is allowed to finish.
   The run stops after it.
 - The messages that were not summarized yet are still in the chat. The status
-  line says how many. Cozy continues with them the next time you send a
+  line says how many. Nanook continues with them the next time you send a
   message.
 
 Stopping does not change your chat messages.
@@ -361,13 +361,13 @@ Stopping does not change your chat messages.
 ### Reset the summary
 
 **Reset** (the circular arrows, next to the switch) deletes the summary and
-writes it again from the chat's messages. Cozy asks before it does this.
+writes it again from the chat's messages. Nanook asks before it does this.
 
 Use it if you change **Max context tokens** and want to start over.
 
 Editing or deleting a summarized message, or choosing a different version
 with different text, removes its entry and later entries. Those entries used
-the old story. Cozy keeps earlier complete entries and summarizes the rest
+the old story. Nanook keeps earlier complete entries and summarizes the rest
 as needed before your next reply. This can add API costs.
 
 The old summary is deleted when you confirm, and it cannot be brought back. If
@@ -388,7 +388,7 @@ A failed update never stops you from chatting.
 - Your message is still sent and you still get a reply. A warning says how
   many older messages that reply cannot see. Those messages are not lost. They
   are still in the chat, and the next update that succeeds summarizes them.
-- After a failure, Cozy tries again in the background after every reply. The
+- After a failure, Nanook tries again in the background after every reply. The
   panel shows the error until a try succeeds.
 
 If the error is "cut off by its completion token limit", see
@@ -398,38 +398,38 @@ If the error is "cut off by its completion token limit", see
 
 You do not need this part to use Auto Summaries. It explains the numbers.
 
-**When Cozy summarizes.** Nothing is summarized while the whole chat fits in
-the context. When the oldest messages no longer fit, Cozy summarizes them one
+**When Nanook summarizes.** Nothing is summarized while the whole chat fits in
+the context. When the oldest messages no longer fit, Nanook summarizes them one
 batch at a time.
 
 If the prompt, latest message and space for the reply already exceed the
-context limit, Cozy skips the update and warns you. Shorten the prompt or
-message, or lower **Max response tokens**. Cozy still tries to send the reply
+context limit, Nanook skips the update and warns you. Shorten the prompt or
+message, or lower **Max response tokens**. Nanook still tries to send the reply
 request, which your server may reject.
 
-**How much Cozy summarizes.** Each entry covers up to six exchanges.
+**How much Nanook summarizes.** Each entry covers up to six exchanges.
 Your message and the character's reply count as one exchange. A message
 on its own, such as a greeting, also counts as one.
 
-Long replies can fill a batch sooner. Cozy aims for 4,000 tokens or 20% of
+Long replies can fill a batch sooner. Nanook aims for 4,000 tokens or 20% of
 the space available for conversation, whichever is smaller. If the prompt,
 character, lore, Author's Note, current summary and reply allowance leave
 5,000 tokens for conversation, the target is 1,000 tokens.
 
-Cozy starts with the oldest messages and keeps exchanges together when
+Nanook starts with the oldest messages and keeps exchanges together when
 practical. A message larger than the target gets its own entry. The newest
 saved message stays in the conversation. If several batches fall outside
-the window at once, Cozy saves them in order. Before sending, it checks
+the window at once, Nanook saves them in order. Before sending, it checks
 again in case the new summary has pushed more messages out.
 
 **What a batch becomes.** Each batch adds one **Story so far** entry.
-Cozy asks the summarizer to focus on what characters learn about each other,
+Nanook asks the summarizer to focus on what characters learn about each other,
 how their feelings change and what actually happens. It also asks for a
 small detail that gives an everyday scene its flavor.
 
-Cozy asks for about 150 tokens and accepts up to 300. Both numbers shrink
-when the summary has less room. If an entry exceeds the limit, Cozy asks
-once more. If it is still too long, Cozy keeps the part that fits and says
+Nanook asks for about 150 tokens and accepts up to 300. Both numbers shrink
+when the summary has less room. If an entry exceeds the limit, Nanook asks
+once more. If it is still too long, Nanook keeps the part that fits and says
 so in the status line. Earlier entries keep their original wording.
 
 **The size limit.** The summary may use at most 10% of **Max context
@@ -446,13 +446,13 @@ To change the 10%, set **Size cap** in the **Behavior** card in **Settings →
 Summaries**.
 
 **While an update is running.** If you send a message while a summary update
-is running, Cozy waits for the update before it asks for the reply. This way
+is running, Nanook waits for the update before it asks for the reply. This way
 the reply can see the summary of the messages that no longer fit.
 
 **Models that think before they answer.** Each summary request may use as many
 tokens as **Max response tokens** in **Settings → API**. A thinking model
 spends part of that on thinking before it writes the summary. If the summary
-is cut off, Cozy asks again at once and allows four times as many tokens, and
+is cut off, Nanook asks again at once and allows four times as many tokens, and
 at least 16,384. Only when that answer is cut off too does the run fail. Then
 choose a model that does not think as the summarizer model, or raise **Max
 response tokens**.

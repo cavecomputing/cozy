@@ -23,12 +23,12 @@ from urllib.parse import urlsplit
 import requests as http_requests
 from flask import Blueprint, request, jsonify, Response
 
-from cozy.routes.messages import insert_message, insert_swipe
-from cozy.routes.settings import get_settings
-from cozy.shared import get_db, json_body, not_found, text_field
-from cozy.summarizer import close_incomplete_thinking, strip_thinking_content
+from nanook.routes.messages import insert_message, insert_swipe
+from nanook.routes.settings import get_settings
+from nanook.shared import get_db, json_body, not_found, text_field
+from nanook.summarizer import close_incomplete_thinking, strip_thinking_content
 
-log = logging.getLogger('cozy')
+log = logging.getLogger('nanook')
 
 llm_bp = Blueprint('llm', __name__)
 
@@ -100,7 +100,7 @@ def _error_detail(e):
 
 ANTHROPIC_VERSION = '2026-10-21'
 
-# The Chat Completions fields Claude also takes. Everything else Cozy sends is a
+# The Chat Completions fields Claude also takes. Everything else Nanook sends is a
 # sampler it doesn't have, and the Messages API rejects fields it doesn't know.
 # temperature, top_p and top_k are among them on this API version.
 ANTHROPIC_FIELDS = {'max_tokens', 'stop_sequences', 'metadata', 'thinking', 'output_config',
@@ -504,7 +504,7 @@ def _finish(reply, whole=False, error=None):
             except sqlite3.Error:
                 log.exception('Could not record the failed reply')
         # A provider's [DONE] comes before the commit. Only this event ends a
-        # Cozy stream, including an intentional Stop that kept no text.
+        # Nanook stream, including an intentional Stop that kept no text.
         result = {'status': status, 'generation_id': reply.id}
         if reply.finish_reason:
             result['finish_reason'] = reply.finish_reason
@@ -657,7 +657,7 @@ def _write_reply(reply, url, headers, body, anthropic, logged_url):
 def _outcome(row, reply):
     result = dict(row)
     if result['status'] == 'interrupted':
-        result['error'] = 'Cozy restarted before the reply finished.'
+        result['error'] = 'Nanook restarted before the reply finished.'
     elif reply and reply.id == result['id'] and reply.error:
         result.update(status='failed', error=reply.error)
     elif result['status'] == 'failed':
@@ -746,7 +746,7 @@ def llm_chat():
     endpoint = settings['api_endpoint']
     if not endpoint:
         return jsonify({'ok': False, 'error': 'No endpoint configured'}), 400
-    # Cozy's, not the model's, so they go no further than here.
+    # Nanook's, not the model's, so they go no further than here.
     shown_messages = data.pop('shown_messages', None)
     sent = data.pop('user_message', None)
     if sent is not None and not (isinstance(sent, dict) and text_field(sent, 'content')):

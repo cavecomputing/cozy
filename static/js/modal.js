@@ -287,7 +287,7 @@ importInput.addEventListener('change', () => {
 // A card dropped anywhere on the window goes through that same import: a new
 // character, or with the editor open on one, a replacement for it. Several
 // cards dropped together are each imported as a new character. Without this,
-// the browser would leave Cozy to show the dropped file.
+// the browser would leave Nanook to show the dropped file.
 document.addEventListener('dragover', e => {
     if (e.dataTransfer.types.includes('Files')) e.preventDefault();
 });

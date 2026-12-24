@@ -1,4 +1,4 @@
-"""Dates as Cozy shows them: message stamps, unrenamed chat names, and how long ago."""
+"""Dates as Nanook shows them: message stamps, unrenamed chat names, and how long ago."""
 
 from helpers import run_node_module
 

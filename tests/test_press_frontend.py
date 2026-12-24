@@ -43,7 +43,7 @@ def test_a_tap_always_shows_and_a_scroll_never_does():
         await wait(400);
         assert.equal(send44.dataset.pressSize, undefined);
 
-        // In a list: not for a scroll, whether the browser or Cozy moves the page.
+        // In a list: not for a scroll, whether the browser or Nanook moves the page.
         const row = button(true);
         for (const [type, y] of [['pointercancel', 0], ['pointermove', 30]]) {
             send('pointerdown', row);

@@ -79,8 +79,8 @@ marked.use({
 // ═══════════════════════════════════════════════════════════════════════════
 function loadPrefs() {
     try {
-        const p = JSON.parse(localStorage.getItem('cozy/prefs') || '{}');
-        state.theme            = p.theme             || 'cozy';
+        const p = JSON.parse(localStorage.getItem('nanook/prefs') || '{}');
+        state.theme            = p.theme             || 'nanook';
         state.chatSize         = p.chatSize         || 'medium';
         state.sendWithEnter    = p.sendWithEnter !== false;
         state._savedActiveId   = p.activeCharId     || null;
@@ -165,7 +165,7 @@ function bindBackupHandlers() {
         if (!file) return;
         const ok = await confirmDialog({
             title: 'Restore from this backup?',
-            message: `Everything Cozy has now (chats, characters, personas, settings) `
+            message: `Everything Nanook has now (chats, characters, personas, settings) `
                 + `is deleted and replaced with the contents of ${file.name}. This cannot be undone.`,
             confirmLabel: 'Replace everything',
         });
@@ -466,7 +466,7 @@ function bindSheetDrag(sheet, backdrop) {
     // Closed from under the finger. Taking the capture fires one of these at
     // the row the touch began on too, which bubbles here and is not an end.
     sheet.addEventListener('lostpointercapture', e => e.target === sheet && release(e));
-    // As for the sidebar: the touch stays Cozy's once the sheet follows it.
+    // As for the sidebar: the touch stays Nanook's once the sheet follows it.
     sheet.addEventListener('touchmove', e => {
         if (drag?.live && e.cancelable) e.preventDefault();
     }, { passive: false });
@@ -490,7 +490,7 @@ function bindSheetDrag(sheet, backdrop) {
  */
 function bindPageScrollLock() {
     const POPUPS = '#sheet-backdrop, #mobile-backdrop, .chat-flyout, .dropup-content, .confirm-overlay,'
-        + ' .cozy-select-menu, .export-menu, .sampler-popover, .slash-command-menu';
+        + ' .nanook-select-menu, .export-menu, .sampler-popover, .slash-command-menu';
     let startX = 0, startY = 0;
     document.addEventListener('touchstart', e => {
         startX = e.touches[0].clientX;
@@ -568,14 +568,14 @@ function bindSidebarHandlers() {
 }
 
 // On a touch device the system's Back (a swipe in from the screen edge on iOS,
-// the back gesture or button on Android) would leave Cozy while a panel sits
-// over the chat. While any panel is up Cozy keeps one history entry standing
+// the back gesture or button on Android) would leave Nanook while a panel sits
+// over the chat. While any panel is up Nanook keeps one history entry standing
 // for it, so Back spends that entry closing the panel instead; a drilled-down
 // Settings page goes back a level at a time. The entry is dropped again when
 // the last panel closes some other way, so the history stays as it was.
 // Elsewhere there is no entry: the browser's Back leaves, as it always has.
 //
-// Whether Cozy is on such an entry is read from the entry itself, because the
+// Whether Nanook is on such an entry is read from the entry itself, because the
 // history outlives the page: a reload with a panel up, or iOS starting the
 // installed app's page again, comes back on the panel's entry with no panel.
 // Counted in a variable, that entry was forgotten and stayed beneath the chat,
@@ -584,8 +584,8 @@ function bindSidebarHandlers() {
 // reach the drawer. So an entry with no panel to stand for is left at once,
 // at startup and wherever Back or Forward lands on one.
 const coarsePointer = window.matchMedia('(pointer: coarse)');
-const onBackEntry = () => !!history.state?.cozyPanel;
-let leavingBackEntry = false;   // a history.back() of Cozy's own has yet to land
+const onBackEntry = () => !!history.state?.nanookPanel;
+let leavingBackEntry = false;   // a history.back() of Nanook's own has yet to land
 
 const confirmOpen = () => !!document.querySelector('.confirm-overlay:not([hidden])');
 
@@ -593,7 +593,7 @@ function syncBackEntry() {
     if (!coarsePointer.matches || leavingBackEntry) return;
     const open = panelOpen() || confirmOpen();
     if (open && !onBackEntry()) {
-        history.pushState({ cozyPanel: true }, '');
+        history.pushState({ nanookPanel: true }, '');
     } else if (!open && onBackEntry()) {
         leavingBackEntry = true;
         history.back();
@@ -1143,9 +1143,9 @@ async function refreshLibrary() {
 // can't get the new one doesn't reload for ever.
 function reloadAfterUpdate() {
     if (!serverBuild || serverBuild === document.documentElement.dataset.build
-        || sessionStorage.getItem('cozy/reloaded-for') === serverBuild
+        || sessionStorage.getItem('nanook/reloaded-for') === serverBuild
         || panelOpen() || setupOpen() || confirmOpen() || state.currentEdit || llm.generationActive) return;
-    sessionStorage.setItem('cozy/reloaded-for', serverBuild);
+    sessionStorage.setItem('nanook/reloaded-for', serverBuild);
     saveDraft();
     location.reload();
 }
@@ -1369,7 +1369,7 @@ function bindMessageHandlers() {
     });
     el.chatHistory.addEventListener('click', async e => {
         // A reply's markup keeps its class names, so a card could dress a word
-        // as any button below, and a click on it forked or deleted. Cozy's own
+        // as any button below, and a click on it forked or deleted. Nanook's own
         // buttons all sit outside the rendered text.
         if (e.target.closest('.message-content, .thinking-content')) return;
         // A held bar's buttons put it away, bar the swipe arrows and Copy, whose
@@ -1811,18 +1811,18 @@ async function init() {
     window.addEventListener('keydown', e => {
         if ((e.key === 'Enter' || e.key === 'Escape') && (e.isComposing || e.keyCode === 229)) e.stopPropagation();
     }, true);
-    // A message's markup is drawn inside Cozy's own page, so a style sheet in
+    // A message's markup is drawn inside Nanook's own page, so a style sheet in
     // one restyles all of it: a card's greeting or a reply holding
     // <style>body{display:none}</style> left a blank window on every load.
-    // A form would send the tab away, or post to Cozy's own routes. And an id
-    // or name of Cozy's own (user-input, chat-history) put the card's element
+    // A form would send the tab away, or post to Nanook's own routes. And an id
+    // or name of Nanook's own (user-input, chat-history) put the card's element
     // in the way of every lookup that came after it in the page, so each one
-    // is kept apart by a prefix. data- attributes are what Cozy's own controls
+    // is kept apart by a prefix. data- attributes are what Nanook's own controls
     // are found by (data-help opens a help page), so a message keeps none.
     // A picture from another site is how cards illustrate themselves; sound
     // and video from one are not, and can play as soon as the message is drawn.
     DOMPurify.setConfig({ FORBID_TAGS: ['style', 'form', 'audio', 'video'], SANITIZE_NAMED_PROPS: true, ALLOW_DATA_ATTR: false });
-    // A link in a reply would take Cozy's own tab, and the chat with it, so
+    // A link in a reply would take Nanook's own tab, and the chat with it, so
     // every rendered link opens in a new one.
     DOMPurify.addHook('afterSanitizeAttributes', node => {
         if (node.tagName === 'A' && node.hasAttribute('href')) {
@@ -1898,8 +1898,8 @@ async function init() {
 init().catch(err => {
     // Still lift the loading screen below: a spinner that never ends says
     // nothing, and a reload is the way out either way.
-    console.error('Cozy failed to start:', err);
-    showToast('Cozy hit an error while starting. The browser console has the details.',
+    console.error('Nanook failed to start:', err);
+    showToast('Nanook hit an error while starting. The browser console has the details.',
         'error', 60000, { label: 'Reload', onClick: () => location.reload() });
 }).then(() => {
     // Wait for all avatar images currently in the DOM to finish loading

@@ -33,7 +33,7 @@ STREAM_SETUP = r"""
         let next = 0;
         globalThis.fetch = async (url, options = {}) => {
             requests.push({ url, method: options.method });
-            const id = new URL(url, 'http://cozy').searchParams.get('generation_id') || generation;
+            const id = new URL(url, 'http://nanook').searchParams.get('generation_id') || generation;
             return {
                 ok: true,
                 status,
@@ -524,7 +524,7 @@ def test_a_swipe_reconnects_to_its_own_generation_and_keeps_the_slot():
         globalThis.fetch = async (url, options) => {
             urls.push(url);
             if (options.method === 'POST') return new Promise(() => {});
-            const id = new URL(url, 'http://cozy').searchParams.get('generation_id');
+            const id = new URL(url, 'http://nanook').searchParams.get('generation_id');
             assert.ok(llm.generationActive);
             return new Response('data: [DONE]\n'
                 + `data: {"generation_id":"${id}","status":"completed","saved":{"id":31,"content":"another take"}}\n`);

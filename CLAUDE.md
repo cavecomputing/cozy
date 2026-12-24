@@ -58,7 +58,7 @@ A code fix that can't wait for a release still lands on `dev` first; ask the use
 **The website is a branch of its own.** <https://cavecomputing.github.io/cozy/> is served by GitHub
 Pages from the root of `gh-pages`, an orphan branch: it shares no history with `dev` and is never
 merged with it. Change it from a worktree of its own
-(`git fetch origin gh-pages:gh-pages && git worktree add ../cozy-site gh-pages`), add files by name,
+(`git fetch origin gh-pages:gh-pages && git worktree add ../nanook-site gh-pages`), add files by name,
 commit, and `git push origin gh-pages`. A push is live at once, so the website follows the docs
 rule: it says and shows only what the release on `main` has.
 
@@ -71,6 +71,21 @@ works, not just what you typed.
 [AGENTS.md](AGENTS.md) is a short pointer telling other agents to read this file, not a copy of it.
 This file is the single source of truth: **edit it directly and leave AGENTS.md alone** unless the
 arrangement itself changes.
+
+## The old name
+
+Nanook was called Cozy before v2.0.0. "Cozy" stays in the places below and nowhere else.
+
+- **Addresses, until the owner renames the GitHub repository:** `cavecomputing/cozy`, the website's
+  `/cozy/`, the README's `cd cozy`, and the two guides named `*-cozy.md`, which the About page opens
+  on `main`. GitHub forwards the old repository name to the new one, never the other way, so they
+  change after the repository does. The website keeps the old name until v2.0.0 is out.
+- **The Docker service `cozypub`.** Under a new name Docker leaves the old container running, and it
+  holds the port.
+- **What an install or a browser may still hold from before v2.0.0:** `adopt_cozy_database()` and
+  `COZY_BACKUP_MANIFEST` for the database and backups, the check on `COZY_` variables in
+  [nanook/shared.py](nanook/shared.py), `RENAMED_THEMES` and `X-Cozy-Build` in [app.py](app.py), and
+  the first lines of the head script in [templates/index.html](templates/index.html).
 
 ## Least code that does the job
 
@@ -135,7 +150,7 @@ literally and answer first.
 uv run app.py --debug
 
 # Custom data directory (default: ./data)
-COZY_DATA_DIR=/path/to/data uv run app.py
+NANOOK_DATA_DIR=/path/to/data uv run app.py
 
 # Tests (use `uv run` — the bare `python`/`pytest` on PATH may not resolve the project env)
 uv run pytest                                 # full suite
@@ -166,7 +181,7 @@ nothing is just noise. Never claim a change was verified in the app when it wasn
 **A phone change is verified by using it.** For anything in mobile.css, and for a drawer, sheet or
 field that the on-screen keyboard can cover: open it at a phone-sized viewport, drive it by touch,
 shrink the viewport the way the keyboard does where a field is involved, and look at it before and
-after. The owner uses Cozy in Safari, on a Mac and as an app installed on an iPhone, so check in
+after. The owner uses Nanook in Safari, on a Mac and as an app installed on an iPhone, so check in
 WebKit as well as Chromium where one is available. Neither is an iPhone: say that iPhone behaviour
 is untested instead of implying it was checked.
 
@@ -177,14 +192,14 @@ follows is the map, plus the rules the code cannot tell you on its own.
 
 | Module | Owns |
 |---|---|
-| [app.py](app.py) | Entry point, and the only Python file at the repo root — `Flask(__name__)` resolves `templates/` and `static/` beside it, and `gunicorn app:app` names it. Registers eight blueprints from [cozy/routes/](cozy/routes/) (all `/api/*`), runs `init_db()` and the seeders, then installs the sign-in guard when `COZY_PASSWORD` is set. |
-| [cozy/auth.py](cozy/auth.py) | The optional password: sign-in page, the guard in front of every route, sign-out. |
-| [cozy/shared.py](cozy/shared.py) | Paths, `get_db()`, and the small request helpers. `BASE_DIR` is the *repo root*, one level above the package — bundled content and `static/themes` hang off it. |
-| [cozy/schema.py](cozy/schema.py) | `init_db()`, `BASELINE_VERSION` and the `MIGRATIONS` tuple. |
-| [cozy/defaults.py](cozy/defaults.py) | The two seeders, and `plain_prompt()`, which turns an imported template from the old editor into plain text. |
-| [cozy/card_store.py](cozy/card_store.py) | Character-card reads/writes — the layer routes actually call. [cozy/png_utils.py](cozy/png_utils.py) is the raw tEXt-chunk reader beneath it. |
-| [cozy/thumbs.py](cozy/thumbs.py) | `/thumbs/...` WebP avatars, keyed by image content. Pure cache, safe to delete wholesale. |
-| [cozy/summarizer.py](cozy/summarizer.py) | Auto Summaries logic. **Keep it free of Flask, DB and network** so any route module can import it. |
+| [app.py](app.py) | Entry point, and the only Python file at the repo root — `Flask(__name__)` resolves `templates/` and `static/` beside it, and `gunicorn app:app` names it. Registers eight blueprints from [nanook/routes/](nanook/routes/) (all `/api/*`), runs `init_db()` and the seeders, then installs the sign-in guard when `NANOOK_PASSWORD` is set. |
+| [nanook/auth.py](nanook/auth.py) | The optional password: sign-in page, the guard in front of every route, sign-out. |
+| [nanook/shared.py](nanook/shared.py) | Paths, `get_db()`, and the small request helpers. `BASE_DIR` is the *repo root*, one level above the package — bundled content and `static/themes` hang off it. |
+| [nanook/schema.py](nanook/schema.py) | `init_db()`, `BASELINE_VERSION` and the `MIGRATIONS` tuple. |
+| [nanook/defaults.py](nanook/defaults.py) | The two seeders, and `plain_prompt()`, which turns an imported template from the old editor into plain text. |
+| [nanook/card_store.py](nanook/card_store.py) | Character-card reads/writes — the layer routes actually call. [nanook/png_utils.py](nanook/png_utils.py) is the raw tEXt-chunk reader beneath it. |
+| [nanook/thumbs.py](nanook/thumbs.py) | `/thumbs/...` WebP avatars, keyed by image content. Pure cache, safe to delete wholesale. |
+| [nanook/summarizer.py](nanook/summarizer.py) | Auto Summaries logic. **Keep it free of Flask, DB and network** so any route module can import it. |
 | [templates/index.html](templates/index.html) | The entire SPA. JS modules in [static/js/](static/js/), entry [main.js](static/js/main.js). |
 | [static/css/](static/css/) | [style.css](static/css/style.css) is every width; [mobile.css](static/css/mobile.css) is the phone layer on top of it, loaded only by the media query on its `<link>` (the same query as `MOBILE_SHELL_QUERY` in [utils.js](static/js/utils.js)). A phone-only change goes in mobile.css and leaves desktop rules alone. |
 
@@ -192,16 +207,16 @@ follows is the map, plus the rules the code cannot tell you on its own.
 
 Character cards are **PNG files on disk** (`data/characters/*.png`) carrying a `chara` tEXt chunk of
 base64 V2 JSON — the format SillyTavern reads. The SQLite `characters` table is only an index, so
-card data is read back out of the PNG through [cozy/card_store.py](cozy/card_store.py) at request
+card data is read back out of the PNG through [nanook/card_store.py](nanook/card_store.py) at request
 time.
 
-Everything else is in `data/cozy_chat.db`; [docs/database-schema.md](docs/database-schema.md) is the schema reference.
+Everything else is in `data/nanook_chat.db`; [docs/database-schema.md](docs/database-schema.md) is the schema reference.
 
 ### Bundled content, and who owns it afterwards
 
 Two seeders run from [app.py](app.py): characters from
-[cozy/bundled/characters/](cozy/bundled/characters/) and prompts from
-[cozy/bundled/prompts/](cozy/bundled/prompts/). Characters are handed over once and never looked at again;
+[nanook/bundled/characters/](nanook/bundled/characters/) and prompts from
+[nanook/bundled/prompts/](nanook/bundled/prompts/). Characters are handed over once and never looked at again;
 prompts are not.
 
 - Characters use the `default_characters_seeded` flag. It flips to `'1'` whether or not anything
@@ -210,13 +225,13 @@ prompts are not.
 - Characters seed on fresh installs only — an upgrade must not drop a card into a library the user
   curates.
 - Prompts are the exception to every line above: no flag, and **restored on every start**. Anything
-  in [cozy/bundled/prompts/](cozy/bundled/prompts/) missing from `system_prompts` is reinserted, so the
+  in [nanook/bundled/prompts/](nanook/bundled/prompts/) missing from `system_prompts` is reinserted, so the
   directory is the source of truth and a deleted preset comes back — removing one means deleting
   its file. A preset's name is the **filename**, version included: `NanoBear v4.0.json` holds only
   `content` and `post_history_content` and seeds as `NanoBear v4.0`. Import and Export follow the
   same rule (`preset_name()`), so nothing reads a name from inside a file. There is no version or
   description field. A trailing ` v<major>.<minor>` (digits only) is the version, read off
-  the name by `VERSIONED_NAME_RE` in [cozy/defaults.py](cozy/defaults.py), mirrored by
+  the name by `VERSIONED_NAME_RE` in [nanook/defaults.py](nanook/defaults.py), mirrored by
   `splitVersion()` in [preset-match.js](static/js/preset-match.js): the picker shows it as a pill,
   the list sorts by it, `/prompt` picks the newest edition by it, and `version_key()` compares it
   numerically so `v2.10` outranks `v2.2`. A name is unique on its own, so shipping a revision means **a new
@@ -224,7 +239,7 @@ prompts are not.
   `NanoBear v4.1` beside it. An existing name is skipped, never overwritten, so user edits survive
   — and editing a file without renaming it reaches nobody who already has it. A fresh install
   activates the **standard NanoBear carrying the greatest version** (`STANDARD_NANOBEAR_RE` in
-  [cozy/defaults.py](cozy/defaults.py), mirrored in [system-prompts.js](static/js/system-prompts.js)).
+  [nanook/defaults.py](nanook/defaults.py), mirrored in [system-prompts.js](static/js/system-prompts.js)).
   A variant with another word after `NanoBear`, such as `NanoBear Story`, never wins, and with no
   standard name the default falls back to the last preset seeded. See the prompt section of [docs/database-schema.md](docs/database-schema.md).
 
@@ -234,7 +249,7 @@ A seeded prompt is a copy of a file that outranks it.
 ### Changing the database
 
 `init_db()` must stay idempotent. A new database is made with the tables of v1.0.0
-(`BASELINE_TABLES` in [cozy/schema.py](cozy/schema.py)) and then runs every migration, so new and
+(`BASELINE_TABLES` in [nanook/schema.py](nanook/schema.py)) and then runs every migration, so new and
 upgraded databases get their tables from the same code.
 
 - **Every change is a migration**, a new column or table as much as a rewritten row. Append it to
@@ -264,20 +279,20 @@ including `chats.persona_id` and `messages.persona_id`, is a version id.
 ### The database version, and backups
 
 The highest version in `MIGRATIONS` **is** the database version, or `BASELINE_VERSION` while the
-tuple is empty; `database_version()` in [cozy/schema.py](cozy/schema.py) is the one place that says
+tuple is empty; `database_version()` in [nanook/schema.py](nanook/schema.py) is the one place that says
 so. There is no second scheme, and the release number in `pyproject.toml` and the About build
 string are not it. A database's own version is the highest row in its `schema_migrations`
 ledger.
 
-`/api/backup` zips the data directory with a `cozy-backup.json` naming that
+`/api/backup` zips the data directory with a `nanook-backup.json` naming that
 number; `/api/backup/restore` refuses an archive numbered **higher** than this
 build's registry or **below the baseline**, and migrates a lower one up by running `init_db()`
 after the swap. So appending a migration is also what makes older backups restorable —
 nothing else needs bumping, and nothing may renumber what shipped.
 
 A start that finds an existing database behind the registry copies it first to
-`cozy_chat.before-update.db` beside it (`_copy_before_migrating()` in
-[cozy/schema.py](cozy/schema.py)), since nothing migrates back down. One copy, replaced by the
+`nanook_chat.before-update.db` beside it (`_copy_before_migrating()` in
+[nanook/schema.py](nanook/schema.py)), since nothing migrates back down. One copy, replaced by the
 next migrating start. It still holds the sign-in secret, so `/api/backup` leaves it out, as the
 storage total does; anything new that walks the data directory has to skip
 `before_update_path()` too.
@@ -299,7 +314,7 @@ not fit unpacked in the free space is refused before it is staged
 folder inside the data directory and deleted **after** the whole backup has
 landed, so a move that fails partway is undone and the route says the data was
 put back (`_replace_data_dir()`); and the route holds `_RESTORE_LOCK` so two
-restores can't interleave. A restore is also the one way a file name Cozy did not make reaches the
+restores can't interleave. A restore is also the one way a file name Nanook did not make reaches the
 database, and the routes join `characters.filename` and `personas.avatar_path` onto their folders
 and read, write or delete what that names, so an archive whose database holds more than a bare name
 in either is refused while staged (`_name_outside_its_folder()`). The
@@ -308,13 +323,13 @@ the app-wide 20 MB cap when it is `None`, which would 413 any real backup.
 
 ### The prompt layout
 
-Cozy owns the layout of what is sent; a prompt is only the words in two boxes. `SYSTEM_LAYOUT` and
+Nanook owns the layout of what is sent; a prompt is only the words in two boxes. `SYSTEM_LAYOUT` and
 `POST_HISTORY_LAYOUT` in [context-analysis.js](static/js/context-analysis.js) are that layout: which
 tag wraps which part, each tag's `note`, and the order. A part with nothing in it is left out, and
 so is a tag left with nothing inside. Each saved prompt is **paired**, `content` (the System box)
 and `post_history_content` (the Post-History box, sent after the chat history); both live on the
 `system_prompts` row as plain text and travel together through the import/export endpoints in
-[cozy/routes/settings.py](cozy/routes/settings.py). In a box `{{char}}`, `{{user}}`, `{{time}}`,
+[nanook/routes/settings.py](nanook/routes/settings.py). In a box `{{char}}`, `{{user}}`, `{{time}}`,
 `{{date}}` and `{{random:a,b}}` are filled in and any other `{{…}}` is dropped, so a card field can't
 be sent twice by naming it there.
 
@@ -329,14 +344,14 @@ The meter counts a tag with the part it wraps, the first part for an opening tag
 a closing one, so the layout costs the parts it serves and nothing is left over to explain.
 
 Prompts used to be templates the user wrote. The import route runs `plain_prompt()` in
-[cozy/defaults.py](cozy/defaults.py) over a file exported back then, so it comes in as plain text.
+[nanook/defaults.py](nanook/defaults.py) over a file exported back then, so it comes in as plain text.
 
 ### Connections
 
 Everything on the API page is one row of `connections`, and that row is its only copy. A row with a
 name is a preset. `app_state`, a table of one row, names the connection chats use and the
 summarizer's. `get_settings()` and `PUT /api/settings` in
-[cozy/routes/settings.py](cozy/routes/settings.py) read and write the row in use under the names the
+[nanook/routes/settings.py](nanook/routes/settings.py) read and write the row in use under the names the
 page has always used, so the page saves a change in one request and never writes to a preset
 separately. A new sampler goes in `CONNECTION_EXTRAS`, any other new setting in `SETTINGS_KEYS`. The
 page sends the `active_connection_id` it shows with a save, and gets a 409 when another device has
@@ -345,7 +360,7 @@ its model and samplers come from the page, its address and key from the row in u
 
 ### Optional password
 
-`COZY_PASSWORD` turns on [cozy/auth.py](cozy/auth.py), ported from the owner's imgy and binny apps.
+`NANOOK_PASSWORD` turns on [nanook/auth.py](nanook/auth.py), ported from the owner's imgy and binny apps.
 [app.py](app.py) installs it only when the password is set, so without one the guard doesn't exist
 and nothing changes.
 
@@ -365,7 +380,7 @@ and nothing changes.
 
 ### LLM proxy and streaming
 
-[cozy/routes/llm.py](cozy/routes/llm.py) proxies OpenAI-compatible endpoints and Anthropic's Claude Messages API, and `/api/llm/chat`
+[nanook/routes/llm.py](nanook/routes/llm.py) proxies OpenAI-compatible endpoints and Anthropic's Claude Messages API, and `/api/llm/chat`
 streams active replies over SSE. **Never introduce middleware that buffers responses**. That is also why
 `app.py` uses Flask's dev server directly instead of `livereload.Server`, which buffered SSE.
 
@@ -407,7 +422,7 @@ A message is its swipes, and each fact about them is kept once. On the server
 a message's text lives only in `message_swipes`, where `selected` marks the
 swipe on show and a unique index allows one per message. `insert_message()`,
 `insert_swipe()` and the message update route in
-[cozy/routes/messages.py](cozy/routes/messages.py) move the mark, and anything
+[nanook/routes/messages.py](nanook/routes/messages.py) move the mark, and anything
 that reads a chat without its swipes reads the `message_texts` view. A swipe is
 named to the routes by its index, never by its text, since two swipes can read
 the same. In the page the entry in `state.messages` is the
@@ -443,7 +458,7 @@ script and `applyTheme()` both use it, because two spellings of it would fetch t
 - **Acknowledgements** appear in the `## Acknowledgements`
   section of [README.md](README.md) *and* on the About page (`data-section="about"` in
   [templates/index.html](templates/index.html)); the wording is meant to match, so changing an
-  attribution means changing both. [NOTICE](NOTICE) is not a third copy: it is Cozy's own
+  attribution means changing both. [NOTICE](NOTICE) is not a third copy: it is Nanook's own
   attribution under the Apache license and names none of them. The website repeats the Sasha
   credit under its pictures, so a change to that one reaches `gh-pages` too.
 - **Pictures of the app** are taken by hand, so they go stale silently: `assets/5.png` (the chat)
@@ -462,14 +477,14 @@ script and `applyTheme()` both use it, because two spellings of it would fetch t
   feature also means checking the README feature list and the matching `docs/` page.
 
 The build label on the About page, in the startup banner and in the asset URLs comes from
-[cozy/build_info.py](cozy/build_info.py) (checkouts read `.git`, Docker embeds the commit and branch
-in `.cozy-commit`). A clean checkout of `main` is a release, since `main` holds nothing else, and
+[nanook/build_info.py](nanook/build_info.py) (checkouts read `.git`, Docker embeds the commit and branch
+in `.nanook-commit`). A clean checkout of `main` is a release, since `main` holds nothing else, and
 is labelled with the release number in `pyproject.toml` alone: `v1.0.0`, linked to its GitHub
 release. Any other commit, dev above all, is that number plus the commit, `v1.0.0+dev.abc1234`
 (`.dirty` on the end with uncommitted changes), linked to the commit. A copy with no Git at all,
 such as a release's source archive, can only be the release it names.
 
-Every response carries that label as `X-Cozy-Build`, and the page carries the one it was rendered
+Every response carries that label as `X-Nanook-Build`, and the page carries the one it was rendered
 with (`data-build`). A page that comes back to the front and finds the two differ reloads itself,
 once and only with nothing open or under way (`reloadAfterUpdate()` in
 [main.js](static/js/main.js)), which is what lets a change to what the page sends ship without
@@ -477,11 +492,11 @@ stranding pages left open, an installed phone app above all.
 
 ## Testing gotchas
 
-[tests/conftest.py](tests/conftest.py) sets `COZY_DATA_DIR` to a temp dir at *import* time, then a per-test fixture monkeypatches `shared.DATA_DIR`/`DATABASE`/`CHARACTERS_DIR`/`PERSONAS_DIR`/`THEMES_DIR`/`THUMBS_DIR`. [app.py](app.py) and route modules resolve data paths through `cozy.shared`, so new path constants used at runtime should follow the same pattern or be included in the fixture when tests need to isolate them.
+[tests/conftest.py](tests/conftest.py) sets `NANOOK_DATA_DIR` to a temp dir at *import* time, then a per-test fixture monkeypatches `shared.DATA_DIR`/`DATABASE`/`CHARACTERS_DIR`/`PERSONAS_DIR`/`THEMES_DIR`/`THUMBS_DIR`. [app.py](app.py) and route modules resolve data paths through `nanook.shared`, so new path constants used at runtime should follow the same pattern or be included in the fixture when tests need to isolate them.
 
-That fixture patches attributes **on the `cozy.shared` module object**, which is why every other module has to reach a path as `shared.DATABASE` / `shared.CHARACTERS_DIR` and never `from cozy.shared import DATABASE`. A `from` import binds the value once at import time, the patch never reaches it, and the tests quietly start writing into the real `data/` directory instead of failing. [cozy/schema.py](cozy/schema.py) and [cozy/defaults.py](cozy/defaults.py) both depend on this.
+That fixture patches attributes **on the `nanook.shared` module object**, which is why every other module has to reach a path as `shared.DATABASE` / `shared.CHARACTERS_DIR` and never `from nanook.shared import DATABASE`. A `from` import binds the value once at import time, the patch never reaches it, and the tests quietly start writing into the real `data/` directory instead of failing. [nanook/schema.py](nanook/schema.py) and [nanook/defaults.py](nanook/defaults.py) both depend on this.
 
-When creating a character in tests, use `make_minimal_png()` from [cozy/png_utils.py](cozy/png_utils.py) — anything smaller is rejected by Pillow.
+When creating a character in tests, use `make_minimal_png()` from [nanook/png_utils.py](nanook/png_utils.py) — anything smaller is rejected by Pillow.
 
 Twenty-two test files exercise frontend modules by shelling out to `node`: `test_request_builder.py`, `test_rp_dialogue.py`, and the twenty `test_*_frontend.py` files. Every one of them **skips** (not fails) when `node` isn't on PATH, so a green run on a machine without Node is covering none of that JS — check for skips before trusting a pass.
 

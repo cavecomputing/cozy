@@ -93,7 +93,7 @@ body {
     font-size: 16px;
 }
 
-:is(.btn, .tab-btn, .cozy-select-trigger, .export-menu button) {
+:is(.btn, .tab-btn, .nanook-select-trigger, .export-menu button) {
     min-height: 44px;
     min-width: 44px;
 }
@@ -131,7 +131,7 @@ input[type="checkbox"]::after {
 
 input[type="checkbox"]:checked::after { transform: translateX(18px); }
 
-.cozy-select-option {
+.nanook-select-option {
     min-height: 44px;
     padding-block: var(--space-4);
     white-space: normal;
@@ -163,7 +163,7 @@ input[type="checkbox"]:checked::after { transform: translateX(18px); }
     z-index: 0;
     visibility: hidden;
     /* Its list scrolls up and down as the browser does it; a drag to the
-       left is Cozy's, to close it. */
+       left is Nanook's, to close it. */
     touch-action: pan-y;
 }
 
@@ -246,7 +246,7 @@ body:not(.mobile-drawer-open) #mobile-backdrop { pointer-events: none; }
 }
 
 /* The sidebar's own pan-y (above) stops at the nearest scroller, which is
-   this list, so it needs the same to leave a leftward drag to Cozy. */
+   this list, so it needs the same to leave a leftward drag to Nanook. */
 .sidebar-scrollable {
     padding-inline: 0.6rem;
     touch-action: pan-y;
@@ -508,7 +508,7 @@ body:not(.mobile-drawer-open) #mobile-backdrop { pointer-events: none; }
 }
 
 /* ── Chat ────────────────────────────────────────────────────────────── */
-/* A sideways drag on the chat is Cozy's, to slide it off the sidebar
+/* A sideways drag on the chat is Nanook's, to slide it off the sidebar
    (drawer.js); up and down still scroll. */
 #main-content {
     width: 100%;
@@ -1331,7 +1331,7 @@ body:not(.mobile-drawer-open) #mobile-backdrop { pointer-events: none; }
 :is(#settings-close-btn, #settings-page-help span) { display: none; }
 
 /* The list is four groups of cells, each page's icon, name and current
-   value: Cozy's own card, General, what is sent (API, Prompt) and what is
+   value: Nanook's own card, General, what is sent (API, Prompt) and what is
    added to it (Lorebooks, Summaries). */
 .settings-nav-item {
     color: var(--fg);
@@ -1360,7 +1360,7 @@ body:not(.mobile-drawer-open) #mobile-backdrop { pointer-events: none; }
 }
 
 /* About heads the list, as an account card heads other apps' settings: the
-   logo, Cozy, and under it the version and what the page holds, in place of
+   logo, Nanook, and under it the version and what the page holds, in place of
    the icon and name it has in the desktop's menu. */
 .settings-nav-item[data-section="about"] {
     order: -1;
@@ -1629,10 +1629,10 @@ body:not(.mobile-drawer-open) #mobile-backdrop { pointer-events: none; }
     height: 18px;
 }
 
-.preset-title > .cozy-select { grid-column: 2; }
+.preset-title > .nanook-select { grid-column: 2; }
 
 .preset-title > h4,
-.preset-title > .cozy-select > .cozy-select-trigger {
+.preset-title > .nanook-select > .nanook-select-trigger {
     font-size: 1.0625rem;
     color: var(--page-hue);
 }
@@ -1641,8 +1641,8 @@ body:not(.mobile-drawer-open) #mobile-backdrop { pointer-events: none; }
 
 /* The name's box has room at both ends, the one at the start taken from the
    gap to the icon so that the name stays where a section's title is. */
-.preset-title > .cozy-select { margin-left: calc(-1 * var(--space-2)); }
-.preset-title > .cozy-select > .cozy-select-trigger {
+.preset-title > .nanook-select { margin-left: calc(-1 * var(--space-2)); }
+.preset-title > .nanook-select > .nanook-select-trigger {
     padding-inline: var(--space-2);
     border-radius: 14px;
 }
@@ -1652,7 +1652,7 @@ body:not(.mobile-drawer-open) #mobile-backdrop { pointer-events: none; }
    it, and the 6px around it make up the 44px tap target. An icon's is round,
    as the top bar's buttons are. */
 :is(.preset-title > .export-dropdown, .sampler-toolbar, .settings-pane .settings-model-row, .lorebook-entry-header) > .icon-btn,
-.preset-title > .cozy-select > .cozy-select-trigger,
+.preset-title > .nanook-select > .nanook-select-trigger,
 #settings-lorebook-add-entry,
 #about-backup-btn {
     position: relative;
@@ -1672,7 +1672,7 @@ body:not(.mobile-drawer-open) #mobile-backdrop { pointer-events: none; }
 }
 
 :is(.preset-title > .export-dropdown, .sampler-toolbar, .settings-pane .settings-model-row, .lorebook-entry-header) > .icon-btn::after,
-.preset-title > .cozy-select > .cozy-select-trigger::before,
+.preset-title > .nanook-select > .nanook-select-trigger::before,
 :is(#settings-lorebook-add-entry, #about-backup-btn)::after {
     content: '';
     position: absolute;
@@ -1754,7 +1754,7 @@ body:not(.mobile-drawer-open) #mobile-backdrop { pointer-events: none; }
 
 /* Values sit in their cell without a box of their own: text under its label,
    a number or a picker at the right end of the label's line. */
-.settings-pane .settings-row :is(.form-input, .form-textarea, .cozy-select-trigger) {
+.settings-pane .settings-row :is(.form-input, .form-textarea, .nanook-select-trigger) {
     background-color: transparent;
     padding-left: 0;
     font-size: var(--text-3xl);
@@ -1768,7 +1768,7 @@ body:not(.mobile-drawer-open) #mobile-backdrop { pointer-events: none; }
 /* A picker keeps enough right padding for its chevron, which ends where the
    other cells' values and icons end: at the cell's padding, so it is placed
    from the picker's outer edge, unseen border included. */
-.settings-pane .settings-row .cozy-select-trigger {
+.settings-pane .settings-row .nanook-select-trigger {
     padding-right: var(--space-5);
     background-position: right center;
     background-origin: border-box;
@@ -1786,15 +1786,15 @@ body:not(.mobile-drawer-open) #mobile-backdrop { pointer-events: none; }
    width, a phone on its side included, which is wider than the card width
    the desktop rule goes by. The number is as wide as its longest value,
    which leaves "Max response tokens" one line from 332px of screen up. */
-.settings-pane .settings-row.settings-row--field:has(> :is(.cozy-select, .form-input[type="number"])) {
+.settings-pane .settings-row.settings-row--field:has(> :is(.nanook-select, .form-input[type="number"])) {
     grid-template-columns: minmax(0, 1fr) auto;
 }
 
 .settings-pane .settings-row--field > .form-input[type="number"] { width: 5rem; }
 
-.settings-row > .cozy-select { flex-basis: 150px; }
+.settings-row > .nanook-select { flex-basis: 150px; }
 
-.settings-pane .settings-row .cozy-select-value { text-align: right; }
+.settings-pane .settings-row .nanook-select-value { text-align: right; }
 
 /* In a settings cell the arrow, in the middle of its box, ends where the other
    pickers' arrows end, so the box reaches into the cell's padding. */
@@ -1816,12 +1816,12 @@ body:not(.mobile-drawer-open) #mobile-backdrop { pointer-events: none; }
 /* A switch or a picker is worked by its whole row: the label reaches past the
    row's edges, which cut it off, and lies under the control itself. It has to
    reach that far for a press too, which scales the label. */
-.settings-pane .settings-row:has(> :is(input[type="checkbox"], .cozy-select)) {
+.settings-pane .settings-row:has(> :is(input[type="checkbox"], .nanook-select)) {
     position: relative;
     overflow: clip;
 }
 
-.settings-pane .settings-row:has(> :is(input[type="checkbox"], .cozy-select)) > label::after {
+.settings-pane .settings-row:has(> :is(input[type="checkbox"], .nanook-select)) > label::after {
     content: '';
     position: absolute;
     inset: -100vmax;
@@ -1831,7 +1831,7 @@ body:not(.mobile-drawer-open) #mobile-backdrop { pointer-events: none; }
    Their own box covers the screen, so a tap beside the choices closes them,
    and it slides up from the foot with the choices in it, over a page that
    dims on its own (below). */
-.settings-pane .cozy-select-menu,
+.settings-pane .nanook-select-menu,
 .sampler-popover,
 .settings-pane .export-menu {
     position: fixed;
@@ -1850,16 +1850,16 @@ body:not(.mobile-drawer-open) #mobile-backdrop { pointer-events: none; }
 
 /* No further than the choices need to be out of sight, so that a short menu
    shows as soon as it is asked for. */
-.settings-pane .cozy-select-menu { --rise: 67dvh; }
+.settings-pane .nanook-select-menu { --rise: 67dvh; }
 .settings-pane .export-menu { --rise: max(48dvh, 400px); }
 
-:is(.settings-pane .cozy-select-menu, .sampler-popover, .settings-pane .export-menu)[hidden] {
+:is(.settings-pane .nanook-select-menu, .sampler-popover, .settings-pane .export-menu)[hidden] {
     transform: translateY(var(--rise));
     pointer-events: none;
 }
 
 @starting-style {
-    :is(.settings-pane .cozy-select-menu, .sampler-popover, .settings-pane .export-menu) { transform: translateY(var(--rise)); }
+    :is(.settings-pane .nanook-select-menu, .sampler-popover, .settings-pane .export-menu) { transform: translateY(var(--rise)); }
 }
 
 .settings-modal::after {
@@ -1873,15 +1873,15 @@ body:not(.mobile-drawer-open) #mobile-backdrop { pointer-events: none; }
     transition: opacity var(--motion-slide) var(--ease-slide);
 }
 
-.settings-modal:has(.settings-pane :is(.cozy-select-menu, .export-menu, .sampler-popover):not([hidden]))::after { opacity: 1; }
+.settings-modal:has(.settings-pane :is(.nanook-select-menu, .export-menu, .sampler-popover):not([hidden]))::after { opacity: 1; }
 
-.settings-pane .cozy-select-menu {
+.settings-pane .nanook-select-menu {
     max-height: none;
     padding: 33dvh var(--space-5) calc(var(--space-5) + var(--frame-bottom));
     overscroll-behavior: contain;
 }
 
-.settings-pane .cozy-select-option {
+.settings-pane .nanook-select-option {
     display: flex;
     flex: none;
     align-items: center;
@@ -1895,22 +1895,22 @@ body:not(.mobile-drawer-open) #mobile-backdrop { pointer-events: none; }
     border-radius: 0;
 }
 
-.settings-pane .cozy-select-option:first-child {
+.settings-pane .nanook-select-option:first-child {
     margin-top: auto;
     border-top: 0;
     border-radius: var(--radius) var(--radius) 0 0;
 }
 
-.settings-pane .cozy-select-option:last-child {
+.settings-pane .nanook-select-option:last-child {
     border-bottom-left-radius: var(--radius);
     border-bottom-right-radius: var(--radius);
 }
 
-.settings-pane .cozy-select-option > .cozy-select-label { flex: 1; }
-.lorebook-picker .cozy-select-option > .cozy-select-label { font-weight: 600; }
+.settings-pane .nanook-select-option > .nanook-select-label { flex: 1; }
+.lorebook-picker .nanook-select-option > .nanook-select-label { font-weight: 600; }
 
 /* The current choice is ticked at the right end. */
-.settings-pane .cozy-select-option.selected::after {
+.settings-pane .nanook-select-option.selected::after {
     content: "";
     flex: none;
     width: 18px;
@@ -2005,7 +2005,7 @@ body:has(> :is(#settings-flyout, #char-modal):not([hidden])) > :is(#main-content
 
 /* While a sheet or the samplers menu is open, the page under it holds
    still, so a drag on it does not scroll the page behind. */
-.settings-pane:has(:is(.cozy-select-menu, .export-menu, .sampler-popover):not([hidden])) { overflow: hidden; }
+.settings-pane:has(:is(.nanook-select-menu, .export-menu, .sampler-popover):not([hidden])) { overflow: hidden; }
 
 /* Over the .modal-overlay inset, which otherwise pins the top to the
    layout viewport while Safari scrolls the keyboard's view down, leaving

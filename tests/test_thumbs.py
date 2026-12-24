@@ -8,10 +8,10 @@ from io import BytesIO
 import pytest
 from PIL import Image
 
-from cozy import shared
-from cozy import thumbs
+from nanook import shared
+from nanook import thumbs
 from helpers import v2_card
-from cozy.png_utils import make_minimal_png, png_pixel_key, write_png_chara
+from nanook.png_utils import make_minimal_png, png_pixel_key, write_png_chara
 
 
 # ── Helpers ────────────────────────────────────────────────────────────────
@@ -313,10 +313,10 @@ class TestSafety:
         assert _thumb_files() == []
 
     @pytest.mark.parametrize('path', [
-        '../cozy_chat.db',
-        '..%2fcozy_chat.db',
-        '%2e%2e%2fcozy_chat.db',
-        'sub/../../cozy_chat.db',
+        '../nanook_chat.db',
+        '..%2fnanook_chat.db',
+        '%2e%2e%2fnanook_chat.db',
+        'sub/../../nanook_chat.db',
     ])
     def test_traversal_is_rejected(self, client, path):
         assert client.get(f'/thumbs/characters/128/{path}').status_code == 404

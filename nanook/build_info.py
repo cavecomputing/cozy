@@ -1,4 +1,4 @@
-"""Resolve the release and Git commit that identify the running Cozy build."""
+"""Resolve the release and Git commit that identify the running Nanook build."""
 
 import os
 import re
@@ -7,7 +7,7 @@ import tomllib
 from dataclasses import dataclass
 
 
-EMBEDDED_COMMIT_FILE = '.cozy-commit'
+EMBEDDED_COMMIT_FILE = '.nanook-commit'
 MAIN_REF = 'refs/heads/main'
 _COMMIT_RE = re.compile(r'(?:[0-9a-f]{40}|[0-9a-f]{64})\Z', re.IGNORECASE)
 
@@ -161,7 +161,7 @@ def get_build_info(base_dir):
 
 
 if __name__ == '__main__':
-    # The Docker build embeds both lines in .cozy-commit, since the image has no .git.
+    # The Docker build embeds both lines in .nanook-commit, since the image has no .git.
     repo_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     commit, ref = read_git_head(repo_root)
     print(commit or 'unknown')

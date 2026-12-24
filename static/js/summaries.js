@@ -130,11 +130,11 @@ export function untrustedContextAssessment({ candidates, agedOut, analysis }, la
     if (!analysis || agedOut.length === 0 || analysis.maxTokens <= 0) return false;
     if (budgetUnsatisfiable(analysis)) {
         if (analysis.responseTokens < analysis.maxTokens) {
-            console.warn(`Cozy: ${label} skipped. Even the shortest request exceeds the context.`);
+            console.warn(`Nanook: ${label} skipped. Even the shortest request exceeds the context.`);
             return true;
         }
         console.warn(
-            `Cozy: ${label} refused — Max response tokens (${analysis.responseTokens}) is at or `
+            `Nanook: ${label} refused — Max response tokens (${analysis.responseTokens}) is at or `
             + `above Max context tokens (${analysis.maxTokens}), so the reply reserve alone fills `
             + `the window and all ${candidates.length} messages measure as aged out. Retiring `
             + 'history cannot make a request of this shape fit.',
@@ -151,7 +151,7 @@ export function untrustedContextAssessment({ candidates, agedOut, analysis }, la
     const slack = Math.max(256, Math.floor(analysis.maxTokens * 0.05));
     if (analysis.unusedTokens <= 2 * nextCost + slack) return false;
     console.warn(
-        `Cozy: ${label} refused — ${agedOut.length} of ${candidates.length} messages measured `
+        `Nanook: ${label} refused — ${agedOut.length} of ${candidates.length} messages measured `
         + `as outside the context window while ${analysis.unusedTokens} of ${analysis.maxTokens} `
         + `tokens sit unused (the next message would only cost ≈${nextCost}). Retiring history `
         + 'on this measurement would summarize messages that still fit.',
@@ -526,7 +526,7 @@ export async function ensureSummaryReadyForSend(signal, {
     if (!backfill && failedRuns.has(chat.id)) {
         const behind = agedOutUnsummarized(excludeLastN).length;
         showToast(`Memory's last update failed, so this reply can't see ${behind} older `
-            + `message${behind === 1 ? '' : 's'}. Cozy tries again after the reply.`, 'warning');
+            + `message${behind === 1 ? '' : 's'}. Nanook tries again after the reply.`, 'warning');
         return;
     }
     // A refused (self-contradictory) measurement must not stall the send:

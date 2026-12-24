@@ -171,7 +171,7 @@ export function bindDrawerDrag(panelOpen) {
         // Taking the capture fires one of these at the row the touch began on
         // too, which bubbles here and is not an end.
         surface.addEventListener('lostpointercapture', e => e.target === surface && release(e));
-        // Once the chat is following the finger the touch stays Cozy's. Left to
+        // Once the chat is following the finger the touch stays Nanook's. Left to
         // itself iOS starts scrolling as soon as the touch has strayed 10px up
         // or down from where it began, however far sideways it has gone, and a
         // thumb swings in an arc: the drag was cancelled part-way and sprang

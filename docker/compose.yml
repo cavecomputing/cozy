@@ -9,9 +9,12 @@ services:
       - ../data:/data
     restart: unless-stopped
     environment:
-      # Optional: put COZY_PASSWORD='…' in docker/.env to require a password.
-      # Left unset, Cozy has no sign-in. See docs/6-running-cozy.md.
+      # Optional: put NANOOK_PASSWORD='…' in docker/.env to require a password.
+      # Left unset, Nanook has no sign-in. See docs/6-running-cozy.md.
+      - NANOOK_PASSWORD=${NANOOK_PASSWORD:-}
+      # Its name before v2.0.0. Passed on so that Nanook can refuse to start
+      # without a password when docker/.env still has the old name.
       - COZY_PASSWORD=${COZY_PASSWORD:-}
-      # Optional: COZY_LOG_LEVEL=DEBUG (or WARNING) in docker/.env. See
+      # Optional: NANOOK_LOG_LEVEL=DEBUG (or WARNING) in docker/.env. See
       # docs/7-troubleshooting.md.
-      - COZY_LOG_LEVEL=${COZY_LOG_LEVEL:-INFO}
+      - NANOOK_LOG_LEVEL=${NANOOK_LOG_LEVEL:-INFO}

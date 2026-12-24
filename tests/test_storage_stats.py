@@ -1,7 +1,7 @@
 import os
 
-from cozy import shared
-from cozy.routes import settings as settings_module
+from nanook import shared
+from nanook.routes import settings as settings_module
 
 
 def _write_bytes(path, size):

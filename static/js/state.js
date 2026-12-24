@@ -2,7 +2,7 @@
 // STATE
 // ═══════════════════════════════════════════════════════════════════════════
 export const state = {
-    theme:            'cozy',
+    theme:            'nanook',
     chatSize:         'medium',
     sendWithEnter:    true,
     themes:           [],

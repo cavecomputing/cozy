@@ -1,6 +1,6 @@
-/* Cozy Light — the marshmallow logo turned over: the logo's cream as paper,
+/* Nanook Light — the marshmallow logo turned over: the logo's cream as paper,
    its dark ink for the text, labels and the primary button, and the pastels
-   of cozy.css in darker steps that read on cream. Laid out like cozy.css so
+   of nanook.css in darker steps that read on cream. Laid out like nanook.css so
    the two stay easy to compare. */
 :root {
     --radius-md: 10px;
@@ -23,7 +23,7 @@
     /* Accent — the ink again, so the primary button is the logo: cream on
        ink. */
     --accent-color:   #17121b;
-    --danger-color:   #b63132;   /* coral, as in cozy.css */
+    --danger-color:   #b63132;   /* coral, as in nanook.css */
     --danger-bg-hover: color-mix(in srgb, var(--danger-color) 12%, transparent);
     --success-color:  #2c6d3e;
     --cool-color:     #375998;   /* periwinkle — links, addresses, references */
@@ -60,7 +60,7 @@
     --overlay-color:  var(--bg-color);
     --backdrop-bg:    rgba(23, 18, 27, 0.35);
 
-    /* Context token meter — the same sources as cozy.css, in darker steps. */
+    /* Context token meter — the same sources as nanook.css, in darker steps. */
     --meter-system-prompt:    #876114;
     --meter-character-card:   #8d3d67;
     --meter-persona:          #1f6954;
@@ -75,7 +75,7 @@
     --char-name-color:          #8d3d67;
 
     /* User message — the raised bubble in the character's colours, as in
-       cozy.css. */
+       nanook.css. */
     --user-hr-mid-color:        #c6bcb0;
     --editable-bg:              color-mix(in srgb, var(--accent-color) 5%, transparent);
 }

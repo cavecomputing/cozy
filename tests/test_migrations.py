@@ -2,12 +2,14 @@
 
 import os
 import sqlite3
+import subprocess
+import sys
 
 import pytest
 
-from cozy import shared
-from cozy import schema
-from cozy.routes.settings import get_settings
+from nanook import shared
+from nanook import schema
+from nanook.routes.settings import get_settings
 
 
 def _migration_rows():
@@ -494,3 +496,35 @@ def test_a_later_rename_keeps_what_an_older_database_holds(version, sample_chat,
     monkeypatch.setattr(shared, 'DATABASE', str(tmp_path / 'new.db'))
     schema.init_db()
     assert upgraded == tables()
+
+
+def test_a_cozy_database_is_kept_under_the_new_name(tmp_path, monkeypatch):
+    """Before v2.0.0 the database was cozy_chat.db. Its -wal goes along, since it
+    can hold changes the database file does not."""
+    monkeypatch.setattr(shared, 'DATABASE', str(tmp_path / 'nanook_chat.db'))
+    for ending in ('.db', '.db-wal', '.before-update.db'):
+        (tmp_path / f'cozy_chat{ending}').write_text(ending)
+
+    schema.adopt_cozy_database(str(tmp_path))
+
+    for ending in ('.db', '.db-wal', '.before-update.db'):
+        assert (tmp_path / f'nanook_chat{ending}').read_text() == ending
+        assert not (tmp_path / f'cozy_chat{ending}').exists()
+
+    # A database already there is never replaced.
+    (tmp_path / 'cozy_chat.db').write_text('older')
+    schema.adopt_cozy_database(str(tmp_path))
+    assert (tmp_path / 'nanook_chat.db').read_text() == '.db'
+
+
+def test_an_old_cozy_variable_stops_the_start():
+    """An unread COZY_PASSWORD would leave the app open to everyone."""
+    def start(**variables):
+        return subprocess.run([sys.executable, '-c', 'import nanook.shared'], cwd=shared.BASE_DIR,
+                              env={**os.environ, **variables}, capture_output=True, text=True)
+
+    refused = start(COZY_PASSWORD='secret')
+    assert refused.returncode and 'COZY_PASSWORD is now called NANOOK_PASSWORD' in refused.stderr
+    # docker/compose.yml passes the old name on empty when it isn't set.
+    assert start(COZY_PASSWORD='').returncode == 0
+    assert start(COZY_PASSWORD='secret', NANOOK_PASSWORD='secret').returncode == 0

@@ -9,13 +9,13 @@ from io import BytesIO
 
 import pytest
 
-from cozy import shared
-from cozy import defaults
-from cozy import schema
-from cozy.build_info import BuildInfo
-import cozy.routes.llm as llm_module
-from cozy.routes import chats as chats_module, messages as messages_module, settings as settings_module
-from cozy.png_utils import make_minimal_png
+from nanook import shared
+from nanook import defaults
+from nanook import schema
+from nanook.build_info import BuildInfo
+import nanook.routes.llm as llm_module
+from nanook.routes import chats as chats_module, messages as messages_module, settings as settings_module
+from nanook.png_utils import make_minimal_png
 
 from .helpers import bundled_prompt_titles
 
@@ -135,7 +135,7 @@ class TestSystemPrompts:
         assert set(bundled_prompt_titles()) <= names
 
         house = next(p for p in prompts if defaults.STANDARD_NANOBEAR_RE.match(p['name']))
-        # Two boxes of plain text: Cozy places the card and the memory itself.
+        # Two boxes of plain text: Nanook places the card and the memory itself.
         assert house['content'].strip()
         assert '{{description}}' not in house['content']
         assert '<system_instructions' not in house['content']
@@ -1004,7 +1004,7 @@ class TestLLMProxy:
             'api_endpoint': 'http://me:hunter2@upstream.test/v1',
             'api_key': 'sk-secret',
         })
-        with caplog.at_level('INFO', logger='cozy'):
+        with caplog.at_level('INFO', logger='nanook'):
             client.post(f'/api/llm/chat?chat_id={sample_chat["id"]}', json={
                 'model': 'test-model', 'temperature': 0.7,
                 'messages': [{'role': 'user', 'content': 'a private line'}],
@@ -2066,12 +2066,12 @@ class TestThemeCaching:
             assert r.status_code == 200 and self.kept(r), name
         # The default sheet in the page's own markup carries its version too.
         page = client.get('/').get_data(as_text=True)
-        assert f'href="/themes/cozy.css?v={versions["cozy"]}"' in page
+        assert f'href="/themes/nanook.css?v={versions["nanook"]}"' in page
 
     def test_only_the_current_version_is_kept(self, client):
-        assert not self.kept(client.get('/themes/cozy.css'))
-        assert not self.kept(client.get('/themes/cozy.css?v='))
-        stale = client.get('/themes/cozy.css?v=000000000000')
+        assert not self.kept(client.get('/themes/nanook.css'))
+        assert not self.kept(client.get('/themes/nanook.css?v='))
+        stale = client.get('/themes/nanook.css?v=000000000000')
         assert stale.status_code == 200 and not self.kept(stale)
 
     def test_an_edited_theme_gets_a_new_address(self, client):
@@ -2092,14 +2092,14 @@ class TestThemeCaching:
         assert b'--probe: 2' in old.data and not self.kept(old)
 
     def test_a_user_theme_shadowing_a_builtin_is_versioned_as_the_user_file(self, client):
-        builtin = self.page_versions(client)['cozy']
-        with open(os.path.join(shared.THEMES_DIR, 'cozy.css'), 'w', encoding='utf-8') as f:
+        builtin = self.page_versions(client)['nanook']
+        with open(os.path.join(shared.THEMES_DIR, 'nanook.css'), 'w', encoding='utf-8') as f:
             f.write('/* mine */')
-        shadowed = self.page_versions(client)['cozy']
+        shadowed = self.page_versions(client)['nanook']
         assert shadowed != builtin
-        r = client.get(f'/themes/cozy.css?v={shadowed}')
+        r = client.get(f'/themes/nanook.css?v={shadowed}')
         assert r.data == b'/* mine */' and self.kept(r)
-        assert not self.kept(client.get(f'/themes/cozy.css?v={builtin}'))
+        assert not self.kept(client.get(f'/themes/nanook.css?v={builtin}'))
 
 
 class TestChatAuthorNote:
@@ -2140,7 +2140,7 @@ class TestChatAuthorNote:
 
 
 class TestCrossSiteWrites:
-    """Only Cozy's own page may change anything; other sites are refused."""
+    """Only Nanook's own page may change anything; other sites are refused."""
 
     def persona_count(self, client):
         return len(client.get('/api/personas').get_json())
@@ -2198,7 +2198,7 @@ class TestBuildAssets:
         # An open page reloads itself when the two stop matching.
         build = shared.BUILD_INFO.display
         assert f'<html lang="en" data-build="{build}">' in client.get('/').get_data(as_text=True)
-        assert client.get('/api/settings').headers['X-Cozy-Build'] == build
+        assert client.get('/api/settings').headers['X-Nanook-Build'] == build
 
     def test_serves_the_static_file(self, client):
         r = client.get(f'/assets/{shared.BUILD_INFO.display}/js/main.js')
@@ -2277,3 +2277,11 @@ def test_no_route_fails_on_a_malformed_json_body(client, sample_chat, sample_per
                 if client.open(path, method=method, json=body).status_code == 500:
                     failed.append(f'{method} {rule.rule} {json.dumps(body)}')
     assert failed == []
+
+
+def test_a_theme_can_still_be_asked_for_by_its_cozy_name(client):
+    """A user theme may import cozy.css, the default's name before v2.0.0."""
+    assert client.get('/themes/cozy.css').data == client.get('/themes/nanook.css').data
+    with open(os.path.join(shared.THEMES_DIR, 'cozy.css'), 'w', encoding='utf-8') as handle:
+        handle.write('/* mine */')
+    assert client.get('/themes/cozy.css').data == b'/* mine */'

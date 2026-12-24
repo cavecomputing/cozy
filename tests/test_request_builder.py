@@ -482,7 +482,7 @@ def test_use_character_prompts_sends_the_cards_prompt_in_place_of_the_box():
     """Each of the card's two prompts replaces its own box and no more: a card
     with a system prompt and no post-history instructions leaves the user's
     Post-History in. The card's text goes in the same tag, with its names
-    filled in and {{original}}, which Cozy does not support, dropped."""
+    filled in and {{original}}, which Nanook does not support, dropped."""
     code = BASE_NODE_SETUP + r"""
         state.useCharacterPrompts = true;
         state.activeCharacter = {
@@ -697,7 +697,7 @@ def test_context_segments_follow_the_order_of_the_request():
 
 
 def test_a_tag_and_its_note_count_toward_the_part_they_wrap():
-    """Cozy's own words are never a segment of their own. With only a persona
+    """Nanook's own words are never a segment of their own. With only a persona
     to send, the whole system message is Persona, and System is exactly the
     System box in its tag."""
     code = BASE_NODE_SETUP + r"""

@@ -4,11 +4,11 @@ import gzip
 
 from flask import Blueprint, request, jsonify
 
-from cozy.routes.chats import (
+from nanook.routes.chats import (
     MESSAGE_WITH_PERSONA_SQL, chat_with_scene, default_chat_name, messages_with_swipes,
 )
-from cozy.shared import get_db, json_body, not_found, text_field
-from cozy.summarizer import dump_summary_json, fork_summary, parse_summary_json
+from nanook.shared import get_db, json_body, not_found, text_field
+from nanook.summarizer import dump_summary_json, fork_summary, parse_summary_json
 
 messages_bp = Blueprint('messages', __name__)
 

@@ -59,7 +59,7 @@ export function previewChatPayload() {
 }
 
 /**
- * Preview helper — the System and Post-History boxes in the layout Cozy sends
+ * Preview helper — the System and Post-History boxes in the layout Nanook sends
  * them in, as this same analysis pass rendered them, before the alternation
  * shims. Those belong to the whole-request preview.
  */

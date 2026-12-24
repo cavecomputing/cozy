@@ -3,7 +3,7 @@
 Find your problem in this list and go to its section. Each section starts
 with the thing to try first.
 
-- [Cozy does not open](#cozy-does-not-open)
+- [Nanook does not open](#nanook-does-not-open)
 - [Port 5000 is already in use](#port-5000-is-already-in-use)
 - [No models appear](#no-models-appear)
 - [Connection test fails](#connection-test-fails)
@@ -17,12 +17,12 @@ with the thing to try first.
 - [The database is too old](#the-database-is-too-old)
 - [See more in the logs](#see-more-in-the-logs)
 
-## Cozy does not open
+## Nanook does not open
 
-First check that Cozy is running.
+First check that Nanook is running.
 
 - **Python:** look at the terminal where you ran `uv run app.py`. If the
-  command has ended, or the terminal is closed, Cozy is not running. Start it
+  command has ended, or the terminal is closed, Nanook is not running. Start it
   again. If it shows an error, read the last lines.
 - **Docker:** run these two commands. The first lists the container if it is
   running. The second shows its log.
@@ -33,14 +33,14 @@ First check that Cozy is running.
   ```
 
 Then check the address. The default is <http://localhost:5000>. If you
-started Cozy with a different port, use that port.
+started Nanook with a different port, use that port.
 
 ## Port 5000 is already in use
 
-Another program is using port 5000. Either stop that program, or give Cozy a
+Another program is using port 5000. Either stop that program, or give Nanook a
 different port:
 
-- **Python:** start Cozy with `uv run app.py --port 8080`. See
+- **Python:** start Nanook with `uv run app.py --port 8080`. See
   [Use a different address or port](6-running-cozy.md#use-a-different-address-or-port).
 - **Docker:** change the port in `docker/compose.yml`. See
   [Use a different port](6-running-cozy.md#use-a-different-port).
@@ -72,11 +72,11 @@ said:".
 | 404 | The endpoint does not end in `/v1`, or the model name is wrong. | Fix the **Endpoint** or the **Model**. |
 | 429 | Too many requests. | Wait a moment, then try again. |
 
-**If Cozy says it could not reach the server**, nothing answered at that
+**If Nanook says it could not reach the server**, nothing answered at that
 address. Check that the AI server is running, and that the address and port
 in **Endpoint** are right.
 
-**If Cozy runs in Docker and the AI server runs on the same computer**,
+**If Nanook runs in Docker and the AI server runs on the same computer**,
 `localhost` does not work as the address. Inside the container, `localhost`
 means the container itself. Use an address that Docker can reach. On Docker
 Desktop that is `host.docker.internal`, for example
@@ -88,19 +88,19 @@ already sent, so you do not need to send it twice.
 
 ## A reply stops early
 
-Cozy says which of two causes it was.
+Nanook says which of two causes it was.
 
 - **"The reply was cut off at Max response tokens"**: the reply reached the
   limit you set. Raise **Max response tokens** in **Settings → API → Context
   & generation**. A model that thinks before it answers uses part of the same
   limit for its thinking.
 - **"The connection closed before the reply finished"**: the server stopped
-  sending without saying that it was done. Look at Cozy's log and at the AI
-  server's log. If a proxy sits between Cozy and the AI server, it may be
+  sending without saying that it was done. Look at Nanook's log and at the AI
+  server's log. If a proxy sits between Nanook and the AI server, it may be
   closing the connection, or holding the reply back instead of passing it on
   as it arrives.
 
-In both cases Cozy keeps the part of the reply that arrived. To get a new
+In both cases Nanook keeps the part of the reply that arrived. To get a new
 version, click the right arrow (**→**) on the reply. The new version is added
 as another [swipe](2-using-cozy.md#get-a-different-reply-swipes).
 
@@ -118,7 +118,7 @@ See
 
 ## A summary run keeps failing
 
-Cozy already tries every batch twice before a run stops. So an error that
+Nanook already tries every batch twice before a run stops. So an error that
 comes back each time is caused by a setting.
 
 If the memory panel shows **"cut off by its completion token limit"**, the
@@ -143,8 +143,8 @@ See
 
 ## You cannot sign in
 
-Set a new password and restart Cozy. There is no other way to reset it. The
-sign-in page exists only when `COZY_PASSWORD` is set. See
+Set a new password and restart Nanook. There is no other way to reset it. The
+sign-in page exists only when `NANOOK_PASSWORD` is set. See
 [Require a password](6-running-cozy.md#require-a-password).
 
 ## You cannot change files in `data/`
@@ -161,10 +161,10 @@ docker compose up -d
 
 ## An update fails
 
-1. Stop Cozy.
+1. Stop Nanook.
 2. Copy the `data/` folder to a safe place, if you have not already.
 3. Run the update commands again. They are in
-   [Update Cozy](6-running-cozy.md#update-cozy).
+   [Update Nanook](6-running-cozy.md#update-nanook).
 4. If it fails again, read the first error in the log.
 
 Do not delete `data/` to fix an update. That folder holds your chats and
@@ -175,28 +175,28 @@ To return to the version you had before, see
 
 ## The database is too old
 
-Cozy opens a database from Cozy v1.0.0 or later, which is database version 23
+Nanook opens a database from Nanook v1.0.0 or later, which is database version 23
 or later. On an older one it stops at start with an error that begins with the
 path of the database and says `is at database version`, followed by a number
-below 23. Cozy changes nothing in the database when this happens.
+below 23. Nanook changes nothing in the database when this happens.
 
 The last release that can update such a database is v1.2.2. It can update
 database versions 21 and 22. To update the database:
 
 1. Copy the `data/` folder to a safe place.
-2. Run `git checkout v1.2.2`, then start Cozy once. It updates the database
+2. Run `git checkout v1.2.2`, then start Nanook once. It updates the database
    to version 28.
-3. Stop Cozy.
-4. Run `git checkout main`, then follow [Update Cozy](6-running-cozy.md#update-cozy).
+3. Stop Nanook.
+4. Run `git checkout main`, then follow [Update Nanook](6-running-cozy.md#update-nanook).
 
 A backup file from before v1.0.0 is refused in the same way when you restore
-it. Restore it in Cozy v1.2.2 instead, then update as above.
+it. Restore it in Nanook v1.2.2 instead, then update as above.
 
 ## See more in the logs
 
-Cozy writes a log: in the terminal for Python, and in
+Nanook writes a log: in the terminal for Python, and in
 `docker compose logs -f` for Docker. The
-`COZY_LOG_LEVEL` environment variable sets how much it writes.
+`NANOOK_LOG_LEVEL` environment variable sets how much it writes.
 
 | Value | What is logged |
 |---|---|
@@ -210,10 +210,10 @@ found the problem.
 Python:
 
 ```bash
-COZY_LOG_LEVEL=DEBUG uv run app.py
+NANOOK_LOG_LEVEL=DEBUG uv run app.py
 ```
 
-Docker: put the line `COZY_LOG_LEVEL=DEBUG` in the file `docker/.env`, then
+Docker: put the line `NANOOK_LOG_LEVEL=DEBUG` in the file `docker/.env`, then
 run `docker compose up -d`.
 
 ---

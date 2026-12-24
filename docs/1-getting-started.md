@@ -3,7 +3,7 @@
 This guide takes you from a fresh install to your first chat. There are four
 steps:
 
-1. [Connect an AI server](#1-connect-an-ai-server). Cozy cannot reply without
+1. [Connect an AI server](#1-connect-an-ai-server). Nanook cannot reply without
    one.
 2. [Check the samplers](#2-check-the-samplers). Usually there is nothing to
    change.
@@ -11,16 +11,16 @@ steps:
 4. [Set up your persona](#4-set-up-your-persona). This is who you are in the
    story.
 
-The guide assumes Cozy is installed and open in your browser. If it is not,
+The guide assumes Nanook is installed and open in your browser. If it is not,
 follow **Quick start** in the [README](../README.md#quick-start) first.
 
-The first time Cozy opens, it shows a setup page instead of a chat. The setup
+The first time Nanook opens, it shows a setup page instead of a chat. The setup
 covers steps 1, 3 and 4 in a shorter form. Its steps go in order: a step shows
 its fields and buttons only once the one before it is done.
 
-- **Connect an AI server.** Pick your service, or **Other**, and Cozy fills in
+- **Connect an AI server.** Pick your service, or **Other**, and Nanook fills in
   the **Endpoint**. Add your **API key** if the server needs one, set the
-  **Model**, and click **Connect**. Cozy tests the connection. What you type is
+  **Model**, and click **Connect**. Nanook tests the connection. What you type is
   saved in **Settings → API**, the same as typing it there.
 - **Tell it your name.** Type a name and click **Save**. This renames the
   persona **User**.
@@ -36,7 +36,7 @@ Do the steps in order. Each one says when you are done with it.
 
 ## 1. Connect an AI server
 
-Cozy is only the chat app. It does not include an AI, so you must connect it
+Nanook is only the chat app. It does not include an AI, so you must connect it
 to a separate AI server. That can be:
 
 - a paid service on the internet, such as OpenRouter or Anthropic, or
@@ -63,7 +63,7 @@ Do this:
    the server, change the address to match. If your service is not in the
    table, look in its documentation for its "OpenAI-compatible base URL".
 
-   Type only the base address. Cozy adds `/models` and `/chat/completions` to
+   Type only the base address. Nanook adds `/models` and `/chat/completions` to
    it by itself.
 4. If your server requires an API key, paste it into the **API key** field.
    Servers on your own computer usually need no key.
@@ -105,7 +105,7 @@ page is saved in it.
 
 ### If you use Anthropic's Claude API
 
-There is no setting to switch on. Cozy recognizes an address on
+There is no setting to switch on. Nanook recognizes an address on
 `anthropic.com`, and any address that ends in `/messages`, and talks to it in
 Claude's own format. Four things are different there:
 
@@ -124,7 +124,7 @@ Claude's own format. Four things are different there:
 
 ### Where your API key is kept
 
-The key is stored in Cozy's database in your data folder, as plain text. Cozy
+The key is stored in Nanook's database in your data folder, as plain text. Nanook
 never shows the full key again after you type it. See
 [What is stored as plain text](6-running-cozy.md#what-is-stored-as-plain-text).
 
@@ -132,7 +132,7 @@ never shows the full key again after you type it. See
 
 Samplers are number settings that control how the AI chooses its words.
 
-Cozy starts with **Temperature 1.0** and **Min-P 0.05**, and every other
+Nanook starts with **Temperature 1.0** and **Min-P 0.05**, and every other
 sampler off. This suits most models. If nobody has told you to use other
 values, you are done with this step. Change nothing.
 
@@ -159,11 +159,11 @@ to. The rest of this step is for adding more.
 
 ### Import a card from another site
 
-Cozy reads V2 character cards, the format SillyTavern uses. A card is either a
+Nanook reads V2 character cards, the format SillyTavern uses. A card is either a
 `.png` image with the character's data stored inside it, or a `.json` text
 file. Sites such as chub.ai give you files in this format.
 
-The quick way, on a computer: drag the card file onto the Cozy window and drop
+The quick way, on a computer: drag the card file onto the Nanook window and drop
 it anywhere. You can drop several cards at once. Each one is added as a new
 character.
 
@@ -179,7 +179,7 @@ The menu way, which also works on a phone:
 Imported cards are stored as PNG files in `data/characters/`, so other apps
 can still read them. Some cards hold a second copy of their text in the newer
 V3 format, which apps such as SillyTavern read first. When you save a change to
-such a card, Cozy updates both copies. The same **Import/Export** menu saves
+such a card, Nanook updates both copies. The same **Import/Export** menu saves
 the character you are editing to a `.json` or `.png` file.
 
 ### Replace a card with a newer version
@@ -191,7 +191,7 @@ new card on top of the old one. This keeps your chats.
    phone, press and hold the character instead of clicking **⋯**.
 2. Click **Import/Export**, choose **From file (.json / .png)**, and select
    the new file. Or drop the file onto the window while the editor is open.
-3. Cozy asks you to confirm. Confirm.
+3. Nanook asks you to confirm. Confirm.
 
 Your chats with that character, and its place in the sidebar, do not change.
 
@@ -217,7 +217,7 @@ Two warnings:
    | **Messages** | **First message (greeting)** | What the character says when a new chat starts. |
    | | **Alternate greetings** | Other opening messages. You can switch between them in a chat. |
    | | **Example messages** | Sample exchanges that show how the character talks. |
-   | **Advanced** | **System prompt**, **Post history instructions** | The card author's own instructions. Both are marked **⊘** because Cozy does not send them unless you turn that on. See [Use character prompts](4-prompts-and-memory.md#use-character-prompts). |
+   | **Advanced** | **System prompt**, **Post history instructions** | The card author's own instructions. Both are marked **⊘** because Nanook does not send them unless you turn that on. See [Use character prompts](4-prompts-and-memory.md#use-character-prompts). |
    | | **Creator notes** | Notes from the card's author. |
    | **Metadata** | **Tags**, **Creator**, **Version** | Saved with the card when you export it. |
 
@@ -229,7 +229,7 @@ In any field, `{{char}}` is replaced by the character's name and `{{user}}`
 by your persona's name. See
 [Placeholders](4-prompts-and-memory.md#placeholders).
 
-If you close the editor with unsaved changes, Cozy asks before it discards
+If you close the editor with unsaved changes, Nanook asks before it discards
 them.
 
 ### Edit, delete, pin or archive a character
@@ -242,7 +242,7 @@ phone, press and hold the character.
 | **Pin** | Keeps the character at the top of the list. A star marks it. |
 | **Edit** | Opens the character editor. |
 | **Archive** | Moves the character, with its chats, into the folded **Archived** section at the bottom of the list. Click **Archived** to unfold it. **Unarchive** in the same menu brings the character back. |
-| **Delete** | Deletes the character and its chats. This cannot be undone. A deleted character does not come back, including the one that came with Cozy. |
+| **Delete** | Deletes the character and its chats. This cannot be undone. A deleted character does not come back, including the one that came with Nanook. |
 
 When you have more than twelve characters, a clock button appears next to
 **New character**. It lists the five characters you wrote to most recently.
@@ -281,7 +281,7 @@ If you switch speakers while playing alone, the new persona replaces the
 previous one. If you have other participants, the previous speaker stays
 checked. The bottom of the sidebar lists the other participants under your name.
 
-Cozy saves the speaker and participants with the chat as soon as you choose
+Nanook saves the speaker and participants with the chat as soon as you choose
 them, even before you send a message. Reopen the chat on another device to
 use the same choices. A new chat starts with only the current speaker, using
 the same version.
@@ -300,7 +300,7 @@ the version you use. Each persona can use one version at a time in a chat.
    what the AI should know about this version. Use a different label for each
    version of the same persona.
 4. Click **Create version**. The first version keeps its tagline as its label.
-   If it had no tagline, Cozy calls it **Original**. Creating or editing a
+   If it had no tagline, Nanook calls it **Original**. Creating or editing a
    version leaves the speaker unchanged.
 
 Click the label under the persona's name to show its versions. A check beside
@@ -320,7 +320,7 @@ Your browser remembers which lists you left open.
 - **To speak as that persona**, click the persona's name.
 - **To remove a version**, click **⋯** on its row, then **Delete version**.
   If that version was speaking, the oldest remaining version takes its place.
-  If it was another participant, Cozy removes that persona from the chat.
+  If it was another participant, Nanook removes that persona from the chat.
   Check the box beside their name to bring them back.
 - **To delete the whole persona**, click **⋯** on its main row, then **Delete**.
   This removes all its versions and its picture. Past messages keep the
@@ -341,6 +341,6 @@ The reply appears a few words at a time.
 
 ---
 
-**Next:** [Using Cozy](2-using-cozy.md) explains what you can do in a chat.
+**Next:** [Using Nanook](2-using-cozy.md) explains what you can do in a chat.
 
 Back to the [list of all guides](../README.md#documentation).

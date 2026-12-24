@@ -1,11 +1,11 @@
 # Themes
 
-A theme sets Cozy's colors. To change the theme:
+A theme sets Nanook's colors. To change the theme:
 
 1. Open **Settings → General**.
 2. Pick one under **Theme**.
 
-Cozy comes with eight themes: **Cozy** (the default), **Cozy Light**,
+Nanook comes with eight themes: **Nanook** (the default), **Nanook Light**,
 **Gruvbox**, **Gruvbox Light**, **Everforest Dark**, **Everforest Light**,
 **Solarized Dark** and **Solarized Light**. The choice is saved in the browser you made it in, so your phone and
 your computer can use different themes.
@@ -14,7 +14,7 @@ You can also add a theme of your own. A theme you add is called a user theme.
 It is one CSS file. To add one:
 
 1. Put a `.css` file in the `data/themes/` folder.
-2. Reload the Cozy page in your browser.
+2. Reload the Nanook page in your browser.
 3. Pick the theme under **Settings → General → Theme**.
 
 A theme can change colors, shadows and how round the corners are. It cannot
@@ -35,20 +35,20 @@ The rest of this guide is about user themes:
 
 ## Make your first theme
 
-This takes about two minutes. You do not need to stop or restart Cozy.
+This takes about two minutes. You do not need to stop or restart Nanook.
 
 ### 1. Find the themes folder
 
-The folder is `data/themes/`, inside the folder where you installed Cozy. Cozy
+The folder is `data/themes/`, inside the folder where you installed Nanook. Nanook
 creates it the first time it starts.
 
-- If you set `COZY_DATA_DIR`, the folder is `themes/` inside that directory
+- If you set `NANOOK_DATA_DIR`, the folder is `themes/` inside that directory
   instead. See
   [Store the data somewhere else](6-running-cozy.md#store-the-data-somewhere-else).
 - Under Docker it is the same `data/themes/` folder on your computer. You do not
   need to copy anything into the container.
 
-Do not put your theme in `static/themes/`. That folder holds Cozy's built-in
+Do not put your theme in `static/themes/`. That folder holds Nanook's built-in
 themes, and an update can overwrite it.
 
 ### 2. Create the file
@@ -81,9 +81,9 @@ What each part does:
   Each line is one variable: a name that starts with `--`, a colon, a color,
   and a semicolon.
 
-### 3. Reload Cozy
+### 3. Reload Nanook
 
-Reload the page in your browser. Cozy reads the themes folder each time the
+Reload the page in your browser. Nanook reads the themes folder each time the
 page loads.
 
 ### 4. Pick the theme
@@ -105,7 +105,7 @@ If **My Theme** is not in the list, see
 
 ## File name rules
 
-Cozy lists a file as a theme only if all of these are true:
+Nanook lists a file as a theme only if all of these are true:
 
 | Rule | Works | Does not work |
 |---|---|---|
@@ -113,7 +113,7 @@ Cozy lists a file as a theme only if all of these are true:
 | The name does not start with a period. | `my-theme.css` | `.my-theme.css` |
 | The file is directly in the themes folder, not in a subfolder. | `data/themes/my-theme.css` | `data/themes/mine/my-theme.css` |
 
-The name in the **Theme** list comes from the file name. Cozy removes `.css`,
+The name in the **Theme** list comes from the file name. Nanook removes `.css`,
 turns each hyphen into a space, and capitalizes each word:
 
 | File name | Name in the list |
@@ -124,23 +124,23 @@ turns each hyphen into a space, and capitalizes each word:
 
 Use lowercase letters, digits and hyphens in the file name. End the name of a
 light theme in `-light`, such as `rose-gold-light.css`. If that file is later
-deleted, Cozy then falls back to its light theme instead of its dark one.
+deleted, Nanook then falls back to its light theme instead of its dark one.
 
 ## Edit a theme
 
 1. Change the file and save it.
-2. Reload the Cozy page.
+2. Reload the Nanook page.
 
-A normal reload is enough. Cozy notices that the file changed and loads the new
-version. You do not need to restart Cozy.
+A normal reload is enough. Nanook notices that the file changed and loads the new
+version. You do not need to restart Nanook.
 
 The theme you pick is saved in the browser, not on the server. So:
 
 - Each browser and each device has its own choice. Picking a theme on your
   computer does not change it on your phone.
 - If you delete or rename the file of the theme a browser is using, that
-  browser shows the default **Cozy** theme the next time the page loads. It
-  shows **Cozy Light** instead if the old file name ended in `-light`.
+  browser shows the default **Nanook** theme the next time the page loads. It
+  shows **Nanook Light** instead if the old file name ended in `-light`.
 
 Themes are part of your data. **Download backup** includes them. See
 [Back up and restore](6-running-cozy.md#back-up-and-restore).
@@ -154,12 +154,12 @@ set. Change the file name in it to start from another one:
 @import url("/themes/everforest-dark.css");
 ```
 
-Cozy has eight built-in themes:
+Nanook has eight built-in themes:
 
 | File name to import | Name in the list | Kind |
 |---|---|---|
-| `cozy.css` | Cozy (the default) | Dark |
-| `cozy-light.css` | Cozy Light | Light |
+| `nanook.css` | Nanook (the default) | Dark |
+| `nanook-light.css` | Nanook Light | Light |
 | `gruvbox.css` | Gruvbox | Dark |
 | `gruvbox-light.css` | Gruvbox Light | Light |
 | `everforest-dark.css` | Everforest Dark | Dark |
@@ -177,22 +177,22 @@ You can read the built-in files in
 
 You can also copy a whole built-in file into `data/themes/` under a new name
 and edit the copy, with no `@import` line. Importing is the safer choice: if a
-later version of Cozy adds a variable, a theme that imports gets a value for it
+later version of Nanook adds a variable, a theme that imports gets a value for it
 and a copied file does not.
 
 ## Replace a built-in theme
 
 A file in `data/themes/` with the same name as a built-in theme replaces that
-built-in theme. For example, `data/themes/cozy.css` replaces the default
-**Cozy** theme for every browser that uses it.
+built-in theme. For example, `data/themes/nanook.css` replaces the default
+**Nanook** theme for every browser that uses it.
 
 Two rules apply:
 
 - A replacement cannot import the file it replaces. `@import
-  url("/themes/cozy.css")` inside `data/themes/cozy.css` would import itself.
+  url("/themes/nanook.css")` inside `data/themes/nanook.css` would import itself.
   Either import a different built-in theme, or write out every required
   variable from the [Variable reference](#variable-reference).
-- Another theme that imports `/themes/cozy.css` now gets your replacement, not
+- Another theme that imports `/themes/nanook.css` now gets your replacement, not
   the built-in file.
 
 To undo it, delete your file. The built-in theme comes back on the next reload.
@@ -201,16 +201,16 @@ Use a file name of your own unless you want this.
 
 ## Variable reference
 
-A theme sets CSS variables. Cozy's own stylesheet reads them. This section
+A theme sets CSS variables. Nanook's own stylesheet reads them. This section
 lists every variable a theme may set.
 
 - **Required** variables have no fallback. Every built-in theme sets all of
   them, so a theme that starts with an `@import` line already has them. A theme
   with no `@import` line must set every one.
 - **Optional** variables have a fallback, shown in the tables. Leave one out
-  and Cozy uses the fallback.
+  and Nanook uses the fallback.
 
-[`static/themes/cozy.css`](../static/themes/cozy.css) is a complete working
+[`static/themes/nanook.css`](../static/themes/nanook.css) is a complete working
 example with comments.
 
 ### Required: surfaces and lines
@@ -241,7 +241,7 @@ example with comments.
 
 ### Required: message text
 
-Cozy colors the text of a message by its Markdown formatting.
+Nanook colors the text of a message by its Markdown formatting.
 
 | Variable | What it colors |
 |---|---|
@@ -348,18 +348,18 @@ these and is a good example to copy from.
 
 ## What a theme cannot change
 
-**Fonts, text size and spacing.** Cozy sets these in its own stylesheet, which
+**Fonts, text size and spacing.** Nanook sets these in its own stylesheet, which
 the browser loads after your theme. A line such as `--font-sans: Georgia;` in
 your `:root { }` block is read and then replaced, so nothing changes. The
-same goes for every other name that Cozy's stylesheet defines itself, such as
+same goes for every other name that Nanook's stylesheet defines itself, such as
 `--font-mono` and `--text-md`. Only the variables in the
 [Variable reference](#variable-reference) are meant for themes.
 
 **Individual parts of the page.** A theme file is ordinary CSS, so the browser
-accepts rules such as `#sidebar { ... }`. Cozy does not support them. The names
+accepts rules such as `#sidebar { ... }`. Nanook does not support them. The names
 of its parts change between versions without notice, so a rule that works today
-can stop working after an update. Where your rule and Cozy's own rule are
-equally specific, Cozy's wins, because its stylesheet loads last. Variables
+can stop working after an update. Where your rule and Nanook's own rule are
+equally specific, Nanook's wins, because its stylesheet loads last. Variables
 from the reference keep working.
 
 ## Install someone else's theme
@@ -369,8 +369,8 @@ from the reference keep working.
    [Make your first theme](#make-your-first-theme) from step 3.
 
 Only install themes from people you trust. A theme is CSS that runs in your
-browser on the Cozy page. It can load fonts and images from other servers,
-which tells those servers when you open Cozy. It can also hide or cover parts
+browser on the Nanook page. It can load fonts and images from other servers,
+which tells those servers when you open Nanook. It can also hide or cover parts
 of the page. Lines that contain `url(` with an address starting `http` are the
 ones to look at.
 
@@ -385,14 +385,14 @@ Do not write anything private in a theme file.
 Check each of these, in order:
 
 1. The file is in the right folder. It must be `data/themes/`, or `themes/`
-   inside your `COZY_DATA_DIR`. **Settings → General → Storage → Custom themes**
+   inside your `NANOOK_DATA_DIR`. **Settings → General → Storage → Custom themes**
    shows how many files are in that folder. If it says 0 files, your file is
    somewhere else.
 2. The file name follows the [File name rules](#file-name-rules). On Windows,
    turn on **File name extensions** in File Explorer to make sure the name does
    not really end in `.css.txt`.
 3. You reloaded the page after you created the file.
-4. Under Docker on Linux, you were able to save the file. Cozy's container
+4. Under Docker on Linux, you were able to save the file. Nanook's container
    owns `data/`, so your own account may not be allowed to write there. See
    [File permissions on Linux](6-running-cozy.md#file-permissions-on-linux).
 

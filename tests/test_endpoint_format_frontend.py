@@ -2,7 +2,7 @@ import json
 
 from helpers import run_node_module
 
-from cozy.routes.llm import is_anthropic
+from nanook.routes.llm import is_anthropic
 
 
 ENDPOINTS = [

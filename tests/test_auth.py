@@ -1,4 +1,4 @@
-"""COZY_PASSWORD: the sign-in page, and the guard in front of every other route.
+"""NANOOK_PASSWORD: the sign-in page, and the guard in front of every other route.
 
 app.py installs the guard while it is imported, and only when the password is
 set, so these tests load app.py again as a fresh module with the password in
@@ -22,14 +22,14 @@ from flask import Flask
 from flask.sessions import SecureCookieSessionInterface
 
 import app as app_module
-from cozy import auth, shared
-from cozy.png_utils import make_minimal_png
+from nanook import auth, shared
+from nanook.png_utils import make_minimal_png
 
 PASSWORD = 'correct horse battery staple'
 
 
 def load_app(monkeypatch, password=PASSWORD):
-    """app.py imported again with COZY_PASSWORD set to *password*."""
+    """app.py imported again with NANOOK_PASSWORD set to *password*."""
     monkeypatch.setattr(auth, 'PASSWORD', password)
     spec = importlib.util.spec_from_file_location('app_with_password', app_module.__file__)
     module = importlib.util.module_from_spec(spec)
@@ -67,7 +67,7 @@ def signed_in(locked):
 
 
 def session_cookie(response):
-    return next(h for h in response.headers.getlist('Set-Cookie') if h.startswith('cozy_session='))
+    return next(h for h in response.headers.getlist('Set-Cookie') if h.startswith('nanook_session='))
 
 
 def forge(key, data=None):
@@ -173,7 +173,7 @@ def test_open_routes_serve_without_a_session(anon):
     with open(os.path.join(shared.THEMES_DIR, 'mine.css'), 'w', encoding='utf-8') as handle:
         handle.write(':root { --app-bg: #123456; }')
     assert anon.get('/login').status_code == 200
-    for path in ('/static/css/style.css', '/themes/cozy.css', '/themes/mine.css'):
+    for path in ('/static/css/style.css', '/themes/nanook.css', '/themes/mine.css'):
         response = anon.get(path)
         assert response.status_code == 200, path
         # They never read the session, so they stay cacheable for everyone.
@@ -229,7 +229,7 @@ def test_a_stranger_cannot_restore_over_the_data(anon):
         handle.write(make_minimal_png())
     archive = io.BytesIO()
     with zipfile.ZipFile(archive, 'w') as z:
-        z.writestr('cozy-backup.json', json.dumps({'app': 'cozy', 'schema_version': 1}))
+        z.writestr('nanook-backup.json', json.dumps({'app': 'nanook', 'schema_version': 1}))
         z.writestr(os.path.basename(shared.DATABASE), b'')
     response = anon.post('/api/backup/restore', data={'file': (io.BytesIO(archive.getvalue()), 'b.zip')},
                          content_type='multipart/form-data')
@@ -238,7 +238,7 @@ def test_a_stranger_cannot_restore_over_the_data(anon):
 
 
 def test_a_stranger_cannot_reach_the_model(anon, signed_in, monkeypatch, sample_chat):
-    from cozy.routes import llm
+    from nanook.routes import llm
     calls = []
 
     def upstream(url, **kwargs):
@@ -285,7 +285,7 @@ def test_wrong_password_is_refused(anon, form):
     response = anon.post('/login', data=form)
     assert response.status_code == 401
     assert b'That password is wrong.' in response.data
-    assert not any(h.startswith('cozy_session=') for h in response.headers.getlist('Set-Cookie'))
+    assert not any(h.startswith('nanook_session=') for h in response.headers.getlist('Set-Cookie'))
     assert anon.get('/').status_code == 302
 
 
@@ -297,7 +297,7 @@ def test_the_password_only_counts_in_the_form(anon):
 
 
 def test_sign_ins_are_logged_without_the_password(locked, caplog):
-    with caplog.at_level('INFO', logger='cozy'):
+    with caplog.at_level('INFO', logger='nanook'):
         locked.test_client().post('/login', data={'password': PASSWORD})
         locked.test_client().post('/login', data={'password': 'a wrong guess'})
     assert [r.getMessage() for r in caplog.records] == [
@@ -416,12 +416,12 @@ def test_api_replies_stay_out_of_the_browser_cache(anon, signed_in):
 
 
 def test_a_cookie_planted_beside_the_real_one_changes_nothing(locked, signed_in):
-    cookie = signed_in.get_cookie('cozy_session').value
+    cookie = signed_in.get_cookie('nanook_session').value
     client = locked.test_client(use_cookies=False)
     # What a page on another port of the same host can set: cookies ignore the
     # port, and the one with the longer path comes first.
-    for planted in ('cozy_session=planted', f'cozy_session={forge("guess")}', 'cozy_session='):
-        headers = {'Cookie': f'{planted}; cozy_session={cookie}'}
+    for planted in ('nanook_session=planted', f'nanook_session={forge("guess")}', 'nanook_session='):
+        headers = {'Cookie': f'{planted}; nanook_session={cookie}'}
         assert client.get('/api/settings', headers=headers).status_code == 200, planted
         assert client.get('/', headers=headers).status_code == 200, planted
         alone = client.get('/api/settings', headers={'Cookie': planted})
@@ -460,16 +460,16 @@ def test_another_site_cannot_lock_sign_in_out(locked, monkeypatch):
 # ── The cookie ──────────────────────────────────────────────────────────────
 
 def test_cookie_survives_a_restart(monkeypatch, signed_in):
-    cookie = signed_in.get_cookie('cozy_session').value
+    cookie = signed_in.get_cookie('nanook_session').value
     restarted = load_app(monkeypatch).test_client()
-    restarted.set_cookie('cozy_session', cookie)
+    restarted.set_cookie('nanook_session', cookie)
     assert restarted.get('/').status_code == 200
 
 
 def test_new_password_signs_every_device_out(monkeypatch, signed_in):
-    cookie = signed_in.get_cookie('cozy_session').value
+    cookie = signed_in.get_cookie('nanook_session').value
     restarted = load_app(monkeypatch, 'a new password').test_client()
-    restarted.set_cookie('cozy_session', cookie)
+    restarted.set_cookie('nanook_session', cookie)
     assert restarted.get('/').status_code == 302
 
 
@@ -477,7 +477,7 @@ def test_forged_cookies_are_refused(locked, anon):
     secret = stored_secret()
     real_key = auth.hmac.new(secret.encode(), PASSWORD.encode(), auth.hashlib.sha256).digest()
     # The forger works: the real key does sign a device in.
-    anon.set_cookie('cozy_session', forge(real_key))
+    anon.set_cookie('nanook_session', forge(real_key))
     assert anon.get('/').status_code == 200
 
     forgeries = [
@@ -492,17 +492,17 @@ def test_forged_cookies_are_refused(locked, anon):
     ]
     for forged in forgeries:
         client = locked.test_client()
-        client.set_cookie('cozy_session', forged)
+        client.set_cookie('nanook_session', forged)
         assert client.get('/').status_code == 302, forged
         assert client.get('/api/settings').status_code == 401, forged
 
 
 def test_a_cookie_from_another_install_is_refused(monkeypatch, signed_in):
-    cookie = signed_in.get_cookie('cozy_session').value
+    cookie = signed_in.get_cookie('nanook_session').value
     with sqlite3.connect(shared.DATABASE) as conn:
         conn.execute("UPDATE settings SET value = 'another install' WHERE key = 'secret_key'")
     restarted = load_app(monkeypatch).test_client()
-    restarted.set_cookie('cozy_session', cookie)
+    restarted.set_cookie('nanook_session', cookie)
     assert restarted.get('/').status_code == 302
 
 
@@ -536,7 +536,7 @@ def test_restore_keeps_devices_signed_in(monkeypatch, signed_in):
                               content_type='multipart/form-data')
     assert response.status_code == 200, response.get_json()
     assert stored_secret() == secret
-    cookie = signed_in.get_cookie('cozy_session').value
+    cookie = signed_in.get_cookie('nanook_session').value
     restarted = load_app(monkeypatch).test_client()
-    restarted.set_cookie('cozy_session', cookie)
+    restarted.set_cookie('nanook_session', cookie)
     assert restarted.get('/').status_code == 200

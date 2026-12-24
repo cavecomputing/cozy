@@ -5,7 +5,7 @@ import { llm } from './state.js';
 import { downloadUrl, sanitizeFilename, showToast } from './utils.js';
 
 async function apiError(r, fallback) {
-    // Signed out behind COZY_PASSWORD (the password changed, or the session
+    // Signed out behind NANOOK_PASSWORD (the password changed, or the session
     // ended): every API route answers 401, so go and sign in again.
     if (r.status === 401) location.assign('/login');
     try { const e = await r.json(); return e.error || fallback; } catch { return fallback; }
@@ -48,7 +48,7 @@ async function jsonRequest(url, { method = 'GET', body, signal, fallback = 'Requ
     const early = !signal && method === 'GET' ? prefetched.get(url) : null;
     prefetched.delete(url);
     const r = await (early || fetch(url, options));
-    serverBuild = r.headers.get('X-Cozy-Build') || serverBuild;
+    serverBuild = r.headers.get('X-Nanook-Build') || serverBuild;
     if (!r.ok) throw Object.assign(new Error(await apiError(r, fallback)), { status: r.status });
     return r.json();
 }
@@ -62,7 +62,7 @@ function generationUrl(chatId, id) {
     return `/api/llm/chat?chat_id=${chatId}&generation_id=${id}`;
 }
 
-// A provider's [DONE] still precedes the SQLite commit. Only Cozy can tell us
+// A provider's [DONE] still precedes the SQLite commit. Only Nanook can tell us
 // what it kept. A truncated body, even at a line boundary, needs a lookup.
 async function readReply(res, id, onToken, onSent, signal, heard) {
     const reader = res.body.getReader();
@@ -207,7 +207,7 @@ async function formRequest(url, fields, fallback) {
         if (value != null) fd.append(key, value);
     }
     const r = await fetch(url, { method: 'POST', body: fd });
-    serverBuild = r.headers.get('X-Cozy-Build') || serverBuild;
+    serverBuild = r.headers.get('X-Nanook-Build') || serverBuild;
     if (!r.ok) throw new Error(await apiError(r, fallback));
     return r.json();
 }
@@ -385,7 +385,7 @@ export const API = {
         if (res.status === 204) return null;
         if (res.headers.get('Content-Type')?.startsWith('application/json')) return { failure: await res.json() };
         const id = res.headers.get('X-Generation-Id');
-        if (res.status === 200 && !id) throw new Error('Reload Cozy to reconnect to this server.');
+        if (res.status === 200 && !id) throw new Error('Reload Nanook to reconnect to this server.');
         return {
             sentId: Number(res.headers.get('X-Sent-Id')) || null,
             swipeOf: Number(res.headers.get('X-Swipe-Of')) || null,

@@ -474,7 +474,7 @@ function setSwipeLabels(msgEl, swipe) {
     unit.textContent = ' tokens';
     tokens.textContent = exact ? count : `≈ ${count}`;
     tokens.append(unit);
-    tokens.title = exact ? 'Tokens the model wrote, thinking included' : 'Estimated by Cozy';
+    tokens.title = exact ? 'Tokens the model wrote, thinking included' : 'Estimated by Nanook';
 }
 
 /** The button under a message that other chats branch at, or null: it opens the next of them. */

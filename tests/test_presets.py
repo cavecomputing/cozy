@@ -1,7 +1,7 @@
 """API presets, and the one copy of a connection they share with the settings."""
 
-from cozy import shared
-from cozy.routes.settings import get_settings
+from nanook import shared
+from nanook.routes.settings import get_settings
 
 
 def save_preset(client, name, **fields):

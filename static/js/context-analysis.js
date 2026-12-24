@@ -25,7 +25,7 @@ const CONTEXT_SOURCES = [
     { id: 'unused', label: 'Unused' },
 ];
 
-// What Cozy sends around the two boxes of the Prompt page, and the only
+// What Nanook sends around the two boxes of the Prompt page, and the only
 // layout there is. A tag holds values by name and tags of its own, each tag
 // says what it is in a note, and one with nothing to hold is not sent.
 const tag = (name, attributes, ...parts) => ({ name, attributes, parts });
@@ -73,7 +73,7 @@ const SOURCE_BY_VALUE = {
 /**
  * Lay the values out as the fragments the meter counts. Joined, they are the
  * exact outgoing text. A tag and its note count toward the value they sit
- * against, so none of Cozy's own words make a segment of their own.
+ * against, so none of Nanook's own words make a segment of their own.
  */
 function layOut(parts, values, names) {
     const fragments = [];

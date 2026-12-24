@@ -1,4 +1,4 @@
-"""The wordmark Cozy prints to stdout when it starts serving.
+"""The wordmark Nanook prints to stdout when it starts serving.
 
 Its own module because two servers print it: app.py's development server, and
 gunicorn's when_ready hook in docker/gunicorn.conf.py, which can't import
@@ -8,18 +8,18 @@ app.py without loading the whole app into gunicorn's master process.
 import os
 import sys
 
-from cozy import auth, shared
+from nanook import auth, shared
 
-# "cozy" in half-block letters, two rows of pixels to each row of text. The y's
-# tail has the last row to itself, and the tagline sits beside it.
+# "nanook" in half-block letters, two rows of pixels to each row of text. The
+# k's stem has the first row to itself, and the tagline sits beside the last.
 WORDMARK = (
-    '▄▀▀▀▀  ▄▀▀▀▄  ▀▀▀█▀  █   █',
-    '█      █   █   ▄▀    █   █',
-    '▀▄▄▄▄  ▀▄▄▄▀  █▄▄▄▄  ▀▄▄▄█',
-    '                     ▄▄▄▄▀',
+    '                                   █',
+    '█▀▀▀▄  ▄▀▀▀█  █▀▀▀▄  ▄▀▀▀▄  ▄▀▀▀▄  █  ▄▀',
+    '█   █  █   █  █   █  █   █  █   █  █▄▀',
+    '█   █  ▀▄▄▄█  █   █  ▀▄▄▄▀  ▀▄▄▄▀  █  ▀▄',
 )
-# Cozy's yellow warming to its orange, then grey labels and blue addresses, as
-# in the Cozy theme. 256-colour codes rather than the theme's exact hex, which
+# Nanook's yellow warming to its orange, then grey labels and blue addresses, as
+# in the Nanook theme. 256-colour codes rather than the theme's exact hex, which
 # not every terminal can show.
 SHADES = (214, 214, 208, 208)
 GREY = 245
@@ -27,7 +27,7 @@ BLUE = 109
 
 
 def banner(addresses, color, wordmark=WORDMARK):
-    """The wordmark, then the version, where to open Cozy, the data directory and
+    """The wordmark, then the version, where to open Nanook, the data directory and
     whether a password is set. Without *color* it is plain text."""
     def paint(code, text):
         return f'\033[38;5;{code}m{text}\033[0m' if color else text
@@ -55,5 +55,5 @@ def print_banner(addresses):
     except UnicodeEncodeError:
         # Windows writes a redirected stdout in its ANSI code page, which has
         # no block characters.
-        text = banner(addresses, color, wordmark=('Cozy',))
+        text = banner(addresses, color, wordmark=('Nanook',))
     print(text, flush=True)

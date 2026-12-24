@@ -1,4 +1,4 @@
-/* Cozy — Solarized Dark Theme (higher contrast) */
+/* Nanook — Solarized Dark Theme (higher contrast) */
 :root {
     /* Layout  (Solarized base03/base02 — deeper app-bg, lighter panels) */
     --app-bg:         #16353f;
@@ -31,7 +31,7 @@
     --rp-dialogue-color:  #9ed972;   /* soft green — quoted dialogue */
     --rp-action-color:    #a1a8f6;   /* lighter violet — italics/actions */
     --rp-emphasis-color:  #ffda8e;   /* brighter amber — bold/strong emphasis */
-    --rp-quote-color:     var(--text-color);   /* body text, as in cozy.css */
+    --rp-quote-color:     var(--text-color);   /* body text, as in nanook.css */
     --rp-quote-bg:        rgba(42, 161, 152, 0.12);
     --rp-ooc-color:       #a6b5b4;   /* base1 — code/OOC text */
     --rp-intense-color:   #fe9f7c;   /* brighter orange — bold+italic intense actions */

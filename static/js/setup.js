@@ -155,7 +155,7 @@ export function openSetup() {
     $('setup-import').addEventListener('click', () => $('import-file-input').click());
     $('setup-skip').addEventListener('click', () => closeSetup());
 
-    borrow(el.settingsThemeSelect.closest('.cozy-select'), $('setup-theme'));
+    borrow(el.settingsThemeSelect.closest('.nanook-select'), $('setup-theme'));
     for (const field of [el.apiEndpoint, el.apiKey, el.apiModel]) {
         borrow(field.closest('.settings-row'), $('setup-connect-fields'), connectBtn.parentNode);
     }

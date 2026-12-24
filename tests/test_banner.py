@@ -1,8 +1,8 @@
 import io
 
-from cozy import auth
-from cozy import banner
-from cozy import shared
+from nanook import auth
+from nanook import banner
+from nanook import shared
 
 
 def test_the_banner_names_build_address_data_and_password(monkeypatch):
@@ -39,4 +39,4 @@ def test_a_stdout_without_block_characters_gets_the_name_instead(monkeypatch):
     banner.print_banner(['http://127.0.0.1:5000'])
     out = banner.sys.stdout.getvalue()
     assert '█' not in out
-    assert '  Cozy   a cozy roleplay frontend' in out.splitlines()
+    assert '  Nanook   a cozy roleplay frontend' in out.splitlines()

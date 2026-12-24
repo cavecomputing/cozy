@@ -1,9 +1,9 @@
-"""Content Cozy ships with: the two seeders that put bundled content into a
+"""Content Nanook ships with: the two seeders that put bundled content into a
 data directory, and what turns a prompt from before the fixed layout into one.
 
 Characters hand their content over once, tracked by a ``*_seeded`` flag that
 is never reset. Prompts are the exception and are
-restored on every start, which makes cozy/bundled/prompts/ — not the database —
+restored on every start, which makes nanook/bundled/prompts/ — not the database —
 the source of truth for which presets exist.
 """
 
@@ -12,14 +12,14 @@ import logging
 import os
 import re
 
-from cozy import shared
-from cozy.shared import get_db
+from nanook import shared
+from nanook.shared import get_db
 
-log = logging.getLogger('cozy')
+log = logging.getLogger('nanook')
 
 
 # ── Templates into plain text ───────────────────────────────────────────────
-# Cozy places the card, the persona, the lorebook and the memory itself now
+# Nanook places the card, the persona, the lorebook and the memory itself now
 # (the layout is in static/js/context-analysis.js), and a prompt is two boxes
 # of plain text. A template gives up what it used to place and keeps its words.
 
@@ -144,7 +144,7 @@ def seed_default_prompts():
 
     This is the one seeder that keeps no bookkeeping and is **deliberately not
     once-only**: the directory is the source of truth, so a preset the user
-    deletes is back the next time Cozy starts. Removing one for good means
+    deletes is back the next time Nanook starts. Removing one for good means
     deleting its file — or, under Docker, rebuilding without it. That is the
     trade for the folder being the whole interface: drop a JSON file in and it
     appears on the next start, on new and existing installs alike.
@@ -157,7 +157,7 @@ def seed_default_prompts():
 
     A name already present is skipped, never overwritten, so edits to a
     bundled preset survive a restart, and editing a file without renaming it
-    reaches nobody who already has it. Renaming a bundled preset in Cozy does
+    reaches nobody who already has it. Renaming a bundled preset in Nanook does
     not stick: the original name is missing again, and it comes back beside it.
 
     On a fresh install the *standard NanoBear* carrying the greatest version

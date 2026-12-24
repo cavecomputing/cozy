@@ -69,8 +69,8 @@ export async function loadThemeList() {
         // A saved theme whose file is gone (a retired built-in, a deleted
         // user theme) would leave the page unstyled, so show the default,
         // keeping a light theme light.
-        if (!state.themes.includes(state.theme)) applyTheme(state.theme.endsWith('-light') ? 'cozy-light' : 'cozy');
-    } catch { state.themes = ['cozy']; }
+        if (!state.themes.includes(state.theme)) applyTheme(state.theme.endsWith('-light') ? 'nanook-light' : 'nanook');
+    } catch { state.themes = ['nanook']; }
 }
 
 export function renderThemePicker() {

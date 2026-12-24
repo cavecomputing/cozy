@@ -1,10 +1,10 @@
-# Using Cozy
+# Using Nanook
 
 This guide explains what you can do in a chat: send messages, get a different
 reply, edit and delete messages, branch a story, and keep several chats with
 one character.
 
-It assumes Cozy is connected to an AI server and you have a character to talk
+It assumes Nanook is connected to an AI server and you have a character to talk
 to. If not, do [Getting started](1-getting-started.md) first.
 
 Go to the part you need:
@@ -37,12 +37,12 @@ The other sections use these names for the parts of the screen.
 | **Send** button | Right end of the chat box. | Sends your message. |
 
 On a computer, click **Back to chat** at the top of the Settings sidebar to
-return to the chat. Below the page list, Cozy shows the actions for the open
+return to the chat. Below the page list, Nanook shows the actions for the open
 page. For example, **API** has **Test connection**, **Preview request** and
 **Help**.
 
 Under **Settings → General → Appearance**, choose **Chat text size** to change
-the size of messages without resizing the rest of Cozy. Medium is the default.
+the size of messages without resizing the rest of Nanook. Medium is the default.
 This browser remembers the size, theme and **Send with Enter** choice separately
 from your other browsers.
 
@@ -62,27 +62,27 @@ To start a new line without sending, press **Shift+Enter** on a computer. On a
 phone or tablet, the keyboard's Enter key always starts a new line.
 
 **To stop a reply early:** while a reply is being written, the **Send** button
-becomes a **Stop** button. Click it. Cozy keeps the part of the reply that had
+becomes a **Stop** button. Click it. Nanook keeps the part of the reply that had
 already arrived, and closes its request to the AI, even if no words had arrived
 yet.
 
 **To get a reply without writing anything:** click **Send** while the chat box
 is empty. The character writes the next message. Your side adds nothing.
 
-**Replies finish without you.** Once a message is sent, the Cozy server writes
+**Replies finish without you.** Once a message is sent, the Nanook server writes
 the reply and saves it to the chat. You do not need to keep the page open:
 
 - You can lock your phone, switch to another chat, or close the page. The
   reply is in the chat when you come back. If it is still being written, you
   see the text written so far and the rest as it arrives. If the connection
-  drops, leave the chat open. Cozy reconnects automatically. You do not need
+  drops, leave the chat open. Nanook reconnects automatically. You do not need
   to send the message again.
 - When [Auto Summaries](4-prompts-and-memory.md#auto-summaries) is updating the chat's memory as you send, the reply
   waits for that update, and the page does the waiting. Locking your phone
   pauses it until you come back. If the page was closed meanwhile, your
   message is back in the chat box, not sent.
 - A second device that opens the same chat sees the same reply arrive.
-- If another device changed the chat and this page does not show that yet, Cozy
+- If another device changed the chat and this page does not show that yet, Nanook
   sends nothing. It loads the latest messages, puts your text back in the chat
   box and says so. Read what is new, then click **Retry** or **Send**.
 - In a browser, the tab shows the open character's name. A dot in front of the
@@ -90,8 +90,8 @@ the reply and saves it to the chat. You do not need to keep the page open:
 - Only **Stop** ends a reply early.
 - If the reply failed while you were away, the chat says why when you come
   back, with a **Retry** button.
-- If the Cozy server restarts while writing a reply, your sent message stays
-  in the chat. Cozy reports the interruption. Click **Retry** to start a new reply.
+- If the Nanook server restarts while writing a reply, your sent message stays
+  in the chat. Nanook reports the interruption. Click **Retry** to start a new reply.
 
 **If a reply fails:** an error appears with a **Retry** button. **Retry** asks
 again for the same reply, so you do not need to send your message twice. See
@@ -139,7 +139,7 @@ The row also shows the message's size in tokens. On a reply this is the count
 the model's API reported, thinking included, so it is the number that **Max
 response tokens** in **Settings → API** has to leave room for. Your own
 messages, greetings, imported chats, replies stopped early, edited replies, and
-replies from providers that report no count show Cozy's estimate instead,
+replies from providers that report no count show Nanook's estimate instead,
 marked **≈**, such as **≈ 21 tokens**. On a phone the row shows the number
 alone, such as **≈ 21**, to keep the row on one line.
 
@@ -151,7 +151,7 @@ different direction. The original chat does not change.
 1. Point at the reply where the story should split.
 2. Click **Fork**, the button with the branching arrows.
 
-Cozy copies every message up to and including that reply into a new chat, and
+Nanook copies every message up to and including that reply into a new chat, and
 opens the new chat. The branch starts with the speaker, participants and
 versions selected when you click **Fork**, even if you branch from an older
 reply. Changing those selections in the branch leaves the original chat alone.
@@ -187,7 +187,7 @@ You can have any number of chats with one character. Click the chats button
 A chat is named after the date and time it was started until you rename it.
 Under each name, the list says how long ago the chat was last used.
 
-Cozy remembers the chat you were last in with each character. Clicking a
+Nanook remembers the chat you were last in with each character. Clicking a
 character opens that chat, on any device.
 
 ## Slash commands
@@ -200,7 +200,7 @@ runs an action. It is not sent to the AI.
 3. Press **Tab** to fill in the highlighted command without running it.
 4. Press **Enter** to run it.
 
-After a command that takes a name, type a space, and Cozy lists the names. The
+After a command that takes a name, type a space, and Nanook lists the names. The
 start of a name is enough when only one name fits. For example, `/pe` **Tab**
 `al` **Tab** leaves `/persona Alice`, ready for **Enter**.
 
@@ -247,7 +247,7 @@ These work on a computer.
 
 ## On a phone or tablet
 
-Cozy works the same on a phone, with these differences:
+Nanook works the same on a phone, with these differences:
 
 - **The sidebar is under the chat.** Tap the two lines at the top left, or
   swipe right on the chat, and the chat slides aside. Start the swipe a
@@ -264,7 +264,7 @@ Cozy works the same on a phone, with these differences:
 - **The chats panel and the memory panel open from the bottom.** Pull one down
   from anywhere on it to close it, or tap outside it. If the list of chats is
   scrolled, pull by the **Chats** heading.
-- **Settings opens as a list.** The card at the top, with the logo, **Cozy**
+- **Settings opens as a list.** The card at the top, with the logo, **Nanook**
   and the version, opens the **About** page. Under it are the other pages.
   Beside each page's name is what it is set to now: the theme, the model, the
   prompt and how many lorebooks you have. Tap a page to open it, and tap the
@@ -286,11 +286,11 @@ Cozy works the same on a phone, with these differences:
   parameters save as you type, and a lorebook still needs its **Save**.
 - **The system's Back closes what is open.** That is the swipe from the screen
   edge on an iPhone, and the back gesture or button on Android. It closes the
-  sidebar, Settings, a panel or a question Cozy is asking. It does not leave
-  Cozy. Inside Settings it goes back one step at a time.
+  sidebar, Settings, a panel or a question Nanook is asking. It does not leave
+  Nanook. Inside Settings it goes back one step at a time.
 - **Enter starts a new line.** Tap **Send** to send.
 
-To open Cozy on your phone in the first place, and to install it on the Home
+To open Nanook on your phone in the first place, and to install it on the Home
 Screen, see [Mobile use](../README.md#mobile-use) in the README.
 
 ---

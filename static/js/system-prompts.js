@@ -15,7 +15,7 @@ import { newestPreset, splitVersion } from './preset-match.js';
 
 // The standard house prompt, "NanoBear" and "NanoBear v4.0". Any other word
 // after NanoBear ("NanoBear Story v4.0") makes a variant, never the default.
-// Mirrors STANDARD_NANOBEAR_RE in cozy/defaults.py.
+// Mirrors STANDARD_NANOBEAR_RE in nanook/defaults.py.
 const STANDARD_NANOBEAR_RE = /^NanoBear(?: v\d+\.\d+)?$/;
 
 function defaultPromptId() {
@@ -233,7 +233,7 @@ export function exportPreviewPayload() {
 }
 
 // ── Prompt preview ─────────────────────────────────────────────────────────
-// The two boxes in the layout Cozy sends them in, as the request builder's own
+// The two boxes in the layout Nanook sends them in, as the request builder's own
 // analysis pass rendered them; nothing is resolved a second time here. Scoped
 // to the layout on purpose: the [Start] alternation shim assembly may add has
 // no counterpart in the editor, and belongs to the whole-request preview behind

@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="static/favicon.svg" alt="Cozy" width="128">
+  <img src="static/favicon.svg" alt="Nanook" width="128">
 </p>
 
 <p align="center">
@@ -7,16 +7,19 @@
 </p>
 
 
-Cozy is an AI roleplay app meant to be easy to use. Talking to characters is easy, importing and making characters is easy, configuring things is easy. Easy, cozy, and simple. Any OpenAI-compatible API is supported as well as the Anthropic API. 
+Nanook is an AI roleplay app meant to be easy to use. Talking to characters is easy, importing and making characters is easy, configuring things is easy. Easy, cozy, and simple. Any OpenAI-compatible API is supported as well as the Anthropic API.
+
+Nanook was called Cozy before v2.0.0. To update from Cozy, see
+[Update from Cozy](docs/6-running-cozy.md#update-from-cozy).
 
 <p align="center">
   <img src="assets/5.png" alt="Chat view on desktop" width="49%">
   <img src="assets/6.png" alt="API settings" width="49%">
 </p>
 
-## What Cozy does
+## What Nanook does
 
-- **Character cards.** Cozy reads and writes V2 cards, the `.png` and `.json`
+- **Character cards.** Nanook reads and writes V2 cards, the `.png` and `.json`
   format SillyTavern uses. Drop a card onto the window to import it.
 - **Swipes, edits and branches.** Ask for another version of a reply, change
   any message, or [branch a chat](docs/2-using-cozy.md#branch-a-chat) to try a
@@ -45,7 +48,7 @@ Cozy is an AI roleplay app meant to be easy to use. Talking to characters is eas
 
 ## Quick start
 
-To use Cozy on your own computer, all you need is Git and
+To use Nanook on your own computer, all you need is Git and
 [uv](https://docs.astral.sh/uv/) installed first.
 
 ```bash
@@ -57,8 +60,8 @@ uv run app.py
 
 Then open <http://localhost:5000> in your browser.
 
-To run Cozy on a server or with Docker instead, see
-[Running Cozy](docs/6-running-cozy.md).
+To run Nanook on a server or with Docker instead, see
+[Running Nanook](docs/6-running-cozy.md).
 
 Hooray! You are up and running! :D
 But don't forget to do the first-start configuration below.
@@ -71,7 +74,7 @@ A new install opens on a setup page that connects your AI server, asks your
 name, and lets you pick a first character. If you skipped it, or want to
 change something later, these are the same steps in Settings:
 
-1. Connect to Cozy.
+1. Connect to Nanook.
 2. Open `Settings` in the bottom left.
 3. Navigate to `API`.
 4. Optionally, click `…` at the right end of the `Connection` title, then `Save as preset`, and type a name to keep these settings as a preset. The title then shows that name instead of `Connection`.
@@ -97,7 +100,7 @@ change something later, these are the same steps in Settings:
 9. Chat with the default character or create a new character by clicking **New character** in the character sidebar (the round **+** on a phone).
 
 The server must provide an OpenAI-style streaming `/chat/completions` endpoint, or be
-Anthropic's Claude API, which Cozy detects from the address.
+Anthropic's Claude API, which Nanook detects from the address.
 Model listing and advanced sampler support vary by server so verify the settings beforehand.
 
 Don't forget to also change the default persona: click **User** at the bottom of the sidebar, then the **⋯** beside it and **Edit**.
@@ -114,13 +117,13 @@ uv run app.py
 ```
 
 To update a Docker or server installation instead, see
-[Update Cozy](docs/6-running-cozy.md#update-cozy).
+[Update Nanook](docs/6-running-cozy.md#update-nanook).
 
 ## Mobile use
 
 Care has been put into making sure mobile use is responsive and pleasant to use. 
 
-Cozy listens only on localhost by default, so nothing else on your
+Nanook listens only on localhost by default, so nothing else on your
 network can reach it until you say so. For the Python setup, bind to `0.0.0.0` or a specific network on your computer:
 
 ```bash
@@ -128,22 +131,22 @@ uv run app.py --host 0.0.0.0
 ```
 
 Then open `http://<computer's LAN address>:5000` on a phone connected to the same LAN.
-On an iPhone, **Add to Home Screen** in Safari's Share menu puts Cozy on the Home Screen
+On an iPhone, **Add to Home Screen** in Safari's Share menu puts Nanook on the Home Screen
 with its own icon, and it opens full screen like an app. While it starts, the screen is in
-the color of the theme Cozy had when you added it. If that screen is white or the wrong
-color, remove the icon and add it again. Your chats stay on the computer running Cozy.
+the color of the theme Nanook had when you added it. If that screen is white or the wrong
+color, remove the icon and add it again. Your chats stay on the computer running Nanook.
 Chrome and Edge offer **Install**
-only over HTTPS or on the computer running Cozy (`localhost`); over plain HTTP on the LAN
+only over HTTPS or on the computer running Nanook (`localhost`); over plain HTTP on the LAN
 they can only add a shortcut to the page.
 
-Once Cozy receives your message, you can lock your phone or close the page. The server
-keeps writing the reply. When you come back, Cozy reconnects to the same reply or shows
-the saved answer. If the connection drops, Cozy retries automatically while the page is open.
+Once Nanook receives your message, you can lock your phone or close the page. The server
+keeps writing the reply. When you come back, Nanook reconnects to the same reply or shows
+the saved answer. If the connection drops, Nanook retries automatically while the page is open.
 
-Without a password, anything that can reach Cozy can read your chats and use
-your API key. Set `COZY_PASSWORD` and every device has to sign in first; see
+Without a password, anything that can reach Nanook can read your chats and use
+your API key. Set `NANOOK_PASSWORD` and every device has to sign in first; see
 [Require a password](docs/6-running-cozy.md#require-a-password). Even then, only do
-this on a network you trust, or reach Cozy through a VPN. See
+this on a network you trust, or reach Nanook through a VPN. See
 [Let other devices connect](docs/6-running-cozy.md#let-other-devices-connect).
 
 ## Documentation
@@ -153,7 +156,7 @@ and each one ends with a link to the next.
 
 1. [Getting started](docs/1-getting-started.md): connect an AI server, add a
    character, and set up your persona.
-2. [Using Cozy](docs/2-using-cozy.md): what you can do in a chat. Swipes,
+2. [Using Nanook](docs/2-using-cozy.md): what you can do in a chat. Swipes,
    editing, branches, slash commands and keyboard shortcuts.
 3. [Themes](docs/3-user-themes.md): change the colors, or make a theme of your
    own.
@@ -162,7 +165,7 @@ and each one ends with a link to the next.
    meter and Auto Summaries.
 5. [Sampler settings](docs/5-sampler-settings.md): what each sampler does, and
    which servers accept it.
-6. [Running Cozy](docs/6-running-cozy.md): Docker, other devices, a password,
+6. [Running Nanook](docs/6-running-cozy.md): Docker, other devices, a password,
    where your data is, backups and updating.
 7. [Troubleshooting](docs/7-troubleshooting.md): common problems and how to
    fix each one.
@@ -172,22 +175,22 @@ table, the migrations, and how bundled characters and prompts are seeded.
 
 ## License
 
-Cozy is available under the [Apache License 2.0](LICENSE).
+Nanook is available under the [Apache License 2.0](LICENSE).
 
 Redistributions and derivative works must preserve the attribution in
-[NOTICE](NOTICE), including a reference to the original Cozy repository.
+[NOTICE](NOTICE), including a reference to the original Nanook repository.
 
 ## Acknowledgements
 
 - **Sasha**: the character card included with a fresh install was created by
   **Chunchunmaru** and is used here with their permission. The original is
   [Sasha - Your new innocent warden](https://chub.ai/characters/Chunchunmaru/sasha-your-new-innocent-warden-756ba28f7556).
-  She is an ordinary character card in Cozy like any other: edit or delete her and
+  She is an ordinary character card in Nanook like any other: edit or delete her and
   she stays gone.
 
 - **Pyrxpia** ([Pyrxpia](https://github.com/Pyrxpia) on GitHub) made the
   [Sola](https://pyrxpia.github.io/sola-hub/) preset, which was the starting point for
-  the NanoBear Story preset that comes with Cozy.
+  the NanoBear Story preset that comes with Nanook.
 
 - **Marinara** ([SpicyMarinara](https://github.com/SpicyMarinara) on GitHub) helped me
   with the original LittleBear preset I wrote for SillyTavern a long time ago. None of
@@ -198,6 +201,6 @@ Redistributions and derivative works must preserve the attribution in
 
 Howdy! This app is "vibe coded slop" with my occasional personal touches. If that bothers you...don't use it I guess 🤷
 
-Cozy is mostly feature complete. I may add additional features later, but for now, I like where the project is. If you try to check out an old version to use, do not expect it will then migrate to a newer version. It'll probably just die.
+Nanook is mostly feature complete. I may add additional features later, but for now, I like where the project is. If you try to check out an old version to use, do not expect it will then migrate to a newer version. It'll probably just die.
 
 As an aside, I would super appreciate if you linked to this repo if you decide to use ideas from it. Other than that, go nuts and make cool things ❤️

@@ -8,21 +8,21 @@ from urllib.parse import quote
 from flask import Blueprint, request, jsonify, Response
 from werkzeug.utils import secure_filename
 
-from cozy import shared
-from cozy.card_store import (
+from nanook import shared
+from nanook.card_store import (
     CARD_DATA_DEFAULTS, bytes_crc, card_data_fields, ensure_png, file_crc_cached, get_character_card,
     has_placeholder_image, normalize_to_v2, normalize_character_book, read_character_card_cached,
     update_character_card,
 )
-from cozy.shared import avatar_upload, get_db, json_body, json_download, not_found, write_file_atomic
-from cozy.png_utils import make_minimal_png, parse_card, write_png_chara, extract_png_chara
+from nanook.shared import avatar_upload, get_db, json_body, json_download, not_found, write_file_atomic
+from nanook.png_utils import make_minimal_png, parse_card, write_png_chara, extract_png_chara
 
-log = logging.getLogger('cozy')
+log = logging.getLogger('nanook')
 
 characters_bp = Blueprint('characters', __name__)
 
 ALLOWED_UPDATE_KEYS = set(CARD_DATA_DEFAULTS)
-UNREADABLE_IMAGE = 'That file is not an image Cozy can read'
+UNREADABLE_IMAGE = 'That file is not an image Nanook can read'
 
 
 def _unique_filename(name):

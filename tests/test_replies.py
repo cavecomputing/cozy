@@ -7,8 +7,8 @@ import time
 
 import pytest
 
-from cozy.routes import llm
-from cozy.summarizer import close_incomplete_thinking
+from nanook.routes import llm
+from nanook.summarizer import close_incomplete_thinking
 
 HOLD = object()
 PAYLOAD = {'model': 'test-model', 'messages': [{'role': 'user', 'content': 'hi'}]}
@@ -234,7 +234,7 @@ def test_stop_before_the_first_word_closes_the_request(client, sample_chat, answ
                 connection.sendall(b'HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\n\r\n')
                 time.sleep(0.1)
             client.delete(url)
-            assert connection.recv(1) == b''  # Closed from Cozy's end.
+            assert connection.recv(1) == b''  # Closed from Nanook's end.
         [end] = events(reading)
         assert end['status'] == 'stopped' and 'error' not in end
         assert texts(client, sample_chat) == []
@@ -591,7 +591,7 @@ def test_old_generation_cannot_stop_or_claim_a_new_swipe(client, sample_chat, mo
 
 
 def test_restart_keeps_the_turn_and_reports_the_interrupted_generation(client, sample_chat, model):
-    from cozy import schema
+    from nanook import schema
     chat_id = sample_chat['id']
     url = f'/api/llm/chat?chat_id={chat_id}'
     named = url + '&generation_id=' + 'c' * 32
@@ -617,7 +617,7 @@ def test_empty_reply_has_an_explicit_ending(client, sample_chat, model):
 
 
 def test_failed_swipe_keeps_a_durable_result_without_copying_private_text(client, sample_chat, model):
-    from cozy.shared import get_db
+    from nanook.shared import get_db
     chat_id = sample_chat['id']
     message = client.post(f'/api/chats/{chat_id}/messages', json={
         'role': 'character', 'content': 'original',

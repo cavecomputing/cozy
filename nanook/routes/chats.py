@@ -7,11 +7,11 @@ from datetime import datetime, timezone
 
 from flask import Blueprint, request, jsonify, Response
 
-from cozy.card_store import character_name, get_character_card_data, normalize_character_book
-from cozy.shared import attachment, get_db, json_body, not_found, safe_download_name, text_field
-from cozy.summarizer import parse_summary_json
+from nanook.card_store import character_name, get_character_card_data, normalize_character_book
+from nanook.shared import attachment, get_db, json_body, not_found, safe_download_name, text_field
+from nanook.summarizer import parse_summary_json
 
-log = logging.getLogger('cozy')
+log = logging.getLogger('nanook')
 
 chats_bp = Blueprint('chats', __name__)
 
@@ -318,7 +318,7 @@ def import_chat():
 
         for line_no, message in enumerate(messages, start=2 if has_header else 1):
             if message.get('is_system'):
-                warnings.append(f'Line {line_no}: skipped system message; Cozy does not store hidden/system chat rows')
+                warnings.append(f'Line {line_no}: skipped system message; Nanook does not store hidden/system chat rows')
                 continue
             if 'extra' in message:
                 warnings.append(f'Line {line_no}: ignored extra metadata')
