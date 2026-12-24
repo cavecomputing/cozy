@@ -325,13 +325,13 @@
                                 </button>
                             </nav>
                             <div class="settings-actions" id="settings-actions" hidden>
-                                <button id="settings-sysprompt-preview" class="settings-tool">
-                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
-                                    <span class="settings-action-label">Preview request</span>
-                                </button>
                                 <button id="settings-test-api" class="settings-tool">
                                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
                                     <span class="settings-action-label">Test connection</span>
+                                </button>
+                                <button id="settings-sysprompt-preview" class="settings-tool">
+                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+                                    <span class="settings-action-label">Preview request</span>
                                 </button>
                                 <button id="prompt-rendered-btn" class="settings-tool">
                                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
@@ -351,18 +351,20 @@
                                     <svg class="settings-card-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="13.5" cy="6.5" r=".5"></circle><circle cx="17.5" cy="10.5" r=".5"></circle><circle cx="8.5" cy="7.5" r=".5"></circle><circle cx="6.5" cy="12.5" r=".5"></circle><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"></path></svg>
                                     <h4>Appearance</h4>
                                 </header>
-                                <div class="settings-row settings-row--field">
-                                    <label class="settings-row-label" for="settings-theme-select">Theme</label>
-                                    <select id="settings-theme-select" class="form-input settings-select"></select>
-                                </div>
-                                <div class="settings-row settings-row--field">
-                                    <label class="settings-row-label" for="settings-chat-size">Chat text size</label>
-                                    <select id="settings-chat-size" class="form-input settings-select">
-                                        <option value="small">Small</option>
-                                        <option value="medium" selected>Medium</option>
-                                        <option value="large">Large</option>
-                                        <option value="xlarge">Extra large</option>
-                                    </select>
+                                <div class="settings-group">
+                                    <div class="settings-row settings-row--field">
+                                        <label class="settings-row-label" for="settings-theme-select">Theme</label>
+                                        <select id="settings-theme-select" class="form-input settings-select"></select>
+                                    </div>
+                                    <div class="settings-row settings-row--field">
+                                        <label class="settings-row-label" for="settings-chat-size">Chat text size</label>
+                                        <select id="settings-chat-size" class="form-input settings-select">
+                                            <option value="small">Small</option>
+                                            <option value="medium" selected>Medium</option>
+                                            <option value="large">Large</option>
+                                            <option value="xlarge">Extra large</option>
+                                        </select>
+                                    </div>
                                 </div>
                             </section>
                             <section class="settings-card">
@@ -370,16 +372,18 @@
                                     <svg class="settings-card-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a4 4 0 0 1-4 4H8l-5 3V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4z"/><path d="M8 9h8M8 13h5"/></svg>
                                     <h4>Chat</h4>
                                 </header>
-                                <div class="settings-row" id="send-enter-row">
-                                    <div class="settings-row-text">
-                                        <label class="settings-row-label" for="settings-send-enter">Send with Enter</label>
-                                        <span class="settings-row-hint" id="send-enter-hint">When off, Enter starts a new line. Use ⌘+Enter or Ctrl+Enter to send.</span>
+                                <div class="settings-group">
+                                    <div class="settings-row" id="send-enter-row">
+                                        <div class="settings-row-text">
+                                            <label class="settings-row-label" for="settings-send-enter">Send with Enter</label>
+                                            <span class="settings-row-hint" id="send-enter-hint">When off, Enter starts a new line. Use ⌘+Enter or Ctrl+Enter to send.</span>
+                                        </div>
+                                        <input type="checkbox" id="settings-send-enter" aria-describedby="send-enter-hint" checked>
                                     </div>
-                                    <input type="checkbox" id="settings-send-enter" aria-describedby="send-enter-hint" checked>
-                                </div>
-                                <div class="settings-row">
-                                    <label class="settings-row-label" for="settings-context-meter-toggle">Show context token meter</label>
-                                    <input type="checkbox" id="settings-context-meter-toggle">
+                                    <div class="settings-row">
+                                        <label class="settings-row-label" for="settings-context-meter-toggle">Show context token meter</label>
+                                        <input type="checkbox" id="settings-context-meter-toggle">
+                                    </div>
                                 </div>
                             </section>
                             <section class="settings-card about-storage-card" id="about-storage">
@@ -399,7 +403,7 @@
                                         <input type="file" id="about-backup-file" accept="application/zip,.zip" hidden>
                                     </div>
                                 </header>
-                                <div id="about-storage-content" aria-live="polite" aria-busy="false">
+                                <div id="about-storage-content" class="settings-group" aria-live="polite" aria-busy="false">
                                     <div class="about-storage-status">
                                         <span class="about-storage-spinner" aria-hidden="true"></span>
                                         <span>Calculating storage use&hellip;</span>
@@ -411,45 +415,47 @@
                     <div class="settings-section" data-section="api" data-help-modal="api-help-modal" role="tabpanel" aria-labelledby="settings-api-label" hidden>
                         <div class="settings-section-body settings-section-stack">
                             <section class="settings-card">
-                                <header class="settings-card-header">
+                                <header class="settings-card-header preset-title">
                                     <svg class="settings-card-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22v-5M9 8V2M15 8V2M18 8v5a6 6 0 0 1-12 0V8z"></path></svg>
                                     <h4>Connection</h4>
-                                    <div class="preset-select-row">
-                                        <select id="settings-api-preset" class="form-input settings-select" aria-label="API preset"></select>
-                                        <button id="settings-preset-new" class="icon-btn" title="Save these settings as a preset" aria-label="Save as preset">
-                                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
-                                            <span class="settings-action-label">Save as preset</span>
+                                    <select id="settings-api-preset" class="form-input settings-select" aria-label="API preset"></select>
+                                    <div class="export-dropdown">
+                                        <button id="settings-preset-btn" class="icon-btn" aria-haspopup="true" aria-expanded="false" title="Preset actions" aria-label="Preset actions">
+                                            <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.7"></circle><circle cx="12" cy="12" r="1.7"></circle><circle cx="19" cy="12" r="1.7"></circle></svg>
                                         </button>
-                                        <button id="settings-preset-rename" class="icon-btn" title="Rename selected preset" aria-label="Rename preset" hidden>
-                                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>
-                                            <span class="settings-action-label">Rename</span>
-                                        </button>
-                                        <button id="settings-preset-delete" class="icon-btn" title="Delete selected preset" aria-label="Delete preset" hidden>
-                                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
-                                            <span class="settings-action-label">Delete</span>
-                                        </button>
+                                        <ul class="export-menu char-row-menu" id="settings-preset-menu" role="menu" hidden>
+                                            <li class="mobile-only"><button type="button" data-press="settings-test-api" role="menuitem"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg><span>Test connection</span></button></li>
+                                            <li class="mobile-only"><button type="button" data-press="settings-sysprompt-preview" role="menuitem"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg><span>Preview request</span></button></li>
+                                            <li class="export-menu-sep mobile-only" role="separator"></li>
+                                            <li><button type="button" id="settings-preset-new" role="menuitem"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg><span>Save as preset</span></button></li>
+                                            <li><button type="button" id="settings-preset-rename" role="menuitem" hidden><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg><span>Rename</span></button></li>
+                                            <li class="export-menu-sep" role="separator"></li>
+                                            <li><button type="button" id="settings-preset-delete" class="char-row-menu-danger" role="menuitem" hidden><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg><span>Delete</span></button></li>
+                                        </ul>
                                     </div>
                                 </header>
-                                <div class="settings-row settings-row--field">
-                                    <div class="settings-row-text">
-                                        <label class="settings-row-label" for="settings-api-endpoint">Endpoint</label>
-                                        <span id="api-endpoint-hint" class="settings-row-hint">OpenAI-compatible</span>
+                                <div class="settings-group">
+                                    <div class="settings-row settings-row--field">
+                                        <div class="settings-row-text">
+                                            <label class="settings-row-label" for="settings-api-endpoint">Endpoint</label>
+                                            <span id="api-endpoint-hint" class="settings-row-hint">OpenAI-compatible</span>
+                                        </div>
+                                        <input type="text" id="settings-api-endpoint" aria-describedby="api-endpoint-hint" class="form-input" placeholder="https://api.openai.com/v1" spellcheck="false">
                                     </div>
-                                    <input type="text" id="settings-api-endpoint" aria-describedby="api-endpoint-hint" class="form-input mono-input" placeholder="https://api.openai.com/v1" spellcheck="false">
-                                </div>
-                                <div class="settings-row settings-row--field">
-                                    <label class="settings-row-label" for="settings-api-key">API key</label>
-                                    <input type="password" id="settings-api-key" autocomplete="off" class="form-input mono-input" placeholder="sk-...">
-                                </div>
-                                <div class="settings-row settings-row--field">
-                                    <label class="settings-row-label" for="settings-model">Model</label>
-                                    <div class="settings-model-row model-picker-row">
-                                        <input type="text" id="settings-model" class="form-input mono-input" placeholder="model-name" autocomplete="off" spellcheck="false" role="combobox" aria-autocomplete="list" aria-controls="model-picker-menu" aria-expanded="false">
-                                        <button id="settings-refresh-models" class="icon-btn" title="Browse available models" aria-label="Browse available models" aria-haspopup="listbox" aria-expanded="false">
-                                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
-                                            <span class="settings-action-label">Browse</span>
-                                        </button>
-                                        <div id="model-picker-menu" class="model-picker-menu" hidden role="listbox"></div>
+                                    <div class="settings-row settings-row--field">
+                                        <label class="settings-row-label" for="settings-api-key">API key</label>
+                                        <input type="password" id="settings-api-key" autocomplete="off" class="form-input" placeholder="sk-...">
+                                    </div>
+                                    <div class="settings-row settings-row--field">
+                                        <label class="settings-row-label" for="settings-model">Model</label>
+                                        <div class="settings-model-row model-picker-row">
+                                            <input type="text" id="settings-model" class="form-input" placeholder="model-name" autocomplete="off" spellcheck="false" role="combobox" aria-autocomplete="list" aria-controls="model-picker-menu" aria-expanded="false">
+                                            <button id="settings-refresh-models" class="icon-btn" title="Browse available models" aria-label="Browse available models" aria-haspopup="listbox" aria-expanded="false">
+                                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                                                <span class="settings-action-label">Browse</span>
+                                            </button>
+                                            <div id="model-picker-menu" class="model-picker-menu" hidden role="listbox"></div>
+                                        </div>
                                     </div>
                                 </div>
                             </section>
@@ -459,16 +465,18 @@
                                         <svg class="settings-card-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 14l4-4"></path><path d="M3.34 19a10 10 0 1 1 17.32 0"></path></svg>
                                         <h4>Context &amp; generation</h4>
                                     </header>
-                                    <div class="settings-row settings-row--field">
-                                        <label class="settings-row-label" for="settings-context-tokens">Max context tokens</label>
-                                        <input type="number" id="settings-context-tokens" class="form-input"
-                                               min="0" step="256" value="32768">
-                                    </div>
-                                    <span id="context-size-warning" class="settings-warning" hidden></span>
-                                    <div class="settings-row settings-row--field">
-                                        <label class="settings-row-label" for="settings-sampler-max-tokens">Max response tokens</label>
-                                        <input type="number" id="settings-sampler-max-tokens" class="form-input"
-                                               step="1" min="1" max="32768" value="512">
+                                    <div class="settings-group">
+                                        <div class="settings-row settings-row--field">
+                                            <label class="settings-row-label" for="settings-context-tokens">Max context tokens</label>
+                                            <input type="number" id="settings-context-tokens" class="form-input"
+                                                   min="0" step="256" value="32768">
+                                        </div>
+                                        <span id="context-size-warning" class="settings-warning" hidden></span>
+                                        <div class="settings-row settings-row--field">
+                                            <label class="settings-row-label" for="settings-sampler-max-tokens">Max response tokens</label>
+                                            <input type="number" id="settings-sampler-max-tokens" class="form-input"
+                                                   step="1" min="1" max="32768" value="512">
+                                        </div>
                                     </div>
                                 </section>
                                 <section id="sampler-card" class="settings-card sampler-card">
@@ -488,6 +496,7 @@
                                     </header>
                                     <p class="sampler-unsent-note">Not sent to Claude, which sets its own sampling.</p>
                                     <p id="sampler-core-empty" class="sampler-empty-state" hidden>No core samplers active. Use Active samplers to add day-to-day controls here.</p>
+                                    <div class="settings-group">
                                     <!-- Temperature -->
                                     <div class="settings-row" data-sampler="temperature">
                                         <label class="settings-row-label" for="settings-sampler-temperature">Temperature</label>
@@ -533,10 +542,12 @@
                                         </div>
                                     </div>
                                     </div>
+                                    </div>
                                     <div id="sampler-advanced" class="sampler-subsection" hidden>
                                     <header class="sampler-subsection-header sampler-subsection-header--advanced preset-subhead">
                                         <span>Advanced samplers</span>
                                     </header>
+                                    <div class="settings-group">
                                     <!-- Top-N Sigma -->
                                     <div class="settings-row" data-sampler="top_n_sigma">
                                         <label class="settings-row-label" for="settings-sampler-top-n-sigma">Top-N Sigma</label>
@@ -590,6 +601,7 @@
                                         <input type="number" id="settings-sampler-seed" class="form-input" step="1" min="-1" max="999999999" value="-1">
                                     </div>
                                     </div>
+                                    </div>
                                 </section>
                             </div>
                             <section class="settings-card">
@@ -597,59 +609,41 @@
                                     <svg class="settings-card-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H7a2 2 0 0 0-2 2v5a2 2 0 0 1-2 2 2 2 0 0 1 2 2v5a2 2 0 0 0 2 2h1M16 21h1a2 2 0 0 0 2-2v-5a2 2 0 0 1 2-2 2 2 0 0 1-2-2V5a2 2 0 0 0-2-2h-1"></path></svg>
                                     <h4>Extra request parameters</h4>
                                 </header>
-                                <div class="settings-row">
-                                    <textarea id="settings-extra-params" class="form-input mono-input" rows="4" spellcheck="false" aria-label="Extra request parameters JSON" placeholder='{"chat_template_kwargs": {"enable_thinking": false}}'></textarea>
+                                <div class="settings-group">
+                                    <div class="settings-row">
+                                        <textarea id="settings-extra-params" class="form-input" rows="4" spellcheck="false" aria-label="Extra request parameters JSON" placeholder='{"chat_template_kwargs": {"enable_thinking": false}}'></textarea>
+                                    </div>
                                 </div>
                             </section>
                         </div>
                     </div>
                     <div class="settings-section" data-section="prompt" data-help-modal="prompt-help-modal" role="tabpanel" aria-labelledby="settings-prompt-label" hidden>
                         <div class="settings-section-body prompt-section-body">
-                            <div class="prompt-section-left">
-                                <div class="settings-card">
-                                    <header class="settings-card-header">
-                                        <svg class="settings-card-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><path d="M14 2v6h6M16 13H8M16 17H8M10 9H8"></path></svg>
-                                        <h4>Preset</h4>
-                                        <div class="preset-select-row prompt-picker">
-                                            <select id="settings-sysprompt-select" class="form-input settings-select" aria-label="Prompt preset"></select>
-                                            <button id="settings-sysprompt-new" class="icon-btn" title="New prompt" aria-label="New prompt">
-                                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
-                                                <span class="settings-action-label">New</span>
-                                            </button>
-                                            <button id="settings-sysprompt-rename" class="icon-btn" title="Rename prompt" aria-label="Rename prompt">
-                                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>
-                                                <span class="settings-action-label">Rename</span>
-                                            </button>
-                                            <button id="settings-sysprompt-delete" class="icon-btn" title="Delete prompt" aria-label="Delete prompt">
-                                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
-                                                <span class="settings-action-label">Delete</span>
-                                            </button>
-                                            <div class="export-dropdown">
-                                                <button id="settings-sysprompt-io-btn" class="icon-btn" aria-haspopup="true" aria-expanded="false" title="Import or export a prompt" aria-label="Import or export a prompt">
-                                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><polyline points="17 11 21 7 17 3"></polyline><line x1="21" y1="7" x2="9" y2="7"></line><polyline points="7 21 3 17 7 13"></polyline><line x1="15" y1="17" x2="3" y2="17"></line></svg>
-                                                    <span class="settings-action-label">Import/export</span>
-                                                </button>
-                                                <ul class="export-menu" id="sysprompt-io-menu" hidden role="menu">
-                                                    <li><button id="settings-sysprompt-import" role="menuitem"><span>Import from JSON…</span></button></li>
-                                                    <li><button id="settings-sysprompt-export" role="menuitem"><span>Export as JSON</span></button></li>
-                                                </ul>
-                                            </div>
-                                            <input type="file" id="settings-sysprompt-import-file" accept="application/json,.json" hidden>
-                                        </div>
-                                    </header>
-                                </div>
-                            </div>
                             <div class="prompt-section-right settings-card">
-                                <div class="prompt-builder-bar settings-card-header">
-                                    <svg class="settings-card-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.83 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"></path></svg>
-                                    <h4>Instructions</h4>
-                                    <div class="preset-select-row">
-                                        <div id="prompt-builder-tabs" class="prompt-builder-tabs" role="tablist" aria-label="Prompt builder editor">
-                                            <button class="tab-btn active" type="button" role="tab" aria-selected="true" data-prompt-builder-tab="system"><span>System</span></button>
-                                            <button class="tab-btn" type="button" role="tab" aria-selected="false" data-prompt-builder-tab="post-history"><span>Post-History</span></button>
-                                        </div>
+                                <header class="settings-card-header preset-title prompt-picker">
+                                    <svg class="settings-card-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><path d="M14 2v6h6M16 13H8M16 17H8M10 9H8"></path></svg>
+                                    <select id="settings-sysprompt-select" class="form-input settings-select" aria-label="Prompt preset"></select>
+                                    <div id="prompt-builder-tabs" class="prompt-builder-tabs" role="tablist" aria-label="Prompt builder editor">
+                                        <button class="tab-btn active" type="button" role="tab" aria-selected="true" data-prompt-builder-tab="system"><span>System</span></button>
+                                        <button class="tab-btn" type="button" role="tab" aria-selected="false" data-prompt-builder-tab="post-history"><span>Post-History</span></button>
                                     </div>
-                                </div>
+                                    <div class="export-dropdown">
+                                        <button id="settings-sysprompt-btn" class="icon-btn" aria-haspopup="true" aria-expanded="false" title="Preset actions" aria-label="Preset actions">
+                                            <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.7"></circle><circle cx="12" cy="12" r="1.7"></circle><circle cx="19" cy="12" r="1.7"></circle></svg>
+                                        </button>
+                                        <ul class="export-menu char-row-menu" id="settings-sysprompt-menu" role="menu" hidden>
+                                            <li class="mobile-only"><button type="button" data-press="prompt-rendered-btn" role="menuitem"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg><span>Preview prompt</span></button></li>
+                                            <li class="export-menu-sep mobile-only" role="separator"></li>
+                                            <li><button type="button" id="settings-sysprompt-new" role="menuitem"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg><span>New</span></button></li>
+                                            <li><button type="button" id="settings-sysprompt-rename" role="menuitem"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg><span>Rename</span></button></li>
+                                            <li><button type="button" id="settings-sysprompt-import" role="menuitem"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg><span>Import</span></button></li>
+                                            <li><button type="button" id="settings-sysprompt-export" role="menuitem"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg><span>Export</span></button></li>
+                                            <li class="export-menu-sep" role="separator"></li>
+                                            <li><button type="button" id="settings-sysprompt-delete" class="char-row-menu-danger" role="menuitem"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg><span>Delete</span></button></li>
+                                        </ul>
+                                    </div>
+                                    <input type="file" id="settings-sysprompt-import-file" accept="application/json,.json" hidden>
+                                </header>
                                 <div id="prompt-card-callout" class="prompt-card-callout" role="note" hidden>
                                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
                                     <p><strong></strong> <span></span></p>
@@ -658,9 +652,11 @@
                                 <p id="prompt-card-none" class="settings-hint" hidden></p>
                                 <textarea id="settings-sysprompt-content" class="form-textarea" data-prompt-box="system" placeholder="How the model should tell the story…"></textarea>
                                 <textarea id="settings-posthistory-content" class="form-textarea" data-prompt-box="post-history" placeholder="A last word before each reply…" hidden></textarea>
-                                <div class="settings-row prompt-card-switch">
-                                    <label class="settings-row-label" for="settings-use-character-prompts">Use character prompts</label>
-                                    <input type="checkbox" id="settings-use-character-prompts">
+                                <div class="settings-group prompt-card-switch">
+                                    <div class="settings-row">
+                                        <label class="settings-row-label" for="settings-use-character-prompts">Use character prompts</label>
+                                        <input type="checkbox" id="settings-use-character-prompts">
+                                    </div>
                                 </div>
                             </div>
                         </div>
@@ -668,35 +664,29 @@
                     <div class="settings-section" data-section="lorebooks" data-help-modal="lorebook-help-modal" role="tabpanel" aria-labelledby="settings-lorebooks-label" hidden>
                         <div class="settings-section-body settings-section-stack">
                             <section class="settings-card">
-                                <header class="settings-card-header">
+                                <header class="settings-card-header preset-title lorebook-picker">
                                     <svg class="settings-card-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path></svg>
                                     <h4>Lorebook</h4>
-                                    <div class="preset-select-row lorebook-picker">
-                                        <select id="settings-lorebook-list" class="form-input settings-select" aria-label="Lorebook"></select>
-                                        <button id="settings-lorebook-new" class="icon-btn" title="New lorebook" aria-label="New lorebook">
-                                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
-                                            <span class="settings-action-label">New</span>
+                                    <select id="settings-lorebook-list" class="form-input settings-select" aria-label="Lorebook"></select>
+                                    <div class="export-dropdown">
+                                        <button id="settings-lorebook-btn" class="icon-btn" aria-haspopup="true" aria-expanded="false" title="Lorebook actions" aria-label="Lorebook actions">
+                                            <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.7"></circle><circle cx="12" cy="12" r="1.7"></circle><circle cx="19" cy="12" r="1.7"></circle></svg>
                                         </button>
-                                        <button id="settings-lorebook-import" class="icon-btn" title="Import lorebook from JSON" aria-label="Import lorebook">
-                                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
-                                            <span class="settings-action-label">Import</span>
-                                        </button>
-                                        <button id="settings-lorebook-export" class="icon-btn" title="Export selected lorebook" aria-label="Export lorebook" hidden>
-                                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
-                                            <span class="settings-action-label">Export</span>
-                                        </button>
-                                        <button id="settings-lorebook-delete" class="icon-btn" title="Delete selected lorebook" aria-label="Delete lorebook" hidden>
-                                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
-                                            <span class="settings-action-label">Delete</span>
-                                        </button>
-                                        <input type="file" id="settings-lorebook-import-file" accept="application/json,.json" hidden>
+                                        <ul class="export-menu char-row-menu" id="settings-lorebook-menu" role="menu" hidden>
+                                            <li><button type="button" id="settings-lorebook-new" role="menuitem"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg><span>New</span></button></li>
+                                            <li><button type="button" id="settings-lorebook-import" role="menuitem"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg><span>Import</span></button></li>
+                                            <li><button type="button" id="settings-lorebook-export" role="menuitem" hidden><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg><span>Export</span></button></li>
+                                            <li class="export-menu-sep" role="separator"></li>
+                                            <li><button type="button" id="settings-lorebook-delete" class="char-row-menu-danger" role="menuitem" hidden><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg><span>Delete</span></button></li>
+                                        </ul>
                                     </div>
+                                    <input type="file" id="settings-lorebook-import-file" accept="application/json,.json" hidden>
                                 </header>
                                 <div id="settings-lorebook-empty-meta" class="lorebook-empty-panel">
                                     <strong>No lorebooks yet</strong>
-                                    <span>A lorebook holds world details the model is reminded of when a keyword comes up. Start one with New, or Import a SillyTavern lorebook or character book.</span>
+                                    <span>A lorebook holds world details the model is reminded of when a keyword comes up. Open the … menu above and choose New to start one, or Import to bring in a SillyTavern lorebook or character book.</span>
                                 </div>
-                                <div id="settings-lorebook-meta" hidden>
+                                <div id="settings-lorebook-meta" class="settings-group" hidden>
                                     <div class="settings-row settings-row--field">
                                         <label class="settings-row-label" for="settings-lorebook-name">Name</label>
                                         <div class="lorebook-name-row">
@@ -744,23 +734,25 @@
                                     <svg class="settings-card-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22v-5M9 8V2M15 8V2M18 8v5a6 6 0 0 1-12 0V8z"></path></svg>
                                     <h4>Summarizer model</h4>
                                 </header>
-                                <div class="settings-row settings-row--field">
-                                    <label class="settings-row-label" for="settings-summary-endpoint">Endpoint</label>
-                                    <input type="text" id="settings-summary-endpoint" class="form-input mono-input" placeholder="https://api.openai.com/v1" spellcheck="false">
-                                </div>
-                                <div class="settings-row settings-row--field">
-                                    <label class="settings-row-label" for="settings-summary-key">API key</label>
-                                    <input type="password" id="settings-summary-key" autocomplete="off" class="form-input mono-input" placeholder="sk-...">
-                                </div>
-                                <div class="settings-row settings-row--field">
-                                    <label class="settings-row-label" for="settings-summary-model">Model</label>
-                                    <div class="settings-model-row model-picker-row">
-                                        <input type="text" id="settings-summary-model" class="form-input mono-input" placeholder="model-name" autocomplete="off" spellcheck="false" role="combobox" aria-autocomplete="list" aria-controls="summary-model-picker-menu" aria-expanded="false">
-                                        <button id="settings-summary-refresh-models" class="icon-btn" title="Browse available models" aria-label="Browse available models" aria-haspopup="listbox" aria-expanded="false">
-                                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
-                                            <span class="settings-action-label">Browse</span>
-                                        </button>
-                                        <div id="summary-model-picker-menu" class="model-picker-menu" hidden role="listbox"></div>
+                                <div class="settings-group">
+                                    <div class="settings-row settings-row--field">
+                                        <label class="settings-row-label" for="settings-summary-endpoint">Endpoint</label>
+                                        <input type="text" id="settings-summary-endpoint" class="form-input" placeholder="https://api.openai.com/v1" spellcheck="false">
+                                    </div>
+                                    <div class="settings-row settings-row--field">
+                                        <label class="settings-row-label" for="settings-summary-key">API key</label>
+                                        <input type="password" id="settings-summary-key" autocomplete="off" class="form-input" placeholder="sk-...">
+                                    </div>
+                                    <div class="settings-row settings-row--field">
+                                        <label class="settings-row-label" for="settings-summary-model">Model</label>
+                                        <div class="settings-model-row model-picker-row">
+                                            <input type="text" id="settings-summary-model" class="form-input" placeholder="model-name" autocomplete="off" spellcheck="false" role="combobox" aria-autocomplete="list" aria-controls="summary-model-picker-menu" aria-expanded="false">
+                                            <button id="settings-summary-refresh-models" class="icon-btn" title="Browse available models" aria-label="Browse available models" aria-haspopup="listbox" aria-expanded="false">
+                                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                                                <span class="settings-action-label">Browse</span>
+                                            </button>
+                                            <div id="summary-model-picker-menu" class="model-picker-menu" hidden role="listbox"></div>
+                                        </div>
                                     </div>
                                 </div>
                             </section>
@@ -769,9 +761,11 @@
                                     <svg class="settings-card-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 14l4-4"></path><path d="M3.34 19a10 10 0 1 1 17.32 0"></path></svg>
                                     <h4>Behavior</h4>
                                 </header>
-                                <div class="settings-row settings-row--field">
-                                    <label class="settings-row-label" for="settings-summary-cap-pct">Size cap (% of context)</label>
-                                    <input type="number" id="settings-summary-cap-pct" class="form-input" min="1" max="90" step="1" value="10">
+                                <div class="settings-group">
+                                    <div class="settings-row settings-row--field">
+                                        <label class="settings-row-label" for="settings-summary-cap-pct">Size cap (% of context)</label>
+                                        <input type="number" id="settings-summary-cap-pct" class="form-input" min="1" max="90" step="1" value="10">
+                                    </div>
                                 </div>
                             </section>
                         </div>
@@ -795,60 +789,64 @@
                                     <svg class="settings-card-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path></svg>
                                     <h4>Source &amp; documentation</h4>
                                 </header>
-                                <div class="about-link-grid">
-                                    <a class="about-link" href="https://github.com/cavecomputing/cozy/blob/main/docs/1-getting-started.md" target="_blank" rel="noopener noreferrer">
-                                        <span class="about-link-icon">
-                                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"></path><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"></path></svg>
-                                        </span>
-                                        <span class="about-link-body">
-                                            <span class="about-link-title">Getting started</span>
-                                            <span class="about-link-desc">Connect a model, add a character, start chatting</span>
-                                        </span>
-                                    </a>
-                                    <a class="about-link" href="https://github.com/cavecomputing/cozy/blob/main/docs/7-troubleshooting.md" target="_blank" rel="noopener noreferrer">
-                                        <span class="about-link-icon">
-                                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><circle cx="12" cy="12" r="4"></circle><line x1="4.93" y1="4.93" x2="9.17" y2="9.17"></line><line x1="14.83" y1="14.83" x2="19.07" y2="19.07"></line><line x1="14.83" y1="9.17" x2="19.07" y2="4.93"></line><line x1="4.93" y1="19.07" x2="9.17" y2="14.83"></line></svg>
-                                        </span>
-                                        <span class="about-link-body">
-                                            <span class="about-link-title">Troubleshooting</span>
-                                            <span class="about-link-desc">Fixes for common problems, from setup to replies</span>
-                                        </span>
-                                    </a>
-                                    <a class="about-link" href="https://github.com/cavecomputing/cozy/blob/main/docs/6-running-cozy.md#where-your-data-is" target="_blank" rel="noopener noreferrer">
-                                        <span class="about-link-icon">
-                                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="5" rx="9" ry="3"></ellipse><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"></path><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"></path></svg>
-                                        </span>
-                                        <span class="about-link-body">
-                                            <span class="about-link-title">Data &amp; backups</span>
-                                            <span class="about-link-desc">Where your cards, chats, and settings live</span>
-                                        </span>
-                                    </a>
-                                    <a class="about-link" href="https://github.com/cavecomputing/cozy/issues" target="_blank" rel="noopener noreferrer">
-                                        <span class="about-link-icon">
-                                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
-                                        </span>
-                                        <span class="about-link-body">
-                                            <span class="about-link-title">Report an issue</span>
-                                            <span class="about-link-desc">Bugs and feature requests on GitHub</span>
-                                        </span>
-                                    </a>
+                                <div class="settings-group">
+                                    <div class="about-link-grid">
+                                        <a class="about-link" href="https://github.com/cavecomputing/cozy/blob/main/docs/1-getting-started.md" target="_blank" rel="noopener noreferrer">
+                                            <span class="about-link-icon">
+                                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"></path><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"></path></svg>
+                                            </span>
+                                            <span class="about-link-body">
+                                                <span class="about-link-title">Getting started</span>
+                                                <span class="about-link-desc">Connect a model, add a character, start chatting</span>
+                                            </span>
+                                        </a>
+                                        <a class="about-link" href="https://github.com/cavecomputing/cozy/blob/main/docs/7-troubleshooting.md" target="_blank" rel="noopener noreferrer">
+                                            <span class="about-link-icon">
+                                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><circle cx="12" cy="12" r="4"></circle><line x1="4.93" y1="4.93" x2="9.17" y2="9.17"></line><line x1="14.83" y1="14.83" x2="19.07" y2="19.07"></line><line x1="14.83" y1="9.17" x2="19.07" y2="4.93"></line><line x1="4.93" y1="19.07" x2="9.17" y2="14.83"></line></svg>
+                                            </span>
+                                            <span class="about-link-body">
+                                                <span class="about-link-title">Troubleshooting</span>
+                                                <span class="about-link-desc">Fixes for common problems, from setup to replies</span>
+                                            </span>
+                                        </a>
+                                        <a class="about-link" href="https://github.com/cavecomputing/cozy/blob/main/docs/6-running-cozy.md#where-your-data-is" target="_blank" rel="noopener noreferrer">
+                                            <span class="about-link-icon">
+                                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="5" rx="9" ry="3"></ellipse><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"></path><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"></path></svg>
+                                            </span>
+                                            <span class="about-link-body">
+                                                <span class="about-link-title">Data &amp; backups</span>
+                                                <span class="about-link-desc">Where your cards, chats, and settings live</span>
+                                            </span>
+                                        </a>
+                                        <a class="about-link" href="https://github.com/cavecomputing/cozy/issues" target="_blank" rel="noopener noreferrer">
+                                            <span class="about-link-icon">
+                                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
+                                            </span>
+                                            <span class="about-link-body">
+                                                <span class="about-link-title">Report an issue</span>
+                                                <span class="about-link-desc">Bugs and feature requests on GitHub</span>
+                                            </span>
+                                        </a>
+                                    </div>
+                                    <p class="settings-card-desc">Cozy is open source. Redistributions and derivative works must preserve the attribution in <code>NOTICE</code>, including a reference to the original repository.</p>
+                                    <p class="settings-hint">If you fork Cozy or build on its ideas, a link back to the original repository is appreciated.</p>
                                 </div>
-                                <p class="settings-card-desc">Cozy is open source. Redistributions and derivative works must preserve the attribution in <code>NOTICE</code>, including a reference to the original repository.</p>
-                                <p class="settings-hint">If you fork Cozy or build on its ideas, a link back to the original repository is appreciated.</p>
                             </section>
                             <section class="settings-card">
                                 <header class="settings-card-header">
                                     <svg class="settings-card-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"></path></svg>
                                     <h4>Acknowledgements</h4>
                                 </header>
-                                <div class="settings-row about-credit">
-                                    <p>The character card included with a fresh install was created by <strong>Chunchunmaru</strong> and is used here with their permission. The original is <a href="https://chub.ai/characters/Chunchunmaru/sasha-your-new-innocent-warden-756ba28f7556" target="_blank" rel="noopener noreferrer">Sasha - Your new innocent warden</a>. She is an ordinary character card in Cozy like any other: edit or delete her and she stays gone.</p>
-                                </div>
-                                <div class="settings-row about-credit">
-                                    <p><strong>Pyrxpia</strong> (<a href="https://github.com/Pyrxpia" target="_blank" rel="noopener noreferrer">Pyrxpia</a> on GitHub) made the <a href="https://pyrxpia.github.io/sola-hub/" target="_blank" rel="noopener noreferrer">Sola</a> preset, which was the starting point for the NanoBear Story preset that comes with Cozy.</p>
-                                </div>
-                                <div class="settings-row about-credit">
-                                    <p><strong>Marinara</strong> (<a href="https://github.com/SpicyMarinara" target="_blank" rel="noopener noreferrer">SpicyMarinara</a> on GitHub) helped me with the original LittleBear preset I wrote for SillyTavern a long time ago. None of that preset ships here (the Bear naming is all that carried over), but it's where I got into making roleplay content in the first place.</p>
+                                <div class="settings-group">
+                                    <div class="settings-row about-credit">
+                                        <p>The character card included with a fresh install was created by <strong>Chunchunmaru</strong> and is used here with their permission. The original is <a href="https://chub.ai/characters/Chunchunmaru/sasha-your-new-innocent-warden-756ba28f7556" target="_blank" rel="noopener noreferrer">Sasha - Your new innocent warden</a>. She is an ordinary character card in Cozy like any other: edit or delete her and she stays gone.</p>
+                                    </div>
+                                    <div class="settings-row about-credit">
+                                        <p><strong>Pyrxpia</strong> (<a href="https://github.com/Pyrxpia" target="_blank" rel="noopener noreferrer">Pyrxpia</a> on GitHub) made the <a href="https://pyrxpia.github.io/sola-hub/" target="_blank" rel="noopener noreferrer">Sola</a> preset, which was the starting point for the NanoBear Story preset that comes with Cozy.</p>
+                                    </div>
+                                    <div class="settings-row about-credit">
+                                        <p><strong>Marinara</strong> (<a href="https://github.com/SpicyMarinara" target="_blank" rel="noopener noreferrer">SpicyMarinara</a> on GitHub) helped me with the original LittleBear preset I wrote for SillyTavern a long time ago. None of that preset ships here (the Bear naming is all that carried over), but it's where I got into making roleplay content in the first place.</p>
+                                    </div>
                                 </div>
                             </section>
                         </div>
@@ -1207,7 +1205,7 @@
                 <ul class="prompt-help-tips">
                     <li>Choose <strong>Preview prompt</strong> on the Prompt page to see both boxes in their tags with this chat's data: System on top, Post-History below. The <code>[Start]</code> turn is in the API page's preview.</li>
                     <li>Choose <strong>Preview request</strong> on the API page to preview exactly what will be sent for the current character and persona.</li>
-                    <li>You can save several presets and switch between them with the dropdown.</li>
+                    <li>You can keep several presets. Click the preset's name at the top of the page to switch, and use the … menu beside it to make, rename, import, export or delete one.</li>
                 </ul>
 
             </div>
@@ -1238,7 +1236,7 @@
                     <dl class="sampler-help-list">
                         <div class="sampler-help-row"><dt>Endpoint</dt><dd>The server's base URL, which normally ends in <code>/v1</code>. Cozy appends <code>/models</code> to list models and <code>/chat/completions</code> to chat, and the chat endpoint must support streaming. An address on <code>anthropic.com</code>, or one ending in <code>/messages</code>, gets Claude's own format instead.</dd></div>
                         <div class="sampler-help-row"><dt>API key</dt><dd>Sent as an auth header with each request. Keys live in your data directory, are saved in backups, and are masked in API responses. Leave it blank if your server needs none, as a local server usually does.</dd></div>
-                        <div class="sampler-help-row"><dt>Model</dt><dd>The model identifier to send with each request. Type it, or click <strong>Browse</strong> to list what the server reports via <code>/models</code>. If the list comes up empty, type the identifier by hand.</dd></div>
+                        <div class="sampler-help-row"><dt>Model</dt><dd>The model identifier to send with each request. Type it, or click the arrow beside it to list what the server reports via <code>/models</code>. If the list comes up empty, type the identifier by hand.</dd></div>
                         <div class="sampler-help-row"><dt>Test connection</dt><dd>Sends a short "say hello" request capped at 10 tokens (1024 for Claude, which thinks first) and shows the reply. A failure usually names the cause. Check the endpoint, key, and model name first.</dd></div>
                     </dl>
                 </div>
@@ -1268,7 +1266,7 @@
                     <h3>Presets and preview</h3>
                     <p class="sampler-help-intro">Once a connection works, keep it one click away.</p>
                     <dl class="sampler-help-list">
-                        <div class="sampler-help-row"><dt>Presets</dt><dd>Use <strong>Save as preset</strong> to keep one preset per server. Every connection setting belongs to the selected preset, so switching servers is one dropdown change.</dd></div>
+                        <div class="sampler-help-row"><dt>Presets</dt><dd>Use <strong>Save as preset</strong>, in the … menu at the top of the page, to keep one preset per server. The title of the page's first section is then the preset's name, and clicking it lists the others. Every connection setting belongs to the selected preset, so switching servers is one choice.</dd></div>
                         <div class="sampler-help-row"><dt>Preview request</dt><dd>Shows the exact assembled request for the active character and persona, so you can check what the model actually sees.</dd></div>
                     </dl>
                 </div>

@@ -220,14 +220,23 @@ function initSamplerSliders() {
             wrap.append(slider, input);
             slider.addEventListener('input', () => {
                 input.value = slider.value;
+                showSliderFill(slider);
                 input.dispatchEvent(new Event('input', { bubbles: true }));
             });
             input.addEventListener('input', () => {
                 if (input.value !== '' && !Number.isNaN(Number(input.value))) slider.value = input.value;
+                showSliderFill(slider);
             });
         }
         if (input.value !== '') slider.value = input.value;
+        showSliderFill(slider);
     }
+}
+
+/** How far along its track a slider stands, for style.css to colour up to. */
+function showSliderFill(slider) {
+    const share = (slider.value - slider.min) / (slider.max - slider.min);
+    slider.style.setProperty('--slider-fill', `${share * 100}%`);
 }
 
 export function updateContextSizeWarning() {

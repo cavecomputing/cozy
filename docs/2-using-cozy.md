@@ -267,8 +267,11 @@ Cozy works the same on a phone, with these differences:
   Summaries pages. On a computer, click **Help** in the Settings sidebar.
   The phone leaves out the short notes under Storage and About. A setting
   whose value can't be saved still shows what it needs.
+- **The preview buttons and Test connection are in the … menu** at the top
+  right of the API and Prompt pages, with what you can do to a preset. On a
+  computer they are in the Settings sidebar.
 - **A picker in Settings opens from the bottom of the screen**, and so do the
-  **Import/export** and **Backup** menus. Tap a choice to pick it, or tap the
+  **…** and **Backup** menus. Tap a choice to pick it, or tap the
   dimmed part above the choices to close it without changing anything.
 - **Long text in Settings opens full screen** when you tap it: a prompt, the
   extra request parameters and a lorebook entry's text. Tap **Done** at the

@@ -190,8 +190,8 @@ function updateSettingsHeader() {
     // The phone's back arrow leaves a page for the list, and the list for the chat.
     el.settingsBackBtn.setAttribute('aria-label', detail ? 'Back to settings list' : 'Back to chat');
 
-    // The same actions sit below the desktop menu or above the phone's fields.
-    // On the phone Help belongs in the title bar, even on a page with no preview.
+    // The page's actions sit below the desktop menu. On the phone they are in
+    // the title's … menu, and Help belongs in the title bar.
     const actions = document.getElementById('settings-actions');
     const help = document.getElementById('settings-page-help');
     const { section, helpModal } = page.dataset;
@@ -202,17 +202,12 @@ function updateSettingsHeader() {
     help.dataset.help = helpModal || '';
     if (mobile) {
         title.after(help);
-        actions.prepend(el.syspromptPreview);
         help.hidden = !detail || !helpModal;
-        actions.hidden = !detail || (el.syspromptPreview.hidden && el.promptRenderedBtn.hidden);
-        if (!actions.hidden) page.prepend(actions);
     } else {
-        el.settingsNav.after(actions);
-        actions.prepend(el.testApi);
         actions.append(help);
         help.hidden = !helpModal;
-        actions.hidden = !helpModal;
     }
+    actions.hidden = mobile || !helpModal;
 }
 
 /** The phone's settings list names each page's current choice beside it. */
@@ -906,7 +901,12 @@ function bindSettingsHandlers() {
     });
     el.apiKey?.addEventListener('blur', flushLLMSettingsSave);
     bindModelPickers();
-    el.testApi?.addEventListener('click', testLLMConnection);
+    el.testApi?.addEventListener('click', () => {
+        // On the phone the button that says "Testing…" is out of sight, behind
+        // a menu row that closed.
+        if (isMobileSettings()) showToast('Testing connection…', 'info');
+        testLLMConnection();
+    });
 
     // API presets
     el.apiPreset?.addEventListener('change', () => {
@@ -957,11 +957,19 @@ function bindSettingsHandlers() {
         previewFilledPrompt();
         openSettingsSubmodal(el.promptRenderedModal);
     });
-    // Import / export dropdown
-    const closeSyspromptIoMenu = bindExportMenu(el.syspromptIoBtn, el.syspromptIoMenu);
-    el.syspromptImport?.addEventListener('click', () => { closeSyspromptIoMenu(); importSystemPrompt(); });
+    el.syspromptImport?.addEventListener('click', importSystemPrompt);
     el.syspromptImportFile?.addEventListener('change', handleSystemPromptImportFile);
-    el.syspromptExport?.addEventListener('click', () => { closeSyspromptIoMenu(); exportSystemPrompt(); });
+    el.syspromptExport?.addEventListener('click', exportSystemPrompt);
+    // The … menu beside a preset's name. A choice closes it before it acts, so
+    // focus is back on the … button, not on a row that is about to go.
+    for (const menu of el.settingsPane.querySelectorAll('.preset-title .export-menu')) {
+        const button = menu.previousElementSibling;
+        const closeMenu = bindExportMenu(button, menu);
+        menu.addEventListener('click', e => {
+            if (e.target.matches(':focus-visible')) button.focus();
+            closeMenu();
+        }, { capture: true });
+    }
     el.promptPreviewExport?.addEventListener('click', exportPreviewPayload);
     el.promptRenderedExport?.addEventListener('click', exportFilledPrompt);
     // Every help panel opens and closes the same way, so the markup carries the
@@ -971,6 +979,12 @@ function bindSettingsHandlers() {
         const opener = e.target.closest('[data-help]');
         if (opener) {
             openSettingsSubmodal(document.getElementById(opener.dataset.help));
+            return;
+        }
+        // A phone's menu row for an action the desktop keeps under its menu.
+        const row = e.target.closest('[data-press]');
+        if (row) {
+            document.getElementById(row.dataset.press).click();
             return;
         }
         if (e.target.closest('[data-submodal-close]')) {

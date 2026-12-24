@@ -77,7 +77,7 @@
     --settings-nav-width: clamp(194px, 17vw, 220px);
     --settings-gutter: clamp(22px, 2.8vw, 36px);
     --settings-title-inset: clamp(34px, 3.2vw, 40px);
-    --settings-column: 854px;
+    --settings-column: 760px;
 
     /* One radius, which a theme names --radius-md: the Cozy and Gruvbox
        themes set 10px, the other bundled themes take the 8px fallback. */
@@ -415,9 +415,6 @@ body.signin {
         text-box: trim-both cap alphabetic;
         padding-block: calc((1lh - 1cap) / 2);
     }
-    :is(.prompt-picker, .lorebook-picker) .cozy-select-value > .cozy-select-badge {
-        padding-block: calc(var(--space-1) + (1lh - 1cap) / 2);
-    }
 }
 
 /* ── Buttons ─────────────────────────────────────────────────────────────── */
@@ -724,13 +721,6 @@ input[type="checkbox"]:checked::after {
 .form-textarea {
     resize: vertical;
     min-height: 150px;
-}
-
-/* Opt-in monospace for fields holding code-ish text (endpoints, keys, JSON),
-   where character-level differences have to be legible. */
-.mono-input {
-    font-family: var(--font-mono);
-    font-size: var(--text-md);
 }
 
 .form-row {
@@ -4797,7 +4787,7 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
 
 /* Sections are parted by space alone (their titles draw no rule). */
 .settings-section-body,
-.settings-card-grid { gap: 30px; }
+.settings-card-grid { gap: 26px; }
 
 .settings-hint {
     font-size: var(--text-sm);
@@ -4864,8 +4854,9 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
    list of which sections opted out. Capping the text directly needs none of
    that bookkeeping, and a card is free to use the width its controls want. */
 
-/* A section of a settings page. It draws no box: the space before its title
-   is all that sets it apart from the next one. */
+/* A section of a settings page: its title, then its rows in a
+   .settings-group. The group is the soft card they share on the desktop; on
+   the phone each row is a cell (mobile.css). */
 .settings-card {
     min-width: 0;
 }
@@ -4879,7 +4870,7 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
 /* The section title: a small quiet title with the section's own controls at
    its right end, on one line. The controls sit on the content's edge, level
    with the fields below. It is not positioned, so a menu opened from it (the
-   samplers' gear, a picker, Import/export) stacks above the next section's
+   samplers' gear, a preset's name or its … button) stacks above the next section's
    title. */
 .settings-card-header {
     display: flex;
@@ -4894,13 +4885,9 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
 }
 
 
-/* Section icons take a theme's second accent (the design system's green),
-   falling back to its success colour. */
 .settings-card-icon {
     flex-shrink: 0;
-    width: 26px;
-    height: 26px;
-    color: var(--accent-alt, var(--status-success));
+    color: var(--page-hue);
 }
 
 /* A label above a sub-group of rows inside a card. */
@@ -4909,8 +4896,8 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
 }
 
 /* One rank for every box title: a settings card, a sub-group inside one, a
-   sampler group, the prompt reference panel. Sentence case in mono and the
-   heading hue, with a card's own title a size apart from the rest.
+   sampler group, the prompt reference panel. Sentence case in the heading
+   hue, with a card's own title a size apart from the rest.
    Uppercase small-caps is a different job entirely — it belongs to
    .section-label, which names app chrome, not content. */
 .settings-card-header h4,
@@ -4920,8 +4907,7 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     align-items: center;
     gap: var(--space-2);
     margin: 0;
-    font-family: var(--font-mono);
-    font-weight: 700;
+    font-weight: 600;
     text-transform: none;
     letter-spacing: 0;
     color: var(--fg-heading);
@@ -4940,6 +4926,56 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     font-size: var(--text-lg);
     line-height: 1.25;
 }
+
+/* Where a page switches between saved things (an API preset, a prompt, a
+   lorebook), the name of the one in use is the section's title: pressed, it
+   lists the others, and the … at the line's end holds what can be done with
+   it. With nothing saved yet the plain title stands. */
+.preset-title h4:has(+ .cozy-select > .cozy-select__native:not([hidden])) { display: none; }
+
+.preset-title > .cozy-select {
+    flex: 0 1 auto;
+    width: auto;
+    min-width: 0;
+    max-width: 100%;
+    margin-right: auto;
+}
+
+.preset-title > .cozy-select > .cozy-select-trigger {
+    gap: var(--space-3);
+    min-height: 40px;
+    padding: 0;
+    background: none;
+    border: 0;
+    border-radius: var(--radius-control);
+    box-shadow: none;
+    color: var(--page-hue);
+    font-size: 0.9375rem;
+    font-weight: 600;
+}
+
+.preset-title > .cozy-select > .cozy-select-trigger::after {
+    content: "";
+    flex: none;
+    width: 13px;
+    height: 13px;
+    background-color: currentColor;
+    opacity: 0.8;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+.preset-title > .export-dropdown > .icon-btn { color: var(--fg-quiet); }
+
+.preset-title .export-menu {
+    left: auto;
+    right: 0;
+    transform-origin: top right;
+}
+
+/* A choice that can't be made now is left out, and so is a rule with nothing
+   after it. */
+.export-menu li:has(> button[hidden]),
+.export-menu-sep:not(:has(~ li > button:not([hidden]))) { display: none; }
 
 /* A section's description, under its title. */
 .settings-card-desc {
@@ -5037,7 +5073,8 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
 
 .settings-row > .cozy-select { flex-basis: 200px; }
 
-/* A desktop page is a centred column with the section icons in its gutter. */
+/* A desktop page is a centred column of groups, each title starting on the
+   edge its rows' labels do. */
 @media (min-width: 769px) and (min-height: 501px), (min-width: 769px) and (hover: hover) {
     :is(.settings-section-body, .settings-footer) {
         box-sizing: border-box;
@@ -5046,37 +5083,27 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
         margin-inline: auto;
     }
     /* The Saved tick starts on the titles' edge. */
-    .settings-footer { padding-left: calc(var(--settings-gutter) + var(--settings-title-inset)); }
+    .settings-footer { padding-left: calc(var(--settings-gutter) + 18px); }
 
-    .settings-card {
-        position: relative;
-        padding-left: var(--settings-title-inset);
-    }
-    .settings-section-body:has(> .about-identity) { gap: 22px; }
-    .about-identity {
-        margin-left: var(--settings-title-inset);
-        padding: 0 0 var(--space-4);
-        border-bottom: 1px solid var(--line-soft);
-    }
-    .about-logo {
-        position: absolute;
-        left: calc(-3px - var(--settings-title-inset));
-        top: 6px;
-    }
-    /* Centred on the title's line, in the gutter's middle. */
+    /* A title button's glyph, not its box, ends on the rows' edge. */
+    .settings-card-header { padding: 0 10px 0 18px; }
+    .settings-card-header:has(~ :not([hidden])) { margin-bottom: var(--space-3); }
+    .about-identity { padding: 0 18px; }
     .settings-card-icon {
-        position: absolute;
-        top: 9px;
-        left: 0;
-        width: 22px;
-        height: 22px;
-        color: var(--page-hue);
-        stroke-width: 1.5;
+        width: 18px;
+        height: 18px;
     }
-    .prompt-section-body {
-        flex: 1 0 auto;
-        gap: 26px;
+    :is(.sampler-unsent-note, .preset-subhead) { padding-inline: 18px; }
+
+    /* The list under a preset's name is as wide as its choices, not the name. */
+    .preset-title .cozy-select-menu {
+        right: auto;
+        width: max-content;
+        min-width: 14rem;
+        max-width: 26rem;
     }
+    .lorebook-picker .cozy-select-menu { min-width: 21rem; }
+    .prompt-section-body { flex: 1 0 auto; }
     .prompt-section-right { flex: 1 0 auto; }
     .settings-card-header h4 {
         color: var(--page-hue);
@@ -5084,47 +5111,30 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
         min-height: 40px;
     }
 
-    /* In a narrow title row, keep the book's name visible. Its source and
-       entry count are still available in the open menu. */
-    .lorebook-picker .cozy-select-trigger { container-type: inline-size; }
-    @container (max-width: 16rem) {
-        .lorebook-picker .cozy-select-value > :not(.cozy-select-label) { display: none; }
-    }
-
     /* On the desktop every button is sans, wherever it stands. */
     .btn { font-family: var(--font-sans); }
 
-    /* The endpoint's detected format is a status, not help, so it sits at the
-       end of the field as a pill, as a prompt's version does in its picker.
-       The first-run page borrows this row and keeps the format under the
-       label, where its one narrow column has room for it. */
-    .settings-pane .settings-row-text { display: contents; }
-    .settings-pane :is(#api-endpoint-hint, #settings-api-endpoint) { grid-area: 1 / 2; }
-    .settings-pane #settings-api-endpoint { padding-right: 10.25rem; }
-    .settings-pane #api-endpoint-hint {
-        z-index: 1;
-        justify-self: end;
-        margin: 0 8px 0 0;
-        padding: 2px 8px;
-        border-radius: 6px;
-        background: var(--surface-field);
-        box-shadow: inset 0 0 0 1px var(--line-faint);
-        color: var(--fg-cool);
-        font-family: var(--font-mono);
-        font-size: var(--text-xs);
-        font-weight: 600;
-        pointer-events: none;
-    }
-
-    :is(.settings-row--field, .settings-card > .settings-row, .sampler-card .settings-row) {
+    /* The first-run page borrows the connection's rows, ruled apart. */
+    .setup .settings-row--field {
         padding-block: 9px;
         border-top: 1px solid color-mix(in srgb, var(--fg) 7%, transparent);
     }
-    :is(.settings-card-header, .settings-card-desc) + .settings-row,
-    #settings-lorebook-meta > .settings-row:first-child,
-    .sampler-card .settings-row:nth-child(1 of .settings-row:not([hidden])) {
-        border-top: 0;
+
+    .settings-group {
+        padding: 6px 18px;
+        background: color-mix(in srgb, var(--fg) 3.5%, transparent);
+        border-radius: 14px;
     }
+    .settings-group:not(:has(> :not([hidden]))) { display: none; }
+    .settings-group .settings-row {
+        min-height: 50px;
+        padding-block: 5px;
+    }
+    :is(.settings-group, .sampler-group) > :nth-child(n + 2 of :is(.settings-row, .sampler-group):not([hidden])) {
+        border-top: 1px solid color-mix(in srgb, var(--fg) 6%, transparent);
+    }
+    .settings-group .settings-warning { padding: 0 0 var(--space-2); }
+    .settings-group .settings-row-text { padding-block: 4px; }
     .settings-row-label { font-weight: 500; }
 
     /* On the desktop a field is a filled, round-cornered box with no edge,
@@ -5160,6 +5170,38 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
         box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent-color) 55%, transparent);
     }
 
+    /* In a group a value has no box until it is pointed at or typed in: it
+       ends on the group's edge, and the box shows around it. */
+    .settings-row--field:has(> .cozy-select) { grid-template-columns: minmax(0, 1fr) minmax(0, 16rem); }
+    .settings-group .settings-row :is(.form-input, .form-textarea, .cozy-select) {
+        justify-self: end;
+        margin-right: -10px;
+    }
+    .settings-group .settings-row :is(.form-input, .form-textarea, .cozy-select-trigger) {
+        padding-inline: 10px;
+        text-align: right;
+        color: color-mix(in srgb, var(--fg) 78%, var(--bg-color));
+    }
+    .settings-group .settings-row :is(.form-input, .form-textarea, .cozy-select-trigger):not(:hover, :focus) { background-color: transparent; }
+    .settings-group .settings-row .cozy-select-trigger { padding-right: 32px; }
+    .settings-group :is(.settings-model-row, .lorebook-name-row) .form-input { margin-right: 0; }
+    .settings-group .settings-model-row { gap: 0; }
+    .settings-group .settings-model-row .icon-btn {
+        margin-right: -10px;
+        background: none;
+    }
+    .settings-group .sampler-value-wrap > .form-input { flex-basis: 4.5rem; }
+    /* Long text reads from the left, in a box as wide as what it holds. */
+    .settings-group .settings-row .form-textarea {
+        width: auto;
+        text-align: left;
+    }
+    .settings-group #settings-extra-params {
+        width: auto;
+        margin-left: -10px;
+        text-align: left;
+    }
+
     /* Panel titles use sans, in their own case. */
     :is(.modal-header h2, .confirm-title, .setup-title) {
         font-family: var(--font-sans);
@@ -5173,7 +5215,9 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     }
 }
 
-.settings-model-row .settings-action-label {
+.settings-group .settings-action-label { display: none; }
+
+.setup .settings-action-label {
     font-family: var(--font-sans);
     font-weight: 600;
     font-size: var(--text-sm);
@@ -5234,11 +5278,49 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
 }
 
 .sampler-slider {
+    --slider-done: color-mix(in srgb, var(--page-hue) 75%, var(--bg-color));
+    --slider-left: color-mix(in srgb, var(--fg) 13%, transparent);
     flex: 1 1 auto;
     min-width: 2.5rem;
-    accent-color: var(--fg-accent);
+    appearance: none;
+    background: none;
     cursor: pointer;
     min-height: 32px;
+}
+
+/* A thin track, coloured up to a small thumb. sampler.js sets --slider-fill;
+   Firefox knows its own. The two engines need rules apart, since each drops a
+   rule that names the other's parts. */
+.sampler-slider::-webkit-slider-runnable-track {
+    height: 4px;
+    border-radius: var(--radius-pill);
+    background: linear-gradient(to right, var(--slider-done) var(--slider-fill), var(--slider-left) var(--slider-fill));
+}
+
+.sampler-slider::-webkit-slider-thumb {
+    appearance: none;
+    width: 14px;
+    height: 14px;
+    margin-top: -5px;
+    border-radius: 50%;
+    background: var(--accent-color);
+}
+
+.sampler-slider::-moz-range-track,
+.sampler-slider::-moz-range-progress {
+    height: 4px;
+    border-radius: var(--radius-pill);
+    background: var(--slider-left);
+}
+
+.sampler-slider::-moz-range-progress { background: var(--slider-done); }
+
+.sampler-slider::-moz-range-thumb {
+    width: 14px;
+    height: 14px;
+    border: 0;
+    border-radius: 50%;
+    background: var(--accent-color);
 }
 
 .settings-model-row {
@@ -5277,7 +5359,6 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     border-radius: var(--radius-control);
     padding: 0.4rem 0.6rem;
     font: inherit;
-    font-family: var(--font-mono);
     font-size: var(--text-md);
     color: var(--fg);
     cursor: pointer;
@@ -5355,14 +5436,13 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     overflow-y: auto;
 }
 
-/* A menu row: mono like every menu item, on the small control corner. */
+/* A menu row, on the small control corner. */
 .sampler-popover-row {
     display: flex;
     align-items: center;
     gap: 0.5rem;
     padding: 0.35rem 0.6rem;
     border-radius: var(--radius-control);
-    font-family: var(--font-mono);
     font-size: var(--text-md);
     cursor: pointer;
     -webkit-user-select: none;
@@ -5392,7 +5472,7 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     border-radius: var(--radius-control);
     color: var(--fg-quiet);
     cursor: pointer;
-    font-family: var(--font-mono);
+    font-family: inherit;
     font-size: var(--text-md);
     padding: 0.35rem 0.6rem;
     text-align: left;
@@ -5407,112 +5487,59 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
 
 .sampler-done-btn { display: none; }
 
-/* ── Picker rows (a preset picker and its buttons) ───────────────────────── */
-/* A picker stays on its title line at every desktop width: it starts at a
-   comfortable width and gives it up as the window narrows, down to a floor,
-   while the title and the buttons keep theirs. */
-.settings-card-header > .preset-select-row {
-    flex: 1 1 auto;
-    min-width: 0;
-    justify-content: flex-end;
-}
-
-.settings-card-header > .preset-select-row > .cozy-select {
-    flex: 0 1 18.25rem;
-    min-width: 8rem;
-}
-
-.preset-select-row {
-    display: flex;
-    align-items: center;
-    gap: var(--space-3);
-}
-
-.preset-select-row .cozy-select {
-    flex: 1;
-    min-width: 0;
-}
-
-.preset-select-row :is(.icon-btn, .export-dropdown) {
-    flex: none;
-}
-
-/* Delete's icon in the danger hue. Only the icon: as text on a button's fill
-   the hue drops below 4.5:1 in most themes. */
-.preset-select-row [id$="-delete"] svg { color: var(--status-danger); }
-
 /* ── Prompt page ─────────────────────────────────────────────────────────── */
-/* Prompt section: the preset's controls, then the editor. */
 .settings-section[data-section="prompt"]:not([hidden]) {
     display: flex;
     flex-direction: column;
     flex: 1;
 }
 
-.prompt-section-left {
-    display: contents;
-}
-
-/* Name plain, version as a pill, in both the trigger and the open menu. */
+/* The name, then its version in plain type, in both the title and the open
+   menu, where the versions line up at the right. */
 .prompt-picker :is(.cozy-select-value:has(> *), .cozy-select-option) {
     display: flex;
     align-items: center;
     gap: var(--space-3);
 }
 
-.prompt-picker .cozy-select-label {
+:is(.prompt-picker, .lorebook-picker) .cozy-select-label {
     min-width: 0;
-    margin-right: auto;
     overflow: hidden;
     text-overflow: ellipsis;
-    white-space: nowrap;
 }
+
+.prompt-picker .cozy-select-option > .cozy-select-label { margin-right: auto; }
 
 /* The same badge carries the lorebook picker's source. */
-:is(.prompt-picker, .lorebook-picker) .cozy-select-badge {
+.cozy-select-badge {
     flex: none;
-    padding: var(--space-1) var(--space-2);
-    border: 1px solid var(--line);
-    border-radius: var(--radius-control);
-    color: var(--fg-cool);
-    background: var(--surface-inset);
-    font-family: var(--font-mono);
-    font-size: var(--text-2xs);
-    font-weight: 600;
+    font-size: 0.8125rem;
+    font-weight: 400;
     font-variant-numeric: tabular-nums;
-    line-height: 1;
 }
 
-/* Right-align the import/export menu so it doesn't overflow the row's edge */
-.preset-select-row .export-menu {
-    left: auto;
-    right: 0;
-}
+.cozy-select-option > .cozy-select-badge { color: var(--fg-quiet); }
 
-/* The editor's System / Post-History switch sits among the title line's
-   controls: two segments in an inset on the page colour, the open one raised in
-   the card colour. */
+/* The editor's System / Post-History switch sits in the title line: two
+   segments in a soft well, the open one a step lighter. */
 .prompt-builder-tabs {
     display: flex;
     flex: none;
     gap: 2px;
     padding: 2px;
-    background: var(--bg-color);
-    border: 1px solid var(--line);
-    border-radius: var(--radius-control);
+    background: color-mix(in srgb, var(--fg) 5%, transparent);
+    border-radius: 12px;
 }
 
 .prompt-builder-tabs .tab-btn {
     justify-content: center;
-    min-height: 28px;
-    padding: 0 var(--space-3);
-    border-radius: calc(var(--radius-control) - 2px);
+    min-height: 30px;
+    padding: 0 var(--space-4);
 }
 
 .prompt-builder-tabs .tab-btn.active {
-    background: var(--surface-card);
-    color: var(--fg-heading);
-    box-shadow: 0 0 0 1px var(--line);
+    background: color-mix(in srgb, var(--fg) 9%, transparent);
+    color: var(--fg);
 }
 
 .prompt-section-right {
@@ -5530,14 +5557,12 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     align-items: baseline;
     gap: 0.4rem;
     margin: 0 0 0.35rem;
-    font-family: var(--font-mono);
     font-size: var(--text-md);
     font-weight: 700;
     color: var(--fg-heading);
 }
 
 .prompt-rendered-block-title span {
-    font-family: var(--font-sans);
     font-size: var(--text-xs);
     font-weight: 400;
     color: var(--fg-quiet);
@@ -5547,14 +5572,10 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     color: var(--fg-cool);
 }
 
-.prompt-section-right .prompt-builder-bar {
-    flex: none;
-}
-
 .prompt-section-right .form-textarea {
     flex: 1;
     min-height: 360px;
-    padding: var(--space-5) 18px;
+    padding: 18px;
     max-height: none;
     line-height: 1.65;
 }
@@ -5591,11 +5612,7 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     cursor: default;
 }
 
-/* The switch sits at the foot of the editor card, under a rule of its own. */
-.prompt-card-switch {
-    margin-top: var(--space-3);
-    border-top: 1px solid var(--line-soft);
-}
+.prompt-card-switch { margin-top: var(--space-4); }
 
 /* ── Lorebooks page ──────────────────────────────────────────────────────── */
 .lorebook-entries-count {
@@ -5618,10 +5635,11 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
 }
 
 /* The shared .form-textarea min-height is sized for prompt editing; the
-   lorebook description is a two-line note, so opt out of it. */
+   lorebook description is a short note, as tall as its text. */
 .lorebook-description {
-    min-height: 0;
-    height: 3.6rem;
+    min-height: 40px;
+    field-sizing: content;
+    resize: none;
 }
 
 .lorebook-empty-panel span {
@@ -5648,11 +5666,11 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
 /* Reordering a filtered list would swap rows with invisible neighbours. */
 .lorebook-entries.is-filtering :is(.lorebook-entry-up, .lorebook-entry-down) { display: none; }
 
-/* Outlined with no fill, so its fields read as they do on the rest of the page. */
+/* A group of its own, its fields keeping their boxes: there are several to a line. */
 .lorebook-entry {
-    border: 1px solid var(--line-firm);
-    border-radius: 10px;
-    padding: var(--space-4);
+    background: color-mix(in srgb, var(--fg) 3.5%, transparent);
+    border-radius: 14px;
+    padding: 14px 18px;
     display: flex;
     flex-direction: column;
     gap: 0.65rem;
@@ -5699,14 +5717,12 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     cursor: pointer;
 }
 
-/* Each field is a row of its own, label left as in a settings field row. The
-   label column gives back the entry's padding and border, so an entry's
-   controls start on the same line as the card's. */
+/* Each field is a row of its own, label left as in a settings field row. */
 .lorebook-entry-row { display: contents; }
 
 .lorebook-entry-field {
     display: grid;
-    grid-template-columns: calc(10.5rem - var(--space-4) - 1px) minmax(0, 1fr);
+    grid-template-columns: 9rem minmax(0, 1fr);
     align-items: center;
     gap: var(--space-1) var(--space-5);
     min-width: 0;
@@ -5717,28 +5733,22 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
 
 .lorebook-entry-field span { color: var(--fg-quiet); }
 
-/* Lorebook picker: the shared preset row lays it out; these rules only style
-   the character and entry-count detail carried on each option. The source
-   wears the prompt picker's badge. The closed picker keeps to one line, its
-   name giving way first, so it fits its title line; an open option wraps. */
-.lorebook-picker :is(.cozy-select-value:has(> *), .cozy-select-option) {
+/* Lorebook picker: the title is the book's name alone, and an option adds its
+   source, character and entry count, wrapping where they need to. */
+.lorebook-picker .cozy-select-value > :not(.cozy-select-label) { display: none; }
+
+.lorebook-picker .cozy-select-option {
     display: flex;
     align-items: center;
     gap: var(--space-1) var(--space-3);
-}
-
-.lorebook-picker .cozy-select-option {
     flex-wrap: wrap;
     white-space: normal;
     padding: var(--space-2) var(--space-3);
 }
 
-.lorebook-picker .cozy-select-label {
+.lorebook-picker .cozy-select-option > .cozy-select-label {
     flex: 1 1 140px;
-    min-width: 0;
-    overflow: hidden;
     overflow-wrap: anywhere;
-    text-overflow: ellipsis;
     font-weight: 600;
 }
 
@@ -5757,14 +5767,9 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
 .lorebook-picker .cozy-select-count {
     white-space: nowrap;
     margin-left: auto;
-    font-family: var(--font-mono);
 }
 
 .lorebook-picker .cozy-select-menu { max-height: min(320px, 45dvh); overscroll-behavior: contain; }
-
-/* The book picker starts wider than the other pickers: each option also
-   carries its source and entry count. */
-.settings-card-header > .lorebook-picker > .cozy-select { flex-basis: 26rem; }
 
 /* Phone-narrow: Add entry stays in the title row and the search takes the
    line under it; labels go over controls, except a number's, which stays
@@ -5794,7 +5799,6 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
 
 .about-identity h4 {
     margin: 0;
-    font-family: var(--font-mono);
     font-size: var(--text-3xl);
     color: var(--fg-heading);
 }
@@ -5812,7 +5816,8 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     gap: var(--space-2);
     margin-left: auto;
     min-height: 40px;
-    font: 600 var(--text-sm) var(--font-mono);
+    font-size: var(--text-sm);
+    font-weight: 600;
 }
 
 .about-credit p {
@@ -5853,7 +5858,8 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
 .about-storage-total {
     margin-left: var(--space-2);
     color: var(--fg-quiet);
-    font: 500 var(--text-lg) var(--font-mono);
+    font-size: var(--text-lg);
+    font-weight: 400;
 }
 
 .about-storage-bar {
@@ -5951,7 +5957,6 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
 .about-storage-tile-value {
     align-items: flex-end;
     padding-left: 0.3rem;
-    font-family: var(--font-mono);
     text-align: right;
 }
 
@@ -6041,7 +6046,6 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
 }
 
 .about-link-title {
-    font-family: var(--font-mono);
     font-size: var(--text-sm);
     font-weight: 600;
     line-height: 1.3;
@@ -6095,7 +6099,6 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
    .sampler-help-section, which restyles it as an uppercase box header. */
 .settings-help-body h3 {
     margin: 1.125rem 0 0.5rem;
-    font-family: var(--font-mono);
     font-size: var(--text-2xl);
     color: var(--fg-heading);
     font-weight: 700;

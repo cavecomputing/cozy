@@ -67,11 +67,12 @@ Do this:
    it by itself.
 4. If your server requires an API key, paste it into the **API key** field.
    Servers on your own computer usually need no key.
-5. Set the **Model**. Click **Browse** to list the models the server reports,
-   and click one. If the list is empty, type the model's name by hand. Some
+5. Set the **Model**. Click the arrow at the end of the row to list the models
+   the server reports, and click one. If the list is empty, type the model's name by hand. Some
    servers do not provide a list, and that is normal.
 6. Click **Test connection** below the page list in the Settings sidebar.
-   On a phone, tap **Test connection** at the top of the page.
+   On a phone, tap **…** at the top right of the page, then **Test
+   connection**.
    - If the test succeeds, go on to step 7.
    - If it fails, see
      [Connection test fails](7-troubleshooting.md#connection-test-fails).
@@ -94,15 +95,13 @@ A preset is everything on the API page, saved under a name. Use presets if you
 switch between servers. While a preset is picked, each change you make on the
 page is saved in it.
 
-On a computer, the buttons beside a section's title show only an icon. Point
-at one to see its name.
-
-- **Save as preset**, the **+** beside the Connection title, saves what is on
-  the page now under a name you type.
-- Once you have a preset, a picker appears next to that button. Pick a preset
-  to switch to it.
-- **Rename** (the pencil) and **Delete** (the bin) act on the selected
-  preset.
+- To make one, click **…** at the right end of the page's first title line,
+  then **Save as preset**. It saves what is on the page now under a name you
+  type.
+- The first title, **Connection** until then, now shows the preset's name.
+  Click the name to list your presets, and click one to switch to it.
+- **Rename** and **Delete**, in the same **…** menu, act on the preset whose
+  name is showing.
 
 ### If you use Anthropic's Claude API
 

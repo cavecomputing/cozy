@@ -146,8 +146,6 @@ export function initElements() {
         syspromptRename:   document.getElementById('settings-sysprompt-rename'),
         syspromptDelete:   document.getElementById('settings-sysprompt-delete'),
         syspromptPreview:  document.getElementById('settings-sysprompt-preview'),
-        syspromptIoBtn:      document.getElementById('settings-sysprompt-io-btn'),
-        syspromptIoMenu:     document.getElementById('sysprompt-io-menu'),
         syspromptImport:     document.getElementById('settings-sysprompt-import'),
         syspromptExport:     document.getElementById('settings-sysprompt-export'),
         syspromptImportFile: document.getElementById('settings-sysprompt-import-file'),

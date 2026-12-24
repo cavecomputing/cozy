@@ -1314,10 +1314,9 @@ body:not(.mobile-drawer-open) #main-content > header {
 .settings-card-grid { gap: var(--space-2); }
 
 /* ── Settings: sections and their cells ──────────────────────────────── */
-/* A section lays its parts out itself: the header and its picker row step
-   aside, so the icon, title and any button for the whole list (the samplers'
-   gear, Add entry) make the title line, the picker is a group under it, the
-   rows follow, and the actions come last, Delete apart from the rest. */
+/* A section lays its parts out itself: the header steps aside, so the icon,
+   title and any button for the whole section (a preset's …, the samplers'
+   gear, Add entry) make the title line, and the rest goes under it. */
 :is(.settings-card, .sampler-subsection):has(> .settings-card-header) {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr) auto;
@@ -1325,14 +1324,10 @@ body:not(.mobile-drawer-open) #main-content > header {
     column-gap: var(--space-2);
 }
 
-.settings-card-header,
-.settings-card-header > .preset-select-row {
-    display: contents;
-}
+.settings-card-header { display: contents; }
 
 :is(.settings-card, .sampler-subsection) > *,
-.settings-card-header > *,
-.settings-card-header > .preset-select-row > * {
+.settings-card-header > * {
     grid-column: 1 / -1;
 }
 
@@ -1340,18 +1335,45 @@ body:not(.mobile-drawer-open) #main-content > header {
     grid-column: 1;
     width: 15px;
     height: 15px;
-    color: var(--fg-quiet);
 }
 
 .settings-card-header h4 {
     grid-column: 2;
-    font-family: var(--font-sans);
     font-size: 0.875rem;
     font-weight: 600;
     color: var(--fg-quiet);
 }
 
-:is(.sampler-toolbar, #settings-lorebook-add-entry, #about-backup-dropdown) { grid-column: 3; }
+:is(.sampler-toolbar, #settings-lorebook-add-entry, .settings-card-header > .export-dropdown) {
+    grid-column: 3;
+    grid-row: 1;
+}
+
+/* A preset's name is the page's main title, so it is larger than a section's
+   and in the page's colour. */
+.preset-title > .settings-card-icon {
+    width: 18px;
+    height: 18px;
+}
+
+.preset-title > .cozy-select { grid-column: 2; }
+
+.preset-title > h4,
+.preset-title > .cozy-select > .cozy-select-trigger {
+    min-height: var(--mobile-tap-target);
+    font-size: 1.0625rem;
+    color: var(--page-hue);
+}
+
+.preset-title > .export-dropdown > .icon-btn {
+    width: var(--mobile-tap-target);
+    min-height: var(--mobile-tap-target);
+    justify-content: center;
+    padding: 0;
+    background: none;
+    border: 0;
+    box-shadow: none;
+}
 
 /* The entry search runs the width under the title line: a bar on the cells'
    colour that, like a value in a cell, looks the same while it is typed in. */
@@ -1409,7 +1431,6 @@ body:not(.mobile-drawer-open) #main-content > header {
     background-color: var(--surface-card);
     border-top: 1px solid var(--line-soft);
     border-image: var(--cell-rule);
-    font-family: var(--font-sans);
     font-size: var(--text-md);
     color: var(--fg-quiet);
 }
@@ -1499,7 +1520,7 @@ body:not(.mobile-drawer-open) #main-content > header {
     color: var(--fg);
 }
 
-.settings-model-row .settings-action-label { display: none; }
+.setup .settings-action-label { display: none; }
 
 .settings-row:has(> input[type="checkbox"]) { position: relative; }
 
@@ -1513,130 +1534,7 @@ body:not(.mobile-drawer-open) #main-content > header {
     transform: translateY(-50%);
 }
 
-/* The picker is a group of its own: its name at the left, the choice at the
-   right. The name is the select's own accessible one. */
-.settings-card-header > .preset-select-row > .cozy-select {
-    order: 0;
-    width: auto;
-    max-width: none;
-    margin-bottom: var(--space-5);
-    background-color: var(--surface-card);
-    border-radius: var(--radius);
-}
-
-/* The picker is the whole cell, so it brings the cell's side padding and
-   draws its chevron at the end of that, on the line the cells' icons end on. */
-.preset-select-row > .cozy-select > .cozy-select-trigger {
-    gap: var(--space-4);
-    min-height: 54px;
-    padding-left: var(--space-5);
-    padding-right: calc(var(--space-5) + var(--space-5));
-    font-size: var(--text-3xl);
-    background-position: right var(--space-5) center;
-    background-color: transparent;
-    border: 0;
-    box-shadow: none;
-}
-
-.preset-select-row > .cozy-select > .cozy-select-trigger::before {
-    content: attr(aria-label);
-    flex: none;
-    color: var(--fg);
-}
-
-/* A plain choice (an API preset) ends in an ellipsis at the right; one with
-   parts (a prompt's version, a book's source) is a flex row of them. */
-.preset-select-row .cozy-select-value {
-    justify-content: flex-end;
-    text-align: right;
-    color: var(--fg-quiet);
-}
-
-.preset-select-row .cozy-select-value > :is(.cozy-select-detail, .cozy-select-count) {
-    display: none;
-}
-
-/* A prompt's name sits against its version at the row's end, as a book's
-   does against its source, not out at the label. */
-.prompt-picker .cozy-select-label { margin-right: 0; }
-
-/* An action: its name at the left, its icon at the right end in the section
-   icons' colour. */
-.preset-select-row > :is(.icon-btn, .export-dropdown),
-.settings-actions > button {
-    order: 1;
-    width: 100%;
-    margin: 0;
-    background-color: var(--surface-card);
-    border: 0;
-    border-top: 1px solid var(--line-soft);
-    border-image: var(--cell-rule);
-    border-radius: 0;
-    box-shadow: none;
-}
-
-.preset-select-row > .icon-btn,
-.preset-select-row .export-dropdown > .icon-btn,
-.settings-actions > button {
-    flex-direction: row-reverse;
-    justify-content: space-between;
-    gap: var(--space-4);
-    min-height: 54px;
-    padding: 0 var(--space-5);
-    color: var(--fg);
-}
-
-.preset-select-row .export-dropdown > .icon-btn {
-    width: 100%;
-    background: none;
-    border: 0;
-}
-
-:is(.preset-select-row, .settings-actions) svg {
-    width: 18px;
-    height: 18px;
-    color: var(--accent-alt, var(--status-success));
-}
-
-.settings-action-label {
-    font-family: var(--font-sans);
-    font-size: var(--text-3xl);
-    font-weight: 400;
-}
-
-.preset-select-row > :nth-child(1 of :is(.icon-btn, .export-dropdown):not([hidden], [id$="-delete"])),
-.settings-actions > :nth-child(1 of :not([hidden])) {
-    border-top: 0;
-    border-radius: var(--radius) var(--radius) 0 0;
-}
-
-.preset-select-row > :nth-last-child(1 of :is(.icon-btn, .export-dropdown):not([hidden], [id$="-delete"])),
-.settings-actions > :nth-last-child(1 of :not([hidden])) {
-    margin-bottom: var(--space-5);
-    border-bottom-left-radius: var(--radius);
-    border-bottom-right-radius: var(--radius);
-}
-
-/* Preview and Test connection stay above the first section. */
-.settings-actions {
-    gap: 0;
-    padding: var(--space-4) var(--space-5) 0;
-}
-
-/* Delete is a group of its own, after the others, in the danger colour. */
-.preset-select-row > [id$="-delete"] {
-    order: 2;
-    margin-bottom: var(--space-5);
-    border-top: 0;
-    border-radius: var(--radius);
-}
-
-.preset-select-row > [id$="-delete"],
-.preset-select-row > [id$="-delete"] svg {
-    color: var(--danger-color);
-}
-
-/* Pickers, the Samplers menu, and Import/export / Backup all open as sheets:
+/* Pickers, the Samplers menu, and the … and Backup menus all open as sheets:
    their own box is the dimmed page, which closes them when tapped, and their
    choices rise from the foot of the screen. */
 .settings-pane .cozy-select-menu,
@@ -1772,6 +1670,9 @@ body:not(.mobile-drawer-open) #main-content > header {
 
 .sampler-subsection-header { align-items: center; }
 
+/* The page's few buttons (Save, Add entry, Backup) are in its own type. */
+.settings-pane .btn { font-family: var(--font-sans); }
+
 /* Settings covers the chat, which is hidden under it so nothing of it can
    show at an edge Settings does not reach: above the keyboard while Safari
    settles the view, or where a drag pulls the page past its end. The two >
@@ -1839,7 +1740,6 @@ body:has(> #settings-flyout:not([hidden])) > #main-content { visibility: hidden;
 .sampler-popover-row {
     padding: 0 var(--space-5);
     border-radius: 0;
-    font-family: var(--font-sans);
     font-size: var(--text-3xl);
 }
 
@@ -1876,20 +1776,18 @@ body:has(> #settings-flyout:not([hidden])) > #main-content { visibility: hidden;
 .model-picker-item { min-height: 44px; }
 
 /* ── Prompt page ─────────────────────────────────────────────────────── */
-.prompt-section-body { flex: none; gap: var(--space-2); }
+.prompt-section-body { flex: none; }
 
 .prompt-section-right { min-height: 0; }
 
 /* The System and Post-History switch runs the width under the title, the
-   editor under it, then Preview and the character prompts switch. */
+   editor under it. */
 .prompt-builder-tabs { margin-bottom: var(--space-4); }
 
 .prompt-builder-tabs .tab-btn {
     flex: 1;
     min-height: calc(var(--mobile-tap-target) - 6px);
 }
-
-.prompt-card-switch { order: 2; }
 
 /* ── Lorebooks page ──────────────────────────────────────────────────── */
 /* The description is as tall as its text, from the desktop's two lines up:
@@ -1901,9 +1799,6 @@ body:has(> #settings-flyout:not([hidden])) > #main-content { visibility: hidden;
     field-sizing: content;
     resize: none;
 }
-
-/* With no books, the empty state stands apart from New and Import under it. */
-.lorebook-empty-panel { margin-bottom: var(--space-5); }
 
 /* An entry is a group of cells: its keys with its move and delete buttons,
    its text, a cell for each switch with the switch at the right end, then
@@ -2060,21 +1955,22 @@ body:has(> #settings-flyout:not([hidden])) > #main-content { visibility: hidden;
     width: 20px;
     height: 20px;
     background: none;
-    color: var(--accent-alt, var(--status-success));
+    color: var(--page-hue);
 }
 
 .about-link-title {
-    font-family: inherit;
     font-size: var(--text-3xl);
     font-weight: 400;
     color: var(--fg);
     text-decoration: none;
 }
 
-/* Import/export and Backup open as sheets, anchored to the foot of the screen. */
+/* The … menus and Backup open as sheets, anchored to the foot of the screen:
+   a group of rows, and another past each gap, each row's icon at its end. */
 .settings-pane .export-menu {
     justify-content: flex-end;
     padding: var(--space-5) var(--space-5) calc(var(--space-5) + var(--frame-bottom));
+    animation: none;
 }
 
 #about-backup-dropdown .export-menu { left: 0; }
@@ -2086,12 +1982,20 @@ body:has(> #settings-flyout:not([hidden])) > #main-content { visibility: hidden;
     border-image: var(--cell-rule);
 }
 
-.settings-pane .export-menu li:first-child {
+.settings-pane .export-menu .export-menu-sep {
+    height: var(--space-4);
+    margin: 0;
+    background: none;
+    border: 0;
+    pointer-events: none;
+}
+
+.settings-pane .export-menu li:is(:first-child, .export-menu-sep + li) {
     border-top: 0;
     border-radius: var(--radius) var(--radius) 0 0;
 }
 
-.settings-pane .export-menu li:last-child {
+.settings-pane .export-menu li:not(:has(+ li > button:not([hidden]))) {
     border-bottom-left-radius: var(--radius);
     border-bottom-right-radius: var(--radius);
 }
@@ -2101,6 +2005,15 @@ body:has(> #settings-flyout:not([hidden])) > #main-content { visibility: hidden;
     padding: 0 var(--space-5);
     font-size: var(--text-3xl);
 }
+
+.settings-pane .export-menu svg {
+    order: 1;
+    width: 18px;
+    height: 18px;
+    margin-left: auto;
+}
+
+.settings-pane .export-menu button:not(.char-row-menu-danger) svg { color: var(--page-hue); }
 
 /* ── Help panels ─────────────────────────────────────────────────────── */
 .sampler-help-row,

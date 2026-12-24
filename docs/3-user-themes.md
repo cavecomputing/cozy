@@ -263,7 +263,6 @@ imported value until it sets its own.
 |---|---|---|
 | `--radius-md` | How round the corners of cards are. Buttons and fields take 0.6 of it. `0px` makes cards, buttons and fields square. | `8px` |
 | `--accent-text` | The accent where it is used as text: labels, active rows, focus rings. Set a darker or lighter step of the accent when the accent itself is hard to read on your surfaces. | `--accent-color` |
-| `--accent-alt` | A second accent, for the icons beside settings section titles. | `--success-color` |
 | `--cool-color` | Links, references and previews. | A mix of `--rp-action-color` and `--text-color` |
 | `--char-name-color` | The character's name above its messages. | The accent text color |
 | `--btn-primary-color` | Text and icons on accent-filled buttons, such as Send. | `white` |

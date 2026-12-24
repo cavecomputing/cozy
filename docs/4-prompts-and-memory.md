@@ -38,8 +38,8 @@ Go to the part you need:
 The prompt is the set of instructions the AI gets with every message. You
 write two pieces of text. Cozy adds the other parts in the list above.
 
-Open **Settings → Prompt**. The **Instructions** section holds two texts, and
-the **System** / **Post-History** switch beside its title picks which one you see:
+Open **Settings → Prompt**. The page holds two texts, and the **System** /
+**Post-History** switch at the top picks which one you see:
 
 | Text | When it is sent | What to write in it |
 |---|---|---|
@@ -52,7 +52,8 @@ A fresh install uses **NanoBear**.
 ### See what will be sent
 
 On a computer, look below the page list in the Settings sidebar. On a phone,
-the preview buttons are at the top of each page and **?** opens Help.
+the previews are in the **…** menu at the top right of each page, and **?**
+opens Help.
 
 - On **Prompt**, choose **Help** to see the whole layout.
 - **Preview prompt** shows both of your texts in their tags, filled in for
@@ -62,18 +63,19 @@ the preview buttons are at the top of each page and **?** opens Help.
 
 ### Presets
 
-A preset is one saved pair of System and Post-History text. The picker at the
-top of the Prompt page switches between them.
+A preset is one saved pair of System and Post-History text. The title at the
+top of the Prompt page is the name of the preset in use. Click it to list your
+presets, and click one to switch to it.
 
-The buttons beside the picker show only an icon on a computer. Point at one to
-see its name.
+The **…** button on the same line opens a menu of what you can do:
 
-| Button | Icon | What it does |
-|---|---|---|
-| **New** | + | Makes a copy of the selected preset, for you to edit. |
-| **Rename** | Pencil | Renames the selected preset. |
-| **Delete** | Bin | Deletes the selected preset. |
-| **Import/export** | Two arrows | Loads a preset from a file, or saves the selected one to a file. |
+| Choice | What it does |
+|---|---|
+| **New** | Makes a copy of the preset in use, for you to edit. |
+| **Rename** | Renames the preset in use. |
+| **Import** | Loads a preset from a file. |
+| **Export** | Saves the preset in use to a file. |
+| **Delete** | Deletes the preset in use. |
 
 Cozy comes with two presets:
 
@@ -85,8 +87,8 @@ Cozy comes with two presets:
 
 Both have an empty Post-History text.
 
-A preset can have a version, such as **v4.0**, which the picker shows as a
-pill after the name. **New** and **Rename** ask for it in the **Version** box
+A preset can have a version, such as **v4.0**, which the title and the list
+show after the name. **New** and **Rename** ask for it in the **Version** box
 beside the name. A version is two numbers with a dot between them, such as
 `1.0` or `2.10`, and nothing else; leave the box empty for no version.
 
@@ -96,8 +98,8 @@ same name, so two versions of one preset sit side by side in the list. An update
 preset, and the older version stays.
 
 Do not rename or delete **NanoBear** or **NanoBear Story**. Cozy puts the
-bundled presets back each time it starts. To make your own version, click
-**New** and edit the copy.
+bundled presets back each time it starts. To make your own version, open
+the **…** menu, choose **New** and edit the copy.
 
 ### Use character prompts
 
@@ -164,9 +166,10 @@ Each chat uses one lorebook at a time, or none.
 ### Make a lorebook
 
 1. Open **Settings → Lorebooks**.
-2. Click **New**, the **+** beside the lorebook picker. To load a SillyTavern
-   lorebook file instead, click **Import**, the arrow out of a tray, and
-   choose a `.json` file.
+2. Click **…** at the right end of the title line, then **New**. To load a
+   SillyTavern lorebook file instead, choose **Import** there, and then a
+   `.json` file. Once you have a lorebook, the title is its name, and clicking
+   it lists the others.
 3. Type a **Name**.
 4. Click **Add entry**, the **+** beside the Entries title. A new entry appears at
    the top of the list.

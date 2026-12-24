@@ -47,8 +47,8 @@ different port:
 
 ## No models appear
 
-**Browse** in **Settings → API** lists the models your AI server reports. If
-the list is empty, check these in order:
+The arrow at the end of the **Model** row in **Settings → API** lists the
+models your AI server reports. If the list is empty, check these in order:
 
 1. The **Endpoint** is the base address. It normally ends in `/v1`.
 2. The AI server is running.

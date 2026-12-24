@@ -29,7 +29,6 @@
     --danger-bg-hover: color-mix(in srgb, var(--danger-color) 14%, transparent);
     --success-color:  #8ed09c;
     --cool-color:     #9dbbf2;   /* periwinkle — links, addresses, references */
-    --accent-alt:     var(--cool-color);   /* section icons */
 
     /* Elevation — the lifted shadow, for surfaces that genuinely float
        (flyouts, menus, toasts). */

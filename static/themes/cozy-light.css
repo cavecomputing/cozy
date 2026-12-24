@@ -27,7 +27,6 @@
     --danger-bg-hover: color-mix(in srgb, var(--danger-color) 12%, transparent);
     --success-color:  #2c6d3e;
     --cool-color:     #375998;   /* periwinkle — links, addresses, references */
-    --accent-alt:     var(--cool-color);   /* section icons, as in cozy.css */
 
     /* Elevation — soft shadows in the ink colour, never black on paper. */
     --shadow-md:          0 2px 4px rgba(23, 18, 27, 0.09), 0 12px 26px rgba(23, 18, 27, 0.13);
