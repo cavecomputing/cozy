@@ -1789,6 +1789,7 @@ body:not(.mobile-drawer-open) #mobile-backdrop { pointer-events: none; }
 }
 
 .settings-pane .cozy-select-option > .cozy-select-label { flex: 1; }
+.lorebook-picker .cozy-select-option > .cozy-select-label { font-weight: 600; }
 
 /* The current choice is ticked at the right end. */
 .settings-pane .cozy-select-option.selected::after {

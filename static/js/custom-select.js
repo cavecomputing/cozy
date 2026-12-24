@@ -149,6 +149,13 @@ function enhanceSelect(select) {
         }
     }
 
+    // Moves over the choices on screen: a preset title's list leaves out the
+    // one in use, so from there the first press lands on the first line.
+    function step(by) {
+        const shown = items.flatMap((it, i) => (it.li.offsetParent ? [i] : []));
+        if (shown.length) setActive(shown[Math.max(0, Math.min(shown.indexOf(activeIndex) + by, shown.length - 1))]);
+    }
+
     // ── Open / close / select ──────────────────────────────────────────────
     // Whether the trigger showed its focus ring when the list opened, as it
     // does after a key and not a click. Safari rings a button given focus in
@@ -216,10 +223,10 @@ function enhanceSelect(select) {
             return;
         }
         switch (key) {
-            case 'ArrowDown': e.preventDefault(); setActive(Math.min(activeIndex + 1, items.length - 1)); break;
-            case 'ArrowUp':   e.preventDefault(); setActive(Math.max(activeIndex - 1, 0)); break;
-            case 'Home':      e.preventDefault(); setActive(0); break;
-            case 'End':       e.preventDefault(); setActive(items.length - 1); break;
+            case 'ArrowDown': e.preventDefault(); step(1); break;
+            case 'ArrowUp':   e.preventDefault(); step(-1); break;
+            case 'Home':      e.preventDefault(); step(-Infinity); break;
+            case 'End':       e.preventDefault(); step(Infinity); break;
             case 'Enter':
             case ' ':
                 e.preventDefault();

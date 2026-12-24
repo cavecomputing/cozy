@@ -65,7 +65,7 @@ opens Help.
 
 A preset is one saved pair of System and Post-History text. The title at the
 top of the Prompt page is the name of the preset in use. Click it to list your
-presets, and click one to switch to it.
+other presets, and click one to switch to it.
 
 The **…** button on the same line opens a menu of what you can do:
 

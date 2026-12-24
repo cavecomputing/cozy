@@ -99,7 +99,7 @@ page is saved in it.
   then **Save as preset**. It saves what is on the page now under a name you
   type.
 - The first title, **Connection** until then, now shows the preset's name.
-  Click the name to list your presets, and click one to switch to it.
+  Click the name to list your other presets, and click one to switch to it.
 - **Rename** and **Delete**, in the same **…** menu, act on the preset whose
   name is showing.
 
