@@ -3484,11 +3484,6 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     pointer-events: none;
 }
 
-/* The pull-down handle of a phone's bottom sheet; there is none on a popover. */
-.sheet-grabber {
-    display: none;
-}
-
 /* chat-flyout-header reuses .memory-card-header (section icon + eyebrow +
    full-width hairline); the label flexes so the action buttons stay
    right-aligned. */

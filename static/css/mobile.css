@@ -992,17 +992,21 @@ body:not(.mobile-drawer-open) #mobile-backdrop { pointer-events: none; }
 
 #sheet-backdrop { display: block; }
 
+/* A card at the foot of the screen, as Settings' menus are, on their colour and
+   corners (the rule they share is under .settings-modal). It covers the
+   composer whole, or that shows round its edge. */
 .chat-flyout {
     position: fixed;
-    left: var(--frame-left);
-    right: var(--frame-right);
-    bottom: 0;
+    left: calc(0.5rem + var(--frame-left));
+    right: calc(0.5rem + var(--frame-right));
+    bottom: calc(0.375rem + var(--frame-bottom));
     width: auto;
     min-width: 0;
     max-width: none;
     max-height: min(60dvh, 440px);
-    border-radius: var(--radius) var(--radius) 0 0;
-    padding: 0 0 calc(0.35rem + var(--frame-bottom));
+    background-color: var(--surface-card);
+    border: 0;
+    box-shadow: none;
     z-index: 320;
     transition: transform var(--motion-slide) var(--ease-slide);
 }
@@ -1012,35 +1016,29 @@ body:not(.mobile-drawer-open) #mobile-backdrop { pointer-events: none; }
    it is. */
 .chat-flyout[hidden] {
     opacity: 1;
-    transform: translateY(100%);
+    transform: translateY(calc(100% + 0.375rem + var(--frame-bottom)));
     transition: transform var(--motion-slide) var(--ease-slide), visibility var(--motion-slide),
                 content-visibility var(--motion-slide) allow-discrete;
 }
 
-/* Drag-handle pill: pull the sheet down to dismiss it, or tap the backdrop.
-   A touch on it or on the heading beside it is refused to the page's scrolling,
-   and the drag is Cozy's (bindSheetDrag in main.js). */
-.sheet-grabber {
-    display: flex;
-    flex-shrink: 0;
-    align-items: center;
-    justify-content: center;
-    height: 1.5rem;
+/* A touch on a heading is refused to the page's scrolling: a drag there pulls
+   the sheet down (bindSheetDrag in main.js). */
+.memory-card-header {
+    padding-block: 0.7rem;
+    touch-action: none;
 }
 
-.sheet-grabber,
-.chat-flyout .memory-card-header { touch-action: none; }
+.memory-card + .memory-card,
+.memory-card-header { border-color: var(--line-soft); }
 
-.sheet-grabber::before {
-    content: '';
-    width: 2.25rem;
-    height: 4px;
-    border-radius: var(--radius-pill);
-    background: var(--border-color);
-}
+/* With Auto Summary off, its heading ends the card. */
+.memory-card-header:has(+ [hidden]) { border-bottom: 0; }
 
+/* The gap below keeps a row scrolled half out of sight clear of the card's
+   round corners. */
 .chat-flyout .chat-list {
     padding: 0.4rem;
+    margin-bottom: 0.35rem;
 }
 
 .chat-flyout .chat-select-btn,
@@ -1468,9 +1466,11 @@ body:not(.mobile-drawer-open) #mobile-backdrop { pointer-events: none; }
     height: var(--settings-viewport-height, 100dvh);
 }
 
-/* A help page and a preview are pages of Settings, on its ground. */
+/* A help page and a preview are pages of Settings, on its ground. The
+   composer's flyouts are a cell each. */
 .settings-modal,
-.settings-submodal > .modal {
+.settings-submodal > .modal,
+.chat-flyout {
     /* The cells: the theme's well colour, the darkest surface of a dark theme
        and the lightest of a light one, with a little white in it. That is a
        quiet step up from a dark well and next to none from a near-white one. */
