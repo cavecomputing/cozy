@@ -6290,11 +6290,14 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
 .pressed { --press-dim: pressDim 0.07s ease-out forwards; }
 .press-released { --press-dim: releaseDim 0.28s ease-out; }
 
-/* A picker's menu opens inside its row, and would fade and be stacked with it,
-   so there the label and the value fade and the menu is left alone. */
-:is(.pressed, .press-released):not(:has(> .cozy-select)),
-:is(.pressed, .press-released):has(> .cozy-select) > :not(.cozy-select),
-:is(.pressed, .press-released) > .cozy-select > .cozy-select-trigger { animation: var(--press-dim); }
+/* What lies over other things would let them show through, so it stays solid
+   and what is in it fades: a line of a sheet and the jump button. So does a
+   picker's row, whose menu opens inside it and would fade and be stacked with
+   it, so there the menu is left alone. */
+:is(.pressed, .press-released):not(.cozy-select-option, .sampler-popover-row, .scroll-to-bottom-btn, :has(> .cozy-select)),
+:is(.pressed, .press-released):is(.cozy-select-option, .sampler-popover-row, .scroll-to-bottom-btn, :has(> .cozy-select)) > :not(.cozy-select),
+:is(.pressed, .press-released) > .cozy-select > .cozy-select-trigger,
+.cozy-select-option:is(.pressed, .press-released)::after { animation: var(--press-dim); }
 
 .cozy-select-menu { --press-dim: none; }
 
