@@ -129,7 +129,10 @@ uv run app.py --host 0.0.0.0
 
 Then open `http://<computer's LAN address>:5000` on a phone connected to the same LAN.
 On an iPhone, **Add to Home Screen** in Safari's Share menu puts Cozy on the Home Screen
-with its own icon, and it opens full screen like an app. Chrome and Edge offer **Install**
+with its own icon, and it opens full screen like an app. While it starts, the screen is in
+the color of the theme Cozy had when you added it. If that screen is white or the wrong
+color, remove the icon and add it again. Your chats stay on the computer running Cozy.
+Chrome and Edge offer **Install**
 only over HTTPS or on the computer running Cozy (`localhost`); over plain HTTP on the LAN
 they can only add a shortcut to the page.
 

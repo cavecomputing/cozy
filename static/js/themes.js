@@ -37,6 +37,29 @@ function loadThemeSheet(name) {
 function syncThemeColor() {
     const pageBg = getComputedStyle(document.body).backgroundColor;
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', pageBg);
+    drawLaunchImage();
+}
+
+// While an installed app starts, an iPhone shows plain white or black, by the
+// phone's own light or dark setting, until the page has something to draw. An
+// image of exactly the screen's size takes its place, so draw one in the
+// loading screen's colour. The iPhone keeps the image the page has as the app
+// is added to the Home Screen: only a Safari tab needs one (navigator.standalone
+// is false there, true in the app and missing elsewhere), and an app added
+// earlier has to be added again to get it.
+function drawLaunchImage() {
+    if (navigator.standalone !== false) return;
+    const { width, height } = screen;
+    const image = document.createElement('canvas');
+    image.width = width * devicePixelRatio;
+    image.height = height * devicePixelRatio;
+    const ink = image.getContext('2d');
+    ink.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--app-bg');
+    ink.fillRect(0, 0, image.width, image.height);
+    const link = document.querySelector('link[rel="apple-touch-startup-image"]')
+        ?? document.head.appendChild(Object.assign(document.createElement('link'), { rel: 'apple-touch-startup-image' }));
+    link.media = `(device-width: ${width}px) and (device-height: ${height}px) and (-webkit-device-pixel-ratio: ${devicePixelRatio}) and (orientation: portrait)`;
+    link.href = image.toDataURL();
 }
 
 export async function loadThemeList() {
