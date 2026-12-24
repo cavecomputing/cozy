@@ -984,7 +984,6 @@ body:not(.mobile-drawer-open) #main-content > header {
 
 :is(.modal-name-wrap, .tab-panel) .form-label {
     margin: 0;
-    font-family: var(--font-sans);
     font-size: var(--text-md);
     font-weight: 500;
     color: var(--fg-quiet);

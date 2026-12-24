@@ -4135,7 +4135,7 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     position: relative;
     flex: 0 0 auto;
     display: flex;
-    font: 700 0.875rem/1.4 var(--font-mono);
+    font: 600 0.875rem/1.4 var(--font-sans);
     width: calc(1lh + var(--space-1) + 40px);
     height: calc(1lh + var(--space-1) + 40px);
 }
@@ -4207,11 +4207,10 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     white-space: nowrap;
 }
 
-/* A field's label is a Settings section title: mono, in the page colour. */
+/* A field's label is written as a Settings section title is, in the page colour. */
 :is(.modal-name-wrap, .tab-panel) .form-label {
-    font-family: var(--font-mono);
     font-size: 0.875rem;
-    font-weight: 700;
+    font-weight: 600;
     line-height: 1.4;
     color: var(--page-hue);
 }
