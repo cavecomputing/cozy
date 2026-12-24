@@ -2194,9 +2194,11 @@ body:has(> :is(#settings-flyout, #char-modal):not([hidden])) > :is(#main-content
     border-bottom-right-radius: var(--radius);
 }
 
+/* The button fills its row, corners and all, so a mouse lights the whole row. */
 .settings-pane .export-menu button {
     min-height: 54px;
     padding: 0 var(--space-5);
+    border-radius: inherit;
     font-size: var(--text-3xl);
 }
 
