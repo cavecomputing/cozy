@@ -2,8 +2,8 @@ from tests.helpers import run_node_module
 
 
 def test_a_tap_always_shows_and_a_scroll_never_does():
-    """A button dims at once and a row in a list after a wait, so that a
-    finger starting to scroll does not dim it. The quickest tap still shows."""
+    """A button lights up at once and a row in a list after a wait, so that a
+    finger starting to scroll does not light it. The quickest tap still shows."""
     run_node_module(r"""
         import assert from 'node:assert/strict';
 
@@ -16,13 +16,12 @@ def test_a_tap_always_shows_and_a_scroll_never_does():
         const button = list => {
             const classes = new Set();
             const node = {
-                disabled: false,
+                offsetWidth: 44, dataset: {}, disabled: false,
                 parentElement: { scrollHeight: list ? 900 : 300, clientHeight: 300, overflowY: 'auto' },
                 classList: { add: name => classes.add(name), remove: name => classes.delete(name) },
                 matches: selector => node.disabled && selector.startsWith(':disabled'),
                 closest: selector => selector.startsWith('button') ? node : null,
                 get pressed() { return classes.has('pressed'); },
-                get released() { return classes.has('press-released'); },
             };
             return node;
         };
@@ -34,14 +33,15 @@ def test_a_tap_always_shows_and_a_scroll_never_does():
         const send44 = button(false);
         send('pointerdown', send44);
         assert.ok(send44.pressed);
+        assert.equal(send44.dataset.pressSize, 'icon');
         await wait(150);
         assert.ok(send44.pressed);
         send('pointerup');
         await wait(30);
         assert.ok(!send44.pressed);
-        assert.ok(send44.released);
+        assert.equal(send44.dataset.pressSize, 'icon');
         await wait(400);
-        assert.ok(!send44.released);
+        assert.equal(send44.dataset.pressSize, undefined);
 
         // In a list: not for a scroll, whether the browser or Cozy moves the page.
         const row = button(true);
@@ -66,7 +66,7 @@ def test_a_tap_always_shows_and_a_scroll_never_does():
         send('pointerdown', send44);
         await wait(400);
         assert.ok(send44.pressed);
-        assert.ok(!send44.released);
+        assert.equal(send44.dataset.pressSize, 'icon');
         send('pointerup');
 
         // A mouse has :active, and a disabled button does nothing.
