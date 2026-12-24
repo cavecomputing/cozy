@@ -1,7 +1,7 @@
 import { state, el, icons } from './state.js';
 import { API } from './api.js';
 import { confirmDialog } from './confirm.js';
-import { applyAvatar, AVATAR, compareCharacters, recentCharacters, parseDbStamp, timeAgo, showToast, updateComposerState, showEmptyState, savePrefs, closeRowMenu, toggleRowMenu, updateTabTitle } from './utils.js';
+import { applyAvatar, AVATAR, compareCharacters, recentCharacters, parseDbStamp, timeAgo, showToast, updateComposerState, showEmptyState, showHeaderCharacter, savePrefs, closeRowMenu, toggleRowMenu, updateTabTitle } from './utils.js';
 import { closeMobileSidebar } from './drawer.js';
 import { loadChats, renderChats } from './chats.js';
 import { renderPersonaList, updateUserProfile } from './personas.js';
@@ -236,7 +236,7 @@ function clearActiveCharacterState() {
     state.chats = [];
     state.activeChat = null;
     state.messages = [];
-    el.currentCharName.textContent = 'Cozy';
+    showHeaderCharacter(null);
     updateTabTitle();
     updateComposerState();
     renderChats();
@@ -290,7 +290,7 @@ export async function refreshCharacters() {
     if (!now) return;
     state.activeCharacter = now;
     if (cards([now]) === cards([open])) return;
-    el.currentCharName.textContent = now.name;
+    showHeaderCharacter(now);
     updateTabTitle();
     rerenderMessageText();
     el.chatHistory.querySelectorAll('.message.character .avatar')
@@ -315,7 +315,7 @@ export async function selectCharacter(charId) {
 
     state.activeCharacter = char;
     state.activeChat = null;
-    el.currentCharName.textContent = char.name;
+    showHeaderCharacter(char);
     updateTabTitle();
     // A restored or fallback pick can be archived while its section is folded.
     if (char.archived) archivedOpen = true;

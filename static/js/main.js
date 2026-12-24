@@ -278,6 +278,7 @@ function closeInnerLayer() {
 // the swipe to its own Back.
 const panelOpen = () => !el.settingsFlyout.hidden || !el.chatFlyout.hidden
     || el.memoryFlyout?.hidden === false || el.personaDropup.classList.contains('show')
+    || el.headerAvatar.classList.contains('enlarged')
     || !document.getElementById('char-modal').hidden || document.body.classList.contains('mobile-drawer-open');
 
 const setupOpen = () => !document.getElementById('setup').hidden;
@@ -531,6 +532,18 @@ function bindFlyoutHandlers() {
         flushAuthorNote();
     });
     Flyouts.register('persona', closePersonaDropup);
+    Flyouts.register('avatar', () => enlargeHeaderAvatar(false));
+    // Its dimmed page is part of the button, so a tap anywhere puts it back.
+    el.headerAvatar.addEventListener('click', () =>
+        enlargeHeaderAvatar(!el.headerAvatar.classList.contains('enlarged')));
+}
+
+function enlargeHeaderAvatar(large) {
+    const { naturalWidth, naturalHeight } = el.headerAvatar.querySelector('img');
+    if (large && !naturalWidth) return;
+    if (large) el.headerAvatar.style.setProperty('--card-ratio', naturalWidth / naturalHeight);
+    el.headerAvatar.classList.toggle('enlarged', large);
+    el.headerAvatar.setAttribute('aria-expanded', large);
 }
 
 // Hiding the dropup leaves #persona-inline-form with hidden=false, so without
@@ -1518,7 +1531,7 @@ function bindHeldActions() {
             const message = container.querySelector('.message');
             const fingerY = start.clientY - message.getBoundingClientRect().top;
             const room = start.clientY - el.chatHistory.getBoundingClientRect().top;
-            const above = room > bar.offsetHeight + 24;
+            const above = room > bar.offsetHeight + parseFloat(getComputedStyle(el.chatHistory).scrollPaddingTop);
             bar.style.top = `${above ? fingerY - bar.offsetHeight - 16 : fingerY + 24}px`;
         }, HOLD_MS);
     }, { passive: true });

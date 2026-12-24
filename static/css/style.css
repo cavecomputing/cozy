@@ -107,7 +107,7 @@
     --shadow-lift:  var(--lift-shadow,  0 2px 4px rgba(0, 0, 0, 0.32), 0 12px 28px rgba(0, 0, 0, 0.34));
 
     --mobile-inline-padding: 0.75rem;
-    --mobile-header-height: 52px;
+    --mobile-header-height: 72px;
     --mobile-tap-target: 44px;
 
     /* Semantic roles over the palette each theme already declares, so themes
@@ -6390,11 +6390,11 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
 .press-released { --press-dim: releaseDim 0.28s ease-out; }
 
 /* What lies over other things would let them show through, so it stays solid
-   and what is in it fades: a line of a sheet and the jump button. So does a
-   picker's row, whose menu opens inside it and would fade and be stacked with
-   it, so there the menu is left alone. */
-:is(.pressed, .press-released):not(.cozy-select-option, .sampler-popover-row, .scroll-to-bottom-btn, :has(> .cozy-select)),
-:is(.pressed, .press-released):is(.cozy-select-option, .sampler-popover-row, .scroll-to-bottom-btn, :has(> .cozy-select)) > :not(.cozy-select),
+   and what is in it fades: a line of a sheet, the jump button and the picture
+   at the top of the chat. So does a picker's row, whose menu opens inside it
+   and would fade and be stacked with it, so there the menu is left alone. */
+:is(.pressed, .press-released):not(.cozy-select-option, .sampler-popover-row, .scroll-to-bottom-btn, #header-avatar, :has(> .cozy-select)),
+:is(.pressed, .press-released):is(.cozy-select-option, .sampler-popover-row, .scroll-to-bottom-btn, #header-avatar, :has(> .cozy-select)) > :not(.cozy-select),
 :is(.pressed, .press-released) > .cozy-select > .cozy-select-trigger,
 .cozy-select-option:is(.pressed, .press-released)::after { animation: var(--press-dim); }
 

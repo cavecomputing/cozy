@@ -103,6 +103,7 @@ export function initElements() {
         emptyNewCharBtn: document.getElementById('empty-new-char-btn'),
         mainContent:     document.getElementById('main-content'),
         currentCharName: document.getElementById('current-char-name'),
+        headerAvatar:    document.getElementById('header-avatar'),
         chatHistory:     document.getElementById('chat-scroll'),
         emptyState:      document.getElementById('empty-state'),
         emptyStateTitle: document.getElementById('empty-state-title'),

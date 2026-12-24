@@ -1,6 +1,6 @@
 import { state, el } from './state.js';
 import { API } from './api.js';
-import { applyAvatar, AVATAR, bindExportMenu, changedFields, getInitials, showToast, Flyouts, updateComposerState, withBusy, updateTabTitle } from './utils.js';
+import { applyAvatar, AVATAR, bindExportMenu, changedFields, getInitials, showHeaderCharacter, showToast, Flyouts, updateComposerState, withBusy, updateTabTitle } from './utils.js';
 import { renderCharList, selectCharacter, deleteCharacter } from './characters.js';
 import { renderLorebookFlyout, renderLorebookList } from './lorebooks.js';
 import { renderMessages } from './messages.js';
@@ -238,7 +238,7 @@ async function applyCharUpdate(char, isNew) {
 
     if (state.activeCharacter?.id === char.id) {
         state.activeCharacter = char;
-        el.currentCharName.textContent = char.name;
+        showHeaderCharacter(char);
         updateTabTitle();
         renderMessages();
         renderLorebookFlyout();

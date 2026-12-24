@@ -5,6 +5,7 @@ from helpers import run_node_module
 # viewport top while the scroller starts at 100px, so the separator is 800px
 # past the current scrollTop.
 SCROLLER_FAKE = r"""
+    globalThis.getComputedStyle = () => ({ scrollPaddingTop: '24px' });
     function fakeClassList() {
         const classes = new Set();
         return {
@@ -44,7 +45,7 @@ def test_jump_scrolls_the_boundary_just_below_the_top_edge():
         state.autoScroll = true;
 
         assert.equal(jumpToContextBoundary(), true);
-        // 1200 (scrollTop) + 800 (offset) - 28 (headroom)
+        // 1200 (scrollTop) + 800 (offset) - 24 (the top fade) - 4 (headroom)
         assert.equal(scroller.scrollTop, 1972);
         // Landing mid-transcript must not be undone by the next streamed token.
         assert.equal(state.autoScroll, false);

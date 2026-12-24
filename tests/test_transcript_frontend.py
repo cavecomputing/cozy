@@ -120,6 +120,7 @@ TRANSCRIPT_SETUP = r"""
         createElement: tag => new FakeNode(tag),
         createDocumentFragment: () => Object.assign(new FakeNode(), { fragment: true }),
     };
+    globalThis.getComputedStyle = () => ({ scrollPaddingTop: '24px' });
     globalThis.marked = { parse: text => text };
     globalThis.DOMPurify = { sanitize: html => html };
 

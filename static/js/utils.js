@@ -577,7 +577,7 @@ export function branchesAt(chats, chatId, msgId) {
 }
 
 // Server-side thumbnail tiers (see thumbs.py). SM covers every circular
-// avatar; LG supplies the expanded message avatar.
+// avatar; LG supplies the expanded message avatar and the phone's header.
 export const AVATAR = { SM: 128, LG: 1024 };
 
 /**
@@ -590,6 +590,15 @@ function thumbUrl(url, size) {
     const m = /^\/(characters|personas)\/(.+?)(\?.*)?$/.exec(url);
     if (!m) return url;
     return `/thumbs/${m[1]}/${size}/${m[2]}${m[3] || ''}`;
+}
+
+/** Name the open character at the top of the chat, with its picture on a phone. */
+export function showHeaderCharacter(char) {
+    el.currentCharName.textContent = char?.name ?? 'Cozy';
+    el.headerAvatar.hidden = !char?.avatar_url;
+    if (!char?.avatar_url) return;
+    el.headerAvatar.setAttribute('aria-label', `Picture of ${char.name}`);
+    el.headerAvatar.querySelector('img').src = thumbUrl(char.avatar_url, AVATAR.LG);
 }
 
 /** Set avatar element — background-image if URL, else initials.

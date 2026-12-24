@@ -516,12 +516,15 @@ body:not(.mobile-drawer-open) #mobile-backdrop { pointer-events: none; }
     touch-action: pan-y pinch-zoom;
 }
 
+/* The header is a plain strip, and the menu button, the character's picture
+   and the name hang below it over the chat, whose text fades out behind them
+   (#chat-history::before). --mobile-header-height is all of it. */
 #main-content > header {
-    display: flex;
-    height: var(--mobile-header-height);
-    padding: 0 var(--mobile-inline-padding) 0 calc(var(--space-5) - (var(--mobile-tap-target) - 20px) / 2);
-    gap: 0.5rem;
+    display: block;
+    height: 34px;
+    padding: 0;
     flex-shrink: 0;
+    z-index: 11;   /* over the jump button (10), which the enlarged picture dims */
 }
 
 /* Sticky for iOS's sake, not for scrolling: the page never scrolls, so
@@ -537,21 +540,130 @@ body:not(.mobile-drawer-open) #mobile-backdrop { pointer-events: none; }
     top: 0;
 }
 
-#mobile-menu-btn { color: var(--fg); }
+#mobile-menu-btn {
+    position: absolute;
+    top: 4px;
+    left: calc(var(--space-5) - (var(--mobile-tap-target) - 20px) / 2);
+    color: var(--fg);
+}
 
+#header-avatar {
+    --avatar-size: 54px;
+    position: absolute;
+    z-index: 0;   /* its dimmed page goes behind the picture, not the header */
+    top: 2px;
+    left: calc(50% - var(--avatar-size) / 2);
+    width: var(--avatar-size);
+    height: var(--avatar-size);
+    padding: 0;
+    border: 0;
+    border-radius: 14px;
+    background-color: var(--bg-color);
+    cursor: pointer;
+}
+
+/* The page dims behind the enlarged picture. */
+#header-avatar::before {
+    content: '';
+    position: fixed;
+    z-index: -1;
+    inset: 0;
+    background: var(--backdrop-bg, rgba(0, 0, 0, 0.35));
+    opacity: 0;
+    visibility: hidden;
+    cursor: default;
+    transition: opacity var(--motion-slide), visibility var(--motion-slide);
+}
+
+#header-avatar .avatar {
+    position: absolute;
+    top: 0;
+    left: 50%;
+    translate: -50%;
+    width: var(--avatar-size);
+    height: var(--avatar-size);
+    border-radius: inherit;
+    box-shadow: 0 3px 12px rgba(0, 0, 0, 0.22);
+    transition: width var(--motion-slide) var(--ease-slide), height var(--motion-slide) var(--ease-slide);
+}
+
+/* Card art is mostly a tall portrait with the face near the top, so the small
+   picture is a little closer in on that. */
+#header-avatar img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: 50% 12%;
+    transform: scale(1.35);
+    transform-origin: 50% 12%;
+    transition: transform var(--motion-slide) var(--ease-slide);
+}
+
+/* The whole card, as large as fits above the composer, over the keyboard too. */
+#header-avatar.enlarged .avatar {
+    --large-width: min(84vw, (var(--settings-viewport-height, 100dvh) - var(--frame-top) - 140px) * var(--card-ratio));
+    width: var(--large-width);
+    height: calc(var(--large-width) / var(--card-ratio));
+}
+
+#header-avatar.enlarged img { transform: none; }
+
+#header-avatar.enlarged::before {
+    opacity: 1;
+    visibility: visible;
+}
+
+/* A tag over the picture's lower edge. */
 #main-content > header #current-char-name {
-    flex: 1;
-    min-width: 0;
-    padding-right: var(--mobile-tap-target);
-    text-align: center;
+    position: absolute;
+    z-index: 1;
+    top: 48px;
+    left: 50%;
+    translate: -50%;
+    max-width: calc(100% - 2 * 4rem);
+    padding: 3px 9px;
+    border-radius: 8px;
+    background-color: color-mix(in srgb, var(--fg) 13%, var(--bg-color));
+    box-shadow: 0 0 0 2px var(--bg-color);
+    font-size: var(--text-sm);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+    pointer-events: none;   /* a tap on it is one on the picture */
+    transition: opacity var(--motion-base);
+}
+
+#main-content > header #header-avatar.enlarged + #current-char-name { opacity: 0; }
+
+/* With nobody to picture, a plain title level with the menu button. */
+#main-content > header #header-avatar[hidden] + #current-char-name {
+    top: 16px;
+    padding: 0;
+    background: none;
+    box-shadow: none;
+    font-size: var(--text-xl);
 }
 
 #chat-history {
+    --top-fade: 84px;
     margin: 0;
     padding: 0 var(--mobile-inline-padding);
+}
+
+/* From solid at the header's strip to clear some way below the name. It eases
+   in and out, since a straight fade shows an edge where it starts. */
+#chat-history::before {
+    height: calc(var(--top-fade) + 1px);
+    background: linear-gradient(
+        var(--bg-color) 1px,
+        color-mix(in srgb, var(--bg-color) 98%, transparent) 12.5%,
+        color-mix(in srgb, var(--bg-color) 90%, transparent) 25%,
+        color-mix(in srgb, var(--bg-color) 72%, transparent) 37.5%,
+        color-mix(in srgb, var(--bg-color) 50%, transparent) 50%,
+        color-mix(in srgb, var(--bg-color) 28%, transparent) 62.5%,
+        color-mix(in srgb, var(--bg-color) 10%, transparent) 75%,
+        color-mix(in srgb, var(--bg-color) 2%, transparent) 87.5%,
+        transparent);
 }
 
 /* Messages sit further apart than a reply's paragraphs (1lh), or a
@@ -559,6 +671,9 @@ body:not(.mobile-drawer-open) #mobile-backdrop { pointer-events: none; }
 #chat-scroll {
     gap: var(--space-6);
     border-radius: 0;
+    /* A message at rest clears the name, where the fade is all but gone. */
+    padding-top: calc(var(--top-fade) - 14px);
+    scroll-padding-top: calc(var(--top-fade) - 14px);
     /* #main-content's pan-y stops at the nearest scroller, which is this. */
     touch-action: pan-y pinch-zoom;
 }
@@ -582,18 +697,17 @@ body:not(.mobile-drawer-open) #mobile-backdrop { pointer-events: none; }
     max-width: 100%;
 }
 
-/* A phone has no width to give an avatar column, so the avatar joins the
-   name and time on one line and the text runs the full width beneath.
-   The body and header boxes step aside so their pieces land on this grid:
-   the header line first, then thinking and text, then the buttons as a
-   row of their own under the text, where they close the message off
-   instead of parting its name from its words. The last column holds
-   "(edited)" at the header's far end, and the branch pill: left to the
+/* A phone has no width to give an avatar column, and the character's picture
+   is at the top of the chat. The body and header boxes step aside so their
+   pieces land on this grid: the header line first, then thinking and text,
+   then the buttons as a row of their own under the text, where they close the
+   message off instead of parting its name from its words. The last column
+   holds "(edited)" at the header's far end, and the branch pill: left to the
    grid's own devices, "(edited)" made a column beyond the template that
    rows spanning 1 / -1 stop short of. */
 .message {
     display: grid;
-    grid-template-columns: auto minmax(0, auto) minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, auto) minmax(0, 1fr) auto;
     align-items: center;
     gap: var(--space-2) var(--space-3);
     width: auto;
@@ -602,10 +716,6 @@ body:not(.mobile-drawer-open) #mobile-backdrop { pointer-events: none; }
     /* Safari on a phone zooms into text under 16px when it takes focus,
        as a message does when Edit starts, and stays zoomed after. */
     font-size: 16px;
-}
-
-.message.user {
-    grid-template-columns: minmax(0, auto) minmax(0, 1fr) auto;
 }
 
 .msg-body,
@@ -648,23 +758,7 @@ body:not(.mobile-drawer-open) #mobile-backdrop { pointer-events: none; }
     min-height: 28px;
 }
 
-.message .avatar {
-    grid-row: 1;
-    align-self: center;
-    width: 28px;
-    height: 28px;
-    font-size: var(--text-2xs);
-}
-
-/* A tapped avatar grows to the card picture; it takes the header line to
-   itself and the name and time drop beneath it. */
-.message .avatar.avatar-expanded {
-    grid-column: 1 / -1;
-}
-
-.avatar-expanded + .msg-body :is(.msg-name, .msg-time, .msg-edited) {
-    grid-row: 2;
-}
+.message .avatar { display: none; }
 
 .msg-time,
 .msg-edited,
