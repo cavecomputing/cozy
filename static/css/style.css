@@ -2361,7 +2361,9 @@ input[type="checkbox"]:checked::after {
         column-gap: var(--space-1);
     }
 
-    .message.character .msg-body:has(> .branch-pill) > :not(.msg-actions, .branch-pill) {
+    /* Named, not :not(.msg-actions, .branch-pill): under a :has(), Chrome
+       answers any change to the chat by restyling every message's every part. */
+    .message.character .msg-body:has(> .branch-pill) > :is(.msg-header, .thinking-block, .message-content) {
         grid-column: 1 / -1;
     }
 

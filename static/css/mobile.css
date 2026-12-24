@@ -560,7 +560,7 @@ body:not(.mobile-drawer-open) #main-content > header {
     grid-column: 1 / -1;
 }
 
-.message:has(.avatar-expanded) :is(.msg-name, .msg-time, .msg-edited) {
+.avatar-expanded + .msg-body :is(.msg-name, .msg-time, .msg-edited) {
     grid-row: 2;
 }
 
