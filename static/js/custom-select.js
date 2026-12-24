@@ -115,7 +115,7 @@ function enhanceSelect(select) {
             li.dataset.value = opt.value;
             renderLabel(li, opt);
             if (!opt.dataset.label) {
-                // In an element, so that a press can fade the words and not the line.
+                // In an element, so that a press can shrink the words and not the line.
                 const words = document.createElement('span');
                 words.className = 'cozy-select-label';
                 words.append(...li.childNodes);

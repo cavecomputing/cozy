@@ -1686,26 +1686,19 @@ body:not(.mobile-drawer-open) #mobile-backdrop { pointer-events: none; }
 
 .setup .settings-action-label { display: none; }
 
-/* A switch or a picker is worked by its whole row: the label reaches the row's
-   edges and lies under the control itself. */
+/* A switch or a picker is worked by its whole row: the label reaches past the
+   row's edges, which cut it off, and lies under the control itself. It has to
+   reach that far for a press too, which scales the label. */
 .settings-pane .settings-row:has(> :is(input[type="checkbox"], .cozy-select)) {
     position: relative;
+    overflow: clip;
 }
 
 .settings-pane .settings-row:has(> :is(input[type="checkbox"], .cozy-select)) > label::after {
     content: '';
     position: absolute;
-    inset: 0;
+    inset: -100vmax;
 }
-
-/* A pressed picker's row can't fade whole (see "Pressed by a finger" in
-   style.css), so its cell fades by its colour. */
-.settings-pane .settings-row.pressed:has(> .cozy-select) {
-    background-color: color-mix(in srgb, var(--surface-card) 40%, transparent);
-    transition: background-color 0.07s ease-out;
-}
-
-.settings-pane .settings-row.press-released:has(> .cozy-select) { transition: background-color 0.28s ease-out; }
 
 /* Pickers, the Samplers menu, and the … and Backup menus all open as sheets.
    Their own box covers the screen, so a tap beside the choices closes them,
