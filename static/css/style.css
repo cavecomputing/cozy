@@ -2166,25 +2166,28 @@ input[type="checkbox"]:checked::after {
    the transcript in the page's colour rather than masked out of it: a
    mask-image on the scroller left whole paragraphs unpainted as an iPhone
    scrolled a long chat, under the sticky phone header, as the same pair
-   once dropped rows from the drawer's list. */
+   once dropped rows from the drawer's list.
+   Each runs a solid pixel past the scroller's edge. The composer's height is
+   rarely a whole number of pixels, and Safari rounds the two edges apart,
+   which left a line of text showing between the fade and the composer. */
 #chat-history::before,
 #chat-history::after {
     content: '';
     position: absolute;
     inset-inline: 0;
-    height: var(--chat-fade);
+    height: calc(var(--chat-fade) + 1px);
     z-index: 1;
     pointer-events: none;
 }
 
 #chat-history::before {
-    top: 0;
-    background: linear-gradient(var(--bg-color), transparent);
+    top: -1px;
+    background: linear-gradient(var(--bg-color) 1px, transparent);
 }
 
 #chat-history::after {
-    bottom: 0;
-    background: linear-gradient(transparent, var(--bg-color));
+    bottom: -1px;
+    background: linear-gradient(transparent, var(--bg-color) calc(100% - 1px));
 }
 
 /* ── Transcript ──────────────────────────────────────────────────────────── */
