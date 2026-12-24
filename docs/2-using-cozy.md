@@ -262,7 +262,8 @@ Cozy works the same on a phone, with these differences:
 - **Press and hold a message to see its buttons.** The newest reply always
   shows its own, under its last line.
 - **The chats panel and the memory panel open from the bottom.** Pull one down
-  by the handle at its top to close it.
+  from anywhere on it to close it. If its list is scrolled, pull by the handle
+  at its top.
 - **Settings opens as a list.** The card at the top, with the logo, **Cozy**
   and the version, opens the **About** page. Under it are the other pages.
   Beside each page's name is what it is set to now: the theme, the model, the

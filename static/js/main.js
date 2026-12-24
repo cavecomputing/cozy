@@ -9,7 +9,7 @@ import {
     withBusy, flashSettingsSavedTick, toggleSidebar, dismissApiNotice, updateTabTitle, keepChatBottom,
     updateScrollButton, closeExportMenu, bindExportMenu, openSettingsSection,
 } from './utils.js';
-import { openMobileSidebar, closeMobileSidebar, bindDrawerDrag } from './drawer.js';
+import { openMobileSidebar, closeMobileSidebar, bindDrawerDrag, springEasing, fingerSpeed, DRAG_SLOP_PX, COAST_S } from './drawer.js';
 import { applyTheme, fadeToTheme, loadThemeList, renderThemePicker } from './themes.js';
 import { loadCharacters, refreshCharacters, selectCharacter, deleteCharacter, renderCharList, toggleCharMenu, closeCharMenu, setArchived, toggleArchivedSection, refreshRecentTimes, toggleRecentMenu } from './characters.js';
 import { selectChat, createNewChat, deleteChat, exportChat, startChatRename, importChat, handleChatImportFile, renderChats, refreshOpenChat, refreshChats, switchBranch, toggleChatMenu, closeChatMenu } from './chats.js';
@@ -401,58 +401,74 @@ function bindSheetBackdropHandlers() {
     sync();
 }
 
-// A sheet dragged down by its grabber follows the finger, then either carries on
-// out or springs back. Touch and pen only: a mouse has the buttons. The sidebar's
-// own drags are in drawer.js.
-const DRAG_SLOP_PX = 8;            // before it is a drag at all
+// A sheet dragged down follows the finger, then either carries on out at the
+// finger's speed or goes back up. It can be taken hold of anywhere that has
+// nothing to scroll up and isn't typed in. Touch and pen only: a mouse has the
+// buttons. The sidebar's own drags are in drawer.js.
 const DRAG_CLOSE_PX = 80;          // far enough to mean it
-const DRAG_FLICK_PX_PER_MS = 0.5;  // or quick enough to mean it from less
 
 function bindSheetDrag(sheet, backdrop) {
-    const handle = sheet.querySelector('.sheet-grabber');
     let drag = null;                    // the touch being followed
 
-    handle.addEventListener('pointerdown', e => {
-        if (e.pointerType === 'mouse') return;
-        drag = { id: e.pointerId, y: e.clientY, at: e.timeStamp, dist: 0, live: false };
+    sheet.addEventListener('pointerdown', e => {
+        if (e.pointerType === 'mouse' || !e.isPrimary || !isMobileSettings()
+            || e.target.matches('textarea, input:not([type="checkbox"])')) return;
+        for (let box = e.target; box !== sheet.parentElement; box = box.parentElement) {
+            if (box.scrollTop > 1) return;
+        }
+        drag = { id: e.pointerId, x: e.clientX, y: e.clientY, live: false };
     });
 
-    handle.addEventListener('pointermove', e => {
+    sheet.addEventListener('pointermove', e => {
         if (e.pointerId !== drag?.id) return;
-        const dist = e.clientY - drag.y;
         if (!drag.live) {
-            if (dist < DRAG_SLOP_PX) return;
-            drag.live = true;
-            handle.setPointerCapture(e.pointerId);
+            const down = e.clientY - drag.y;
+            if (Math.hypot(e.clientX - drag.x, down) < DRAG_SLOP_PX) return;
+            if (down < Math.abs(e.clientX - drag.x)) {
+                drag = null;
+                return;
+            }
+            // Taken hold of here and where it is, on its way up included.
+            const at = new DOMMatrix(getComputedStyle(sheet).transform).m42;
+            Object.assign(drag, { live: true, y: e.clientY - at, dist: at, height: sheet.offsetHeight, trail: [] });
+            sheet.setPointerCapture(e.pointerId);
             sheet.style.transition = backdrop.style.transition = 'none';
         }
-        drag.dist = Math.max(0, dist);
+        drag.trail.push({ at: e.clientY, time: e.timeStamp });
+        drag.dist = Math.max(0, e.clientY - drag.y);
         sheet.style.transform = `translateY(${drag.dist}px)`;
-        backdrop.style.opacity = 1 - Math.min(1, drag.dist / sheet.offsetHeight);
+        backdrop.style.opacity = 1 - drag.dist / drag.height;
     });
 
     const release = e => {
         if (e.pointerId !== drag?.id) return;
-        const { live, dist, at } = drag;
+        const { live, trail, dist, height } = drag;
         drag = null;
         if (!live) return;
-        const flicked = dist > 20 && dist / (e.timeStamp - at) > DRAG_FLICK_PX_PER_MS;
-        const away = e.type === 'pointerup' && (dist > DRAG_CLOSE_PX || flicked);
-        // The rest of the way from wherever the finger left it, then back to its classes.
-        sheet.style.transition = 'transform var(--motion-base) ease-out';
-        sheet.style.transform = `translateY(${away ? 100 : 0}%)`;
-        backdrop.style.transition = 'opacity var(--motion-base)';
-        backdrop.style.opacity = away ? 0 : 1;
-        setTimeout(() => {
-            if (away) Flyouts.closeAllExcept(null);
-            for (const part of [sheet, backdrop]) part.style.transition = part.style.transform = part.style.opacity = '';
-        }, 180);
+        const speed = fingerSpeed(trail, e);
+        const away = e.type === 'pointerup' && dist + speed * COAST_S > DRAG_CLOSE_PX;
+        const left = away ? height - dist : -dist;
+        // From where the finger left it, the classes take it the rest of the way.
+        for (const part of [sheet, backdrop]) {
+            part.style.transition = '';
+            part.style.transitionTimingFunction = springEasing(left ? speed / left : 0);
+            part.style.transform = part.style.opacity = '';
+        }
+        if (away) Flyouts.closeAllExcept(null);
+        backdrop.classList.toggle('show', !away);
+        // Drawn once, the slide has its curve, and the next one gets its own.
+        void sheet.offsetHeight;
+        for (const part of [sheet, backdrop]) part.style.transitionTimingFunction = '';
     };
-    handle.addEventListener('pointerup', release);
-    handle.addEventListener('pointercancel', release);
+    sheet.addEventListener('pointerup', release);
+    sheet.addEventListener('pointercancel', release);
     // Closed from under the finger. Taking the capture fires one of these at
     // the row the touch began on too, which bubbles here and is not an end.
-    handle.addEventListener('lostpointercapture', e => e.target === handle && release(e));
+    sheet.addEventListener('lostpointercapture', e => e.target === sheet && release(e));
+    // As for the sidebar: the touch stays Cozy's once the sheet follows it.
+    sheet.addEventListener('touchmove', e => {
+        if (drag?.live && e.cancelable) e.preventDefault();
+    }, { passive: false });
 }
 
 /**

@@ -10,9 +10,9 @@ const SLIDE_MS = 450;
 const SPRING = 17.5;       // the pull of the spring that slides it, per second
 const SIDEBAR_SHIFT = 28;  // % of its width the sidebar itself moves, for depth
 
-const DRAG_SLOP_PX = 8;    // before it is a drag at all
+export const DRAG_SLOP_PX = 8;    // before it is a drag at all
 const SPEED_MS = 90;       // the finger's speed is taken over its last moments
-const COAST_S = 0.25;      // and counts as this much more of the way it was going
+export const COAST_S = 0.25;      // and counts as this much more of the way it was going
 // A short pull is enough either way: a drag begun under a right thumb runs out
 // of screen before it has gone far. In shares of the sidebar's width.
 const OPENS_PAST = 0.12;
@@ -37,6 +37,16 @@ export function springEasing(speed) {
  *  finger's, in sidebar widths a second, and `from` is where it took hold. */
 export function endsOpen(at, speed, from) {
     return at + speed * COAST_S > (from < 0.5 ? OPENS_PAST : CLOSES_BELOW);
+}
+
+/** The finger's speed as it lets go, in pixels a second, from where it has been
+ *  (`{ at, time }`). One that stopped before it lifted throws nothing, and nor
+ *  does a touch the browser took away. */
+export function fingerSpeed(trail, release) {
+    const last = trail.at(-1);
+    const first = trail.find(point => last.time - point.time <= SPEED_MS);
+    if (release.type !== 'pointerup' || first === last || release.timeStamp - last.time >= SPEED_MS) return 0;
+    return (last.at - first.at) / (last.time - first.time) * 1000;
 }
 
 const layers = () => [el.sidebar, el.mainContent, el.mobileBackdrop];
@@ -138,8 +148,7 @@ export function bindDrawerDrag(panelOpen) {
             el.sidebar.classList.add('mobile-open');
             for (const layer of layers()) layer.style.transition = 'none';
         }
-        drag.trail.push({ x: e.clientX, time: e.timeStamp });
-        while (e.timeStamp - drag.trail[0].time > SPEED_MS) drag.trail.shift();
+        drag.trail.push({ at: e.clientX, time: e.timeStamp });
         drag.at = Math.min(1, Math.max(0, drag.from + (e.clientX - drag.x) / drag.width));
         place(drag.at);
     };
@@ -149,11 +158,7 @@ export function bindDrawerDrag(panelOpen) {
         const { live, trail, at, from, width } = drag;
         drag = null;
         if (!live) return;
-        // A finger that stopped before it lifted throws nothing, and nor does
-        // a touch the browser took away.
-        const held = trail.at(-1).time - trail[0].time;
-        const thrown = e.type === 'pointerup' && held && e.timeStamp - trail.at(-1).time < SPEED_MS;
-        const speed = thrown ? (trail.at(-1).x - trail[0].x) / held * 1000 / width : 0;
+        const speed = fingerSpeed(trail, e) / width;
         if (endsOpen(at, speed, from)) openMobileSidebar({ speed });
         else closeMobileSidebar({ restoreFocus: false, speed });
     };

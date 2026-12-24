@@ -38,3 +38,20 @@ def test_a_short_pull_or_a_flick_is_enough_either_way():
         assert.equal(endsOpen(0.4, -2, 0), false);
         assert.equal(endsOpen(0.6, 2, 1), true);
     """)
+
+
+def test_a_finger_throws_a_panel_only_if_it_is_moving_as_it_lifts():
+    run_node_module(r"""
+        import assert from 'node:assert/strict';
+        import { fingerSpeed } from './static/js/drawer.js';
+
+        const trail = [{ at: 0, time: 0 }, { at: 10, time: 100 }, { at: 60, time: 150 }];
+        const lift = (timeStamp, type = 'pointerup') => ({ type, timeStamp });
+
+        // Over its last moments, not the whole drag.
+        assert.equal(fingerSpeed(trail, lift(160)), 1000);
+        // Held still before it lifted, taken away by the browser, or never moved.
+        assert.equal(fingerSpeed(trail, lift(400)), 0);
+        assert.equal(fingerSpeed(trail, lift(160, 'pointercancel')), 0);
+        assert.equal(fingerSpeed(trail.slice(0, 1), lift(5)), 0);
+    """)
