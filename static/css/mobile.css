@@ -558,7 +558,8 @@ body:not(.mobile-drawer-open) #mobile-backdrop { pointer-events: none; }
     padding: 0;
     border: 0;
     border-radius: 14px;
-    background-color: var(--bg-color);
+    background: none;
+    color: var(--fg);
     cursor: pointer;
 }
 
@@ -575,38 +576,70 @@ body:not(.mobile-drawer-open) #mobile-backdrop { pointer-events: none; }
     transition: opacity var(--motion-slide), visibility var(--motion-slide);
 }
 
+/* A press shrinks this box, which never changes size, and not the picture in
+   it. Scaled while it grew, the picture was placed by the size it had when the
+   press began and slid off sideways. */
+.header-avatar-press {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    transition: transform var(--motion-fast) ease;
+}
+
+/* It grows by its width, height, margin and the picture's own box alone, which
+   the browser works out together for each frame. A transform among them runs
+   apart from the rest, and the picture swayed from side to side in its frame. */
 #header-avatar .avatar {
+    --grow: var(--motion-slide) var(--ease-slide);
     position: absolute;
     top: 0;
     left: 50%;
-    translate: -50%;
     width: var(--avatar-size);
     height: var(--avatar-size);
+    margin-left: calc(var(--avatar-size) / -2);
     border-radius: inherit;
     box-shadow: 0 3px 12px rgba(0, 0, 0, 0.22);
-    transition: width var(--motion-slide) var(--ease-slide), height var(--motion-slide) var(--ease-slide);
+    transition: width var(--grow), height var(--grow), margin-left var(--grow);
+}
+
+/* The press lights up the button, which the picture covers. */
+#header-avatar .avatar::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    animation: var(--press-fill);
 }
 
 /* Card art is mostly a tall portrait with the face near the top, so the small
    picture is a little closer in on that. */
 #header-avatar img {
-    width: 100%;
-    height: 100%;
+    position: absolute;
+    top: -4.2%;
+    left: -17.5%;
+    width: 135%;
+    height: 135%;
     object-fit: cover;
     object-position: 50% 12%;
-    transform: scale(1.35);
-    transform-origin: 50% 12%;
-    transition: transform var(--motion-slide) var(--ease-slide);
+    transition: top var(--grow), left var(--grow), width var(--grow), height var(--grow);
 }
 
-/* The whole card, as large as fits above the composer, over the keyboard too. */
+/* The whole card, as large as fits above the composer, over the keyboard too.
+   It waits for the press to be seen. */
 #header-avatar.enlarged .avatar {
     --large-width: min(84vw, (var(--settings-viewport-height, 100dvh) - var(--frame-top) - 140px) * var(--card-ratio));
+    --grow: var(--motion-slide) var(--ease-slide) 0.09s;
     width: var(--large-width);
     height: calc(var(--large-width) / var(--card-ratio));
+    margin-left: calc(var(--large-width) / -2);
 }
 
-#header-avatar.enlarged img { transform: none; }
+#header-avatar.enlarged img {
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+}
 
 #header-avatar.enlarged::before {
     opacity: 1;

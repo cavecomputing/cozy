@@ -363,7 +363,8 @@ body.signin {
     .swipe-btn:active,
     .branch-pill:active,
     .scroll-to-bottom-btn:active,
-    #send-btn:active {
+    #send-btn:active,
+    #header-avatar:active > .header-avatar-press {
         transform: scale(0.95);
     }
 }

@@ -24,7 +24,7 @@ function pressedBox(target) {
     // The swipe arrows are drawn as one button, the pill they share.
     if (control.matches('.char-select-btn, .chat-select-btn, .swipe-btn')) return control.parentElement;
     // Its button also draws the dimmed page around the enlarged picture, which
-    // would shrink with it from under the finger.
+    // would shrink with it from under the finger; what is in the button doesn't.
     if (control.matches('#header-avatar')) return control.firstElementChild;
     return control.closest('.persona-actions') ? control : control.closest('.persona-option, .persona-version') ?? control;
 }
