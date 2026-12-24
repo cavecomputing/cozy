@@ -6,6 +6,7 @@ import { renderLorebookFlyout, renderLorebookList } from './lorebooks.js';
 import { renderMessages } from './messages.js';
 import { createTagEditor, createGreetingEditor } from './field-editors.js';
 import { confirmDialog } from './confirm.js';
+import { closeMobileSidebar } from './drawer.js';
 import { updateContextViews } from './context-meter.js';
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -216,6 +217,9 @@ async function closeUnlessDirty() {
 }
 
 function close() {
+    if (overlay.hidden) return;
+    // The sidebar stayed open under the editor, which now slides off the chat.
+    closeMobileSidebar({ restoreFocus: false, immediate: true });
     // The form keeps its contents: the panel fades out showing them, and
     // open() fills it afresh every time.
     overlay.hidden = true;

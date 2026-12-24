@@ -228,13 +228,11 @@ function showSettingsListValues() {
 }
 
 function exitSettingsDetail() {
-    const wasDetail = el.settingsShell?.classList.contains('in-detail');
-    el.settingsShell?.classList.remove('in-detail');
-    // Back from a page slides the list in; opening Settings on it does not.
-    el.settingsShell?.classList.toggle('popped', wasDetail && !el.settingsFlyout.hidden);
+    const wasDetail = el.settingsShell.classList.contains('in-detail');
+    el.settingsShell.classList.remove('in-detail');
     updateSettingsHeader();
     showSettingsListValues();
-    if (wasDetail && !el.settingsFlyout.hidden) focusSettingsList();
+    if (wasDetail) focusSettingsList();
 }
 
 /**
@@ -337,15 +335,17 @@ function closeSettingsSubmodal(modal) {
 }
 
 function closeSettingsFlyout() {
+    if (el.settingsFlyout.hidden) return;
     const restoreFocus = el.settingsFlyout.contains(document.activeElement)
         || settingsSubmodal?.contains(document.activeElement);
     // Ahead of the blur, so focus lands on the trigger and is cleared with the
     // rest of the flyout instead of being left inside a hidden subtree.
     closeSettingsSubmodal(settingsSubmodal);
     blurSettingsFlyoutFocus();
+    // The sidebar stayed open under Settings, which now slides off the chat.
+    closeMobileSidebar({ restoreFocus: false, immediate: true });
     el.settingsFlyout.hidden = true;
     setSamplerPopoverOpen(false);
-    exitSettingsDetail();
     if (restoreFocus && settingsByKeyboard) (isMobileSettings() ? el.mobileMenuBtn : el.settingsBtn)?.focus();
 }
 
@@ -585,11 +585,15 @@ function goBack() {
 }
 
 function bindBackButton() {
-    window.addEventListener('popstate', () => {
+    window.addEventListener('popstate', e => {
         if (leavingBackEntry) {
             leavingBackEntry = false;
         } else if (coarsePointer.matches && (panelOpen() || confirmOpen())) {
             goBack();
+            // Swiped back, the page has already slid away with the finger.
+            if (e.hasUAVisualTransition) {
+                for (const motion of document.getAnimations()) if (motion instanceof CSSTransition) motion.finish();
+            }
         }
         // Whatever is still open gets a fresh entry, and a leftover one
         // landed on is left in turn.
@@ -622,9 +626,6 @@ function bindSettingsHandlers() {
         if (isOpen) {
             closeSettingsFlyout();
             return;
-        }
-        if (isMobileSettings()) {
-            closeMobileSidebar({ restoreFocus: false, immediate: true });
         }
         el.settingsFlyout.hidden = false;
         settingsByKeyboard = document.activeElement?.matches(':focus-visible') ?? false;
@@ -965,14 +966,9 @@ function bindSettingsHandlers() {
 }
 
 function bindCharacterHandlers() {
-    const openCharacterModal = char => {
-        closeMobileSidebar({ restoreFocus: false, immediate: true });
-        Modal.open(char);
-    };
-
     // New character — the sidebar's "New character" row and the empty-state CTA
-    el.newCharBtn?.addEventListener('click', () => openCharacterModal());
-    el.emptyNewCharBtn?.addEventListener('click', () => openCharacterModal());
+    el.newCharBtn?.addEventListener('click', () => Modal.open());
+    el.emptyNewCharBtn?.addEventListener('click', () => Modal.open());
 
     // Recent, above the list, and the character list — select / row menu /
     // Archived section
@@ -1017,7 +1013,7 @@ function bindCharacterHandlers() {
         const char = state.characters.find(c => c.id === id);
         closeCharMenu();
         if (action === 'edit') {
-            if (char) openCharacterModal(char);
+            if (char) Modal.open(char);
         } else if (action === 'pin') {
             API.pinCharacter(id, !char?.pinned)
                 .then(updated => {

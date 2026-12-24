@@ -7,11 +7,9 @@
 
 /* The app runs edge to edge, stopping only at the safe area so it clears
    the notch, the status bar and the home indicator (all zero in a plain
-   upright tab). Every full-screen view (the modals, the settings) fills this
-   same box rather than the viewport, and since the box already clears the
-   insets none of them add their own. The sidebar and the bottom sheets are
-   the exception: they run to the screen's edge and pad their contents in
-   instead, or the chat shows as a band beneath them by the home indicator. */
+   upright tab). What covers it (Settings, the character editor, the sidebar
+   and the bottom sheets) runs to the screen's edge and pads its contents in,
+   or the chat's colour shows as a band above and beneath it. */
 :root {
     --frame-top:    env(safe-area-inset-top, 0px);
     --frame-right:  env(safe-area-inset-right, 0px);
@@ -868,17 +866,26 @@ body:not(.mobile-drawer-open) #mobile-backdrop { pointer-events: none; }
     border-radius: var(--radius) var(--radius) 0 0;
     padding: 0 0 calc(0.35rem + var(--frame-bottom));
     z-index: 320;
-    animation: sheetUp 0.25s cubic-bezier(0.4, 0, 0.2, 1);
-    transition-duration: var(--motion-base);
+    animation: none;
+    transition-duration: var(--motion-slide);
+    transition-timing-function: var(--ease-slide);
 }
 
+/* A sheet comes up whole from under the screen's foot and goes back the same
+   way. Transitions both ways, so one closed on its way up turns round where
+   it is. */
 .chat-flyout[hidden] {
+    opacity: 1;
     transform: translateY(100%);
 }
 
-/* Drag-handle pill: pull the sheet down to dismiss it, or tap the
-   backdrop. Its own element, so that a touch on it can be refused to the
-   page's scrolling and the drag be Cozy's (bindDragToClose in main.js). */
+@starting-style {
+    .chat-flyout { transform: translateY(100%); }
+}
+
+/* Drag-handle pill: pull the sheet down to dismiss it, or tap the backdrop.
+   A touch on it or on the heading beside it is refused to the page's scrolling,
+   and the drag is Cozy's (bindSheetDrag in main.js). */
 .sheet-grabber {
     display: flex;
     flex-shrink: 0;
@@ -935,20 +942,29 @@ body:not(.mobile-drawer-open) #mobile-backdrop { pointer-events: none; }
 /* ── Panels: full screen ─────────────────────────────────────────────── */
 .modal-overlay {
     position: fixed;
-    inset: var(--frame-top) var(--frame-right) var(--frame-bottom) var(--frame-left);
+    inset: 0;
     margin-left: 0;
+    padding: var(--frame-top) var(--frame-right) var(--frame-bottom) var(--frame-left);
     background: var(--bg-color);
     overflow: hidden;
     display: flex;
     align-items: stretch;
     justify-content: stretch;
     z-index: 200;
-    animation: pushIn 0.2s ease-out;
+    box-shadow: 0 0 24px rgba(0, 0, 0, 0.22);
+    animation: none;
+    transition-duration: var(--motion-slide);
+    transition-timing-function: var(--ease-slide);
 }
 
-/* And closes back out to the right. */
+/* A page comes in whole from the right and goes back out there. */
 .modal-overlay[hidden] {
-    transform: translateX(3rem);
+    opacity: 1;
+    transform: translateX(100%);
+}
+
+@starting-style {
+    .modal-overlay { transform: translateX(100%); }
 }
 
 .modal-overlay > .modal {
@@ -1264,26 +1280,42 @@ body:not(.mobile-drawer-open) #mobile-backdrop { pointer-events: none; }
 
 .settings-nav-item::after { margin-left: var(--space-3); }
 
-/* List view (default on mobile open) — hide pane */
-.settings-shell:not(.in-detail) .settings-pane { display: none; }
+/* The list and the page lie in the one place, the page over the list. A page
+   slides in from the right while the list gives way a little to the left, and
+   Back runs it the other way. */
+.settings-shell {
+    display: grid;
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+}
 
-/* Detail view — hide the list, show the page */
-.settings-shell.in-detail .settings-nav { display: none; }
+.settings-nav,
+.settings-pane {
+    grid-area: 1 / 1;
+    transition: transform var(--motion-slide) var(--ease-slide), visibility var(--motion-slide);
+}
 
-/* A page pushes in from the right; Back brings the list in from the left. */
-.settings-shell.in-detail .settings-pane { animation: pushIn 0.2s ease-out; }
+/* The shadow falls on the list the page slides over. */
+.settings-pane { box-shadow: 0 0 24px rgba(0, 0, 0, 0.22); }
 
-.settings-shell.popped .settings-nav { animation: popIn 0.2s ease-out; }
+.settings-shell:not(.in-detail) .settings-pane {
+    visibility: hidden;
+    transform: translateX(100%);
+}
+
+.settings-shell.in-detail .settings-nav {
+    visibility: hidden;
+    transform: translateX(-30%);
+}
 
 /* The list marks no page as current: the back arrow is enough. */
-.settings-shell:not(.in-detail) .settings-nav-item.active {
+.settings-shell .settings-nav-item.active {
     background-color: var(--surface-card);
     color: var(--fg);
     font-weight: 400;
 }
 
 @media (hover: hover) {
-    .settings-shell:not(.in-detail) .settings-nav-item.active:hover {
+    .settings-shell .settings-nav-item.active:hover {
         background-color: var(--surface-quiet);
     }
 }
@@ -1310,6 +1342,9 @@ body:not(.mobile-drawer-open) #mobile-backdrop { pointer-events: none; }
        size, so the phone's settings name their own for both. */
     --radius: 18px;
     --text-3xl: 1.0625rem;
+}
+
+:is(#settings-flyout, .settings-submodal) {
     --settings-ground-mix: color-mix(in srgb, var(--surface-sunken) 35%, var(--surface-raised));
 }
 
@@ -1320,8 +1355,11 @@ body:not(.mobile-drawer-open) #mobile-backdrop { pointer-events: none; }
    lighter, and the mix in a light one, under cells in the well's near-white.
    The Saved line at the foot and a long text open full screen are the same
    ground. */
+#settings-flyout,
+.settings-submodal,
 .settings-modal,
 .settings-submodal > .modal,
+.settings-pane,
 .settings-footer,
 :is(.prompt-section-right > .form-textarea, #settings-extra-params, .lorebook-entry-content):focus {
     background: linear-gradient(var(--settings-ground-mix), var(--settings-ground-mix)) var(--surface-sunken);
@@ -1658,9 +1696,10 @@ body:not(.mobile-drawer-open) #mobile-backdrop { pointer-events: none; }
 
 .settings-pane .settings-row.press-released:has(> .cozy-select) { transition: background-color 0.28s ease-out; }
 
-/* Pickers, the Samplers menu, and the … and Backup menus all open as sheets:
-   their own box is the dimmed page, which closes them when tapped, and their
-   choices rise from the foot of the screen. */
+/* Pickers, the Samplers menu, and the … and Backup menus all open as sheets.
+   Their own box covers the screen, so a tap beside the choices closes them,
+   and it slides up from the foot with the choices in it, over a page that
+   dims on its own (below). */
 .settings-pane .cozy-select-menu,
 .sampler-popover,
 .settings-pane .export-menu {
@@ -1669,20 +1708,46 @@ body:not(.mobile-drawer-open) #mobile-backdrop { pointer-events: none; }
     z-index: 700;
     display: flex;
     flex-direction: column;
-    background-color: rgb(0 0 0 / 0.45);
+    background: none;
     border: 0;
     border-radius: 0;
     box-shadow: none;
+    animation: none;
+    transition: transform var(--motion-slide) var(--ease-slide), display var(--motion-slide) allow-discrete;
+    --rise: 100%;
 }
+
+/* No further than the choices need to be out of sight, so that a short menu
+   shows as soon as it is asked for. */
+.settings-pane .cozy-select-menu { --rise: 67dvh; }
+.settings-pane .export-menu { --rise: max(48dvh, 400px); }
+
+:is(.settings-pane .cozy-select-menu, .sampler-popover, .settings-pane .export-menu)[hidden] {
+    transform: translateY(var(--rise));
+    pointer-events: none;
+}
+
+@starting-style {
+    :is(.settings-pane .cozy-select-menu, .sampler-popover, .settings-pane .export-menu) { transform: translateY(var(--rise)); }
+}
+
+.settings-modal::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    z-index: 699;
+    background-color: rgb(0 0 0 / 0.45);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity var(--motion-slide) var(--ease-slide);
+}
+
+.settings-modal:has(.settings-pane :is(.cozy-select-menu, .export-menu, .sampler-popover):not([hidden]))::after { opacity: 1; }
 
 .settings-pane .cozy-select-menu {
     max-height: none;
     padding: 33dvh var(--space-5) calc(var(--space-5) + var(--frame-bottom));
     overscroll-behavior: contain;
-}
-
-.settings-pane .cozy-select-menu:not([hidden]) > .cozy-select-option {
-    animation: sheetUp var(--motion-base) ease-out, var(--press-dim, none);
 }
 
 .settings-pane .cozy-select-option {
@@ -1794,13 +1859,17 @@ body:not(.mobile-drawer-open) #mobile-backdrop { pointer-events: none; }
 
 .sampler-subsection-header { align-items: center; }
 
-/* Settings covers the chat, which is hidden under it so nothing of it can
-   show at an edge Settings does not reach: above the keyboard while Safari
-   settles the view, or where a drag pulls the page past its end. The two >
+/* Settings and the character editor cover the chat and the sidebar, which are
+   hidden under them once they are in place, so nothing can show at an edge
+   they do not reach: beside the notch, above the keyboard while Safari settles
+   the view, or where a drag pulls the page past its end. The two >
    keep it to body's own children: Safari answers a :has() looking anywhere
    below with a search of the whole page each time anything there is shown or
    hidden, which grows with every message drawn. */
-body:has(> #settings-flyout:not([hidden])) > #main-content { visibility: hidden; }
+body:has(> :is(#settings-flyout, #char-modal):not([hidden])) > :is(#main-content, #sidebar) {
+    visibility: hidden;
+    transition: visibility var(--motion-slide);
+}
 
 /* While a sheet or the samplers menu is open, the page under it holds
    still, so a drag on it does not scroll the page behind. */
@@ -1811,15 +1880,13 @@ body:has(> #settings-flyout:not([hidden])) > #main-content { visibility: hidden;
    the chat showing under a settings page cut off above. */
 #settings-flyout.modal-overlay,
 .settings-submodal.modal-overlay {
-    top: calc(var(--settings-viewport-top, 0px) + var(--frame-top));
+    top: var(--settings-viewport-top, 0px);
     bottom: auto;
+    height: var(--settings-viewport-height, 100dvh);
     /* The home indicator's inset is only at the screen's foot: with the
-       keyboard up the view ends at the keyboard, so nothing is taken off it
-       there, or the chat shows in a strip above the keyboard. */
-    height: min(
-        calc(var(--settings-viewport-height, 100dvh) - var(--frame-top)),
-        calc(100dvh - var(--frame-top) - var(--frame-bottom))
-    );
+       keyboard up the view ends at the keyboard, so only what that leaves of
+       it is padded, or there is a strip above the keyboard. */
+    padding-bottom: var(--frame-bottom-uncovered);
 }
 
 /* A dialog is centred in what the keyboard leaves of the screen, by the
@@ -1846,8 +1913,6 @@ body:has(> #settings-flyout:not([hidden])) > #main-content { visibility: hidden;
 }
 
 .sampler-popover > :first-child { margin-top: auto; }
-
-.sampler-popover:not([hidden]) > * { animation: sheetUp var(--motion-base) ease-out, var(--press-dim, none); }
 
 /* A cell: the sampler's name, its ADV badge, and the switch at the end. */
 .sampler-popover-row,
@@ -2087,13 +2152,11 @@ body:has(> #settings-flyout:not([hidden])) > #main-content { visibility: hidden;
 .settings-pane .export-menu {
     justify-content: flex-end;
     padding: var(--space-5) var(--space-5) calc(var(--space-5) + var(--frame-bottom));
-    animation: none;
 }
 
 #about-backup-dropdown .export-menu { left: 0; }
 
 .settings-pane .export-menu li {
-    animation: sheetUp var(--motion-base) ease-out;
     background-color: var(--surface-card);
     border-top: 1px solid var(--line-soft);
     border-image: var(--cell-rule);

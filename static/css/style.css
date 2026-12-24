@@ -46,6 +46,12 @@
     --motion-fast: 0.12s;
     --motion-base: 0.18s;
     --motion-slow: 0.3s;
+    /* A whole sheet or page sliding on or off a phone's screen. The curve is
+       a spring at rest, the one the sidebar slides on: springEasing(0) in
+       drawer.js, over its SLIDE_MS. */
+    --motion-slide: 0.45s;
+    --ease-slide: linear(0, .043, .141, .258, .378, .488, .585, .668, .737, .794, .839, .875, .904,
+                         .926, .943, .957, .967, .975, .981, .986, .989, .992, .994, .995, 1);
     /* Nine steps, in place of the twenty-five sizes that had accumulated
        between 0.6rem and 1.1rem — 0.72 beside 0.73 beside 0.74, differences
        that read as drift rather than hierarchy. Message prose is --text-2xl.
@@ -6230,11 +6236,11 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     position: fixed;
     inset: 0;
     background: var(--backdrop-bg, rgba(0, 0, 0, 0.35));
-    backdrop-filter: blur(2px);
     opacity: 0;
     pointer-events: none;
     transition-property: opacity, display;
-    transition-duration: var(--motion-base);
+    transition-duration: var(--motion-slide);
+    transition-timing-function: var(--ease-slide);
     transition-behavior: allow-discrete;
     z-index: 310;
 }
@@ -6242,30 +6248,14 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
 #sheet-backdrop.show {
     opacity: 1;
     pointer-events: auto;
-    animation: backdropIn var(--motion-base) ease-out;
+}
+
+@starting-style {
+    #sheet-backdrop.show { opacity: 0; }
 }
 
 @keyframes backdropIn {
     from { opacity: 0; }
-}
-
-/* ── Sheet and page motion ───────────────────────────────────────────────── */
-/* Start state stays on-screen and tappable on purpose: if the animation is
-   ever stalled (throttled tab, iOS low-power mode) a translateY(100%) start
-   would strand the sheet below the viewport. */
-@keyframes sheetUp {
-    from { transform: translateY(0.75rem); opacity: 0.4; }
-    to   { transform: translateY(0); opacity: 1; }
-}
-
-/* A phone page arriving from the right, or the one under it coming back from
-   the left. Short starts, on-screen for the reason sheetUp gives. */
-@keyframes pushIn {
-    from { transform: translateX(3rem); opacity: 0.4; }
-}
-
-@keyframes popIn {
-    from { transform: translateX(-3rem); opacity: 0.4; }
 }
 
 /* ── Touch screens ───────────────────────────────────────────────────────── */
