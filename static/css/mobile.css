@@ -156,6 +156,10 @@ input[type="checkbox"]:checked::after { transform: translateX(18px); }
     will-change: transform;
 }
 
+/* The sidebar ends where the chat's straight edge begins, so its colour goes
+   on the page too, which is what shows behind the card's round corners. */
+body:has(> #sidebar.mobile-open) { background-color: var(--app-bg); }
+
 /* The chat runs to the screen's edges while it is a card, with the page's
    insets inside it, so nothing in it moves. */
 #sidebar.mobile-open ~ #main-content {
