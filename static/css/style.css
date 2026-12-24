@@ -1344,6 +1344,30 @@ input[type="checkbox"]:checked::after {
     }
 }
 
+/* The archived rows, which slide out from under that heading
+   (toggleArchivedSection): held by their foot, they move with the drawer's
+   edge as its height changes. It changes by whole pixels, as a scroll does,
+   or the rows tremble while the view moves with them. */
+@property --drawn {
+    syntax: '<length>';
+    inherits: false;
+    initial-value: 0px;
+}
+
+.archived-drawer ul {
+    flex: none;
+    list-style: none;
+}
+
+.archived-drawer.sliding {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    height: round(var(--drawn), 1px);
+    overflow: hidden;
+    transition: --drawn var(--motion-slide) var(--ease-slide);
+}
+
 .char-list-empty {
     padding: 0.5rem;
     font-size: var(--text-md);
