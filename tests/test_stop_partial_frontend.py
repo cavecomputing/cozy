@@ -286,13 +286,17 @@ SWIPE_SETUP = r"""
     import { generateSwipe, drawnMessages } from './static/js/messages.js';
 
     globalThis.DOMPurify = { sanitize: value => value };
-    globalThis.marked = { parse: value => value };
+    globalThis.marked = {
+        parse: value => value,
+        lexer: raw => Object.assign([{ type: 'paragraph', raw }], { links: {} }),
+        parser: tokens => tokens.map(token => token.raw).join(''),
+    };
     // renderThinkingBlock and showToast build real elements and reach into
     // them, so createElement has to hand back something navigable.
     function stubEl() {
         return {
             className: '', textContent: '', innerHTML: '', type: '', hidden: false, childNodes: [],
-            remove() {}, setAttribute() {}, appendChild() {}, insertBefore() {},
+            remove() {}, setAttribute() {}, appendChild() {}, insertBefore() {}, append() {}, replaceChildren() {},
             addEventListener() {},
             querySelector() { return stubEl(); },
             classList: { add() {}, remove() {}, toggle() {}, contains() { return false; } },
@@ -572,7 +576,7 @@ def test_streaming_reveal_does_not_flash_partial_thinking_tags():
         import { streamInto } from './static/js/messages.js';
 
         const rendered = [];
-        globalThis.marked = { parse: value => { rendered.push(value); return value; } };
+        marked.parser = ([{ raw }]) => { rendered.push(raw); return raw; };
         globalThis.performance = { now: (() => { let t = 100; return () => (t += 100); })() };
 
         const stream = streamInto(msgBody, contentEl);

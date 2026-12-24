@@ -1,6 +1,8 @@
 // ═══════════════════════════════════════════════════════════════════════════
 // THINKING TAG PARSER
 // ═══════════════════════════════════════════════════════════════════════════
+import { growingMarkdown } from './growing-markdown.js';
+
 // Known thinking tag pairs — checked in order, first match wins
 const THINKING_TAG_PAIRS = [
     { open: '<think>',       close: '</think>' },
@@ -71,10 +73,9 @@ export function revealPastThinkingTag(text, cutoff) {
     return cutoff;
 }
 
-// The reasoning each thinking block was last drawn from. A streaming reply is
-// redrawn many times a second, and once its reasoning has closed only the
-// answer below it is still growing: parsing and rebuilding unchanged
-// reasoning on every draw cost as much again as the answer itself.
+// The reasoning each thinking block was last drawn from, and what draws it
+// while it grows. A streaming reply is redrawn many times a second, and once
+// its reasoning has closed only the answer below it is still growing.
 const drawnThinking = new WeakMap();
 
 /** Render or update the thinking block above message content. */
@@ -104,9 +105,12 @@ export function renderThinkingBlock(msgBody, parsed, { collapse = false } = {}) 
     label.textContent = parsed.incomplete ? 'Thinking\u2026' : 'Thinking';
     const thinkContent = block.querySelector('.thinking-content');
     const thinking = parsed.thinking || '';
-    if (drawnThinking.get(thinkContent) !== thinking) {
-        thinkContent.innerHTML = DOMPurify.sanitize(marked.parse(thinking));
-        drawnThinking.set(thinkContent, thinking);
+    const last = drawnThinking.get(thinkContent);
+    if (last?.thinking !== thinking) {
+        const draw = parsed.incomplete ? last?.draw || growingMarkdown(thinkContent) : null;
+        if (draw) draw(thinking);
+        else thinkContent.innerHTML = DOMPurify.sanitize(marked.parse(thinking));
+        drawnThinking.set(thinkContent, { thinking, draw });
     }
     if (collapse) {
         block.querySelector('.thinking-toggle').classList.remove('open');

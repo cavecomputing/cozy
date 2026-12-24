@@ -6,6 +6,7 @@ import {
     updateComposerState, focusComposer, setSendButtonMode, beginGeneration, endGeneration,
     branchesAt, displayChatName, parseDbStamp, fullStamp, shortStamp,
 } from './utils.js';
+import { growingMarkdown } from './growing-markdown.js';
 import { parseThinkingContent, renderThinkingBlock, revealPastThinkingTag } from './thinking.js';
 import { estimateTextTokens } from './tokenizer.js';
 import { updateContextViews, updateContextBoundary, placeContextBoundary } from './context-meter.js';
@@ -51,7 +52,7 @@ export function shownText(rawText) {
 const STREAM_FADE_MS = 400;
 
 /**
- * How often a streaming reply is redrawn. Each draw re-parses the whole reply
+ * How often a streaming reply is redrawn. Each draw parses the end of the reply
  * and lays its bubble out again, which is most of what streaming costs, so
  * drawing every frame kept the main thread half busy; the fade carries the eye
  * between draws.
@@ -62,20 +63,22 @@ const STREAM_DRAW_MS = 45;
  * Fade in the text each streaming draw adds. A draw rebuilds the blocks that
  * changed, so the fade can't live on the nodes themselves: the fader remembers
  * how far the text reached at each draw and when, and wraps the stretches still
- * fading in the rebuilt blocks, from `rebuilt` on, each with its animation
- * started that long ago so it carries on from where the last draw left it. A
- * block kept from an earlier draw still has its own.
+ * fading in the rebuilt blocks, `added`, each with its animation started that
+ * long ago so it carries on from where the last draw left it. `length` is how
+ * much text comes before them, in blocks that still have their own.
  */
 function createTextFader() {
     const reveals = [{ end: 0, at: 0 }];
-    return (contentEl, rebuilt) => {
+    return (added, length) => {
         const now = performance.now();
         const texts = [];
-        let length = 0;
-        const walker = document.createTreeWalker(contentEl, NodeFilter.SHOW_TEXT);
-        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-            texts.push([node, length]);
-            length += node.length;
+        for (const block of added) {
+            // A walker starts on its root, which can be the text itself.
+            const walker = document.createTreeWalker(block, NodeFilter.SHOW_TEXT);
+            for (let node = block.nodeType === 3 ? block : walker.nextNode(); node; node = walker.nextNode()) {
+                texts.push([node, length]);
+                length += node.length;
+            }
         }
         if (length > reveals.at(-1).end) reveals.push({ end: length, at: now });
         while (reveals.length > 1 && now - reveals[1].at >= STREAM_FADE_MS) reveals.shift();
@@ -83,7 +86,6 @@ function createTextFader() {
         // Back to front, so splitting a node leaves the offsets before it intact.
         for (let i = texts.length - 1; i >= 0; i--) {
             const [node, start] = texts[i];
-            if (!rebuilt || !(node === rebuilt || rebuilt.compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING)) break;
             for (let k = reveals.length - 1; k >= 1; k--) {
                 const from = Math.max(reveals[k - 1].end, start);
                 const to = Math.min(reveals[k].end, start + node.length);
@@ -110,9 +112,8 @@ function createTextFader() {
 export function streamInto(msgBody, contentEl) {
     let text = '';
     // Draw at most once every STREAM_DRAW_MS, on a frame. A fast endpoint
-    // delivers several tokens per frame, and every draw re-parses the whole
-    // reply and then reads scrollHeight to scroll — a forced layout — so
-    // drawing per token costs time quadratic in the reply length.
+    // delivers several tokens per frame, and every draw parses the end of
+    // the reply and then reads scrollHeight to scroll — a forced layout.
     let frame = 0;
     let drawnAt = -Infinity;
     // Reveal the reply toward what has arrived rather than all of it at once:
@@ -120,10 +121,7 @@ export function streamInto(msgBody, contentEl) {
     // steady while tokens trickle and quicker when they burst.
     let shown = 0;
     const fadeIn = createTextFader();
-    // The reply's top-level nodes as last drawn, each with the markup it was
-    // drawn from. A draw replaces them from the first whose markup changed, so
-    // a long reply restyles and lays out its growing end, not all of it again.
-    let drawn = [];
+    const drawReply = growingMarkdown(contentEl);
     const draw = () => {
         if (performance.now() - drawnAt < STREAM_DRAW_MS) {
             frame = requestAnimationFrame(draw);
@@ -134,21 +132,8 @@ export function streamInto(msgBody, contentEl) {
         shown = revealPastThinkingTag(text, shown + Math.max(1, Math.ceil((text.length - shown) / 3)));
         const parsed = parseThinkingContent(text.slice(0, shown));
         renderThinkingBlock(msgBody, parsed);
-        const fresh = document.createElement('div');
-        renderMarkdown(fresh, parsed.response);
-        const nodes = [...fresh.childNodes].map(node => ({ node, markup: node.outerHTML ?? node.data }));
-        let kept = 0;
-        while (kept < drawn.length && kept < nodes.length && drawn[kept].markup === nodes[kept].markup) kept++;
-        if (!drawn.length) contentEl.replaceChildren();
-        // A text node the fader split leaves its pieces after it, so clear to the end.
-        for (let node = drawn[kept]?.node; node;) {
-            const next = node.nextSibling;
-            node.remove();
-            node = next;
-        }
-        drawn = [...drawn.slice(0, kept), ...nodes.slice(kept)];
-        contentEl.append(...nodes.slice(kept).map(n => n.node));
-        fadeIn(contentEl, nodes[kept]?.node);
+        const { added, before } = drawReply(resolveMessageText(parsed.response));
+        fadeIn(added, before);
         glideToBottom();
         if (shown < text.length) frame = requestAnimationFrame(draw);
     };
