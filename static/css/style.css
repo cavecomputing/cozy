@@ -4845,6 +4845,8 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     }
     .settings-tool:disabled { opacity: 0.65; cursor: wait; }
     .settings-pane { grid-area: 1 / 2 / -1; }
+    /* A page picked in the menu fades in. On a phone it slides in instead. */
+    .settings-section { animation: backdropIn var(--motion-base) ease-out; }
 }
 
 .settings-section-stack,
