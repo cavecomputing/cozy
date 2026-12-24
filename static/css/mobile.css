@@ -1245,6 +1245,7 @@ body:not(.mobile-drawer-open) #main-content > header {
 :is(#settings-back-btn, #settings-page-help, #export-card-btn, #modal-close-btn, .settings-submodal .modal-header .icon-btn) {
     position: relative;
     width: 40px;
+    min-width: 40px;
     min-height: 40px;
     justify-content: center;
     padding: 0;
