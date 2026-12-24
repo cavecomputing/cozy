@@ -2190,25 +2190,28 @@ input[type="checkbox"]:checked::after {
    the transcript in the page's colour rather than masked out of it: a
    mask-image on the scroller left whole paragraphs unpainted as an iPhone
    scrolled a long chat, under the sticky phone header, as the same pair
-   once dropped rows from the drawer's list. */
+   once dropped rows from the drawer's list.
+   Each runs a solid pixel past the scroller's edge. The composer's height is
+   rarely a whole number of pixels, and Safari rounds the two edges apart,
+   which left a line of text showing between the fade and the composer. */
 #chat-history::before,
 #chat-history::after {
     content: '';
     position: absolute;
     inset-inline: 0;
-    height: var(--chat-fade);
+    height: calc(var(--chat-fade) + 1px);
     z-index: 1;
     pointer-events: none;
 }
 
 #chat-history::before {
-    top: 0;
-    background: linear-gradient(var(--bg-color), transparent);
+    top: -1px;
+    background: linear-gradient(var(--bg-color) 1px, transparent);
 }
 
 #chat-history::after {
-    bottom: 0;
-    background: linear-gradient(transparent, var(--bg-color));
+    bottom: -1px;
+    background: linear-gradient(transparent, var(--bg-color) calc(100% - 1px));
 }
 
 /* ── Transcript ──────────────────────────────────────────────────────────── */
@@ -6311,11 +6314,14 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
 .pressed { --press-dim: pressDim 0.07s ease-out forwards; }
 .press-released { --press-dim: releaseDim 0.28s ease-out; }
 
-/* A picker's menu opens inside its row, and would fade and be stacked with it,
-   so there the label and the value fade and the menu is left alone. */
-:is(.pressed, .press-released):not(:has(> .cozy-select)),
-:is(.pressed, .press-released):has(> .cozy-select) > :not(.cozy-select),
-:is(.pressed, .press-released) > .cozy-select > .cozy-select-trigger { animation: var(--press-dim); }
+/* What lies over other things would let them show through, so it stays solid
+   and what is in it fades: a line of a sheet and the jump button. So does a
+   picker's row, whose menu opens inside it and would fade and be stacked with
+   it, so there the menu is left alone. */
+:is(.pressed, .press-released):not(.cozy-select-option, .sampler-popover-row, .scroll-to-bottom-btn, :has(> .cozy-select)),
+:is(.pressed, .press-released):is(.cozy-select-option, .sampler-popover-row, .scroll-to-bottom-btn, :has(> .cozy-select)) > :not(.cozy-select),
+:is(.pressed, .press-released) > .cozy-select > .cozy-select-trigger,
+.cozy-select-option:is(.pressed, .press-released)::after { animation: var(--press-dim); }
 
 .cozy-select-menu { --press-dim: none; }
 

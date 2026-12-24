@@ -114,6 +114,13 @@ function enhanceSelect(select) {
             li.setAttribute('aria-label', opt.textContent);
             li.dataset.value = opt.value;
             renderLabel(li, opt);
+            if (!opt.dataset.label) {
+                // In an element, so that a press can fade the words and not the line.
+                const words = document.createElement('span');
+                words.className = 'cozy-select-label';
+                words.append(...li.childNodes);
+                li.append(words);
+            }
             li.setAttribute('aria-selected', String(opt.selected));
             if (opt.selected) li.classList.add('selected');
             if (opt.disabled) {
