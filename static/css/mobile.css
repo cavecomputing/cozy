@@ -192,7 +192,7 @@ input[type="checkbox"]:checked::after { transform: translateX(18px); }
 .recent-btn {
     position: relative;
     width: 28px;
-    height: var(--mobile-tap-target);
+    height: 28px;
     border-radius: var(--radius-control);
 }
 
@@ -240,8 +240,6 @@ input[type="checkbox"]:checked::after { transform: translateX(18px); }
     margin-right: var(--space-1);
 }
 
-/* A persona row's 44px ⋯ reaches through the row's padding rather than
-   adding to it, so a one-line-and-tagline row stays 48px. */
 #persona-dropup {
     --persona-end: var(--space-1);
     --chat-column: var(--mobile-tap-target);
@@ -251,18 +249,14 @@ input[type="checkbox"]:checked::after { transform: translateX(18px); }
     min-height: var(--mobile-tap-target);
 }
 
-.persona-actions {
-    align-self: stretch;
-    margin-block: -0.45rem;
-}
-
 .char-item-actions .icon-btn,
 .chat-item-actions .icon-btn,
 .persona-actions .persona-menu-btn {
     position: relative;
     width: 28px;
     min-width: 0;
-    height: var(--mobile-tap-target);
+    height: 28px;
+    min-height: 0;
     padding: 0;
 }
 
@@ -272,7 +266,7 @@ input[type="checkbox"]:checked::after { transform: translateX(18px); }
 .persona-actions .persona-menu-btn::after {
     content: '';
     position: absolute;
-    inset: 0 0 0 -16px;
+    inset: -8px 0 -8px -16px;
 }
 
 /* Extend the checkbox hit area across its full column. */
@@ -373,8 +367,10 @@ input[type="checkbox"]:checked::after { transform: translateX(18px); }
     width: 56px;
     height: 56px;
     font-size: var(--text-3xl);
-    border-radius: 14px;
 }
+
+.pf-avatar-wrap,
+.pf-avatar-wrap .avatar { border-radius: 14px; }
 
 .pf-avatar-badge {
     border-color: var(--sidebar-bg);
@@ -832,19 +828,24 @@ body:not(.mobile-drawer-open) #main-content > header {
     padding-left: 1.1rem;
 }
 
-/* A 24px box is under the touch minimum this sheet gives every other
-   .icon-btn, and growing the button would put the header's height straight
-   back. Grow the hit area instead — the full row, which is free space the
-   padding was wasting. Vertical only: the buttons sit 2.4px apart in the Auto
-   Summary header, so widening them would have neighbours stealing each
-   other's taps. */
-.memory-card-header .icon-btn { position: relative; }
+/* These are 28px boxes like a row's ⋯, with the last in the column of the rows'
+   below it, and the same negative margin as the desktop's keeps them from
+   setting the header's height. Their tap target takes the whole height of the
+   header, and the space between them. */
+.memory-card-header .icon-btn {
+    position: relative;
+    width: 28px;
+    height: 28px;
+    margin-block: -0.375rem;
+}
 
 .memory-card-header .icon-btn::after {
     content: '';
     position: absolute;
-    inset: -0.45rem 0;
+    inset: -0.45rem -8px;
 }
+
+.memory-card-header > .icon-btn:last-of-type { margin: -0.375rem -0.2rem -0.375rem 8px; }
 
 /* ── Panels: full screen ─────────────────────────────────────────────── */
 .modal-overlay {
@@ -1004,12 +1005,11 @@ body:not(.mobile-drawer-open) #main-content > header {
 /* A value sits in its cell without a box of its own, as on a Settings page. */
 :is(.modal-name-wrap, .tab-panel .form-group) > :is(.form-input, .form-textarea, .tags-input-wrap) {
     padding-inline: 0;
-    background-color: transparent;
     border-inline: 0;
+    background-color: transparent;
     font-size: var(--text-3xl);
 }
 
-.tab-panel .form-group > :is(.form-input, .form-textarea) {
 .tags-chip-list:empty + .tags-text-input { padding-left: 0; }
 
 /* The × in a tag is small, so its tap target takes in the tag's end. */
@@ -1021,12 +1021,16 @@ body:not(.mobile-drawer-open) #main-content > header {
     inset: -1rem -0.75rem -1rem -0.5rem;
 }
 
+.tab-panel .form-group > :is(.form-input, .form-textarea) {
     min-height: 0;
     padding-block: 0.25rem 0.4rem;
     resize: none;
 }
 
 .tab-panel .form-group > .form-textarea { min-height: 4.5rem; }
+
+/* As far from the cell's foot as from its side. */
+#add-greeting-btn { margin-bottom: calc(var(--space-5) - 0.3rem); }
 
 /* An extra greeting is a field inside its cell, so it keeps its fill. */
 .alt-greeting-item .form-textarea { resize: none; }
@@ -1367,19 +1371,50 @@ body:not(.mobile-drawer-open) #main-content > header {
 
 .preset-title > h4,
 .preset-title > .cozy-select > .cozy-select-trigger {
-    min-height: var(--mobile-tap-target);
     font-size: 1.0625rem;
     color: var(--page-hue);
 }
 
-.preset-title > .export-dropdown > .icon-btn {
-    width: var(--mobile-tap-target);
-    min-height: var(--mobile-tap-target);
-    justify-content: center;
-    padding: 0;
+.preset-title > h4 { min-height: var(--mobile-tap-target); }
+
+/* The name's box has room at both ends, the one at the start taken from the
+   gap to the icon so that the name stays where a section's title is. */
+.preset-title > .cozy-select { margin-left: calc(-1 * var(--space-2)); }
+.preset-title > .cozy-select > .cozy-select-trigger {
+    padding-inline: var(--space-2);
+    border-radius: 14px;
+}
+
+/* A button drawn as an icon or a few words alone shows its box only while it is
+   pressed or open. The box is 32px, so that it stands clear of the card under
+   it, and the 6px around it make up the 44px tap target. An icon's is round,
+   as the top bar's buttons are. */
+:is(.preset-title > .export-dropdown, .sampler-toolbar, .settings-pane .settings-model-row, .lorebook-entry-header) > .icon-btn,
+.preset-title > .cozy-select > .cozy-select-trigger,
+#settings-lorebook-add-entry,
+#about-backup-btn {
+    position: relative;
+    min-height: 32px;
+    margin-block: 6px;
     background: none;
     border: 0;
     box-shadow: none;
+}
+
+:is(.preset-title > .export-dropdown, .sampler-toolbar, .settings-pane .settings-model-row, .lorebook-entry-header) > .icon-btn {
+    width: 32px;
+    min-width: 32px;
+    margin-inline: 6px;
+    padding: 0;
+    border-radius: 50%;
+}
+
+:is(.preset-title > .export-dropdown, .sampler-toolbar, .settings-pane .settings-model-row, .lorebook-entry-header) > .icon-btn::after,
+.preset-title > .cozy-select > .cozy-select-trigger::before,
+:is(#settings-lorebook-add-entry, #about-backup-btn)::after {
+    content: '';
+    position: absolute;
+    inset: -6px;
 }
 
 /* The entry search runs the width under the title line: a bar on the cells'
@@ -1391,14 +1426,6 @@ body:not(.mobile-drawer-open) #main-content > header {
     background-color: var(--surface-card);
     border: 0;
     border-radius: var(--radius);
-    box-shadow: none;
-}
-
-/* Under the label, a line of its own; in a cell, a 44px tap target. */
-#settings-lorebook-add-entry,
-.settings-card-header .sampler-toolbar .icon-btn {
-    background: none;
-    border: 0;
     box-shadow: none;
 }
 
@@ -1507,13 +1534,10 @@ body:not(.mobile-drawer-open) #main-content > header {
 
 .settings-pane .settings-row .cozy-select-value { text-align: right; }
 
-/* In a settings cell the arrow ends where the fields above and below it end. */
-.settings-pane .settings-model-row .icon-btn {
-    min-height: var(--mobile-tap-target);
-    justify-content: flex-end;
-    padding-right: 0;
-    background: none;
-    border: 0;
+/* In a settings cell the arrow, in the middle of its box, ends where the other
+   pickers' arrows end, so the box reaches into the cell's padding. */
+.settings-pane .settings-model-row > .icon-btn {
+    margin-right: -9px;
     color: var(--fg);
 }
 
@@ -1766,8 +1790,11 @@ body:has(> #settings-flyout:not([hidden])) > #main-content { visibility: hidden;
 }
 
 .sampler-reset-btn {
+    width: auto;
     min-height: 44px;
-    padding-left: var(--space-5);
+    margin-inline: calc(var(--space-5) - var(--space-3)) auto;
+    padding-inline: var(--space-3);
+    border-radius: 14px;
 }
 
 .sampler-done-btn {
@@ -1830,7 +1857,7 @@ body:has(> #settings-flyout:not([hidden])) > #main-content { visibility: hidden;
 .lorebook-entry > .lorebook-entry-header {
     flex-wrap: nowrap;
     gap: 0;
-    padding-right: var(--space-2);
+    padding-right: 0;
     border-top: 0;
 }
 
@@ -1891,12 +1918,6 @@ body:has(> #settings-flyout:not([hidden])) > #main-content { visibility: hidden;
 .about-repo { min-height: 44px; }
 
 .about-storage-total { margin-left: 0; }
-
-#about-backup-btn {
-    background: none;
-    border: 0;
-    box-shadow: none;
-}
 
 #about-storage-content {
     overflow: hidden;
