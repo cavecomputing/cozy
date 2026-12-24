@@ -1662,9 +1662,10 @@ input[type="checkbox"]:checked::after {
    its place. Then the same icon comes up in the composer (#sidebar-show-btn),
    which brings the rail back, as does /sidebar. Coming back, the rail waits
    for that icon to go. Settings lives inside the rail and covers the whole
-   window, so the rail keeps it and puts away everything else once it is out
-   of sight. Not visibility: hidden on the rail with the flyout set visible
-   again: Safari drew no flyout. The phone's drawer is untouched. */
+   window, so the rail keeps it and hides everything else once it is out of
+   sight. By visibility, since Firefox can't hold back display: none until the
+   slide is over. Not on the rail itself with the flyout set visible again:
+   Safari drew no flyout. The phone's drawer is untouched. */
 @media (min-width: 769px) and (min-height: 501px), (min-width: 769px) and (hover: hover) {
     #sidebar { transition: margin-left var(--motion-slide) var(--ease-slide) 0.2s; }
     :root.sidebar-hidden #sidebar {
@@ -1672,8 +1673,8 @@ input[type="checkbox"]:checked::after {
         transition-delay: 0s;
     }
     :root.sidebar-hidden #sidebar > :not(#settings-flyout) {
-        display: none;
-        transition: display var(--motion-slide) allow-discrete;
+        visibility: hidden;
+        transition: visibility var(--motion-slide);
     }
 }
 
