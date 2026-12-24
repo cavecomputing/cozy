@@ -3092,7 +3092,6 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     display: flex;
     align-items: center;
     gap: var(--space-3);
-    font-family: var(--font-mono);
     font-size: var(--text-lg);
 }
 
@@ -3107,7 +3106,7 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     margin-right: calc(-1 * var(--space-3));
     min-height: var(--mobile-tap-target);
     cursor: pointer;
-    font-family: var(--font-mono);
+    font-family: inherit;
     font-size: var(--text-lg);
     color: var(--fg-quiet);
 }
@@ -4394,10 +4393,7 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
 
 .confirm-input { flex: 1; min-width: 0; }
 
-.confirm-version {
-    flex: 0 0 6.5rem;
-    font-family: var(--font-mono);
-}
+.confirm-version { flex: 0 0 6.5rem; }
 
 .confirm-actions {
     display: flex;
@@ -4463,7 +4459,6 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     background: var(--surface-quiet);
     color: var(--fg);
     font: inherit;
-    font-family: var(--font-mono);
     font-size: var(--text-sm);
     font-weight: 600;
     padding: 0.3rem 0.7rem;
@@ -6174,7 +6169,6 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
 
 .sampler-help-section h3 {
     margin: 0 0 0.5rem;
-    font-family: var(--font-mono);
     font-size: var(--text-xl);
     font-weight: 700;
     color: var(--fg-heading);
@@ -6204,8 +6198,7 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
 .sampler-help-row:last-child { border-bottom: none; }
 
 .sampler-help-list dt {
-    font-family: var(--font-mono);
-    font-weight: 700;
+    font-weight: 600;
     color: var(--fg);
     display: flex;
     align-items: center;
@@ -6272,7 +6265,6 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
         padding: 0.75rem 0;
         border-bottom-color: var(--line-faint);
     }
-    .sampler-help-list dt { font-family: var(--font-sans); font-weight: 600; }
     .sampler-help-footnote {
         margin-top: 0.9rem;
         padding: 0;
