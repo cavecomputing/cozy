@@ -1868,6 +1868,7 @@ body:has(> #settings-flyout:not([hidden])) > #main-content { visibility: hidden;
 .lorebook-entry .form-input {
     background-color: transparent;
     padding-inline: 0;
+    border-inline: 0;
     font-size: var(--text-3xl);
     color: var(--fg-quiet);
     text-overflow: ellipsis;
@@ -1895,7 +1896,6 @@ body:has(> #settings-flyout:not([hidden])) > #main-content { visibility: hidden;
     white-space: normal;
 }
 
-    border-inline: 0;
 .lorebook-entry-field { font-size: var(--text-3xl); }
 
 .lorebook-entry-field span { color: var(--fg); }
