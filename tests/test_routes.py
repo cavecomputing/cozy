@@ -236,8 +236,8 @@ class TestSystemPrompts:
         assert r.headers['Content-Type'].startswith('application/json')
         assert 'attachment' in r.headers['Content-Disposition']
         body = json.loads(r.data.decode('utf-8'))
+        assert 'filename="Roundtrip v1.4.json"' in r.headers['Content-Disposition']
         assert body == {
-            'name': 'Roundtrip v1.4',
             'content': 'You are {{char}}. End.',
             'post_history_content': '((OOC: End with motion.))',
         }
@@ -246,18 +246,16 @@ class TestSystemPrompts:
         exported = r.data
         r = client.post(
             '/api/system-prompts/import',
-            data={'file': (BytesIO(exported), 'roundtrip.json')},
+            data={'file': (BytesIO(exported), 'Roundtrip v1.4.json')},
             content_type='multipart/form-data',
         )
         assert r.status_code == 409
         assert 'already exists' in r.get_json()['error']
 
         # The next version of it is a name that is free, and sits beside it.
-        payload = json.loads(exported.decode('utf-8'))
-        payload['name'] = 'Roundtrip v1.5'
         r = client.post(
             '/api/system-prompts/import',
-            data={'file': (BytesIO(json.dumps(payload).encode('utf-8')), 'roundtrip.json')},
+            data={'file': (BytesIO(exported), 'Roundtrip v1.5.json')},
             content_type='multipart/form-data',
         )
         assert r.status_code == 201
@@ -267,20 +265,17 @@ class TestSystemPrompts:
         assert imported['post_history_content'] == '((OOC: End with motion.))'
         assert imported['id'] != created['id']
 
-    def test_export_filename_keeps_the_versions_dot(self, client):
-        # safe_download_name() strips dots, which would save "NanoBear v2.1"
-        # as "NanoBear v21.json", so the version goes back on after it.
-        created = client.post('/api/system-prompts', json={
-            'name': 'NanoBear v2.1', 'content': 'x',
-        }).get_json()
+    @pytest.mark.parametrize('name, filename', [
+        ('NanoBear v2.1', 'NanoBear v2.1.json'),
+        ('Mine', 'Mine.json'),
+        ("Matt's (dark) v4.0.1", "Matt's (dark) v4.0.1.json"),
+        ('RP: "dark" v1.0', 'RP dark v1.0.json'),
+    ])
+    def test_export_filename_is_the_name(self, client, name, filename):
+        # Import reads the name back off the filename.
+        created = client.post('/api/system-prompts', json={'name': name}).get_json()
         r = client.get(f'/api/system-prompts/{created["id"]}/export')
-        assert 'filename="NanoBear v2.1.json"' in r.headers['Content-Disposition']
-
-        plain = client.post('/api/system-prompts', json={
-            'name': 'Mine', 'content': 'x',
-        }).get_json()
-        r = client.get(f'/api/system-prompts/{plain["id"]}/export')
-        assert 'filename="Mine.json"' in r.headers['Content-Disposition']
+        assert f'filename="{filename}"' in r.headers['Content-Disposition']
 
     def test_prompt_text_must_be_a_string(self, client):
         r = client.post('/api/system-prompts', json={'name': 'Bad', 'content': 5})
@@ -304,21 +299,35 @@ class TestSystemPrompts:
         )
         assert r.status_code == 400
 
-    def test_import_prompt_uses_imported_prompt_when_name_missing(self, client):
+    @pytest.mark.parametrize('filename, name', [
+        ('Night v4.1.json', 'Night v4.1'),
+        ('Night v4.1.JSON', 'Night v4.1'),
+        ('Night v4.json', 'Night v4'),
+        ('Night.json', 'Night'),
+    ])
+    def test_import_names_the_prompt_by_its_filename(self, client, filename, name):
         r = client.post(
             '/api/system-prompts/import',
-            data={'file': (BytesIO(b'{"content":"hi"}'), 'noname.json')},
+            data={'file': (BytesIO(b'{"name":"Inside v9.9","content":"hi"}'), filename)},
             content_type='multipart/form-data',
         )
         assert r.status_code == 201
         body = r.get_json()
-        assert body['name'] == 'Imported Prompt'
+        assert body['name'] == name
         assert body['post_history_content'] == ''
+
+    def test_import_refuses_a_file_with_no_name(self, client):
+        r = client.post(
+            '/api/system-prompts/import',
+            data={'file': (BytesIO(b'{"content":"hi"}'), '.json')},
+            content_type='multipart/form-data',
+        )
+        assert r.status_code == 400
 
     def test_import_prompt_accepts_system_only_json(self, client):
         r = client.post(
             '/api/system-prompts/import',
-            data={'file': (BytesIO(b'{"name":"Legacy","content":"system only"}'), 'legacy.json')},
+            data={'file': (BytesIO(b'{"content":"system only"}'), 'Legacy.json')},
             content_type='multipart/form-data',
         )
         assert r.status_code == 201

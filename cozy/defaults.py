@@ -121,6 +121,11 @@ STANDARD_NANOBEAR_RE = re.compile(r'^NanoBear(?: v\d+\.\d+)?$')
 VERSIONED_NAME_RE = re.compile(r'^(.+?) v(\d+\.\d+)$')
 
 
+def preset_name(filename):
+    """The name a preset file gives its preset: the filename minus .json, version included."""
+    return re.sub(r'\.json$', '', filename, flags=re.IGNORECASE).strip()
+
+
 def version_key(name):
     """Order two preset names by their version: "v2.10" above "v2.2", none below both.
 
@@ -145,9 +150,10 @@ def seed_default_prompts():
     appears on the next start, on new and existing installs alike.
 
     A preset's name is its *filename* minus .json, version included, as in
-    "NanoBear v4.0.json". So a revision ships as a new file, "NanoBear
-    v4.1.json", with the old one deleted: an install holding NanoBear v4.0
-    gains v4.1 beside it and the older row is left exactly as it is.
+    "NanoBear v4.0.json", the same as for an imported file. So a revision
+    ships as a new file, "NanoBear v4.1.json", with the old one deleted: an
+    install holding NanoBear v4.0 gains v4.1 beside it and the older row is
+    left exactly as it is.
 
     A name already present is skipped, never overwritten, so edits to a
     bundled preset survive a restart, and editing a file without renaming it
@@ -174,7 +180,7 @@ def seed_default_prompts():
         for filename in sorted(os.listdir(shared.BUNDLED_PROMPTS_DIR)):
             if not filename.lower().endswith('.json') or filename.startswith('.'):
                 continue
-            name = filename[:-len('.json')]
+            name = preset_name(filename)
             if name in existing:
                 continue
             source = os.path.join(shared.BUNDLED_PROMPTS_DIR, filename)

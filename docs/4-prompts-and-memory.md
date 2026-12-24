@@ -94,27 +94,25 @@ beside the name. A version is two numbers with a dot between them, such as
 
 Cozy keeps the version on the end of the name: a space, a small `v`, then the
 two numbers, as in `NanoBear v4.0`. Typing ` v4.0` at the end of a name does the
-same as filling in the box. Any other ending, such as `v4`, `V4.0` or `v4.0.1`,
-is not a version, and stays part of the name.
+same as filling in the box. Any other ending, such as `v4`, `V4.0`, `v4.0b` or
+`v4.0 (1)`, is not a version, and stays part of the name.
 
-**Import** takes the name, and so the version, from the `"name"` line inside the
-file. What the file itself is called is not used. A preset file looks like this:
+**Import** uses the file's own name: `NanoBear v4.0.json` becomes **NanoBear**
+with the version **v4.0**. **Export** saves a file named the same way, without
+the characters a file name cannot have, such as `:` and `?`. A preset file looks
+like this:
 
 ```json
 {
-  "name": "NanoBear v4.0",
   "content": "The System text.",
   "post_history_content": "The Post-History text."
 }
 ```
 
-With no `"name"` line, the preset is named **Imported Prompt**. You can change
-that with **Rename**.
-
 Two presets cannot have the same name, so a file whose name you already have is
-not imported. Two versions of one preset have different names and sit side by
-side in the list. An update to Cozy can add a newer version of a bundled preset,
-and the older version stays.
+not imported. Change the version in the file's name, such as to
+`NanoBear v4.1.json`, and both stay in the list. An update to Cozy can add a
+newer version of a bundled preset, and the older version stays.
 
 Do not rename or delete **NanoBear** or **NanoBear Story**. Cozy puts the
 bundled presets back each time it starts. To make your own version, open

@@ -1196,9 +1196,9 @@
                 <p>You can keep several presets. Click the preset's name at the top of the page to switch, and use the … menu beside it to make, rename, import, export or delete one.</p>
                 <p>Cozy reads a preset's version from the end of its name: a space, a small <code>v</code>, then two numbers with a dot between them. <code>NanoBear v4.0</code> is listed as NanoBear with the version v4.0 beside it.</p>
                 <ul class="prompt-help-tips">
-                    <li><strong>Import</strong> takes the name from inside the file, from its <code>"name"</code> line: <code>"name": "NanoBear v4.0"</code>. What the file itself is called is not used. With no such line, the preset is named Imported Prompt.</li>
-                    <li>Any other ending, such as <code>v4</code>, <code>V4.0</code> or <code>v4.0.1</code>, is not a version. The preset still works, and the ending stays part of its name.</li>
-                    <li>A file whose name you already have is not imported. Change the version on its <code>"name"</code> line, such as to <code>NanoBear v4.1</code>, and both stay in the list.</li>
+                    <li><strong>Import</strong> uses the file's own name: <code>NanoBear v4.0.json</code> becomes NanoBear with the version v4.0. <strong>Export</strong> saves a file named the same way.</li>
+                    <li>Any other ending, such as <code>v4</code>, <code>V4.0</code>, <code>v4.0b</code> or <code>v4.0 (1)</code>, is not a version. The preset still works, and the ending stays part of its name.</li>
+                    <li>A file whose name you already have is not imported. Change the version in the file's name, such as to <code>NanoBear v4.1.json</code>, and both stay in the list.</li>
                 </ul>
 
                 <h3>The one thing Cozy adds</h3>
