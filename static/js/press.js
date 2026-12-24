@@ -2,7 +2,7 @@
 // when it lifts. This module says what is pressed and for how long; how it
 // looks is in style.css, under "Pressed by a finger". A mouse has :active.
 
-const PRESSABLE = 'button, label, .about-link, .cozy-select-option, .persona-option, #user-profile, input[type="checkbox"]';
+const PRESSABLE = 'button, label, .about-link, .cozy-select-option, .persona-option, .persona-version, #user-profile, input[type="checkbox"]';
 const TYPED_IN = 'textarea, input:not([type="checkbox"], [type="file"])';
 // Rows that share a card. The card would come apart if one shrank, so what is in the row does.
 const CELLS = '.settings-pane :is(.settings-row, .cozy-select-option, .export-menu button), .settings-nav-item, .about-link, .sampler-popover-row';
@@ -21,8 +21,9 @@ function pressedBox(target) {
     if (control.matches('.cozy-select-trigger, [type="checkbox"]')) {
         return control.closest('.settings-pane .settings-row, .sampler-popover-row') ?? control;
     }
-    if (control.matches('.char-select-btn, .chat-select-btn')) return control.parentElement;
-    return control.closest('.persona-actions') ? control : control.closest('.persona-option') ?? control;
+    // The swipe arrows are drawn as one button, the pill they share.
+    if (control.matches('.char-select-btn, .chat-select-btn, .swipe-btn')) return control.parentElement;
+    return control.closest('.persona-actions') ? control : control.closest('.persona-option, .persona-version') ?? control;
 }
 
 function pressSize(box) {
