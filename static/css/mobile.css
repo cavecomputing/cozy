@@ -40,6 +40,26 @@ body {
     -webkit-text-size-adjust: 100%;
 }
 
+/* Holding a finger on a web page selects the words under it, which an app's
+   buttons and headings don't do, and which would get in the way of the rows and
+   messages that are held for their menu. A message is copied whole with its
+   Copy button. What can be selected is text someone may want a piece of, and
+   whatever is being typed or edited, which the browser sees to itself. */
+@media (hover: none) {
+    body {
+        -webkit-user-select: none;
+        user-select: none;
+        -webkit-touch-callout: none;
+    }
+
+    .settings-submodal .modal-body,
+    .toast {
+        -webkit-user-select: text;
+        user-select: text;
+        -webkit-touch-callout: default;
+    }
+}
+
 /* ── Controls ────────────────────────────────────────────────────────── */
 .icon-btn,
 #send-btn,
@@ -264,12 +284,6 @@ body:not(.mobile-drawer-open) #mobile-backdrop { pointer-events: none; }
     .char-item:not(.active, .missing) .char-item-actions:not(:has([aria-expanded="true"])),
     .char-list .char-item:has([aria-expanded="true"]) .recent-time {
         display: none;
-    }
-
-    .char-item {
-        -webkit-user-select: none;
-        user-select: none;
-        -webkit-touch-callout: none;
     }
 }
 
@@ -737,14 +751,8 @@ body:not(.mobile-drawer-open) #mobile-backdrop { pointer-events: none; }
    pressed and held, as chat apps do; the bar then floats at the finger
    (bindMessageHandlers in main.js places it). The newest reply keeps its
    row, its swipes being the ones in reach, and an edit keeps Save and
-   Cancel. Holding would otherwise start a text selection, so the text
-   isn't selectable outside an edit; Copy takes the whole message. */
+   Cancel. */
 @media (hover: none) {
-    .message:not(.editing) {
-        -webkit-user-select: none;
-        user-select: none;
-        -webkit-touch-callout: none;
-    }
     .msg-actions {
         display: none;
     }
