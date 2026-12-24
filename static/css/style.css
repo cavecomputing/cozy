@@ -4072,7 +4072,7 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
 }
 
 /* Delete is a soft red pill until it is pointed at. */
-.modal-footer .btn-danger {
+:is(.modal-footer, .confirm-actions) .btn-danger {
     border-color: transparent;
     background-color: color-mix(in srgb, var(--status-danger) 12%, transparent);
 }
