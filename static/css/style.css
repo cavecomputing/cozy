@@ -6278,49 +6278,23 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
 }
 
 /* ── Pressed by a finger ─────────────────────────────────────────────────── */
-/* press.js marks what a finger is on with .pressed, and with its size until it
-   has sprung back. A wide row shrinks by about as many pixels as a small icon.
-   The fill is a wash of the button's own text colour, so it shows on a light
-   button and a dark one. These are animations and not transitions so that they
-   run on a button whose own rule lists its transitions. */
-.pressed {
-    --press-shrink: pressShrink 0.07s ease-out forwards;
-    --press-fill: pressFill 0.07s ease-out forwards;
-}
+/* press.js marks what a finger is on with .pressed, then with .press-released
+   while it fades back in. These are animations and not transitions so that
+   they run on a button whose own rule lists its transitions. A rule that gives
+   a pressable thing an animation of its own has to list --press-dim after it. */
+.pressed { --press-dim: pressDim 0.07s ease-out forwards; }
+.press-released { --press-dim: releaseDim 0.28s ease-out; }
 
-[data-press-size]:not(.pressed) {
-    --press-shrink: releaseShrink 0.32s cubic-bezier(0.34, 1.7, 0.5, 1);
-    --press-fill: releaseFill 0.28s ease-out;
-}
+/* A picker's menu opens inside its row, and would fade and be stacked with it,
+   so there the label and the value fade and the menu is left alone. */
+:is(.pressed, .press-released):not(:has(> .cozy-select)),
+:is(.pressed, .press-released):has(> .cozy-select) > :not(.cozy-select),
+:is(.pressed, .press-released) > .cozy-select > .cozy-select-trigger { animation: var(--press-dim); }
 
-[data-press-size] { --press-scale: 0.97; animation: var(--press-shrink), var(--press-fill); }
-[data-press-size="button"] { --press-scale: 0.94; }
-[data-press-size="icon"] { --press-scale: 0.84; }
+.cozy-select-menu { --press-dim: none; }
 
-/* A tap counts where the finger lifts, so what has shrunk still answers over
-   the whole of its size at rest, or of the 44px a smaller button is tapped by:
-   at the smallest scale, 0.84, a fifth more than that. */
-[data-press-size]:not([data-press-size="cell"])::before,
-[data-press-size] > :is(.char-select-btn, .chat-select-btn, .swipe-btn)::before,
-[data-press-size="cell"] > .cozy-select > .cozy-select-trigger::before {
-    content: '';
-    position: absolute;
-    inset: calc((100% - 1.2 * max(100%, var(--mobile-tap-target))) / 2);
-    z-index: -1;
-}
-
-/* A row in a card keeps its edges, and what is in it shrinks. A picker's menu
-   is placed by the screen, which it would not be inside a scaled box, so there
-   only the value shrinks. */
-[data-press-size="cell"] { --press-scale: 0.96; animation: var(--press-fill); }
-
-[data-press-size="cell"] > :not(.cozy-select),
-[data-press-size="cell"] > .cozy-select > .cozy-select-trigger { animation: var(--press-shrink); }
-
-@keyframes pressShrink { to { scale: var(--press-scale); } }
-@keyframes releaseShrink { from { scale: var(--press-scale); } }
-@keyframes pressFill { to { box-shadow: inset 0 0 0 100vmax color-mix(in srgb, currentColor 16%, transparent); } }
-@keyframes releaseFill { from { box-shadow: inset 0 0 0 100vmax color-mix(in srgb, currentColor 16%, transparent); } }
+@keyframes pressDim { to { opacity: 0.4; } }
+@keyframes releaseDim { from { opacity: 0.4; } }
 
 /* ═══════════════════════════════════════════════════════════════════════════
    REDUCED MOTION

@@ -1,15 +1,13 @@
-// Press feedback: what a finger is on shrinks and lights up, and springs back
-// when it lifts. This module says what is pressed and for how long; how it
-// looks is in style.css, under "Pressed by a finger". A mouse has :active.
+// Press feedback: what a finger is on dims, and fades back when it lifts. This
+// module says what is pressed and for how long; how it looks is in style.css,
+// under "Pressed by a finger". A mouse has :active.
 
 const PRESSABLE = 'button, label, .about-link, .cozy-select-option, .persona-option, .persona-version, #user-profile, input[type="checkbox"]';
 const TYPED_IN = 'textarea, input:not([type="checkbox"], [type="file"])';
-// Rows that share a card. The card would come apart if one shrank, so what is in the row does.
-const CELLS = '.settings-pane :is(.settings-row, .cozy-select-option, .export-menu button), .settings-nav-item, .about-link, .sampler-popover-row';
 
-const LIST_WAIT = 70;    // ms before a row lights up, so that starting to scroll does not do it
+const LIST_WAIT = 70;    // ms before a row dims, so that starting to scroll does not do it
 const LEAST_SHOWN = 90;  // ms the quickest tap is shown for
-const SPRING_BACK = 320; // ms, the longer of the two release animations
+const FADE_BACK = 280;   // ms, as releaseDim lasts
 const DRAG_PX = 12;
 
 /** What to show as pressed for a finger on `target`: the button, or the whole row that acts as one. */
@@ -26,12 +24,6 @@ function pressedBox(target) {
     return control.closest('.persona-actions') ? control : control.closest('.persona-option, .persona-version') ?? control;
 }
 
-function pressSize(box) {
-    if (box.matches(CELLS)) return 'cell';
-    const width = box.offsetWidth;
-    return width > 200 ? 'row' : width > 50 ? 'button' : 'icon';
-}
-
 function inScroller(box) {
     for (let up = box.parentElement; up; up = up.parentElement) {
         if (up.scrollHeight > up.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(up).overflowY)) return true;
@@ -46,13 +38,14 @@ export function bindPressFeedback() {
     const show = shown => {
         const { box } = shown;
         clearTimeout(settling.get(box));
-        box.dataset.pressSize = pressSize(box);
+        box.classList.remove('press-released');
         box.classList.add('pressed');
         shown.since = performance.now();
     };
     const release = box => {
         box.classList.remove('pressed');
-        settling.set(box, setTimeout(() => { delete box.dataset.pressSize; }, SPRING_BACK));
+        box.classList.add('press-released');
+        settling.set(box, setTimeout(() => box.classList.remove('press-released'), FADE_BACK));
     };
     const end = tapped => {
         if (!press) return;
