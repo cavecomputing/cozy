@@ -863,7 +863,7 @@ body:not(.mobile-drawer-open) #mobile-backdrop { pointer-events: none; }
     min-height: 44px;
 }
 
-#sheet-backdrop.show { display: block; }
+#sheet-backdrop { display: block; }
 
 .chat-flyout {
     position: fixed;
@@ -877,9 +877,7 @@ body:not(.mobile-drawer-open) #mobile-backdrop { pointer-events: none; }
     border-radius: var(--radius) var(--radius) 0 0;
     padding: 0 0 calc(0.35rem + var(--frame-bottom));
     z-index: 320;
-    animation: none;
-    transition-duration: var(--motion-slide);
-    transition-timing-function: var(--ease-slide);
+    transition: transform var(--motion-slide) var(--ease-slide);
 }
 
 /* A sheet comes up whole from under the screen's foot and goes back the same
@@ -888,10 +886,8 @@ body:not(.mobile-drawer-open) #mobile-backdrop { pointer-events: none; }
 .chat-flyout[hidden] {
     opacity: 1;
     transform: translateY(100%);
-}
-
-@starting-style {
-    .chat-flyout { transform: translateY(100%); }
+    transition: transform var(--motion-slide) var(--ease-slide), visibility var(--motion-slide),
+                content-visibility var(--motion-slide) allow-discrete;
 }
 
 /* Drag-handle pill: pull the sheet down to dismiss it, or tap the backdrop.
@@ -965,19 +961,15 @@ body:not(.mobile-drawer-open) #mobile-backdrop { pointer-events: none; }
     justify-content: stretch;
     z-index: 200;
     box-shadow: 0 0 24px rgba(0, 0, 0, 0.22);
-    animation: none;
-    transition-duration: var(--motion-slide);
-    transition-timing-function: var(--ease-slide);
+    transition: transform var(--motion-slide) var(--ease-slide);
 }
 
 /* A page comes in whole from the right and goes back out there. */
 .modal-overlay[hidden] {
     opacity: 1;
     transform: translateX(100%);
-}
-
-@starting-style {
-    .modal-overlay { transform: translateX(100%); }
+    transition: transform var(--motion-slide) var(--ease-slide), visibility var(--motion-slide),
+                content-visibility var(--motion-slide) allow-discrete;
 }
 
 .modal-overlay > .modal {

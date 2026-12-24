@@ -177,8 +177,11 @@
 }
 
 /* !important, so that a rule giving an element its own display can never show
-   a hidden one. Nothing needs a [hidden] rule of its own to stay out of sight. */
-[hidden] {
+   a hidden one. Nothing needs a [hidden] rule of its own to stay out of sight,
+   but for the panels that move as they close. Those are hidden by visibility,
+   which can wait until they are gone: Firefox drops display: none at once.
+   Their content-visibility goes with it, or a start styles all they hold. */
+[hidden]:not(.chat-flyout, .modal-overlay) {
     display: none !important;
 }
 
@@ -3466,17 +3469,15 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     max-height: 240px;
     display: flex;
     flex-direction: column;
-    animation: slideUp 0.2s ease-out;
-    /* Closing plays the opening backwards. Carrying display through the
-       transition is what keeps a [hidden] panel on screen until it has faded;
-       a browser without transition-behavior closes it at once, as before. */
-    transition-property: opacity, transform, display;
-    transition-duration: var(--motion-fast);
-    transition-timing-function: ease-in;
-    transition-behavior: allow-discrete;
+    transition: opacity 0.2s ease-out, transform 0.2s ease-out;
 }
 
+/* Closing plays the opening backwards, and is out of sight only after it. */
 .chat-flyout[hidden] {
+    visibility: hidden;
+    content-visibility: hidden;
+    transition: opacity var(--motion-fast) ease-in, transform var(--motion-fast) ease-in, visibility var(--motion-fast),
+                content-visibility var(--motion-fast) allow-discrete;
     opacity: 0;
     transform: translateY(8px);
     pointer-events: none;
@@ -4074,6 +4075,7 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
    from top to bottom, so a panel reads as part of the one surface rather than
    a card floating beside it. */
 .modal-overlay {
+    display: block;   /* while [hidden] too, over the browser's own rule */
     position: absolute;
     left: 100%;
     top: 0;
@@ -4081,19 +4083,19 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     z-index: 500;
     margin-left: 1px;
     pointer-events: none;
-    animation: fadeIn 0.15s ease-out;
-    /* Closing plays the opening backwards (see .chat-flyout). */
-    transition-property: opacity, transform, display;
-    transition-duration: var(--motion-fast);
-    transition-timing-function: ease-in;
-    transition-behavior: allow-discrete;
+    transition: opacity 0.15s ease-out, transform 0.15s ease-out;
 }
 
 .modal-overlay > .modal {
     pointer-events: auto;
 }
 
+/* As .chat-flyout[hidden]. */
 .modal-overlay[hidden] {
+    visibility: hidden;
+    content-visibility: hidden;
+    transition: opacity var(--motion-fast) ease-in, transform var(--motion-fast) ease-in, visibility var(--motion-fast),
+                content-visibility var(--motion-fast) allow-discrete;
     opacity: 0;
     transform: translateX(-8px);
 }
@@ -6346,21 +6348,16 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     inset: 0;
     background: var(--backdrop-bg, rgba(0, 0, 0, 0.35));
     opacity: 0;
+    visibility: hidden;
     pointer-events: none;
-    transition-property: opacity, display;
-    transition-duration: var(--motion-slide);
-    transition-timing-function: var(--ease-slide);
-    transition-behavior: allow-discrete;
+    transition: opacity var(--motion-slide) var(--ease-slide), visibility var(--motion-slide);
     z-index: 310;
 }
 
 #sheet-backdrop.show {
+    visibility: visible;
     opacity: 1;
     pointer-events: auto;
-}
-
-@starting-style {
-    #sheet-backdrop.show { opacity: 0; }
 }
 
 @keyframes backdropIn {
