@@ -1658,18 +1658,23 @@ input[type="checkbox"]:checked::after {
     padding: 0;
 }
 
-/* Hidden: the rail takes no room and the chat has the window. The same icon
-   in the composer brings it back (#sidebar-show-btn), as does /sidebar.
-   Settings lives inside the rail and covers the whole window, so the rail
-   keeps it and puts away everything else. Not visibility: hidden on the
-   rail with the flyout set visible again: Safari drew no flyout. The
-   phone's drawer is untouched. */
+/* Hidden: the rail slides off the window's left edge and the chat widens into
+   its place. Then the same icon comes up in the composer (#sidebar-show-btn),
+   which brings the rail back, as does /sidebar. Coming back, the rail waits
+   for that icon to go. Settings lives inside the rail and covers the whole
+   window, so the rail keeps it and puts away everything else once it is out
+   of sight. Not visibility: hidden on the rail with the flyout set visible
+   again: Safari drew no flyout. The phone's drawer is untouched. */
 @media (min-width: 769px) and (min-height: 501px), (min-width: 769px) and (hover: hover) {
+    #sidebar { transition: margin-left var(--motion-slide) var(--ease-slide) 0.2s; }
     :root.sidebar-hidden #sidebar {
-        width: 0;
-        border-right-width: 0;
+        margin-left: -240px;   /* its width */
+        transition-delay: 0s;
     }
-    :root.sidebar-hidden #sidebar > :not(#settings-flyout) { display: none; }
+    :root.sidebar-hidden #sidebar > :not(#settings-flyout) {
+        display: none;
+        transition: display var(--motion-slide) allow-discrete;
+    }
 }
 
 .user-tagline {
@@ -3528,11 +3533,29 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     border: 1px solid transparent;
 }
 
-/* Only while the rail is hidden on a wide screen (see #sidebar-hide-btn). */
+/* Only while the rail is hidden on a wide screen (see #sidebar-hide-btn). It
+   stands where it will be, unseen, and its margin lets the buttons beside it
+   lie over it. Once the rail has gone they make room and it fades in; it fades
+   out and they close up before the rail comes back. */
 #sidebar-show-btn { display: none; }
 
 @media (min-width: 769px) and (min-height: 501px), (min-width: 769px) and (hover: hover) {
-    :root.sidebar-hidden #sidebar-show-btn { display: flex; }
+    #sidebar-show-btn {
+        display: flex;
+        margin-right: calc(-32px - 0.35rem);   /* its width and the gap */
+        opacity: 0;
+        visibility: hidden;
+        transition: background var(--motion-base), color var(--motion-base), transform var(--motion-fast),
+                    opacity var(--motion-fast), visibility var(--motion-fast), margin-right var(--motion-base) 0.07s;
+    }
+    :root.sidebar-hidden #sidebar-show-btn {
+        margin-right: 0;
+        opacity: 1;
+        visibility: visible;
+        transition-duration: var(--motion-base), var(--motion-base), var(--motion-fast),
+                             var(--motion-slow), var(--motion-slow), var(--motion-slow);
+        transition-delay: 0s, 0s, 0s, 0.45s, 0.45s, 0.3s;
+    }
 }
 
 /* Split from the hover rule below: an open flyout keeps its lit button on
@@ -4654,6 +4677,7 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
        columns, not three. Closing it brings the rail back. On a phone
        every panel is full screen already, so this is for the desktop only. */
     #settings-flyout {
+        position: fixed;   /* to the window, as the rail may be off its edge */
         left: 0;
         margin-left: 0;
     }
@@ -6391,6 +6415,7 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
         animation-duration: 0.01ms !important;
         animation-iteration-count: 1 !important;
         transition-duration: 0.01ms !important;
+        transition-delay: 0s !important;
         scroll-behavior: auto !important;
     }
 }
