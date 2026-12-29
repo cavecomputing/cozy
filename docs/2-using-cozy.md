@@ -263,7 +263,8 @@ Nanook works the same on a phone, with these differences:
   shows its own, under its last line.
 - **The chats panel and the memory panel open from the bottom.** Pull one down
   from anywhere on it to close it, or tap outside it. If the list of chats is
-  scrolled, pull by the **Chats** heading.
+  scrolled, pull by the **Chats** heading. If the memory panel is scrolled,
+  scroll it back to the top first, or tap outside it.
 - **Settings opens as a list.** The card at the top, with the logo, **Nanook**
   and the version, opens the **About** page. Under it are the other pages.
   Beside each page's name is what it is set to now: the theme, the model, the

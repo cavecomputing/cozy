@@ -1021,11 +1021,18 @@ body:not(.mobile-drawer-open) #mobile-backdrop { pointer-events: none; }
                 content-visibility var(--motion-slide) allow-discrete;
 }
 
-/* A touch on a heading is refused to the page's scrolling: a drag there pulls
-   the sheet down (bindSheetDrag in main.js). */
-.memory-card-header {
-    padding-block: 0.7rem;
-    touch-action: none;
+.memory-card-header { padding-block: 0.7rem; }
+
+/* A touch on the Chats heading is refused to the page's scrolling: a drag there
+   pulls the sheet down (bindSheetDrag in main.js). Memory's headings scroll
+   with the rest of it, so a drag on one has to scroll too. */
+.chat-flyout-header { touch-action: none; }
+
+/* The whole Memory sheet is one scroll. A summary with its own filled the sheet
+   once scrolled to, and took every drag meant to bring the rest back. */
+.summary-lines {
+    max-height: none;
+    overflow-y: visible;
 }
 
 .memory-card + .memory-card,
