@@ -5256,6 +5256,12 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     .settings-group .settings-warning { padding: 0 0 var(--space-2); }
     .settings-group .settings-row-text { padding-block: 4px; }
     .settings-row-label { font-weight: 500; }
+    /* A mouse works a setting by its value alone. A finger, on a tablet too,
+       can still tap the name. */
+    @media (hover: hover) {
+        .settings-row-label, .lorebook-entry-field { pointer-events: none; }
+        .lorebook-entry-field > .form-input { pointer-events: auto; }
+    }
 
     /* The row of buttons that closes a form (the editor's, the persona form's,
        a dialog's) is a title line's in height and corner. */
