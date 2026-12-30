@@ -678,6 +678,15 @@ function bindSettingsHandlers() {
         showSettingsListValues();
     };
     el.settingsBtn?.addEventListener('click', openSettings);
+    // ⌘, or Ctrl+, as in a desktop app. Either works on a Mac, because Safari
+    // may keep ⌘, for its own settings. A dialog or the character editor stays
+    // on top, and the key does nothing until it closes.
+    document.addEventListener('keydown', e => {
+        if (e.key !== ',' || !(e.metaKey || e.ctrlKey) || e.altKey || e.defaultPrevented) return;
+        e.preventDefault();
+        if (confirmOpen() || setupOpen() || !document.getElementById('char-modal').hidden) return;
+        openSettingsSection();
+    });
     for (const id of ['sidebar-hide-btn', 'sidebar-show-btn']) {
         document.getElementById(id).addEventListener('click', toggleSidebar);
     }

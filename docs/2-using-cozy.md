@@ -243,6 +243,7 @@ These work on a computer.
 | **Esc** | While editing a message | Cancels the edit. |
 | **Tab**, then **Enter** or **Space** | Personas menu | Move to a name to switch speakers, the label under it to show or hide versions, or a version to select it. |
 | **Esc** | A panel, menu or Settings is open | Closes it. |
+| **⌘+,** or **Ctrl+,** | Anywhere except in a dialog or the character editor | Opens Settings. On a Mac both work. If **⌘+,** opens the browser's own settings, press **Ctrl+,**. |
 | **⌘F** or **Ctrl+F** | Anywhere | The browser's own Find. It searches the whole chat, not only the part on screen. |
 
 ## On a phone or tablet
