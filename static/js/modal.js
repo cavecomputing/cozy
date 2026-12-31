@@ -20,9 +20,8 @@ const closeBtn  = document.getElementById('modal-close-btn');
 const deleteBtn = document.getElementById('modal-delete-btn');
 const exportTrigger = document.getElementById('export-card-btn');
 const exportMenu    = document.getElementById('export-menu');
-const exportLabel   = document.getElementById('export-menu-export-label');
-const exportSep     = document.getElementById('export-menu-sep');
-const exportItems   = exportMenu.querySelectorAll('[data-export-item]');
+const exportDropdown = document.getElementById('export-card-dropdown');
+const importBtn     = document.getElementById('import-card-btn');
 
 const avatarPreview = document.getElementById('modal-avatar-preview');
 const avatarInput   = document.getElementById('avatar-file-input');
@@ -175,10 +174,9 @@ function open(char = null) {
         marker.hidden = state.useCharacterPrompts;
     });
     titleEl.textContent = char ? 'Edit character' : 'New character';
-    // Export only makes sense when editing an existing card; import is always available
-    exportLabel.hidden = !char;
-    exportSep.hidden = !char;
-    exportItems.forEach(li => { li.hidden = !char; });
+    // A new character has nothing to export, so it gets a plain Import button.
+    importBtn.hidden = !!char;
+    exportDropdown.hidden = !char;
     closeExportMenu();                              // always close dropdown on open
     deleteBtn.hidden = !char;                       // only show delete on edit, not create
     if (char) populate(char);
@@ -354,6 +352,7 @@ async function importCardFile(file) {
     }
 }
 
+importBtn.addEventListener('click', () => importInput.click());
 const closeExportMenu = bindExportMenu(exportTrigger, exportMenu);
 // Clicking a menu item triggers import or an export download, then closes the menu
 exportMenu.addEventListener('click', e => {

@@ -171,16 +171,15 @@ The menu way, which also works on a phone:
 
 1. Click **New character** at the top of the sidebar. On a phone it is the
    round **+** button. The character editor opens.
-2. Click **Import/Export** at the top of the editor. On a phone it is the
-   round download button at the top left.
-3. Choose **From file (.json / .png)** and select the card file.
-4. Look over the fields, then click **Save**.
+2. Click the import button, a page with an arrow going into it. It is at the
+   top of the editor, next to the **X**. On a phone it is at the top left.
+3. Select the card file. The character is added to the sidebar and opens.
 
 Imported cards are stored as PNG files in `data/characters/`, so other apps
 can still read them. Some cards hold a second copy of their text in the newer
 V3 format, which apps such as SillyTavern read first. When you save a change to
-such a card, Nanook updates both copies. The same **Import/Export** menu saves
-the character you are editing to a `.json` or `.png` file.
+such a card, Nanook updates both copies. To save a character to a `.json` or
+`.png` file, open it with **Edit** and click **Import/Export**.
 
 ### Replace a card with a newer version
 
@@ -189,8 +188,8 @@ new card on top of the old one. This keeps your chats.
 
 1. Point at the character in the sidebar, click **⋯**, then **Edit**. On a
    phone, press and hold the character instead of clicking **⋯**.
-2. Click **Import/Export**, choose **From file (.json / .png)**, and select
-   the new file. Or drop the file onto the window while the editor is open.
+2. Click **Import/Export** (on a phone, the round download button at the top
+   left), choose **From file (.json / .png)**, and select the new file. Or drop the file onto the window while the editor is open.
 3. Nanook asks you to confirm. Confirm.
 
 Your chats with that character, and its place in the sidebar, do not change.
