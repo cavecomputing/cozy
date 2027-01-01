@@ -79,7 +79,7 @@ Nanook was called Cozy before v2.0.0. "Cozy" stays in the places below and nowhe
 - **Addresses, until the owner renames the GitHub repository:** `cavecomputing/cozy`, the website's
   `/cozy/`, the README's `cd cozy`, and the two guides named `*-cozy.md`, which the About page opens
   on `main`. GitHub forwards the old repository name to the new one, never the other way, so they
-  change after the repository does. The website keeps the old name until v2.0.0 is out.
+  change after the repository does.
 - **The Docker service `cozypub`.** Under a new name Docker leaves the old container running, and it
   holds the port.
 - **What an install or a browser may still hold from before v2.0.0:** `adopt_cozy_database()` and
