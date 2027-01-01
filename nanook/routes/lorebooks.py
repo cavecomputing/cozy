@@ -11,12 +11,12 @@ import logging
 
 from flask import Blueprint, request, jsonify
 
-from cozy.card_store import (
+from nanook.card_store import (
     get_character_card, get_character_card_data, normalize_character_book, safe_int, update_character_card,
 )
-from cozy.shared import get_db, json_body, json_download, not_found, safe_download_name, text_field
+from nanook.shared import get_db, json_body, json_download, not_found, safe_download_name, text_field
 
-log = logging.getLogger('cozy')
+log = logging.getLogger('nanook')
 
 lorebooks_bp = Blueprint('lorebooks', __name__)
 

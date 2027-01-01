@@ -29,18 +29,18 @@ export function enhanceSettingsSelects() {
 }
 
 function enhanceSelect(select) {
-    if (!select || select.dataset.cozyEnhanced) return;
-    select.dataset.cozyEnhanced = 'true';
+    if (!select || select.dataset.nanookEnhanced) return;
+    select.dataset.nanookEnhanced = 'true';
 
-    const uid = `cozy-select-${++idCounter}`;
+    const uid = `nanook-select-${++idCounter}`;
     const menuId = `${uid}-listbox`;
 
     // ── Structure ──────────────────────────────────────────────────────────
     const wrap = document.createElement('div');
-    wrap.className = 'cozy-select';
+    wrap.className = 'nanook-select';
     select.parentNode.insertBefore(wrap, select);
     wrap.appendChild(select);
-    select.classList.add('cozy-select__native');
+    select.classList.add('nanook-select__native');
     select.setAttribute('tabindex', '-1');
     select.setAttribute('aria-hidden', 'true');
 
@@ -51,7 +51,7 @@ function enhanceSelect(select) {
     const trigger = document.createElement('button');
     trigger.type = 'button';
     trigger.id = `${uid}-trigger`;
-    trigger.className = 'settings-select cozy-select-trigger';
+    trigger.className = 'settings-select nanook-select-trigger';
     trigger.setAttribute('role', 'combobox');
     trigger.setAttribute('aria-haspopup', 'listbox');
     trigger.setAttribute('aria-expanded', 'false');
@@ -62,13 +62,13 @@ function enhanceSelect(select) {
     // which a phone would open as its own list.
     if (label) label.htmlFor = trigger.id;
     const valueSpan = document.createElement('span');
-    valueSpan.className = 'cozy-select-value';
+    valueSpan.className = 'nanook-select-value';
     trigger.appendChild(valueSpan);
     wrap.appendChild(trigger);
 
     const menu = document.createElement('ul');
     menu.id = menuId;
-    menu.className = 'cozy-select-menu';
+    menu.className = 'nanook-select-menu';
     menu.hidden = true;
     menu.setAttribute('role', 'listbox');
     if (label) menu.setAttribute('aria-labelledby', label.id);
@@ -94,7 +94,7 @@ function enhanceSelect(select) {
         for (const part of ['label', 'badge', 'detail', 'count']) {
             if (!opt.dataset[part]) continue;
             const span = document.createElement('span');
-            span.className = `cozy-select-${part}`;
+            span.className = `nanook-select-${part}`;
             span.textContent = opt.dataset[part];
             target.appendChild(span);
         }
@@ -109,11 +109,18 @@ function enhanceSelect(select) {
             if (opt.hidden) return;  // e.g. the api-preset placeholder once presets load
             const li = document.createElement('li');
             li.id = `${uid}-opt-${menu.children.length}`;
-            li.className = 'cozy-select-option';
+            li.className = 'nanook-select-option';
             li.setAttribute('role', 'option');
             li.setAttribute('aria-label', opt.textContent);
             li.dataset.value = opt.value;
             renderLabel(li, opt);
+            if (!opt.dataset.label) {
+                // In an element, so that a press can shrink the words and not the line.
+                const words = document.createElement('span');
+                words.className = 'nanook-select-label';
+                words.append(...li.childNodes);
+                li.append(words);
+            }
             li.setAttribute('aria-selected', String(opt.selected));
             if (opt.selected) li.classList.add('selected');
             if (opt.disabled) {
@@ -140,6 +147,13 @@ function enhanceSelect(select) {
         } else {
             trigger.removeAttribute('aria-activedescendant');
         }
+    }
+
+    // Moves over the choices on screen: a preset title's list leaves out the
+    // one in use, so from there the first press lands on the first line.
+    function step(by) {
+        const shown = items.flatMap((it, i) => (it.li.offsetParent ? [i] : []));
+        if (shown.length) setActive(shown[Math.max(0, Math.min(shown.indexOf(activeIndex) + by, shown.length - 1))]);
     }
 
     // ── Open / close / select ──────────────────────────────────────────────
@@ -209,10 +223,10 @@ function enhanceSelect(select) {
             return;
         }
         switch (key) {
-            case 'ArrowDown': e.preventDefault(); setActive(Math.min(activeIndex + 1, items.length - 1)); break;
-            case 'ArrowUp':   e.preventDefault(); setActive(Math.max(activeIndex - 1, 0)); break;
-            case 'Home':      e.preventDefault(); setActive(0); break;
-            case 'End':       e.preventDefault(); setActive(items.length - 1); break;
+            case 'ArrowDown': e.preventDefault(); step(1); break;
+            case 'ArrowUp':   e.preventDefault(); step(-1); break;
+            case 'Home':      e.preventDefault(); step(-Infinity); break;
+            case 'End':       e.preventDefault(); step(Infinity); break;
             case 'Enter':
             case ' ':
                 e.preventDefault();
@@ -233,7 +247,7 @@ function enhanceSelect(select) {
 
     // mousedown (not click) so the trigger doesn't blur/close before we select
     menu.addEventListener('mousedown', e => {
-        const li = e.target.closest('.cozy-select-option');
+        const li = e.target.closest('.nanook-select-option');
         if (!li || li.classList.contains('disabled')) return;
         e.preventDefault();
         commit(li.dataset.value);
@@ -244,7 +258,7 @@ function enhanceSelect(select) {
         if (e.target === menu) close();
     });
     menu.addEventListener('mousemove', e => {
-        const li = e.target.closest('.cozy-select-option');
+        const li = e.target.closest('.nanook-select-option');
         if (!li || li.classList.contains('disabled')) return;
         const idx = items.findIndex(it => it.li === li);
         if (idx >= 0 && idx !== activeIndex) setActive(idx, false);

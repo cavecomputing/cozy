@@ -5,7 +5,7 @@ import subprocess
 
 import pytest
 
-from cozy import shared
+from nanook import shared
 
 
 def bundled_prompt_filenames():

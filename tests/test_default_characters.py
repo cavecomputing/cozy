@@ -1,11 +1,11 @@
-"""Tests for the character cards Cozy ships with and seeds on a fresh install."""
+"""Tests for the character cards Nanook ships with and seeds on a fresh install."""
 
 import os
 
-from cozy import shared
-from cozy import defaults
-from cozy import schema
-from cozy.png_utils import extract_png_chara, make_minimal_png
+from nanook import shared
+from nanook import defaults
+from nanook import schema
+from nanook.png_utils import extract_png_chara, make_minimal_png
 
 
 def _seeded_flag():

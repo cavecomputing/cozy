@@ -459,7 +459,7 @@ export function showPersonaForm(editPersona = null, { versionOf = null, copyOf =
     descInput.hidden = descInput.labels[0].hidden = !!shared;
     descInput.labels[0].className = isVersion ? 'form-label' : 'pf-label';
     descInput.labels[0].querySelector('span').hidden = !isVersion;
-    descInput.placeholder = isVersion ? 'Describe this version…' : 'Description (sent to LLM)';
+    descInput.placeholder = isVersion ? 'Describe this version…' : 'Description (sent to the model)';
     const from = about || copyOf;
     nameInput.value = about?.name || (copyOf ? `${copyOf.name} copy` : '');
     versionInput.value = editVersion ? editPersona.version_name : '';

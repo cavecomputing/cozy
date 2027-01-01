@@ -7,9 +7,9 @@ from copy import deepcopy
 
 from PIL import Image
 
-from cozy import shared
-from cozy.shared import write_file_atomic
-from cozy.png_utils import extract_png_chara, write_png_chara
+from nanook import shared
+from nanook.shared import write_file_atomic
+from nanook.png_utils import extract_png_chara, write_png_chara
 
 Image.MAX_IMAGE_PIXELS = shared.MAX_IMAGE_PIXELS
 
@@ -216,7 +216,7 @@ def normalize_character_book(raw_book):
     """Return a UI/editor-friendly V2 character_book dict.
 
     Imported cards sometimes carry SillyTavern world-info style entries as an
-    object keyed by numeric strings, while Cozy's editor and prompt resolver
+    object keyed by numeric strings, while Nanook's editor and prompt resolver
     expect a list. Preserve unknown fields, but normalize the common entry
     aliases so embedded books behave like standalone lorebooks.
     """

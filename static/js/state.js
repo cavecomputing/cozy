@@ -2,7 +2,7 @@
 // STATE
 // ═══════════════════════════════════════════════════════════════════════════
 export const state = {
-    theme:            'cozy',
+    theme:            'nanook',
     chatSize:         'medium',
     sendWithEnter:    true,
     themes:           [],
@@ -103,6 +103,7 @@ export function initElements() {
         emptyNewCharBtn: document.getElementById('empty-new-char-btn'),
         mainContent:     document.getElementById('main-content'),
         currentCharName: document.getElementById('current-char-name'),
+        headerAvatar:    document.getElementById('header-avatar'),
         chatHistory:     document.getElementById('chat-scroll'),
         emptyState:      document.getElementById('empty-state'),
         emptyStateTitle: document.getElementById('empty-state-title'),
@@ -146,12 +147,11 @@ export function initElements() {
         syspromptRename:   document.getElementById('settings-sysprompt-rename'),
         syspromptDelete:   document.getElementById('settings-sysprompt-delete'),
         syspromptPreview:  document.getElementById('settings-sysprompt-preview'),
-        syspromptIoBtn:      document.getElementById('settings-sysprompt-io-btn'),
-        syspromptIoMenu:     document.getElementById('sysprompt-io-menu'),
         syspromptImport:     document.getElementById('settings-sysprompt-import'),
         syspromptExport:     document.getElementById('settings-sysprompt-export'),
         syspromptImportFile: document.getElementById('settings-sysprompt-import-file'),
         promptBuilderTabs:   document.getElementById('prompt-builder-tabs'),
+        promptType:          document.getElementById('settings-prompt-type'),
         useCharacterPrompts: document.getElementById('settings-use-character-prompts'),
         promptCardCallout:   document.getElementById('prompt-card-callout'),
         promptCardText:      document.getElementById('prompt-card-text'),

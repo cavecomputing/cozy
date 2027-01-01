@@ -24,12 +24,12 @@ from flask import abort, send_from_directory
 from PIL import Image, ImageOps, UnidentifiedImageError
 from werkzeug.security import safe_join
 
-from cozy import shared
-from cozy.png_utils import png_pixel_key
+from nanook import shared
+from nanook.png_utils import png_pixel_key
 
 Image.MAX_IMAGE_PIXELS = shared.MAX_IMAGE_PIXELS
 
-log = logging.getLogger('cozy')
+log = logging.getLogger('nanook')
 
 # Tiers, chosen against the sizes these images actually render at:
 #   SM  every circular/rounded avatar (sidebar 30px, message 46px, modal 52px)
@@ -45,7 +45,7 @@ CROP_SIZES = (SM,)
 
 WEBP_QUALITY = 80
 WEBP_METHOD = 4
-# Private: behind COZY_PASSWORD a caching proxy or CDN in front must never keep
+# Private: behind NANOOK_PASSWORD a caching proxy or CDN in front must never keep
 # a copy it could hand to someone who hasn't signed in.
 IMMUTABLE = 'private, max-age=31536000, immutable'
 

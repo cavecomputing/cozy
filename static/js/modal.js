@@ -1,11 +1,12 @@
 import { state, el } from './state.js';
 import { API } from './api.js';
-import { applyAvatar, AVATAR, bindExportMenu, changedFields, getInitials, showToast, Flyouts, updateComposerState, withBusy, updateTabTitle } from './utils.js';
+import { applyAvatar, AVATAR, bindExportMenu, changedFields, getInitials, showHeaderCharacter, showToast, Flyouts, updateComposerState, withBusy, updateTabTitle } from './utils.js';
 import { renderCharList, selectCharacter, deleteCharacter } from './characters.js';
 import { renderLorebookFlyout, renderLorebookList } from './lorebooks.js';
 import { renderMessages } from './messages.js';
 import { createTagEditor, createGreetingEditor } from './field-editors.js';
 import { confirmDialog } from './confirm.js';
+import { closeMobileSidebar } from './drawer.js';
 import { updateContextViews } from './context-meter.js';
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -19,9 +20,8 @@ const closeBtn  = document.getElementById('modal-close-btn');
 const deleteBtn = document.getElementById('modal-delete-btn');
 const exportTrigger = document.getElementById('export-card-btn');
 const exportMenu    = document.getElementById('export-menu');
-const exportLabel   = document.getElementById('export-menu-export-label');
-const exportSep     = document.getElementById('export-menu-sep');
-const exportItems   = exportMenu.querySelectorAll('[data-export-item]');
+const exportDropdown = document.getElementById('export-card-dropdown');
+const importBtn     = document.getElementById('import-card-btn');
 
 const avatarPreview = document.getElementById('modal-avatar-preview');
 const avatarInput   = document.getElementById('avatar-file-input');
@@ -174,10 +174,9 @@ function open(char = null) {
         marker.hidden = state.useCharacterPrompts;
     });
     titleEl.textContent = char ? 'Edit character' : 'New character';
-    // Export only makes sense when editing an existing card; import is always available
-    exportLabel.hidden = !char;
-    exportSep.hidden = !char;
-    exportItems.forEach(li => { li.hidden = !char; });
+    // A new character has nothing to export, so it gets a plain Import button.
+    importBtn.hidden = !!char;
+    exportDropdown.hidden = !char;
     closeExportMenu();                              // always close dropdown on open
     deleteBtn.hidden = !char;                       // only show delete on edit, not create
     if (char) populate(char);
@@ -216,6 +215,9 @@ async function closeUnlessDirty() {
 }
 
 function close() {
+    if (overlay.hidden) return;
+    // The sidebar stayed open under the editor, which now slides off the chat.
+    closeMobileSidebar({ restoreFocus: false, immediate: true });
     // The form keeps its contents: the panel fades out showing them, and
     // open() fills it afresh every time.
     overlay.hidden = true;
@@ -234,7 +236,7 @@ async function applyCharUpdate(char, isNew) {
 
     if (state.activeCharacter?.id === char.id) {
         state.activeCharacter = char;
-        el.currentCharName.textContent = char.name;
+        showHeaderCharacter(char);
         updateTabTitle();
         renderMessages();
         renderLorebookFlyout();
@@ -283,7 +285,7 @@ importInput.addEventListener('change', () => {
 // A card dropped anywhere on the window goes through that same import: a new
 // character, or with the editor open on one, a replacement for it. Several
 // cards dropped together are each imported as a new character. Without this,
-// the browser would leave Cozy to show the dropped file.
+// the browser would leave Nanook to show the dropped file.
 document.addEventListener('dragover', e => {
     if (e.dataTransfer.types.includes('Files')) e.preventDefault();
 });
@@ -350,6 +352,7 @@ async function importCardFile(file) {
     }
 }
 
+importBtn.addEventListener('click', () => importInput.click());
 const closeExportMenu = bindExportMenu(exportTrigger, exportMenu);
 // Clicking a menu item triggers import or an export download, then closes the menu
 exportMenu.addEventListener('click', e => {

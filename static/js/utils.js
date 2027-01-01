@@ -172,7 +172,7 @@ export function resolveTemplateVariables(text, context) {
         .replace(/\{\{mesExamples\}\}/gi,    () => context.mesExamples || '')
         .replace(/\{\{time\}\}/gi,           () => new Date().toLocaleTimeString())
         .replace(/\{\{date\}\}/gi,           () => new Date().toLocaleDateString())
-        // SillyTavern's macro for the time since the last message. Cozy keeps
+        // SillyTavern's macro for the time since the last message. Nanook keeps
         // no such clock, so it reads as 0 rather than reaching the model as
         // braces, which is what a variable not listed here does.
         .replace(/\{\{idle_duration\}\}/gi,  () => '0')
@@ -409,12 +409,12 @@ export function beginGeneration() {
 }
 
 /**
- * Name the open character on the tab, so that two Cozy tabs can be told
+ * Name the open character on the tab, so that two Nanook tabs can be told
  * apart, behind a dot while a reply that ended with the tab hidden is `unseen`.
  */
 export function updateTabTitle(unseen = false) {
     const name = state.activeCharacter?.name;
-    document.title = `${unseen ? '● ' : ''}${name ? `${name} · ` : ''}Cozy`;
+    document.title = `${unseen ? '● ' : ''}${name ? `${name} · ` : ''}Nanook`;
 }
 
 /** Release the generation slot on every success, failure and abort path. */
@@ -577,7 +577,7 @@ export function branchesAt(chats, chatId, msgId) {
 }
 
 // Server-side thumbnail tiers (see thumbs.py). SM covers every circular
-// avatar; LG supplies the expanded message avatar.
+// avatar; LG supplies the expanded message avatar and the phone's header.
 export const AVATAR = { SM: 128, LG: 1024 };
 
 /**
@@ -590,6 +590,15 @@ function thumbUrl(url, size) {
     const m = /^\/(characters|personas)\/(.+?)(\?.*)?$/.exec(url);
     if (!m) return url;
     return `/thumbs/${m[1]}/${size}/${m[2]}${m[3] || ''}`;
+}
+
+/** Name the open character at the top of the chat, with its picture on a phone. */
+export function showHeaderCharacter(char) {
+    el.currentCharName.textContent = char?.name ?? 'Nanook';
+    el.headerAvatar.hidden = !char?.avatar_url;
+    if (!char?.avatar_url) return;
+    el.headerAvatar.setAttribute('aria-label', `Picture of ${char.name}`);
+    el.headerAvatar.querySelector('img').src = thumbUrl(char.avatar_url, AVATAR.LG);
 }
 
 /** Set avatar element — background-image if URL, else initials.
@@ -641,7 +650,7 @@ export const Flyouts = (() => {
 // PREFS PERSISTENCE
 // ═══════════════════════════════════════════════════════════════════════════
 export function savePrefs() {
-    localStorage.setItem('cozy/prefs', JSON.stringify({
+    localStorage.setItem('nanook/prefs', JSON.stringify({
         theme:            state.theme,
         chatSize:         state.chatSize,
         sendWithEnter:    state.sendWithEnter,
@@ -745,33 +754,12 @@ export function toggleRowMenu({
     }
 }
 
-export function closeMobileSidebar({ restoreFocus = true, immediate = false } = {}) {
-    const wasOpen = el.sidebar.classList.contains('mobile-open');
-    if (immediate) {
-        el.sidebar.classList.add('mobile-closing-immediate');
-    }
-    el.sidebar.classList.remove('mobile-open');
-    el.mobileBackdrop.classList.remove('show');
-    el.mobileMenuBtn?.setAttribute('aria-expanded', 'false');
-    document.body.classList.remove('mobile-drawer-open');
-    if (el.mainContent) {
-        el.mainContent.inert = false;
-        el.mainContent.removeAttribute('aria-hidden');
-    }
-    if (wasOpen && restoreFocus) el.mobileMenuBtn?.focus();
-    if (immediate) {
-        requestAnimationFrame(() => {
-            el.sidebar.classList.remove('mobile-closing-immediate');
-        });
-    }
-}
-
 // ═══════════════════════════════════════════════════════════════════════════
 // CLIPBOARD
 // ═══════════════════════════════════════════════════════════════════════════
 /**
  * Copy text to the clipboard, resolving true on success and false on failure.
- * navigator.clipboard is undefined in insecure contexts (e.g. Cozy served over
+ * navigator.clipboard is undefined in insecure contexts (e.g. Nanook served over
  * a plain-http LAN IP, which is common on mobile), so fall back to a hidden
  * textarea + execCommand there instead of throwing.
  */

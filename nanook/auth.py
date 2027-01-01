@@ -1,8 +1,8 @@
-"""The optional password (COZY_PASSWORD): the sign-in page, the guard in front
+"""The optional password (NANOOK_PASSWORD): the sign-in page, the guard in front
 of every other route, and signing out.
 
 Ported from imgy, which took it from binny. app.py installs all of it only when
-the password is set, so without one Cozy runs exactly as it always has.
+the password is set, so without one Nanook runs exactly as it always has.
 """
 
 import hashlib
@@ -18,12 +18,12 @@ from flask import Blueprint, jsonify, redirect, render_template, request, sessio
 from flask.sessions import SecureCookieSessionInterface
 from itsdangerous import BadSignature
 
-from cozy.shared import get_db
+from nanook.shared import get_db
 
 # The password that signs a device in. Unset or empty means no sign-in at all.
-PASSWORD = os.environ.get('COZY_PASSWORD', '')
+PASSWORD = os.environ.get('NANOOK_PASSWORD', '')
 
-log = logging.getLogger('cozy')
+log = logging.getLogger('nanook')
 
 bp = Blueprint('auth', __name__)
 
@@ -32,14 +32,14 @@ bp = Blueprint('auth', __name__)
 REMEMBER_FOR = timedelta(days=400)
 
 # Everything else needs a signed-in session, so a new route is protected without
-# opting in. /static holds only Cozy's own files. Theme stylesheets are open too
+# opting in. /static holds only Nanook's own files. Theme stylesheets are open too
 # (see require_login()), so the sign-in page wears the theme the device last
 # chose, a user theme included; anything else kept in data/themes is not.
 OPEN_ENDPOINTS = {'auth.login', 'static'}
 
 # A wrong password from any device holds off every sign-in for a second, the
 # right password included, so guessing goes at one try a second however many
-# requests run side by side. Kept in memory because Cozy is one process (gunicorn
+# requests run side by side. Kept in memory because Nanook is one process (gunicorn
 # runs a single worker). Signed-in devices aren't affected, but anything that
 # keeps guessing keeps new devices out until it stops. Holding off each address
 # on its own would let many addresses guess side by side, and behind a reverse
@@ -68,7 +68,7 @@ class SessionInterface(SecureCookieSessionInterface):
         return self.session_class()
 
     def get_cookie_secure(self, app):
-        """Mark the cookie Secure whenever the browser reached Cozy over HTTPS.
+        """Mark the cookie Secure whenever the browser reached Nanook over HTTPS.
 
         Behind a reverse proxy that comes from X-Forwarded-Proto (ProxyFix in
         app.py). Over plain HTTP on the LAN a Secure cookie would never come
@@ -81,7 +81,7 @@ def signing_key():
     """The key that signs session cookies: a random secret kept in the
     database, mixed with the password.
 
-    Changing COZY_PASSWORD signs every device out. So does deleting the
+    Changing NANOOK_PASSWORD signs every device out. So does deleting the
     `secret_key` setting and restarting. Restoring a backup keeps this
     install's secret (see restore_backup()).
     """

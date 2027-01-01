@@ -1,7 +1,7 @@
 # Sampler settings
 
 Samplers are number settings that control how the AI chooses its next word.
-Cozy's defaults suit most models: **Temperature 1.0**, **Min-P 0.05**, and
+Nanook's defaults suit most models: **Temperature 1.0**, **Min-P 0.05**, and
 every other sampler off. If nobody has told you to use other values, change
 nothing.
 
@@ -33,7 +33,7 @@ The rest of this guide:
 
 ## How samplers are sent
 
-- Cozy sends only the samplers that are turned on. A sampler that is off is
+- Nanook sends only the samplers that are turned on. A sampler that is off is
   not sent at all, and the server uses its own default for it.
 - The AI server decides what to do with each value. A server that does not
   know a setting either ignores it or refuses the whole request.
@@ -53,11 +53,11 @@ value. Drag the slider or type the number.
 | Setting | Default | On in a fresh install | What it changes |
 |---|---:|:---:|---|
 | Temperature | 1.0 | yes | Higher values add variation. Lower values are more predictable. |
-| Dynamic temperature (**Dynamic Temp** in the list) | Range 0, Exponent 1.0 | no | Varies the temperature while the reply is written. A range of `0` turns it off. |
+| Dynamic temperature | Range 0, Exponent 1.0 | no | Varies the temperature while the reply is written. A range of `0` turns it off. |
 | Top-P | 0.95 | no | Keeps only the most likely words, up to this total probability. `1.0` turns the filter off on most servers. |
 | Min-P | 0.05 | yes | Removes words that are much less likely than the most likely word. `0` usually turns it off. |
 | Top-K | 0 | no | Keeps only the K most likely words. `0` usually turns it off. |
-| Repetition penalty (**Rep. Penalty** in the list) | 1.0 | no | Makes words that were already used less likely. `1.0` turns it off. |
+| Repetition penalty | 1.0 | no | Makes words that were already used less likely. `1.0` turns it off. |
 | Last N tokens | 64 | no | How far back the repetition penalty looks. It appears when **Repetition penalty** is on. |
 
 **Max response tokens** (512 by default) is not a sampler. It is the longest
@@ -103,22 +103,22 @@ If a message fails after you turned a sampler on:
 
 ## Send a setting that is not in the list
 
-Some servers accept settings that Cozy has no control for, such as Mirostat
+Some servers accept settings that Nanook has no control for, such as Mirostat
 or Typical-P. You can send them as JSON.
 
 1. Open **Settings → API** and find the **Extra request parameters** card.
 2. Type the settings as JSON. For example `{"mirostat": 2, "mirostat_tau": 5.0}`
    or `{"typical_p": 0.9}`.
 
-Cozy adds this JSON to every request. Use the setting names from your AI
+Nanook adds this JSON to every request. Use the setting names from your AI
 server's documentation.
 
 The JSON has to be one object, written inside `{` and `}`. If the box is marked
-in red, Cozy cannot read what is in it as a JSON object and sends none of it.
+in red, Nanook cannot read what is in it as a JSON object and sends none of it.
 
 ---
 
-**Next:** [Running Cozy](6-running-cozy.md) explains Docker, other devices,
+**Next:** [Running Nanook](6-running-cozy.md) explains Docker, other devices,
 passwords, backups and updating.
 
 Back to the [list of all guides](../README.md#documentation).

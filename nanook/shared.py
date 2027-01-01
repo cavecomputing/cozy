@@ -1,7 +1,7 @@
 """Path constants, small request helpers, and the DB connection used everywhere.
 
-Kept deliberately thin: the schema lives in cozy/schema.py and the bundled
-content in cozy/defaults.py, both of which reach paths back through this
+Kept deliberately thin: the schema lives in nanook/schema.py and the bundled
+content in nanook/defaults.py, both of which reach paths back through this
 module by attribute (``shared.DATABASE``) so the test fixture that patches
 them keeps working.
 """
@@ -16,14 +16,23 @@ from urllib.parse import quote
 
 from flask import jsonify, request, Response
 
-from cozy.build_info import get_build_info
+from nanook.build_info import get_build_info
+
+# Until v2.0.0 the app was called Cozy, and its environment variables started
+# with COZY_. A COZY_PASSWORD nobody reads would leave the app open to everyone,
+# so a start that finds an old name still in use stops instead.
+for name, value in os.environ.items():
+    renamed = name.replace('COZY_', 'NANOOK_', 1)
+    if name.startswith('COZY_') and value and not os.environ.get(renamed):
+        raise RuntimeError(f'{name} is now called {renamed}. Rename it where you set it, '
+                           'then start Nanook again.')
 
 # ── Paths ──────────────────────────────────────────────────────────────────
 # The repository root, one level above this package — the anchor for
 # static/themes and the build-info lookup.
 BASE_DIR     = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-DATA_DIR     = os.environ.get('COZY_DATA_DIR', os.path.join(BASE_DIR, 'data'))
-DATABASE     = os.path.join(DATA_DIR, 'cozy_chat.db')
+DATA_DIR     = os.environ.get('NANOOK_DATA_DIR', os.path.join(BASE_DIR, 'data'))
+DATABASE     = os.path.join(DATA_DIR, 'nanook_chat.db')
 CHARACTERS_DIR = os.path.join(DATA_DIR, 'characters')
 PERSONAS_DIR   = os.path.join(DATA_DIR, 'personas')
 THEMES_DIR     = os.path.join(DATA_DIR, 'themes')
@@ -32,17 +41,17 @@ THEMES_DIR     = os.path.join(DATA_DIR, 'themes')
 # the next request. See thumbs.py.
 THUMBS_DIR     = os.path.join(DATA_DIR, 'thumbs')
 BUILTIN_THEMES_DIR = os.path.join(BASE_DIR, 'static', 'themes')
-# Character cards shipped with Cozy. Copied into CHARACTERS_DIR once, on the
+# Character cards shipped with Nanook. Copied into CHARACTERS_DIR once, on the
 # first run of a fresh install — see seed_default_characters().
-BUNDLED_CHARACTERS_DIR = os.path.join(BASE_DIR, 'cozy', 'bundled', 'characters')
-# Prompt presets shipped with Cozy as {content, post_history_content} JSON. The
+BUNDLED_CHARACTERS_DIR = os.path.join(BASE_DIR, 'nanook', 'bundled', 'characters')
+# Prompt presets shipped with Nanook as {content, post_history_content} JSON. The
 # *filename* minus .json is the name each one is seeded under, version included,
 # so shipping a revision means a new file: "NanoBear v4.1.json" seeds beside
 # "NanoBear v4.0" and neither disturbs the other. Anything missing from
 # system_prompts is restored from here on every start, so this directory — not
 # the database — is the source of truth for which presets exist; see
 # seed_default_prompts().
-BUNDLED_PROMPTS_DIR = os.path.join(BASE_DIR, 'cozy', 'bundled', 'prompts')
+BUNDLED_PROMPTS_DIR = os.path.join(BASE_DIR, 'nanook', 'bundled', 'prompts')
 ALLOWED_IMG  = {'png', 'jpg', 'jpeg', 'gif', 'webp'}
 # Cap on decoded image dimensions (~8000x8000). Character cards and persona
 # avatars are user-supplied, and a small crafted file can otherwise expand to

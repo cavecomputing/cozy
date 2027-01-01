@@ -1,11 +1,11 @@
-"""Tests for the prompt presets Cozy ships in cozy/bundled/prompts/ and seeds."""
+"""Tests for the prompt presets Nanook ships in nanook/bundled/prompts/ and seeds."""
 
 import json
 import os
 import re
 
-from cozy import shared
-from cozy import defaults
+from nanook import shared
+from nanook import defaults
 from .helpers import (
     bundled_prompt_filenames as _bundled_filenames,
     bundled_prompt_titles as _bundled_titles,
@@ -58,13 +58,15 @@ class TestBundledPresets:
         assert os.path.isdir(shared.BUNDLED_PROMPTS_DIR)
         assert _bundled_filenames()
 
-    def test_bundled_presets_hold_only_the_two_boxes(self):
+    def test_bundled_presets_hold_only_the_two_boxes_and_a_story_type(self):
         # The name, version included, is the filename; nothing else rides along.
         for filename in _bundled_filenames():
             preset = _read_preset(filename)
-            assert set(preset) == {'content', 'post_history_content'}, filename
+            story = {'type'} if filename.startswith('NanoBear Story') else set()
+            assert set(preset) == {'content', 'post_history_content'} | story, filename
+            assert preset.get('type', 'story') == 'story', filename
             assert preset['content'].strip(), filename
-            # Plain text: Cozy adds the tags and places the card itself.
+            # Plain text: Nanook adds the tags and places the card itself.
             text = (preset['content'], preset['post_history_content'])
             assert defaults.plain_prompt(*text) == text, filename
 

@@ -4,12 +4,13 @@
 import { state, el, llm, icons, initElements } from './state.js';
 import { API, prefetchSelection, dropPrefetched, serverBuild } from './api.js';
 import {
-    autoResize, scrollToBottom, showToast, Flyouts, savePrefs, closeMobileSidebar,
+    autoResize, scrollToBottom, showToast, Flyouts, savePrefs,
     debounce, updateComposerState, atGlidePosition, copyText, stopGeneration, MOBILE_SHELL_QUERY,
     withBusy, flashSettingsSavedTick, toggleSidebar, dismissApiNotice, updateTabTitle, keepChatBottom,
     updateScrollButton, closeExportMenu, bindExportMenu, openSettingsSection,
 } from './utils.js';
-import { applyTheme, loadThemeList, renderThemePicker } from './themes.js';
+import { openMobileSidebar, closeMobileSidebar, bindDrawerDrag, springEasing, fingerSpeed, DRAG_SLOP_PX, COAST_S } from './drawer.js';
+import { applyTheme, fadeToTheme, loadThemeList, renderThemePicker } from './themes.js';
 import { loadCharacters, refreshCharacters, selectCharacter, deleteCharacter, renderCharList, toggleCharMenu, closeCharMenu, setArchived, toggleArchivedSection, refreshRecentTimes, toggleRecentMenu } from './characters.js';
 import { selectChat, createNewChat, deleteChat, exportChat, startChatRename, importChat, handleChatImportFile, renderChats, refreshOpenChat, refreshChats, switchBranch, toggleChatMenu, closeChatMenu } from './chats.js';
 import { startEditing, finishEditing, handleSwipeAction, drawnMessages, drawOlderMessages, drawOlderNearTop, shownText, updateTopButtons } from './messages.js';
@@ -41,6 +42,7 @@ import { enhanceSettingsSelects, closeOpenSelectMenu } from './custom-select.js'
 import { openSetup } from './setup.js';
 import { dialogueStart, matchDialogue } from './rp-dialogue.js';
 import { confirmDialog } from './confirm.js';
+import { bindPressFeedback } from './press.js';
 import { initStorageStats, loadStorageStats } from './storage-stats.js';
 import {
     initSummaryHandlers, renderMemorySummaryCard, setSummaryBudgetChangeHandler, trackHistorySave,
@@ -77,8 +79,8 @@ marked.use({
 // ═══════════════════════════════════════════════════════════════════════════
 function loadPrefs() {
     try {
-        const p = JSON.parse(localStorage.getItem('cozy/prefs') || '{}');
-        state.theme            = p.theme             || 'cozy';
+        const p = JSON.parse(localStorage.getItem('nanook/prefs') || '{}');
+        state.theme            = p.theme             || 'nanook';
         state.chatSize         = p.chatSize         || 'medium';
         state.sendWithEnter    = p.sendWithEnter !== false;
         state._savedActiveId   = p.activeCharId     || null;
@@ -163,7 +165,7 @@ function bindBackupHandlers() {
         if (!file) return;
         const ok = await confirmDialog({
             title: 'Restore from this backup?',
-            message: `Everything Cozy has now (chats, characters, personas, settings) `
+            message: `Everything Nanook has now (chats, characters, personas, settings) `
                 + `is deleted and replaced with the contents of ${file.name}. This cannot be undone.`,
             confirmLabel: 'Replace everything',
         });
@@ -190,8 +192,8 @@ function updateSettingsHeader() {
     // The phone's back arrow leaves a page for the list, and the list for the chat.
     el.settingsBackBtn.setAttribute('aria-label', detail ? 'Back to settings list' : 'Back to chat');
 
-    // The same actions sit below the desktop menu or above the phone's fields.
-    // On the phone Help belongs in the title bar, even on a page with no preview.
+    // The page's actions sit below the desktop menu. On the phone they are in
+    // the title's … menu, and Help belongs in the title bar.
     const actions = document.getElementById('settings-actions');
     const help = document.getElementById('settings-page-help');
     const { section, helpModal } = page.dataset;
@@ -202,17 +204,12 @@ function updateSettingsHeader() {
     help.dataset.help = helpModal || '';
     if (mobile) {
         title.after(help);
-        actions.prepend(el.syspromptPreview);
         help.hidden = !detail || !helpModal;
-        actions.hidden = !detail || (el.syspromptPreview.hidden && el.promptRenderedBtn.hidden);
-        if (!actions.hidden) page.prepend(actions);
     } else {
-        el.settingsNav.after(actions);
-        actions.prepend(el.testApi);
         actions.append(help);
         help.hidden = !helpModal;
-        actions.hidden = !helpModal;
     }
+    actions.hidden = mobile || !helpModal;
 }
 
 /** The phone's settings list names each page's current choice beside it. */
@@ -231,13 +228,11 @@ function showSettingsListValues() {
 }
 
 function exitSettingsDetail() {
-    const wasDetail = el.settingsShell?.classList.contains('in-detail');
-    el.settingsShell?.classList.remove('in-detail');
-    // Back from a page slides the list in; opening Settings on it does not.
-    el.settingsShell?.classList.toggle('popped', wasDetail && !el.settingsFlyout.hidden);
+    const wasDetail = el.settingsShell.classList.contains('in-detail');
+    el.settingsShell.classList.remove('in-detail');
     updateSettingsHeader();
     showSettingsListValues();
-    if (wasDetail && !el.settingsFlyout.hidden) focusSettingsList();
+    if (wasDetail) focusSettingsList();
 }
 
 /**
@@ -277,12 +272,13 @@ function closeInnerLayer() {
     return closeOpenSettingsMenu();
 }
 
-// The drawer counts once it is open, which the body's class says; the
-// sidebar's own is already on while a finger is still bringing it in from the
-// edge. A Back entry pushed in the middle of that drag would give iOS
-// something to go back to, and the rest of the swipe to its own Back.
+// The sidebar counts once it is open, which the body's class says; its own is
+// already on while a finger is still bringing it in. A Back entry pushed in the
+// middle of that drag would give iOS something to go back to, and the rest of
+// the swipe to its own Back.
 const panelOpen = () => !el.settingsFlyout.hidden || !el.chatFlyout.hidden
     || el.memoryFlyout?.hidden === false || el.personaDropup.classList.contains('show')
+    || el.headerAvatar.classList.contains('enlarged')
     || !document.getElementById('char-modal').hidden || document.body.classList.contains('mobile-drawer-open');
 
 const setupOpen = () => !document.getElementById('setup').hidden;
@@ -323,8 +319,8 @@ function openSettingsSubmodal(modal) {
     // Each opens at its top: a preview is drawn afresh, and a page left
     // scrolled would reopen partway down.
     modal.querySelector('.modal-body').scrollTop = 0;
-    // The first button showing: the back button on a desktop, the X on a phone.
-    [...modal.querySelectorAll('button')].find(button => button.checkVisibility())?.focus({ focusVisible: submodalByKeyboard });
+    // The way back.
+    modal.querySelector('button').focus({ focusVisible: submodalByKeyboard });
 }
 
 function closeSettingsSubmodal(modal) {
@@ -340,35 +336,23 @@ function closeSettingsSubmodal(modal) {
 }
 
 function closeSettingsFlyout() {
+    if (el.settingsFlyout.hidden) return;
     const restoreFocus = el.settingsFlyout.contains(document.activeElement)
         || settingsSubmodal?.contains(document.activeElement);
     // Ahead of the blur, so focus lands on the trigger and is cleared with the
     // rest of the flyout instead of being left inside a hidden subtree.
     closeSettingsSubmodal(settingsSubmodal);
     blurSettingsFlyoutFocus();
+    // The sidebar stayed open under Settings, which now slides off the chat.
+    closeMobileSidebar({ restoreFocus: false, immediate: true });
     el.settingsFlyout.hidden = true;
     setSamplerPopoverOpen(false);
-    exitSettingsDetail();
     if (restoreFocus && settingsByKeyboard) (isMobileSettings() ? el.mobileMenuBtn : el.settingsBtn)?.focus();
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
 // SIDEBAR HELPERS
 // ═══════════════════════════════════════════════════════════════════════════
-function openMobileSidebar() {
-    el.sidebar.classList.add('mobile-open');
-    el.mobileBackdrop.classList.add('show');
-    el.mobileMenuBtn?.setAttribute('aria-expanded', 'true');
-    document.body.classList.add('mobile-drawer-open');
-    if (el.mainContent) {
-        el.mainContent.inert = true;
-        el.mainContent.setAttribute('aria-hidden', 'true');
-    }
-    // Into the drawer, so the keyboard is there too. It has no button of its
-    // own to land on; a tap outside or a drag to the left closes it.
-    el.sidebar.focus({ preventScroll: true });
-}
-
 function bindResponsiveShellHandlers() {
     // On mobile, move modals out of sidebar so CSS fixed positioning works
     // (transform on sidebar creates a new containing block that breaks fixed)
@@ -414,166 +398,78 @@ function bindSheetBackdropHandlers() {
     const observer = new MutationObserver(sync);
     sheets.forEach(s => observer.observe(s, { attributes: true, attributeFilter: ['hidden'] }));
     backdrop.addEventListener('click', () => Flyouts.closeAllExcept(null));
+    sheets.forEach(s => bindSheetDrag(s, backdrop));
     sync();
 }
 
-// A panel dragged toward the edge it came from follows the finger, then either
-// carries on out or springs back. The drawer goes left, and can be taken
-// anywhere since a vertical touch on it is the list's to scroll (the browser
-// takes that one over and cancels ours); a sheet goes down, from its grabber.
-// The drawer also comes in the same way, dragged to the right across the chat.
-// Touch and pen only: a mouse has the buttons.
-const DRAG_SLOP_PX = 8;            // before it is a drag at all
+// A sheet dragged down follows the finger, then either carries on out at the
+// finger's speed or goes back up. It can be taken hold of anywhere that has
+// nothing to scroll up and isn't typed in. Touch and pen only: a mouse has the
+// buttons. The sidebar's own drags are in drawer.js.
 const DRAG_CLOSE_PX = 80;          // far enough to mean it
-const DRAG_FLICK_PX_PER_MS = 0.5;  // or quick enough to mean it from less
-// A drag to the right opens the drawer from anywhere on the chat but the
-// screen's very edge. iOS keeps that edge for its own Back whenever there is
-// an entry to go back to, in a Safari tab or in the installed app, and a drag
-// begun there showed the drawer for a moment before iOS cancelled it and went
-// back.
-const DRAG_OPEN_FROM_PX = 20;
-// It takes less to bring the drawer in than to put it away: a drag begun
-// under a right thumb runs out of screen before it has gone far.
-const DRAG_OPEN_PX = 40;
 
-const flicked = (dist, ms) => dist > 20 && dist / ms > DRAG_FLICK_PX_PER_MS;
-
-// Carries a dragged panel the rest of the way from wherever the finger left it,
-// then hands it back to its classes.
-function settleDrag(panel, backdrop, transform, opacity, done) {
-    panel.style.transition = 'transform var(--motion-base) ease-out';
-    panel.style.transform = transform;
-    if (backdrop) {
-        backdrop.style.transition = 'opacity var(--motion-base)';
-        backdrop.style.opacity = opacity;
-    }
-    setTimeout(() => {
-        done();
-        panel.style.transition = panel.style.transform = '';
-        if (backdrop) backdrop.style.transition = backdrop.style.opacity = '';
-    }, 180);
-}
-
-function bindDragToClose(panel, handle, { vertical, close, backdrop, when = () => true }) {
-    const toward = vertical ? 1 : -1;   // which way along the axis is out
-    const axis = vertical ? 'Y' : 'X';
+function bindSheetDrag(sheet, backdrop) {
     let drag = null;                    // the touch being followed
 
-    handle.addEventListener('pointerdown', e => {
-        if (e.pointerType === 'mouse' || !when()) return;
-        drag = { id: e.pointerId, x: e.clientX, y: e.clientY, at: e.timeStamp, dist: 0, live: false };
+    sheet.addEventListener('pointerdown', e => {
+        if (e.pointerType === 'mouse' || !e.isPrimary || !isMobileSettings()
+            || e.target.matches('textarea, input:not([type="checkbox"])')) return;
+        for (let box = e.target; box !== sheet.parentElement; box = box.parentElement) {
+            if (box.scrollTop > 1) return;
+        }
+        drag = { id: e.pointerId, x: e.clientX, y: e.clientY, live: false };
     });
 
-    handle.addEventListener('pointermove', e => {
+    sheet.addEventListener('pointermove', e => {
         if (e.pointerId !== drag?.id) return;
-        const dist = toward * (vertical ? e.clientY - drag.y : e.clientX - drag.x);
         if (!drag.live) {
-            if (dist < DRAG_SLOP_PX) return;
-            drag.live = true;
-            handle.setPointerCapture(e.pointerId);
-            panel.style.transition = 'none';
-            if (backdrop) backdrop.style.transition = 'none';
+            const down = e.clientY - drag.y;
+            if (Math.hypot(e.clientX - drag.x, down) < DRAG_SLOP_PX) return;
+            if (down < Math.abs(e.clientX - drag.x)) {
+                drag = null;
+                return;
+            }
+            // Taken hold of here and where it is, on its way up included.
+            const at = new DOMMatrix(getComputedStyle(sheet).transform).m42;
+            Object.assign(drag, { live: true, y: e.clientY - at, dist: at, height: sheet.offsetHeight, trail: [] });
+            sheet.setPointerCapture(e.pointerId);
+            sheet.style.transition = backdrop.style.transition = 'none';
         }
-        drag.dist = Math.max(0, dist);
-        panel.style.transform = `translate${axis}(${toward * drag.dist}px)`;
-        if (backdrop) {
-            backdrop.style.opacity = 1 - Math.min(1, drag.dist / (vertical ? panel.offsetHeight : panel.offsetWidth));
-        }
+        drag.trail.push({ at: e.clientY, time: e.timeStamp });
+        drag.dist = Math.max(0, e.clientY - drag.y);
+        sheet.style.transform = `translateY(${drag.dist}px)`;
+        backdrop.style.opacity = 1 - drag.dist / drag.height;
     });
 
     const release = e => {
         if (e.pointerId !== drag?.id) return;
-        const { live, dist, at } = drag;
+        const { live, trail, dist, height } = drag;
         drag = null;
         if (!live) return;
-        const away = e.type === 'pointerup' && (dist > DRAG_CLOSE_PX || flicked(dist, e.timeStamp - at));
-        settleDrag(panel, backdrop, `translate${axis}(${away ? toward * 100 : 0}%)`, away ? 0 : 1,
-            () => { if (away) close(); });
+        const speed = fingerSpeed(trail, e);
+        const away = e.type === 'pointerup' && dist + speed * COAST_S > DRAG_CLOSE_PX;
+        const left = away ? height - dist : -dist;
+        // From where the finger left it, the classes take it the rest of the way.
+        for (const part of [sheet, backdrop]) {
+            part.style.transition = '';
+            part.style.transitionTimingFunction = springEasing(left ? speed / left : 0);
+            part.style.transform = part.style.opacity = '';
+        }
+        if (away) Flyouts.closeAllExcept(null);
+        backdrop.classList.toggle('show', !away);
+        // Drawn once, the slide has its curve, and the next one gets its own.
+        void sheet.offsetHeight;
+        for (const part of [sheet, backdrop]) part.style.transitionTimingFunction = '';
     };
-    handle.addEventListener('pointerup', release);
-    handle.addEventListener('pointercancel', release);
+    sheet.addEventListener('pointerup', release);
+    sheet.addEventListener('pointercancel', release);
     // Closed from under the finger. Taking the capture fires one of these at
     // the row the touch began on too, which bubbles here and is not an end.
-    handle.addEventListener('lostpointercapture', e => e.target === handle && release(e));
-}
-
-// The drawer shows while the finger brings it in, but is only opened (focus,
-// the chat made inert) once let go far enough; short of that it goes back.
-function bindSwipeToOpen() {
-    const panel = el.sidebar, backdrop = el.mobileBackdrop;
-    const drawerShell = window.matchMedia(MOBILE_SHELL_QUERY);
-    const offset = dist => `translateX(calc(-100% - var(--frame-left) + ${dist}px))`;
-    let drag = null;
-
-    el.mainContent.addEventListener('pointerdown', e => {
-        // A second finger makes it a pinch.
-        if (!e.isPrimary) {
-            if (!drag?.live) drag = null;
-            return;
-        }
-        // Sideways belongs to a code block, which scrolls that way, and to
-        // text being typed or edited, where it moves the caret.
-        if (e.pointerType === 'mouse' || e.clientX < DRAG_OPEN_FROM_PX || !drawerShell.matches || panelOpen()
-            || e.target.isContentEditable || e.target.closest('pre, textarea, input')) return;
-        drag = { id: e.pointerId, x: e.clientX, y: e.clientY, at: e.timeStamp, dist: 0, live: false };
-    });
-
-    el.mainContent.addEventListener('pointermove', e => {
-        if (e.pointerId !== drag?.id) return;
-        const dist = e.clientX - drag.x;
-        if (!drag.live) {
-            // More sideways than up or down, or it is the start of a scroll.
-            if (dist < DRAG_SLOP_PX || dist < Math.abs(e.clientY - drag.y)) return;
-            drag.live = true;
-            panel.style.transition = backdrop.style.transition = 'none';
-            panel.classList.add('mobile-open');
-            backdrop.classList.add('show');
-        }
-        drag.dist = Math.min(Math.max(0, dist), panel.offsetWidth);
-        panel.style.transform = offset(drag.dist);
-        backdrop.style.opacity = drag.dist / panel.offsetWidth;
-    });
-
-    // Once the drawer is following the finger the touch stays Cozy's. Left to
-    // itself iOS starts scrolling the chat as soon as the touch has strayed
-    // 10px up or down from where it began, however far sideways it has gone,
-    // and a thumb swings in an arc: the drag was cancelled part-way and the
-    // drawer sprang back shut. touch-action can't say this, since it is read
-    // when the touch starts, so it takes a touchmove listener that isn't
-    // passive.
-    el.mainContent.addEventListener('touchmove', e => {
+    sheet.addEventListener('lostpointercapture', e => e.target === sheet && release(e));
+    // As for the sidebar: the touch stays Nanook's once the sheet follows it.
+    sheet.addEventListener('touchmove', e => {
         if (drag?.live && e.cancelable) e.preventDefault();
     }, { passive: false });
-
-    const release = e => {
-        if (e.pointerId !== drag?.id) return;
-        const { live, dist, at } = drag;
-        drag = null;
-        if (!live) return;
-        // Far enough counts even when the browser took the touch away.
-        const open = dist > DRAG_OPEN_PX || (e.type === 'pointerup' && flicked(dist, e.timeStamp - at));
-        settleDrag(panel, backdrop, open ? 'translateX(0)' : offset(0), open ? 1 : 0,
-            () => open ? openMobileSidebar() : closeMobileSidebar({ restoreFocus: false }));
-    };
-    el.mainContent.addEventListener('pointerup', release);
-    el.mainContent.addEventListener('pointercancel', release);
-}
-
-function bindSwipeToClose() {
-    bindDragToClose(el.sidebar, el.sidebar, {
-        vertical: false,
-        close: closeMobileSidebar,
-        backdrop: el.mobileBackdrop,
-        when: () => el.sidebar.classList.contains('mobile-open'),
-    });
-    const sheetBackdrop = document.getElementById('sheet-backdrop');
-    for (const sheet of [el.chatFlyout, el.memoryFlyout].filter(Boolean)) {
-        bindDragToClose(sheet, sheet.querySelector('.sheet-grabber'), {
-            vertical: true,
-            close: () => Flyouts.closeAllExcept(null),
-            backdrop: sheetBackdrop,
-        });
-    }
 }
 
 /**
@@ -594,7 +490,7 @@ function bindSwipeToClose() {
  */
 function bindPageScrollLock() {
     const POPUPS = '#sheet-backdrop, #mobile-backdrop, .chat-flyout, .dropup-content, .confirm-overlay,'
-        + ' .cozy-select-menu, .export-menu, .sampler-popover, .slash-command-menu';
+        + ' .nanook-select-menu, .export-menu, .sampler-popover, .slash-command-menu';
     let startX = 0, startY = 0;
     document.addEventListener('touchstart', e => {
         startX = e.touches[0].clientX;
@@ -636,6 +532,18 @@ function bindFlyoutHandlers() {
         flushAuthorNote();
     });
     Flyouts.register('persona', closePersonaDropup);
+    Flyouts.register('avatar', () => enlargeHeaderAvatar(false));
+    // Its dimmed page is part of the button, so a tap anywhere puts it back.
+    el.headerAvatar.addEventListener('click', () =>
+        enlargeHeaderAvatar(!el.headerAvatar.classList.contains('enlarged')));
+}
+
+function enlargeHeaderAvatar(large) {
+    const { naturalWidth, naturalHeight } = el.headerAvatar.querySelector('img');
+    if (large && !naturalWidth) return;
+    if (large) el.headerAvatar.style.setProperty('--card-ratio', naturalWidth / naturalHeight);
+    el.headerAvatar.classList.toggle('enlarged', large);
+    el.headerAvatar.setAttribute('aria-expanded', large);
 }
 
 // Hiding the dropup leaves #persona-inline-form with hidden=false, so without
@@ -653,21 +561,21 @@ function bindSidebarHandlers() {
     el.mobileMenuBtn?.addEventListener('click', openMobileSidebar);
     el.mobileBackdrop?.addEventListener('click', closeMobileSidebar);
     document.addEventListener('keydown', e => {
-        if (e.key === 'Escape' && el.sidebar.classList.contains('mobile-open')) {
+        if (e.key === 'Escape' && document.body.classList.contains('mobile-drawer-open')) {
             closeMobileSidebar();
         }
     });
 }
 
 // On a touch device the system's Back (a swipe in from the screen edge on iOS,
-// the back gesture or button on Android) would leave Cozy while a panel sits
-// over the chat. While any panel is up Cozy keeps one history entry standing
+// the back gesture or button on Android) would leave Nanook while a panel sits
+// over the chat. While any panel is up Nanook keeps one history entry standing
 // for it, so Back spends that entry closing the panel instead; a drilled-down
 // Settings page goes back a level at a time. The entry is dropped again when
 // the last panel closes some other way, so the history stays as it was.
 // Elsewhere there is no entry: the browser's Back leaves, as it always has.
 //
-// Whether Cozy is on such an entry is read from the entry itself, because the
+// Whether Nanook is on such an entry is read from the entry itself, because the
 // history outlives the page: a reload with a panel up, or iOS starting the
 // installed app's page again, comes back on the panel's entry with no panel.
 // Counted in a variable, that entry was forgotten and stayed beneath the chat,
@@ -676,8 +584,8 @@ function bindSidebarHandlers() {
 // reach the drawer. So an entry with no panel to stand for is left at once,
 // at startup and wherever Back or Forward lands on one.
 const coarsePointer = window.matchMedia('(pointer: coarse)');
-const onBackEntry = () => !!history.state?.cozyPanel;
-let leavingBackEntry = false;   // a history.back() of Cozy's own has yet to land
+const onBackEntry = () => !!history.state?.nanookPanel;
+let leavingBackEntry = false;   // a history.back() of Nanook's own has yet to land
 
 const confirmOpen = () => !!document.querySelector('.confirm-overlay:not([hidden])');
 
@@ -685,7 +593,7 @@ function syncBackEntry() {
     if (!coarsePointer.matches || leavingBackEntry) return;
     const open = panelOpen() || confirmOpen();
     if (open && !onBackEntry()) {
-        history.pushState({ cozyPanel: true }, '');
+        history.pushState({ nanookPanel: true }, '');
     } else if (!open && onBackEntry()) {
         leavingBackEntry = true;
         history.back();
@@ -705,12 +613,18 @@ function goBack() {
     }
 }
 
+function finishTransitions(motions) {
+    for (const motion of motions) if (motion instanceof CSSTransition) motion.finish();
+}
+
 function bindBackButton() {
-    window.addEventListener('popstate', () => {
+    window.addEventListener('popstate', e => {
         if (leavingBackEntry) {
             leavingBackEntry = false;
         } else if (coarsePointer.matches && (panelOpen() || confirmOpen())) {
             goBack();
+            // Swiped back, the page has already slid away with the finger.
+            if (e.hasUAVisualTransition) finishTransitions(document.getAnimations());
         }
         // Whatever is still open gets a fresh entry, and a leftover one
         // landed on is left in turn.
@@ -744,9 +658,6 @@ function bindSettingsHandlers() {
             closeSettingsFlyout();
             return;
         }
-        if (isMobileSettings()) {
-            closeMobileSidebar({ restoreFocus: false, immediate: true });
-        }
         el.settingsFlyout.hidden = false;
         settingsByKeyboard = document.activeElement?.matches(':focus-visible') ?? false;
         dismissApiNotice();
@@ -758,11 +669,24 @@ function bindSettingsHandlers() {
         exitSettingsDetail();
         focusSettingsList();
         renderThemePicker();
+        // It opens at its list, or at the page openSettingsSection() turns to
+        // right after this, with no slide between the two.
+        await null;
+        finishTransitions(el.settingsShell.getAnimations({ subtree: true }));
         const s = await loadLLMSettings();
         await loadSystemPrompts(s);
         showSettingsListValues();
     };
     el.settingsBtn?.addEventListener('click', openSettings);
+    // ⌘, or Ctrl+, as in a desktop app. Either works on a Mac, because Safari
+    // may keep ⌘, for its own settings. A dialog or the character editor stays
+    // on top, and the key does nothing until it closes.
+    document.addEventListener('keydown', e => {
+        if (e.key !== ',' || !(e.metaKey || e.ctrlKey) || e.altKey || e.defaultPrevented) return;
+        e.preventDefault();
+        if (confirmOpen() || setupOpen() || !document.getElementById('char-modal').hidden) return;
+        openSettingsSection();
+    });
     for (const id of ['sidebar-hide-btn', 'sidebar-show-btn']) {
         document.getElementById(id).addEventListener('click', toggleSidebar);
     }
@@ -839,7 +763,7 @@ function bindSettingsHandlers() {
     });
 
     el.settingsThemeSelect?.addEventListener('change', () => {
-        applyTheme(el.settingsThemeSelect.value);
+        fadeToTheme(el.settingsThemeSelect.value);
         savePrefs();
         flashSettingsSavedTick();
     });
@@ -906,7 +830,12 @@ function bindSettingsHandlers() {
     });
     el.apiKey?.addEventListener('blur', flushLLMSettingsSave);
     bindModelPickers();
-    el.testApi?.addEventListener('click', testLLMConnection);
+    el.testApi?.addEventListener('click', () => {
+        // On the phone the button that says "Testing…" is out of sight, behind
+        // a menu row that closed.
+        if (isMobileSettings()) showToast('Testing connection…', 'info');
+        testLLMConnection();
+    });
 
     // API presets
     el.apiPreset?.addEventListener('change', () => {
@@ -946,6 +875,10 @@ function bindSettingsHandlers() {
     el.syspromptContent?.addEventListener('blur', savePromptFields);
     el.postHistoryContent?.addEventListener('input', handleSystemPromptInput);
     el.postHistoryContent?.addEventListener('blur', savePromptFields);
+    el.promptType?.addEventListener('change', () => {
+        savePromptFields();
+        updateContextViews();
+    });
     el.syspromptNew?.addEventListener('click', createSystemPrompt);
     el.syspromptRename?.addEventListener('click', renameSystemPrompt);
     el.syspromptDelete?.addEventListener('click', deleteSystemPrompt);
@@ -957,20 +890,34 @@ function bindSettingsHandlers() {
         previewFilledPrompt();
         openSettingsSubmodal(el.promptRenderedModal);
     });
-    // Import / export dropdown
-    const closeSyspromptIoMenu = bindExportMenu(el.syspromptIoBtn, el.syspromptIoMenu);
-    el.syspromptImport?.addEventListener('click', () => { closeSyspromptIoMenu(); importSystemPrompt(); });
+    el.syspromptImport?.addEventListener('click', importSystemPrompt);
     el.syspromptImportFile?.addEventListener('change', handleSystemPromptImportFile);
-    el.syspromptExport?.addEventListener('click', () => { closeSyspromptIoMenu(); exportSystemPrompt(); });
+    el.syspromptExport?.addEventListener('click', exportSystemPrompt);
+    // The … menu beside a preset's name. A choice closes it before it acts, so
+    // focus is back on the … button, not on a row that is about to go.
+    for (const menu of el.settingsPane.querySelectorAll('.preset-title .export-menu')) {
+        const button = menu.previousElementSibling;
+        const closeMenu = bindExportMenu(button, menu);
+        menu.addEventListener('click', e => {
+            if (e.target.matches(':focus-visible')) button.focus();
+            closeMenu();
+        }, { capture: true });
+    }
     el.promptPreviewExport?.addEventListener('click', exportPreviewPayload);
     el.promptRenderedExport?.addEventListener('click', exportFilledPrompt);
     // Every help panel opens and closes the same way, so the markup carries the
     // wiring: data-help names the panel to open, data-submodal-close is the
-    // header X. The request preview shares the close half.
+    // header's way back. The request preview shares the close half.
     document.addEventListener('click', e => {
         const opener = e.target.closest('[data-help]');
         if (opener) {
             openSettingsSubmodal(document.getElementById(opener.dataset.help));
+            return;
+        }
+        // A phone's menu row for an action the desktop keeps under its menu.
+        const row = e.target.closest('[data-press]');
+        if (row) {
+            document.getElementById(row.dataset.press).click();
             return;
         }
         if (e.target.closest('[data-submodal-close]')) {
@@ -1067,14 +1014,9 @@ function bindSettingsHandlers() {
 }
 
 function bindCharacterHandlers() {
-    const openCharacterModal = char => {
-        closeMobileSidebar({ restoreFocus: false, immediate: true });
-        Modal.open(char);
-    };
-
     // New character — the sidebar's "New character" row and the empty-state CTA
-    el.newCharBtn?.addEventListener('click', () => openCharacterModal());
-    el.emptyNewCharBtn?.addEventListener('click', () => openCharacterModal());
+    el.newCharBtn?.addEventListener('click', () => Modal.open());
+    el.emptyNewCharBtn?.addEventListener('click', () => Modal.open());
 
     // Recent, above the list, and the character list — select / row menu /
     // Archived section
@@ -1119,7 +1061,7 @@ function bindCharacterHandlers() {
         const char = state.characters.find(c => c.id === id);
         closeCharMenu();
         if (action === 'edit') {
-            if (char) openCharacterModal(char);
+            if (char) Modal.open(char);
         } else if (action === 'pin') {
             API.pinCharacter(id, !char?.pinned)
                 .then(updated => {
@@ -1214,9 +1156,9 @@ async function refreshLibrary() {
 // can't get the new one doesn't reload for ever.
 function reloadAfterUpdate() {
     if (!serverBuild || serverBuild === document.documentElement.dataset.build
-        || sessionStorage.getItem('cozy/reloaded-for') === serverBuild
+        || sessionStorage.getItem('nanook/reloaded-for') === serverBuild
         || panelOpen() || setupOpen() || confirmOpen() || state.currentEdit || llm.generationActive) return;
-    sessionStorage.setItem('cozy/reloaded-for', serverBuild);
+    sessionStorage.setItem('nanook/reloaded-for', serverBuild);
     saveDraft();
     location.reload();
 }
@@ -1440,7 +1382,7 @@ function bindMessageHandlers() {
     });
     el.chatHistory.addEventListener('click', async e => {
         // A reply's markup keeps its class names, so a card could dress a word
-        // as any button below, and a click on it forked or deleted. Cozy's own
+        // as any button below, and a click on it forked or deleted. Nanook's own
         // buttons all sit outside the rendered text.
         if (e.target.closest('.message-content, .thinking-content')) return;
         // A held bar's buttons put it away, bar the swipe arrows and Copy, whose
@@ -1569,7 +1511,8 @@ function bindMessageHandlers() {
 // On a touch phone a message's buttons stay hidden until it is pressed and
 // held (mobile.css decides which rows hide). The bar
 // opens just above the finger, or below it when the finger is too near the top
-// of the transcript for the bar to fit above.
+// of the transcript for the bar to fit above. A character's ⋯ hides the same
+// way, and holding the row opens its menu.
 const HOLD_MS = 450;
 const heldQuery = window.matchMedia('(max-width: 768px) and (hover: none), (max-height: 500px) and (hover: none)');
 let heldContainer = null;
@@ -1582,22 +1525,32 @@ function closeHeldActions() {
 function bindHeldActions() {
     let timer = 0;
     let start = null;
+    let heldRow = false;
     document.addEventListener('touchstart', e => {
         clearTimeout(timer);
+        heldRow = false;
+        const { clientX, clientY } = e.touches[0];
+        start = { clientX, clientY };
+        const row = e.target.closest('#char-list .char-item');
+        if (row && heldQuery.matches && !e.target.closest('.char-menu-btn')) {
+            timer = setTimeout(() => {
+                heldRow = true;
+                toggleCharMenu(row.querySelector('.char-menu-btn'), state.characters.find(c => c.id === Number(row.dataset.charId)));
+            }, HOLD_MS);
+            return;
+        }
         if (heldContainer && !heldContainer.querySelector('.msg-actions').contains(e.target)) closeHeldActions();
         const container = e.target.closest('#chat-scroll .message-container');
         const bar = container?.querySelector('.msg-actions');
         if (!heldQuery.matches || !bar || getComputedStyle(bar).display !== 'none'
             || e.target.closest('button, a, .avatar, [contenteditable="true"], [contenteditable="plaintext-only"]')) return;
-        const { clientX, clientY } = e.touches[0];
-        start = { clientX, clientY };
         timer = setTimeout(() => {
             container.classList.add('actions-open');
             heldContainer = container;
             const message = container.querySelector('.message');
             const fingerY = start.clientY - message.getBoundingClientRect().top;
             const room = start.clientY - el.chatHistory.getBoundingClientRect().top;
-            const above = room > bar.offsetHeight + 24;
+            const above = room > bar.offsetHeight + parseFloat(getComputedStyle(el.chatHistory).scrollPaddingTop);
             bar.style.top = `${above ? fingerY - bar.offsetHeight - 16 : fingerY + 24}px`;
         }, HOLD_MS);
     }, { passive: true });
@@ -1605,7 +1558,10 @@ function bindHeldActions() {
         const t = e.touches[0];
         if (start && Math.hypot(t.clientX - start.clientX, t.clientY - start.clientY) > 10) clearTimeout(timer);
     }, { passive: true });
-    document.addEventListener('touchend', () => clearTimeout(timer), { passive: true });
+    document.addEventListener('touchend', e => {
+        clearTimeout(timer);
+        if (heldRow) e.preventDefault();   // or it ends in a tap, which would open the character
+    }, { passive: false });
     document.addEventListener('touchcancel', () => clearTimeout(timer), { passive: true });
     el.chatHistory.addEventListener('scroll', closeHeldActions, { passive: true });
 }
@@ -1868,18 +1824,18 @@ async function init() {
     window.addEventListener('keydown', e => {
         if ((e.key === 'Enter' || e.key === 'Escape') && (e.isComposing || e.keyCode === 229)) e.stopPropagation();
     }, true);
-    // A message's markup is drawn inside Cozy's own page, so a style sheet in
+    // A message's markup is drawn inside Nanook's own page, so a style sheet in
     // one restyles all of it: a card's greeting or a reply holding
     // <style>body{display:none}</style> left a blank window on every load.
-    // A form would send the tab away, or post to Cozy's own routes. And an id
-    // or name of Cozy's own (user-input, chat-history) put the card's element
+    // A form would send the tab away, or post to Nanook's own routes. And an id
+    // or name of Nanook's own (user-input, chat-history) put the card's element
     // in the way of every lookup that came after it in the page, so each one
-    // is kept apart by a prefix. data- attributes are what Cozy's own controls
+    // is kept apart by a prefix. data- attributes are what Nanook's own controls
     // are found by (data-help opens a help page), so a message keeps none.
     // A picture from another site is how cards illustrate themselves; sound
     // and video from one are not, and can play as soon as the message is drawn.
     DOMPurify.setConfig({ FORBID_TAGS: ['style', 'form', 'audio', 'video'], SANITIZE_NAMED_PROPS: true, ALLOW_DATA_ATTR: false });
-    // A link in a reply would take Cozy's own tab, and the chat with it, so
+    // A link in a reply would take Nanook's own tab, and the chat with it, so
     // every rendered link opens in a new one.
     DOMPurify.addHook('afterSanitizeAttributes', node => {
         if (node.tagName === 'A' && node.hasAttribute('href')) {
@@ -1932,9 +1888,8 @@ async function init() {
     bindFlyoutHandlers();
     bindSheetBackdropHandlers();
     bindSidebarHandlers();
-    bindSwipeToClose();
     bindPageScrollLock();
-    bindSwipeToOpen();
+    bindDrawerDrag(panelOpen);
     bindBackButton();
     bindSettingsHandlers();
     initStorageStats();
@@ -1947,6 +1902,7 @@ async function init() {
     bindComposerHandlers();
     bindPersonaHandlers();
     bindScrollHandlers();
+    bindPressFeedback();
     enhanceSettingsSelects();
     // After the selects are themed: the setup borrows the Theme picker.
     if (settings?.setup_pending === '1') openSetup();
@@ -1955,8 +1911,8 @@ async function init() {
 init().catch(err => {
     // Still lift the loading screen below: a spinner that never ends says
     // nothing, and a reload is the way out either way.
-    console.error('Cozy failed to start:', err);
-    showToast('Cozy hit an error while starting. The browser console has the details.',
+    console.error('Nanook failed to start:', err);
+    showToast('Nanook hit an error while starting. The browser console has the details.',
         'error', 60000, { label: 'Reload', onClick: () => location.reload() });
 }).then(() => {
     // Wait for all avatar images currently in the DOM to finish loading

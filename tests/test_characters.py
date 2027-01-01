@@ -10,11 +10,11 @@ from io import BytesIO
 import pytest
 from PIL import Image
 
-from cozy import card_store
-from cozy import shared
-import cozy.routes.characters as characters_module
+from nanook import card_store
+from nanook import shared
+import nanook.routes.characters as characters_module
 from helpers import v2_card
-from cozy.png_utils import extract_png_chara, write_png_chara, make_minimal_png
+from nanook.png_utils import extract_png_chara, write_png_chara, make_minimal_png
 
 
 # ── Helpers ────────────────────────────────────────────────────────────────
@@ -55,7 +55,7 @@ class TestCreate:
         assert r.get_json() == {'error': 'Invalid character data'}
 
     def test_create_non_utf8_form_json_rejected(self, client):
-        boundary = b'CozyBoundary'
+        boundary = b'NanookBoundary'
         png = make_minimal_png()
         body = b''.join([
             b'--', boundary, b'\r\n',
@@ -71,7 +71,7 @@ class TestCreate:
         r = client.post(
             '/api/characters',
             data=body,
-            content_type='multipart/form-data; boundary=CozyBoundary',
+            content_type='multipart/form-data; boundary=NanookBoundary',
         )
 
         assert r.status_code == 400
@@ -857,7 +857,7 @@ class TestMalformedUploads:
     def test_numeric_character_name_is_text_in_chat_export_and_summaries(self, client):
         """Numeric card names are accepted on import; chat export and Auto
         Summaries must see them as strings too (re.sub failed with TypeError)."""
-        from cozy.routes.summaries import _speaker_names
+        from nanook.routes.summaries import _speaker_names
         card = v2_card(name='Placeholder')
         card['data']['name'] = 42
         char = client.post('/api/characters/import', data={

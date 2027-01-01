@@ -4,8 +4,8 @@ import os
 
 from flask import Blueprint, jsonify
 
-from cozy import shared
-from cozy.shared import avatar_upload, get_db, json_body, not_found, text_field
+from nanook import shared
+from nanook.shared import avatar_upload, get_db, json_body, not_found, text_field
 
 personas_bp = Blueprint('personas', __name__)
 

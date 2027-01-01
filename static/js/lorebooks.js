@@ -180,7 +180,7 @@ function buildEntryRow(entry, origIndex = -1) {
     row.innerHTML = `
         <div class="lorebook-entry-header">
             <div class="lorebook-entry-keys-wrap">
-                <input type="text" class="form-input mono-input lorebook-entry-keys" data-field="keys"
+                <input type="text" class="form-input lorebook-entry-keys" data-field="keys"
                     placeholder="key1, key2 (comma-separated triggers)">
             </div>
             <button type="button" class="icon-btn lorebook-entry-up" title="Move up" aria-label="Move up">
@@ -194,15 +194,15 @@ function buildEntryRow(entry, origIndex = -1) {
         <textarea class="form-textarea lorebook-entry-content" data-field="content"
             rows="3" placeholder="The lore text injected when this entry triggers…"></textarea>
         <div class="lorebook-entry-meta">
-            <label class="lorebook-entry-toggle"><input type="checkbox" data-field="enabled"> Enabled</label>
-            <label class="lorebook-entry-toggle"><input type="checkbox" data-field="constant"> Always include</label>
-            <label class="lorebook-entry-toggle"><input type="checkbox" data-field="case_sensitive"> Case-sensitive</label>
-            <label class="lorebook-entry-toggle"><input type="checkbox" data-field="selective"> Require secondary keys</label>
+            <label class="lorebook-entry-toggle"><input type="checkbox" switch data-field="enabled"> Enabled</label>
+            <label class="lorebook-entry-toggle"><input type="checkbox" switch data-field="constant"> Always include</label>
+            <label class="lorebook-entry-toggle"><input type="checkbox" switch data-field="case_sensitive"> Case-sensitive</label>
+            <label class="lorebook-entry-toggle"><input type="checkbox" switch data-field="selective"> Require secondary keys</label>
         </div>
         <div class="lorebook-entry-row">
             <label class="lorebook-entry-field">
                 <span>Secondary keys</span>
-                <input type="text" class="form-input mono-input" data-field="secondary_keys" placeholder="optional, comma-separated">
+                <input type="text" class="form-input" data-field="secondary_keys" placeholder="optional, comma-separated">
             </label>
             <label class="lorebook-entry-field lorebook-entry-field-narrow">
                 <span>Insertion order</span>

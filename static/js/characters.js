@@ -1,7 +1,8 @@
 import { state, el, icons } from './state.js';
 import { API } from './api.js';
 import { confirmDialog } from './confirm.js';
-import { applyAvatar, AVATAR, compareCharacters, recentCharacters, parseDbStamp, timeAgo, showToast, updateComposerState, showEmptyState, savePrefs, closeMobileSidebar, closeRowMenu, toggleRowMenu, updateTabTitle } from './utils.js';
+import { applyAvatar, AVATAR, compareCharacters, recentCharacters, parseDbStamp, timeAgo, showToast, updateComposerState, showEmptyState, showHeaderCharacter, savePrefs, closeRowMenu, toggleRowMenu, updateTabTitle } from './utils.js';
+import { closeMobileSidebar } from './drawer.js';
 import { loadChats, renderChats } from './chats.js';
 import { renderPersonaList, updateUserProfile } from './personas.js';
 import { renderMessages, rerenderMessageText, flushEdit } from './messages.js';
@@ -15,6 +16,7 @@ import { renderSetupCharacters } from './setup.js';
 // Whether the Archived section is unfolded. Not saved: it starts folded on
 // every load and unfolds by itself when the character on screen is archived.
 let archivedOpen = false;
+let archivedFrame = 0;   // the next frame of its slide, while it slides
 
 // Character id → when you last wrote to them, for the Recent menu. Kept apart
 // from state.characters, whose rows the pin, archive and edit responses replace
@@ -27,6 +29,7 @@ export function renderCharList() {
     state.characters.sort(compareCharacters);
     closeCharMenu();   // its row is about to be replaced
     toggleRecentMenu(false);
+    cancelAnimationFrame(archivedFrame);
     el.charList.innerHTML = '';
     // Recent is a menu off the clock button; the list keeps everyone.
     const recent = recentCharacters(state.characters, lastChatAt);
@@ -39,29 +42,32 @@ export function renderCharList() {
         el.charList.appendChild(li);
         return;
     }
-    const listed = state.characters;
-    // Archived characters sort last, so the first one is where their section starts.
-    const firstArchived = listed.find(c => c.archived);
-    listed.forEach(char => {
-        if (char === firstArchived) {
-            const toggle = document.createElement('li');
-            toggle.innerHTML = `
-                <button type="button" class="char-archived-btn section-label" aria-expanded="${archivedOpen}">
-                    ${icons.CHEVRIGHT}<span>Archived (${listed.filter(c => c.archived).length})</span>
-                </button>
-            `;
-            el.charList.appendChild(toggle);
-        }
-        if (char.archived && !archivedOpen) return;
-        el.charList.appendChild(charRow(char));
-    });
+    el.charList.append(...listRows(false));
+    const archivedCount = state.characters.filter(c => c.archived).length;
+    if (archivedCount) {
+        const section = document.createElement('li');
+        section.innerHTML = `
+            <button type="button" class="char-archived-btn section-label" aria-expanded="${archivedOpen}">
+                ${icons.CHEVRIGHT}<span>Archived (${archivedCount})</span>
+            </button>
+            <div class="archived-drawer"><ul></ul></div>
+        `;
+        if (archivedOpen) section.querySelector('ul').append(...listRows(true));
+        el.charList.appendChild(section);
+    }
     renderSetupCharacters();
 }
 
+/** The list's rows, archived or not. */
+function listRows(archived) {
+    return state.characters.filter(char => !!char.archived === archived)
+        .map(char => charRow(char, lastChatAt.get(char.id), true));
+}
+
 /** One character's row, in Recent or the list: avatar, name, a star if pinned,
- *  then when you last wrote to them if `lastWrote` is given (Recent), or the
- *  ⋯ menu if not (the list, where the same character's row has one). */
-function charRow(char, lastWrote) {
+ *  when you last wrote to them if you have (which the list shows on a phone
+ *  only), then the ⋯ menu if `withMenu`, as in the list. */
+function charRow(char, lastWrote, withMenu = false) {
     const active = char.id === state.activeCharacter?.id;
     const li = document.createElement('li');
     li.className = `char-item${active ? ' active' : ''}${char.missing ? ' missing' : ''}${char.archived ? ' archived' : ''}`;
@@ -93,8 +99,8 @@ function charRow(char, lastWrote) {
         time.className = 'recent-time';
         time.textContent = timeAgo(parseDbStamp(lastWrote), new Date(), true);
         selectBtn.append(time);
-        return li;
     }
+    if (!withMenu) return li;
 
     const actions = document.createElement('div');
     actions.className = 'char-item-actions';
@@ -114,11 +120,11 @@ export function toggleRecentMenu(open = el.recentChars.hidden, fromKeyboard = fa
     if (open) (fromKeyboard ? el.recentList.querySelector('.char-select-btn') : el.recentBtn)?.focus({ preventScroll: true, focusVisible: fromKeyboard });
 }
 
-/** Move Recent's "5 minutes ago" on, in place, so a focused row keeps focus. */
+/** Move each "5 minutes ago" on, in place, so a focused row keeps focus. */
 export function refreshRecentTimes() {
-    el.recentList.querySelectorAll('.char-item').forEach(li => {
-        li.querySelector('.recent-time').textContent =
-            timeAgo(parseDbStamp(lastChatAt.get(Number(li.dataset.charId))), new Date(), true);
+    el.sidebar.querySelectorAll('.recent-time').forEach(time => {
+        const { charId } = time.closest('.char-item').dataset;
+        time.textContent = timeAgo(parseDbStamp(lastChatAt.get(Number(charId))), new Date(), true);
     });
 }
 
@@ -162,11 +168,50 @@ export function toggleCharMenu(trigger, char, fromKeyboard = false) {
     });
 }
 
-/** Fold the Archived section open or shut, keeping focus on its toggle. */
+/** Slide the Archived section open or shut. Its rows come out from under its
+ *  heading and go back there, and the list scrolls along. Opened low in the
+ *  view, the heading rises to make room for them. Shut, the list gets shorter
+ *  as they go, so the browser brings the view back up with it. */
 export function toggleArchivedSection() {
     archivedOpen = !archivedOpen;
-    renderCharList();
-    el.charList.querySelector('.char-archived-btn')?.focus();
+    closeCharMenu();
+    cancelAnimationFrame(archivedFrame);
+    const button = el.charList.querySelector('.char-archived-btn');
+    button.setAttribute('aria-expanded', String(archivedOpen));
+    const drawer = button.nextElementSibling;
+    const rows = drawer.firstElementChild;
+    const view = el.charList.parentElement;
+    // What the section has of the view, from its heading down.
+    let room = Math.round(view.getBoundingClientRect().bottom - drawer.getBoundingClientRect().top);
+
+    // Turned round part-way, it goes back from where it is.
+    if (!drawer.classList.contains('sliding')) {
+        if (archivedOpen) rows.append(...listRows(true));
+        // Only the rows in view slide, so a long section moves no faster than a short one.
+        const most = archivedOpen ? Math.max(room, Math.round(view.clientHeight / 2)) : room;
+        const reach = Math.min(rows.offsetHeight, most);
+        // The last row stops clear of the fade at the view's foot.
+        if (reach < most) room -= parseFloat(getComputedStyle(view).paddingBottom);
+        rows.style.height = `${reach}px`;
+        drawer.style.setProperty('--drawn', archivedOpen ? '0px' : `${reach}px`);
+        drawer.getBoundingClientRect();   // the slide starts from there
+        drawer.classList.add('sliding');
+    }
+    drawer.style.setProperty('--drawn', archivedOpen ? rows.style.height : '0px');
+
+    const scrolled = view.scrollTop;
+    const step = () => {
+        const past = drawer.offsetHeight - room;
+        if (archivedOpen && past > 0) view.scrollTop = scrolled + past;
+        if (drawer.getAnimations().length) {
+            archivedFrame = requestAnimationFrame(step);
+            return;
+        }
+        drawer.classList.remove('sliding');
+        rows.style.height = '';
+        if (!archivedOpen) rows.replaceChildren();
+    };
+    step();
 }
 
 /** Archive or unarchive a character. The one on screen stays open when
@@ -191,7 +236,7 @@ function clearActiveCharacterState() {
     state.chats = [];
     state.activeChat = null;
     state.messages = [];
-    el.currentCharName.textContent = 'Cozy';
+    showHeaderCharacter(null);
     updateTabTitle();
     updateComposerState();
     renderChats();
@@ -245,7 +290,7 @@ export async function refreshCharacters() {
     if (!now) return;
     state.activeCharacter = now;
     if (cards([now]) === cards([open])) return;
-    el.currentCharName.textContent = now.name;
+    showHeaderCharacter(now);
     updateTabTitle();
     rerenderMessageText();
     el.chatHistory.querySelectorAll('.message.character .avatar')
@@ -270,7 +315,7 @@ export async function selectCharacter(charId) {
 
     state.activeCharacter = char;
     state.activeChat = null;
-    el.currentCharName.textContent = char.name;
+    showHeaderCharacter(char);
     updateTabTitle();
     // A restored or fallback pick can be archived while its section is folded.
     if (char.archived) archivedOpen = true;

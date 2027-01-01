@@ -873,7 +873,7 @@ def test_after_a_failed_run_sends_stop_waiting_on_memory():
         assert.equal(polls, 0, 'and no waiting on the retry either');
         assert.match(toasts.at(-1), new RegExp(
             "^Memory's last update failed, so this reply can't see \\d+ older "
-            + 'messages?\\. Cozy tries again after the reply\\.$',
+            + 'messages?\\. Nanook tries again after the reply\\.$',
         ));
 
         // A run that ends cleanly brings the wait back.

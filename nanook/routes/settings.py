@@ -3,6 +3,7 @@
 import json
 import logging
 import os
+import re
 import shutil
 import sqlite3
 import stat
@@ -14,12 +15,14 @@ from datetime import datetime, timezone
 
 from flask import Blueprint, request, jsonify, Response
 
-from cozy import shared
-from cozy.defaults import VERSIONED_NAME_RE, plain_prompt, seed_default_prompts, version_key
-from cozy.schema import BASELINE_VERSION, before_update_path, database_version, init_db
-from cozy.shared import get_db, json_body, json_download, not_found, safe_download_name, text_field
+from nanook import shared
+from nanook.defaults import (
+    PROMPT_TYPES, VERSIONED_NAME_RE, plain_prompt, preset_name, seed_default_prompts, version_key,
+)
+from nanook.schema import BASELINE_VERSION, adopt_cozy_database, before_update_path, database_version, init_db
+from nanook.shared import get_db, json_body, json_download, not_found, text_field
 
-log = logging.getLogger('cozy')
+log = logging.getLogger('nanook')
 
 settings_bp = Blueprint('settings', __name__)
 
@@ -76,7 +79,7 @@ def _database_paths():
 
 
 def collect_storage_stats():
-    """Measure durable Cozy data separately from its thumbnail cache."""
+    """Measure durable Nanook data separately from its thumbnail cache."""
     database_paths = _database_paths()
     database = {'bytes': 0, 'files': 0}
     for path in database_paths:
@@ -195,7 +198,7 @@ def read_settings():
     for key in SECRET_KEYS:
         s.update(mask_secret(s.get(key, ''), key))
         s.pop(key, None)
-    # Half of the sign-in cookie's signing key (cozy/auth.py); the page has no use for it.
+    # Half of the sign-in cookie's signing key (nanook/auth.py); the page has no use for it.
     s.pop('secret_key', None)
     return jsonify(s)
 
@@ -213,7 +216,7 @@ def _switched_elsewhere(conn, data):
     """
     shown = data.get('active_connection_id')
     if shown is not None and shown != _connection_in_use(conn)['id']:
-        return jsonify({'error': 'The API connection was switched on another device. Reload Cozy to see it.'}), 409
+        return jsonify({'error': 'The API connection was switched on another device. Reload Nanook to see it.'}), 409
 
 
 def _update_connection(conn, row, fields):
@@ -269,33 +272,36 @@ def list_system_prompts():
 
 # What a prompt holds besides its name, and what each is when a new prompt
 # leaves it out.
-NEW_PROMPT_TEXT = {
+NEW_PROMPT = {
     'content': '',
     'post_history_content': '',
+    'type': 'roleplay',
 }
 
 
-def _prompt_text(data, fallback):
-    """Read a prompt's text fields out of a request body or an imported file.
+def _prompt_fields(data, fallback):
+    """Read a prompt's fields out of a request body or an imported file.
 
     A field ``data`` leaves out takes its value from ``fallback``: the defaults
     for a new prompt, the stored row for an edit. Returns ``(fields, invalid)``,
     where ``invalid`` is None, or the 400 response for a field that is not a
-    string.
+    string or a type that does not exist.
     """
     fields = {}
-    for key in NEW_PROMPT_TEXT:
+    for key in NEW_PROMPT:
         fields[key] = data.get(key, fallback[key])
         if not isinstance(fields[key], str):
             return None, (jsonify({'error': f'"{key}" must be a string'}), 400)
+    if fields['type'] not in PROMPT_TYPES:
+        return None, (jsonify({'error': '"type" must be "roleplay" or "story"'}), 400)
     return fields, None
 
 
 def _insert_prompt(conn, name, fields):
     """Store a new prompt and return its row as a dict."""
     cur = conn.execute(
-        'INSERT INTO system_prompts (name, content, post_history_content) VALUES (?, ?, ?)',
-        (name, fields['content'], fields['post_history_content'])
+        'INSERT INTO system_prompts (name, content, post_history_content, type) VALUES (?, ?, ?, ?)',
+        (name, fields['content'], fields['post_history_content'], fields['type'])
     )
     return dict(conn.execute(
         'SELECT * FROM system_prompts WHERE id = ?', (cur.lastrowid,)
@@ -308,7 +314,7 @@ def create_system_prompt():
     name = text_field(data, 'name')
     if not name:
         return jsonify({'error': 'name is required'}), 400
-    fields, invalid = _prompt_text(data, NEW_PROMPT_TEXT)
+    fields, invalid = _prompt_fields(data, NEW_PROMPT)
     if invalid:
         return invalid
     fields['content'] = fields['content'].strip()
@@ -326,7 +332,7 @@ def update_system_prompt(prompt_id):
         if not row:
             return not_found('System prompt')
         name = text_field(data, 'name') or row['name']
-        fields, invalid = _prompt_text(data, row)
+        fields, invalid = _prompt_fields(data, row)
         if invalid:
             return invalid
         if conn.execute(
@@ -334,9 +340,9 @@ def update_system_prompt(prompt_id):
         ).fetchone():
             return jsonify({'error': f'A prompt named "{name}" already exists'}), 409
         conn.execute(
-            'UPDATE system_prompts SET name = ?, content = ?, post_history_content = ?, '
+            'UPDATE system_prompts SET name = ?, content = ?, post_history_content = ?, type = ?, '
             'updated_at = CURRENT_TIMESTAMP WHERE id = ?',
-            (name, fields['content'], fields['post_history_content'], prompt_id)
+            (name, fields['content'], fields['post_history_content'], fields['type'], prompt_id)
         )
         updated = conn.execute('SELECT * FROM system_prompts WHERE id = ?', (prompt_id,)).fetchone()
         return jsonify(dict(updated))
@@ -358,13 +364,15 @@ def import_system_prompt():
     """Create a paired prompt from an uploaded JSON file.
 
     Expects multipart upload with a ``file`` field whose contents parse as
-    ``{"name": str, "content": str, "post_history_content": str}``. A file
+    ``{"content": str, "post_history_content": str, "type": "roleplay" | "story"}``,
+    roleplay for a file from before there were types. A file
     exported before the fixed layout holds two templates, and comes in as their
-    plain text (plain_prompt() in cozy/defaults.py).
+    plain text (plain_prompt() in nanook/defaults.py).
 
-    The name carries the version ("NanoBear v3.1"), so a newer edition of one
-    already installed sits beside it, while a name already taken is refused
-    with 409.
+    The filename is the preset's name, version included ("NanoBear v3.1.json"),
+    as for the bundled presets, and a name inside the file is not read. So a
+    newer edition of one already installed sits beside it, while a name already
+    taken is refused with 409.
     """
     if not request.files or 'file' not in request.files:
         return jsonify({'error': 'No file uploaded'}), 400
@@ -375,10 +383,12 @@ def import_system_prompt():
     if not isinstance(payload, dict):
         return jsonify({'error': 'Expected a JSON object'}), 400
 
-    fields, invalid = _prompt_text(payload, NEW_PROMPT_TEXT)
+    fields, invalid = _prompt_fields(payload, NEW_PROMPT)
     if invalid:
         return invalid
-    name = text_field(payload, 'name') or 'Imported Prompt'
+    name = preset_name(request.files['file'].filename)
+    if not name:
+        return jsonify({'error': 'The file has no name'}), 400
     fields['content'], fields['post_history_content'] = plain_prompt(
         fields['content'], fields['post_history_content'])
 
@@ -392,28 +402,24 @@ def import_system_prompt():
 
 @settings_bp.route('/api/system-prompts/<int:prompt_id>/export', methods=['GET'])
 def export_system_prompt(prompt_id):
-    """Download a paired prompt as a {name, content, post_history_content} JSON file."""
+    """Download a paired prompt as a {content, post_history_content, type} JSON file."""
     with get_db() as conn:
         row = conn.execute(
-            'SELECT name, content, post_history_content FROM system_prompts WHERE id = ?',
+            'SELECT name, content, post_history_content, type FROM system_prompts WHERE id = ?',
             (prompt_id,)
         ).fetchone()
         if not row:
             return not_found('System prompt')
 
     body = {
-        'name': row['name'],
         'content': row['content'],
         'post_history_content': row['post_history_content'],
+        'type': row['type'],
     }
-    # The version is put back after sanitizing, because safe_download_name()
-    # drops its dot and two editions would share "NanoBear v30.json". A version
-    # is digits and at most one dot, so it carries nothing the quoted
-    # Content-Disposition header needs protecting from.
-    match = VERSIONED_NAME_RE.match(row['name'])
-    stem = safe_download_name(match.group(1) if match else row['name'], 'prompt')
-    if match:
-        stem = f'{stem} v{match.group(2)}'
+    # Import names the preset by this filename, so it keeps all of the name but
+    # the characters a file can't be called by. safe_download_name() would drop
+    # the version's dot.
+    stem = re.sub(r'[<>:"/\\|?*\x00-\x1f\x7f]', '', row['name']).strip() or 'prompt'
     return json_download(body, f'{stem}.json')
 
 
@@ -515,7 +521,9 @@ def activate_preset(preset_id):
 # is migrated up exactly as a normal start would migrate it. One from before
 # the baseline is refused, as a start on its database would be.
 
-BACKUP_MANIFEST = 'cozy-backup.json'
+BACKUP_MANIFEST = 'nanook-backup.json'
+# In a backup from before v2.0.0, when the app was called Cozy.
+COZY_BACKUP_MANIFEST = 'cozy-backup.json'
 
 # A backup is an archive of the user's own data directory, so it dwarfs the
 # app-wide upload cap, which is sized for one character card. Flask falls back
@@ -533,7 +541,7 @@ def _database_snapshot(path):
     """Copy the live database to *path* through SQLite's backup API, less the
     sign-in secret, and return the snapshot's schema version.
 
-    That secret stays with this install (cozy/auth.py): a backup holding it,
+    That secret stays with this install (nanook/auth.py): a backup holding it,
     plus one sign-in cookie, would let the password be guessed offline.
     Deleting the row is not enough. The backup API copies pages whole, so the
     copy also holds every place the row used to sit before the table around it
@@ -574,10 +582,10 @@ def _backup_payload_files():
 
 def _write_backup(archive_file):
     with tempfile.TemporaryDirectory() as workspace:
-        snapshot = os.path.join(workspace, 'cozy_chat.db')
+        snapshot = os.path.join(workspace, 'nanook_chat.db')
         schema_version = _database_snapshot(snapshot)
         manifest = {
-            'app': 'cozy',
+            'app': 'nanook',
             'schema_version': schema_version,
             'build': shared.BUILD_INFO.display,
             'created_at': datetime.now(timezone.utc).isoformat(timespec='seconds'),
@@ -615,7 +623,7 @@ def download_backup():
     stamp = datetime.now().strftime('%Y%m%d-%H%M%S')
     response = Response(stream, mimetype='application/zip', headers={
         'Content-Length': str(size),
-        'Content-Disposition': f'attachment; filename="cozy-backup-{stamp}.zip"',
+        'Content-Disposition': f'attachment; filename="nanook-backup-{stamp}.zip"',
         'Accept-Ranges': 'none',
         'Cache-Control': 'no-store',
     })
@@ -646,7 +654,7 @@ def _name_outside_its_folder(path):
 
     The routes join `characters.filename` and `personas.avatar_path` onto their
     folders and read, write or delete whatever that names, and a restore is the
-    one way in for a name Cozy did not make itself. A row naming
+    one way in for a name Nanook did not make itself. A row naming
     '../../.ssh/id_ed25519' had the card export send that file back, an avatar
     upload overwrite it and Delete remove it.
     """
@@ -663,7 +671,7 @@ def _stage_backup(archive, staged):
     """Extract *archive* into *staged*, refusing any member that escapes it."""
     root = os.path.abspath(staged)
     for member in archive.infolist():
-        if member.is_dir() or member.filename == BACKUP_MANIFEST:
+        if member.is_dir() or member.filename in (BACKUP_MANIFEST, COZY_BACKUP_MANIFEST):
             continue
         target = os.path.abspath(os.path.join(root, member.filename))
         if not target.startswith(root + os.sep):
@@ -735,7 +743,7 @@ def _replace_data_dir(staged, finish):
 def restore_backup():
     """Replace the data directory with the contents of an uploaded backup."""
     # A backup is as large as the library it came from, so the app-wide upload
-    # cap — sized for a character card — does not apply to Cozy's own archive.
+    # cap — sized for a character card — does not apply to Nanook's own archive.
     request.max_content_length = RESTORE_MAX_BYTES
     upload = request.files.get('file')
     if not upload:
@@ -746,22 +754,24 @@ def restore_backup():
         os.makedirs(staged)
         try:
             with zipfile.ZipFile(upload.stream) as archive:
-                manifest = json.loads(archive.read(BACKUP_MANIFEST))
-                if not isinstance(manifest, dict) or manifest.get('app') != 'cozy':
-                    raise ValueError('no Cozy manifest')
+                names = archive.namelist()
+                from_cozy = BACKUP_MANIFEST not in names and COZY_BACKUP_MANIFEST in names
+                manifest = json.loads(archive.read(COZY_BACKUP_MANIFEST if from_cozy else BACKUP_MANIFEST))
+                if not isinstance(manifest, dict) or manifest.get('app') != ('cozy' if from_cozy else 'nanook'):
+                    raise ValueError('no Nanook manifest')
                 version = manifest.get('schema_version')
                 if isinstance(version, bool) or not isinstance(version, int):
                     raise ValueError('manifest names no schema version')
-                if os.path.basename(shared.DATABASE) not in archive.namelist():
+                if ('cozy_chat.db' if from_cozy else os.path.basename(shared.DATABASE)) not in names:
                     raise ValueError('no database in the archive')
                 if version > known_version:
                     return jsonify({'error':
-                        'This backup was made by a newer version of Cozy '
+                        'This backup was made by a newer version of Nanook '
                         f'(database version {version}, this build understands '
-                        f'{known_version}). Update Cozy, then restore it.'}), 409
+                        f'{known_version}). Update Nanook, then restore it.'}), 409
                 if version < BASELINE_VERSION:
                     return jsonify({'error':
-                        'This backup was made by an older version of Cozy '
+                        'This backup was made by an older version of Nanook '
                         f'(database version {version}, this build opens '
                         f'{BASELINE_VERSION} and later). Nothing was changed.'}), 409
                 if not _room_to_restore(archive, workspace):
@@ -769,15 +779,16 @@ def restore_backup():
                         'There is not enough free disk space to unpack this '
                         'backup. Nothing was changed.'}), 507
                 _stage_backup(archive, staged)
+            adopt_cozy_database(staged)
             staged_database = os.path.join(staged, os.path.basename(shared.DATABASE))
             if not _usable_database(staged_database):
-                raise ValueError('the database in it is not one this Cozy can open')
+                raise ValueError('the database in it is not one this Nanook can open')
             outside = _name_outside_its_folder(staged_database)
             if outside is not None:
                 raise ValueError(f'its database names a file outside the data folder, {outside!r}')
             # A backup carries no sign-in secret (_database_snapshot()). Put this
             # install's in before it lands, or the next start would make a new
-            # one and sign every device out (cozy/auth.py).
+            # one and sign every device out (nanook/auth.py).
             with get_db() as conn:
                 secret = conn.execute("SELECT value FROM settings WHERE key='secret_key'").fetchone()
             if secret:
@@ -785,7 +796,7 @@ def restore_backup():
                     upsert_setting(staged_conn, 'secret_key', secret['value'])
                     staged_conn.commit()
         except (zipfile.BadZipFile, KeyError, ValueError, UnicodeDecodeError, sqlite3.Error) as e:
-            return jsonify({'error': f'That file is not a Cozy backup ({e}).'}), 400
+            return jsonify({'error': f'That file is not a Nanook backup ({e}).'}), 400
 
         def finish():
             # An older backup arrives at whatever schema it was taken at, so

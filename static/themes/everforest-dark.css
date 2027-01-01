@@ -1,4 +1,4 @@
-/* Cozy — Everforest Dark Theme */
+/* Nanook — Everforest Dark Theme */
 :root {
     /* Layout */
     --app-bg:         #282e31;
@@ -21,19 +21,17 @@
     --success-color:  #b4cd8d;
     --cool-color:     #7fbbb3;
     --char-name-color: #d699b6;
-    --accent-alt:     #b6d08f;
     --accent-text:    #c7e09f;
 
     /* Shadows */
     --shadow-md:          0 4px 16px rgba(0, 0, 0, 0.45);
     --accent-edit-bg:     rgba(167, 192, 128, 0.08);
-    --input-shadow:       inset 0 1px 3px rgba(0, 0, 0, 0.25);
 
     /* RP markdown accent colors */
     --rp-dialogue-color:  #b2cb8a;   /* everforest green — quoted dialogue */
     --rp-action-color:    #d699b6;   /* purple — italics/actions */
     --rp-emphasis-color:  #f3d496;   /* golden yellow — bold/strong emphasis */
-    --rp-quote-color:     var(--text-color);   /* body text, as in cozy.css */
+    --rp-quote-color:     var(--text-color);   /* body text, as in nanook.css */
     --rp-quote-bg:        rgba(127, 187, 179, 0.10);
     --rp-ooc-color:       #b7c3ba;   /* grey2 — code/OOC text */
     --rp-intense-color:   #e69875;   /* orange — bold+italic intense actions */

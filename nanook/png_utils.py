@@ -1,6 +1,6 @@
 """PNG Character Card utilities: read and write the tEXt chunks that hold a card.
 
-'chara' holds the V2 card, the one Cozy reads. A card made by another app can
+'chara' holds the V2 card, the one Nanook reads. A card made by another app can
 also carry a V3 copy in 'ccv3', which apps that know V3 read first.
 """
 

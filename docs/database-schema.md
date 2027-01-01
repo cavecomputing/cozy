@@ -1,11 +1,11 @@
 # Database reference
 
-This page is for developers who work on Cozy's code. You do not need it to
-use Cozy. For where your data is and how to back it up, see
+This page is for developers who work on Nanook's code. You do not need it to
+use Nanook. For where your data is and how to back it up, see
 [Where your data is](6-running-cozy.md#where-your-data-is).
 
-Cozy keeps everything except character cards in one SQLite file,
-`data/cozy_chat.db`. A character card is a PNG file in `data/characters/`,
+Nanook keeps everything except character cards in one SQLite file,
+`data/nanook_chat.db`. A character card is a PNG file in `data/characters/`,
 and the database holds only an index of those files.
 
 | Fact | Value |
@@ -14,7 +14,7 @@ and the database holds only an index of those files.
 | Explicit indexes | 10 |
 | Views | 2 |
 | Triggers | 1 |
-| Database version | 28 |
+| Database version | 29 |
 | Journal mode | WAL |
 | `synchronous` | NORMAL on startup (`init_db`), SQLite default (FULL) on request connections |
 | `foreign_keys` | ON, set on every connection |
@@ -22,7 +22,7 @@ and the database holds only an index of those files.
 This page is the only copy of the schema, and it is maintained by hand. A
 schema change, a new migration or a new default setting is not finished until
 it is written here. Every `CREATE TABLE` below was read out of a database that
-Cozy had just created.
+Nanook had just created.
 
 On this page:
 
@@ -73,7 +73,7 @@ what it named is gone. SQLite does not know about these.
 |---|---|---|
 | `reply_generations.sent_id`, `reply_generations.swipe_of` | `messages.id` | The generation keeps the historical id. |
 | `reply_generations.saved_id` | `messages.id` or `message_swipes.id` | The generation keeps the historical id. |
-| `messages.persona_id` | `persona_versions.id` | Keeps the historical id. Before deleting a version or a whole persona, Cozy copies its name to `messages.persona_name` so history and exports still name the speaker. |
+| `messages.persona_id` | `persona_versions.id` | Keeps the historical id. Before deleting a version or a whole persona, Nanook copies its name to `messages.persona_name` so history and exports still name the speaker. |
 | `chats.parent_chat_id` | `chats.id` | Never cleared. With the parent chat gone, the fork is an ordinary chat with no branch pill. |
 | `chats.parent_msg_id`, `chats.fork_msg_id` | `messages.id` | Never cleared. With the message gone, the branch pill has no place to land, so switching branches opens that chat at its newest message. |
 | `chats.summary_up_to_msg_id` | `messages.id` | Never cleared. It is a high-water mark: the summary covers every message up to this id, whether or not that message still exists. |
@@ -160,7 +160,7 @@ resume.
 | `parent_chat_id` | INTEGER | `NULL` | For a fork, the chat it was cut from; `NULL` for any other chat. No declared FK. A fork made at the message this chat was itself cut at names that chat's parent instead, so branches that meet at one message share a parent and a `parent_msg_id`. |
 | `parent_msg_id` | INTEGER | `NULL` | The message in the parent the fork was cut at. No declared FK. |
 | `fork_msg_id` | INTEGER | `NULL` | This chat's own copy of that message: where its branch pill sits, and where the other branches land when switching to it. No declared FK. |
-| `opened_at` | DATETIME | `NULL` | Last time this chat was on screen, on any device. On load Cozy resumes the chat whose `opened_at` or `updated_at` is newest, and switching to a character does the same among its chats; `NULL` until first opened. |
+| `opened_at` | DATETIME | `NULL` | Last time this chat was on screen, on any device. On load Nanook resumes the chat whose `opened_at` or `updated_at` is newest, and switching to a character does the same among its chats; `NULL` until first opened. |
 
 ```sql
 CREATE TABLE chats (
@@ -352,7 +352,7 @@ CREATE TABLE lorebooks (
 
 One row per setting, values always TEXT: `'1'` and `'0'` stand in for booleans.
 What is on the API page is not here but in [`connections`](#connections), though
-`/api/settings` reads and writes both. With `COZY_PASSWORD` set, `secret_key` holds the random half of the
+`/api/settings` reads and writes both. With `NANOOK_PASSWORD` set, `secret_key` holds the random half of the
 sign-in cookie's signing key: created on the first start with a password, never
 sent by any route, left out of backups, and kept by a restore.
 
@@ -428,9 +428,9 @@ CREATE TABLE app_state (
 
 Each prompt is a pair of plain text: `content` is the System prompt, sent in
 front of the chat, and `post_history_content` the Post-History prompt, sent
-after it. Cozy owns the layout around them, so neither holds tags or
+after it. Nanook owns the layout around them and `type` picks which one, so neither holds tags or
 placeholders for the card, the persona or the memory. Bundled prompts are
-restored from `cozy/bundled/prompts/` on every start, so a deleted one comes back,
+restored from `nanook/bundled/prompts/` on every start, so a deleted one comes back,
 and the filename is the name. A name that ends in ` v` and a number, such as
 `NanoBear v4.0`, carries its version; there is no other version field.
 
@@ -438,10 +438,11 @@ and the filename is the name. A name that ends in ` v` and a number, such as
 |---|---|---|---|
 | `id` | INTEGER | none | Primary key, autoincrement. |
 | `name` | TEXT | none | NOT NULL, unique through the index `idx_system_prompt_name`, since the seeder knows a bundled prompt by its name. The routes answer a clash with 409 before the database would refuse it. A trailing ` v<major>.<minor>`, digits only, is the version, which the picker shows as a pill and the list sorts by, numerically. |
-| `content` | TEXT | `''` | The System prompt, as typed. Sent inside `<system_instructions>`, ahead of the character, persona, lore and memory Cozy places after it. |
+| `content` | TEXT | `''` | The System prompt, as typed. Sent inside `<system_instructions>`, ahead of the character, persona, lore and memory Nanook places after it. |
 | `post_history_content` | TEXT | `''` | The Post-History prompt, as typed. Sent after the history inside `<post_history_instructions>`; travels with its partner through import/export. |
 | `created_at` | DATETIME | `CURRENT_TIMESTAMP` | Creation. |
 | `updated_at` | DATETIME | `CURRENT_TIMESTAMP` | Last edit. |
+| `type` | TEXT | `'roleplay'` | `roleplay` sends the persona in a `<user>` tag of its own. `story` lists it with the character inside `<characters>`. Travels through import/export; a file without one is `roleplay`. |
 
 ```sql
 CREATE TABLE system_prompts (
@@ -450,7 +451,8 @@ CREATE TABLE system_prompts (
     content    TEXT NOT NULL DEFAULT '',
     post_history_content TEXT NOT NULL DEFAULT '',
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    type TEXT NOT NULL DEFAULT 'roleplay' CHECK (type IN ('roleplay', 'story'))
 )
 ```
 
@@ -537,7 +539,7 @@ END
 ## Indexes
 
 The ten explicit indexes are listed below. They are made after the migrations
-on every start (`INDEXES` in `cozy/schema.py`), because a table a migration
+on every start (`INDEXES` in `nanook/schema.py`), because a table a migration
 rebuilds loses its indexes. SQLite also indexes unique constraints and composite primary keys.
 
 | Index | On | Used for |
@@ -557,9 +559,9 @@ rebuilds loses its indexes. SQLite also indexes unique constraints and composite
 
 A new database is created with the tables of version 23, which is the baseline,
 and `schema_migrations` records it as one row named `baseline`. The migrations
-in the registry in `cozy/schema.py` then run on it like on any other database,
+in the registry in `nanook/schema.py` then run on it like on any other database,
 so a new database and an upgraded one end up with the same tables.
-The next migration is number 29.
+The next migration is number 30.
 
 | Version | Name | What it does |
 |---|---|---|
@@ -567,7 +569,8 @@ The next migration is number 29.
 | 25 | `track_replies` | Adds `reply_generations` and its chat index. Existing messages stay unchanged. |
 | 26 | `text_only_in_swipes` | Moves each message's text into its swipes alone: adds `message_swipes.selected` and marks the swipe `messages.selected_swipe_id` named, or the first where it named none of that message's own, then drops `messages.content` and `messages.selected_swipe_id`. A message with no swipe first gets one holding its text. Adds the `message_texts` view. |
 | 27 | `enforce_links` | Rebuilds `characters`, `persona_versions`, `chats` and `reply_generations` with the foreign keys and `CHECK`s above, adds the `forget_deleted_prompt` trigger and the indexes `idx_chats_lorebook`, `idx_chats_persona`, `idx_scene_version` and `idx_system_prompt_name`. First it repairs rows those rules would refuse: a `NULL` in `characters.missing` or in a version's `tagline` or `description` becomes `0` or `''`, a chat's lorebook id is cleared when its lorebook is gone or the card's own book is in use, and a prompt that shares its name with an older one gets ` (<id>)` added to its name. |
-| 28 | `one_copy_per_connection` | Turns `api_presets` into `connections`, ids kept, and adds `app_state`. The connection in use moves out of `settings` into the preset it was also saved in, or into a row without a name when no preset was picked. Where the two copies differ, the one in `settings` wins, because Cozy was using it. The summarizer's endpoint, key and model move into a row of their own. A preset that lacks a sampler value takes the one in use. The moved rows are deleted from `settings`. |
+| 28 | `one_copy_per_connection` | Turns `api_presets` into `connections`, ids kept, and adds `app_state`. The connection in use moves out of `settings` into the preset it was also saved in, or into a row without a name when no preset was picked. Where the two copies differ, the one in `settings` wins, because Nanook was using it. The summarizer's endpoint, key and model move into a row of their own. A preset that lacks a sampler value takes the one in use. The moved rows are deleted from `settings`. |
+| 29 | `prompt_types` | Adds `system_prompts.type`. Presets named `NanoBear Story`, in any version, become `story`. Every other preset becomes `roleplay`, which is how all of them were sent before. |
 
 Pending migrations run once, in order, inside `init_db()`'s startup transaction. An entry that has
 shipped is never renumbered, renamed or reordered, and what it does never changes. Each one holds its
@@ -575,32 +578,32 @@ own copy of the tables it makes, so a later change to a table cannot reach back 
 
 SQLite cannot add a column constraint or a foreign key to a table it already
 has, so a migration that needs one rebuilds the table with `_rebuild()` in
-`cozy/schema.py`: it renames the table away, creates it again from the
+`nanook/schema.py`: it renames the table away, creates it again from the
 definition written in that migration, copies the rows across with their ids,
 and drops the old one. That is SQLite's own procedure, and it needs foreign keys
 off: with them on, dropping the old table would delete every row that points
 at it. So `init_db()` turns foreign keys off for its startup transaction, and
 after any migration has run it checks them with `PRAGMA foreign_key_check`
 before committing. A broken link stops the start and changes nothing. Every
-other connection keeps foreign keys on. Cozy refuses to start when
+other connection keeps foreign keys on. Nanook refuses to start when
 a version recorded in `schema_migrations` has a name that no longer matches
 the registry, or when the registry holds a version that is not above the
 baseline.
 
-The baseline is the database of Cozy v1.0.0, the first release. Cozy does not
+The baseline is the database of Nanook v1.0.0, the first release. Nanook does not
 open one below version 23. The migrations that led up to the baseline were
-removed, so nothing in this build can upgrade one. On such a database Cozy
+removed, so nothing in this build can upgrade one. On such a database Nanook
 stops at start, changes nothing, and names v1.2.2, the last release that has
 migrations 22 and 23. A database that was upgraded through the removed
 migrations still holds their rows in `schema_migrations`, where a new database
-holds the one `baseline` row. That makes no difference to Cozy.
+holds the one `baseline` row. That makes no difference to Nanook.
 
 ## The database version, and backups
 
 There is no separate version number. The highest entry in the migration
 registry is the schema this build understands, or the baseline while the
 registry is empty. The highest row in a database's `schema_migrations` table
-is the schema that database is at. Both are currently 28.
+is the schema that database is at. Both are currently 29.
 
 Two other numbers are not the database version: the `version` in
 `pyproject.toml` is the release number, and the version on the About page
@@ -608,7 +611,7 @@ is that release number, followed by the Git commit on a build that is not
 the release itself.
 
 A backup carries the database version. `GET /api/backup` zips the data
-directory with a `cozy-backup.json` file that names it.
+directory with a `nanook-backup.json` file that names it.
 `POST /api/backup/restore` compares that number with the registry:
 
 | The backup's version is | What restore does |
@@ -618,12 +621,18 @@ directory with a `cozy-backup.json` file that names it.
 | Equal | Restores it as it is. |
 | Higher | Refuses with 409, because that backup has migrations this build does not know. |
 
-When Cozy starts and finds an existing database that is behind the registry,
-it first copies it to `cozy_chat.before-update.db` in the same folder, through
+When Nanook starts and finds an existing database that is behind the registry,
+it first copies it to `nanook_chat.before-update.db` in the same folder, through
 SQLite's backup API. Migrations only go up, so that copy is the database as
 the previous build left it. One copy is kept: the next start that migrates
 replaces it. The copy is left out of backups and out of the storage total in
 Settings → General.
+
+Before v2.0.0 Nanook was called Cozy, and the database was `cozy_chat.db`. When
+`nanook_chat.db` does not exist, a start renames `cozy_chat.db`, its `-wal` and
+`-shm` files and its before-update copy. This is not a migration, because
+nothing inside the database changes. A backup made by Cozy holds
+`cozy-backup.json` and `cozy_chat.db`, and restore accepts it.
 
 A backup has to cover both places data is kept: this database, and the PNG
 files in `data/characters/` that hold the card data. The `thumbs/` cache is
@@ -655,7 +664,7 @@ fresh install, in the order they are written:
   setup existed, gets `'0'`.
 - `active_system_prompt` is the `id` of the selected row in `system_prompts`.
   On a fresh install that is the bundled **NanoBear**.
-- With `COZY_PASSWORD` set there is one more row, `secret_key`. See
+- With `NANOOK_PASSWORD` set there is one more row, `secret_key`. See
   [`settings`](#settings).
 
 **Two connections.** Both are empty and have no name. `app_state` names the
@@ -674,8 +683,8 @@ data at startup, each by its own seeder:
 
 | Content | Source | Bookkeeping |
 |---------|--------|-------------|
-| Character cards | `cozy/bundled/characters/` | `default_characters_seeded` |
-| Prompt presets | `cozy/bundled/prompts/` | none: restored every start |
+| Character cards | `nanook/bundled/characters/` | `default_characters_seeded` |
+| Prompt presets | `nanook/bundled/prompts/` | none: restored every start |
 
 The flag flips to `1` whether or not anything was inserted, and is never
 reset, so deleting a bundled character keeps it deleted. A name already taken
@@ -691,7 +700,7 @@ bookkeeping and is deliberately not once-only: on every start it inserts any
 bundled preset whose name is missing from `system_prompts`.
 The directory, not the database, is the source of truth for which presets exist.
 
-- Dropping a JSON file into `cozy/bundled/prompts/` makes it appear on the next
+- Dropping a JSON file into `nanook/bundled/prompts/` makes it appear on the next
   start, on new and existing installs alike.
 - Deleting a preset in Settings removes it until the next start, then it is
   back. Removing one for good means deleting its file. Under Docker, that
@@ -701,9 +710,10 @@ The directory, not the database, is the source of truth for which presets exist.
   missing again, so the bundled copy returns beside the renamed row.
 - A file that fails to parse is logged and skipped; the next start retries it.
 
-A bundled file holds only `content` and `post_history_content`. The preset's
+A bundled file holds only `content`, `post_history_content` and, for a story
+preset, `"type": "story"`. The preset's
 name is the **filename** minus `.json`, version included: `NanoBear v4.0.json`
-seeds as `NanoBear v4.0`.
+seeds as `NanoBear v4.0`. An imported file is named the same way.
 
 So a revision ships as a **new file named for the new version**, with the old
 file deleted: an install holding `NanoBear v4.0` gains `NanoBear v4.1` beside
@@ -714,7 +724,7 @@ On a fresh install the bundle also picks the starting selection: seeding sets
 `active_system_prompt` to the **standard NanoBear carrying the greatest
 version** in its name, which is how a newer house version takes over:
 shipping `NanoBear v4.1.json` is the whole change. "Standard" is
-`STANDARD_NANOBEAR_RE` in `cozy/defaults.py`: `NanoBear` with nothing after it
+`STANDARD_NANOBEAR_RE` in `nanook/defaults.py`: `NanoBear` with nothing after it
 but a version, so a variant with another word, such as `NanoBear Story`, never
 claims the default whatever version it carries. With no standard name in the bundle at all the
 pick falls back to the last preset seeded. An install that already has prompts

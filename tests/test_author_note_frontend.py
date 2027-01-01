@@ -24,7 +24,7 @@ AUTHOR_NOTE_SETUP = r"""
 def test_flush_before_the_box_is_loaded_does_not_wipe_the_note():
     """Opening an unrelated flyout flushes the box while it is still empty."""
     run_node_module(AUTHOR_NOTE_SETUP + r"""
-        state.activeChat = { id: 1, author_note: 'Keep it cozy.' };
+        state.activeChat = { id: 1, author_note: 'Keep it nanook.' };
         state.chats = [state.activeChat];
         flushAuthorNote();
         await new Promise(resolve => setTimeout(resolve, 0));

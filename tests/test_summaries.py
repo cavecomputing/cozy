@@ -8,13 +8,13 @@ from contextlib import contextmanager
 import pytest
 
 from helpers import run_node_module
-from cozy import shared
-from cozy import schema
-import cozy.routes.chats as chat_routes
-import cozy.routes.llm as llm_routes
-from cozy.routes.settings import get_settings
-import cozy.routes.summaries as summaries
-from cozy.summarizer import (
+from nanook import shared
+from nanook import schema
+import nanook.routes.chats as chat_routes
+import nanook.routes.llm as llm_routes
+from nanook.routes.settings import get_settings
+import nanook.routes.summaries as summaries
+from nanook.summarizer import (
     append_entry_problems,
     append_summary,
     build_append_messages,
@@ -246,7 +246,7 @@ def test_append_summary_first_batch_from_empty():
 
 
 def test_build_append_messages_asks_for_exactly_one_story_entry():
-    from cozy.summarizer import APPEND_INSTRUCTIONS
+    from nanook.summarizer import APPEND_INSTRUCTIONS
     msgs = build_append_messages(
         'PREV STORY', [{'role': 'user', 'content': 'hi there'}], 300)
     assert msgs[0]['content'] == APPEND_INSTRUCTIONS
@@ -738,7 +738,7 @@ def test_expected_job_failures_log_one_line_and_bugs_keep_their_traceback(
     def provider_down(messages, cap_tokens=0, **_):
         raise RuntimeError('503 Service Unavailable')
     monkeypatch.setattr(summaries, 'call_summarizer', provider_down)
-    with caplog.at_level('INFO', logger='cozy'):
+    with caplog.at_level('INFO', logger='nanook'):
         _run_job(sample_chat['id'], ids[-1])
     failed = [r for r in caplog.records if 'Summary job failed' in r.getMessage()]
     assert [r.levelname for r in failed] == ['WARNING']
@@ -750,7 +750,7 @@ def test_expected_job_failures_log_one_line_and_bugs_keep_their_traceback(
     def bug(messages, cap_tokens=0, **_):
         raise KeyError('lines')
     monkeypatch.setattr(summaries, 'call_summarizer', bug)
-    with caplog.at_level('INFO', logger='cozy'):
+    with caplog.at_level('INFO', logger='nanook'):
         _run_job(sample_chat['id'], ids[-1])
     failed = [r for r in caplog.records if 'Summary job failed' in r.getMessage()]
     assert failed and failed[0].levelname == 'ERROR' and failed[0].exc_info
@@ -929,7 +929,7 @@ def test_overlong_reply_twice_is_trimmed_and_the_run_moves_on(
 
 def test_append_mode_accumulates_story_across_batches(client, sample_chat, monkeypatch):
     """The core fix: consecutive batches ADD story beats instead of compressing."""
-    from cozy.summarizer import APPEND_INSTRUCTIONS
+    from nanook.summarizer import APPEND_INSTRUCTIONS
     replies = iter((
         'STORY SO FAR\n- S1 happened',
         'STORY SO FAR\n- S2 happened',
@@ -1112,7 +1112,7 @@ def test_full_summary_sheds_its_oldest_entry(client, sample_chat, monkeypatch):
 def test_append_overflow_cannot_evict_the_previous_entries(client, sample_chat, monkeypatch):
     """An oversized delta is cut to its entry limit, not left to swamp the summary and
     push older memory out through enforce_cap."""
-    from cozy.summarizer import APPEND_INSTRUCTIONS
+    from nanook.summarizer import APPEND_INSTRUCTIONS
     # An 800-token summary: one entry at most 100 tokens.
     client.put('/api/settings', json={'context_max_tokens': '8000', 'summary_cap_pct': '10'})
     over_cap = f"STORY SO FAR\n- {'sprawling detail ' * 100}"

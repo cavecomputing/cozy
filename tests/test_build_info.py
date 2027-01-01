@@ -1,8 +1,8 @@
 from subprocess import CompletedProcess
 
-from cozy import build_info
-from cozy import shared
-from cozy.build_info import BuildInfo
+from nanook import build_info
+from nanook import shared
+from nanook.build_info import BuildInfo
 
 
 COMMIT = '0123456789abcdef0123456789abcdef01234567'
@@ -15,7 +15,7 @@ def _write(path, contents):
 
 
 def test_embedded_commit_takes_precedence_and_is_clean(tmp_path, monkeypatch):
-    _write(tmp_path / '.cozy-commit', f'{COMMIT}\n')
+    _write(tmp_path / '.nanook-commit', f'{COMMIT}\n')
     _write(tmp_path / '.git' / 'HEAD', f'{OTHER_COMMIT}\n')
 
     def unexpected_git_status(*args, **kwargs):
@@ -30,8 +30,8 @@ def test_embedded_commit_takes_precedence_and_is_clean(tmp_path, monkeypatch):
 
 def test_embedded_main_branch_is_the_release_in_pyproject(tmp_path, monkeypatch):
     # The Docker image has no .git, so the build embeds the branch beside the commit.
-    _write(tmp_path / '.cozy-commit', f'{COMMIT}\nrefs/heads/main\n')
-    _write(tmp_path / 'pyproject.toml', '[project]\nname = "cozy"\nversion = "1.2.3"\n')
+    _write(tmp_path / '.nanook-commit', f'{COMMIT}\nrefs/heads/main\n')
+    _write(tmp_path / 'pyproject.toml', '[project]\nname = "nanook"\nversion = "1.2.3"\n')
 
     info = build_info.get_build_info(tmp_path)
     assert info == BuildInfo(COMMIT, on_main=True, version='1.2.3')
@@ -41,7 +41,7 @@ def test_embedded_main_branch_is_the_release_in_pyproject(tmp_path, monkeypatch)
 def test_clean_checkout_of_main_is_the_release(tmp_path, monkeypatch):
     _write(tmp_path / '.git' / 'HEAD', 'ref: refs/heads/main\n')
     _write(tmp_path / '.git' / 'refs' / 'heads' / 'main', f'{COMMIT}\n')
-    _write(tmp_path / 'pyproject.toml', '[project]\nname = "cozy"\nversion = "1.0.0"\n')
+    _write(tmp_path / 'pyproject.toml', '[project]\nname = "nanook"\nversion = "1.0.0"\n')
     monkeypatch.setattr(build_info, '_git_worktree_is_dirty', lambda base_dir: False)
 
     assert build_info.get_build_info(tmp_path).display == 'v1.0.0'
@@ -50,7 +50,7 @@ def test_clean_checkout_of_main_is_the_release(tmp_path, monkeypatch):
 def test_any_other_branch_names_the_last_release_and_its_commit(tmp_path, monkeypatch):
     _write(tmp_path / '.git' / 'HEAD', 'ref: refs/heads/dev\n')
     _write(tmp_path / '.git' / 'refs' / 'heads' / 'dev', f'{COMMIT}\n')
-    _write(tmp_path / 'pyproject.toml', '[project]\nname = "cozy"\nversion = "1.0.0"\n')
+    _write(tmp_path / 'pyproject.toml', '[project]\nname = "nanook"\nversion = "1.0.0"\n')
     monkeypatch.setattr(build_info, '_git_worktree_is_dirty', lambda base_dir: False)
 
     assert build_info.get_build_info(tmp_path).display == f'v1.0.0+dev.{COMMIT[:7]}'
@@ -101,7 +101,7 @@ def test_resolves_detached_head(tmp_path, monkeypatch):
 
 def test_without_git_metadata_the_copy_is_the_release_in_pyproject(tmp_path):
     # A release's source archive has no .git, so all it can name is its version.
-    _write(tmp_path / '.cozy-commit', 'not-a-commit\n')
+    _write(tmp_path / '.nanook-commit', 'not-a-commit\n')
     _write(tmp_path / '.git' / 'HEAD', 'also-not-a-commit\n')
 
     info = build_info.get_build_info(tmp_path)

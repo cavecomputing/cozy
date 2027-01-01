@@ -2,7 +2,7 @@
 
 
 def when_ready(server):
-    """Print Cozy's banner once gunicorn is listening."""
+    """Print Nanook's banner once gunicorn is listening."""
     # Imported here, by when gunicorn has put the app's directory on sys.path.
-    from cozy.banner import print_banner
+    from nanook.banner import print_banner
     print_banner([str(listener) for listener in server.LISTENERS])

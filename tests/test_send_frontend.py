@@ -105,12 +105,12 @@ def test_one_generation_at_a_time_and_one_ending_unseen_marks_the_tab():
 
         // Letting go of the slot puts the Send button back.
         el.sendBtn = { setAttribute() {}, classList: { toggle() {} } };
-        globalThis.document = { hidden: false, title: 'Cozy' };
+        globalThis.document = { hidden: false, title: 'Nanook' };
 
         assert.equal(beginGeneration(), true);
         assert.equal(beginGeneration(), false);
         endGeneration();
-        assert.equal(document.title, 'Cozy');
+        assert.equal(document.title, 'Nanook');
 
         // One that ends in a tab nobody is looking at marks the tab, until
         // the page is back in front and names its character again.
@@ -118,9 +118,9 @@ def test_one_generation_at_a_time_and_one_ending_unseen_marks_the_tab():
         document.hidden = true;
         beginGeneration();
         endGeneration();
-        assert.equal(document.title, '● Mira · Cozy');
+        assert.equal(document.title, '● Mira · Nanook');
         updateTabTitle();
-        assert.equal(document.title, 'Mira · Cozy');
+        assert.equal(document.title, 'Mira · Nanook');
     """)
 
 
@@ -150,19 +150,19 @@ def test_pending_draft_survives_a_cold_launch_until_acceptance_is_known():
         };
         const id = 'b'.repeat(32);
         holdUnsent(7, 'Same words', id);
-        localStorage.setItem('cozy/draft/7', 'New draft');
+        localStorage.setItem('nanook/draft/7', 'New draft');
         restoreDraft();
         assert.equal(el.userInput.value, 'New draft');
         API.generationStatus = async () => { throw new Error('offline'); };
         await assert.rejects(checkPendingDraft(7), /offline/);
-        assert.equal(localStorage.getItem('cozy/draft/7/pending'), id);
+        assert.equal(localStorage.getItem('nanook/draft/7/pending'), id);
         API.generationStatus = async (chatId, generation) => {
             assert.deepEqual([chatId, generation], [7,id]);
             return { sent_id: 11 };
         };
         await checkPendingDraft(7);
         assert.equal(el.userInput.value, 'New draft');
-        assert.equal(localStorage.getItem('cozy/draft/7/unsent'), null);
+        assert.equal(localStorage.getItem('nanook/draft/7/unsent'), null);
         holdUnsent(7, 'Same words', 'c'.repeat(32));
         API.generationStatus = async () => null;
         await checkPendingDraft(7);

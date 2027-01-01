@@ -16,12 +16,12 @@ import uuid
 
 from flask import Blueprint, request, jsonify
 
-from cozy.card_store import character_name
-from cozy.routes.chats import chat_to_dict
-from cozy.routes.llm import complete, summary_llm_settings
-from cozy.routes.settings import get_settings
-from cozy.shared import get_db, not_found
-from cozy.summarizer import (
+from nanook.card_store import character_name
+from nanook.routes.chats import chat_to_dict
+from nanook.routes.llm import complete, summary_llm_settings
+from nanook.routes.settings import get_settings
+from nanook.shared import get_db, not_found
+from nanook.summarizer import (
     append_entry_problems,
     append_summary,
     build_append_messages,
@@ -39,7 +39,7 @@ from cozy.summarizer import (
     summary_to_text,
 )
 
-log = logging.getLogger('cozy')
+log = logging.getLogger('nanook')
 
 summaries_bp = Blueprint('summaries', __name__)
 
@@ -268,7 +268,7 @@ def _persist_summary(chat_id, job_token, candidate, watermark, cap_tokens, sourc
                     'ORDER BY id', (chat_id, source[0]['id'], watermark),
                 )
                 if [tuple(m) for m in current] != [(m['id'], m['content']) for m in source]:
-                    raise ValueError('Messages changed during the update. Cozy will try again.')
+                    raise ValueError('Messages changed during the update. Nanook will try again.')
             candidate, warning = enforce_cap(candidate, cap_tokens)
             conn.execute(
                 'UPDATE chats SET summary_json=?, summary_up_to_msg_id=? WHERE id=?',
@@ -364,7 +364,7 @@ def _summarize_batch(chat_id, job_token, summary_obj, chunk, cap_tokens, batch_l
                     )
                 warning = (
                     f'The summarizer still broke its limits on {batch_label} after a '
-                    f'retry ({"; ".join(problems)}), so Cozy kept what fit.'
+                    f'retry ({"; ".join(problems)}), so Nanook kept what fit.'
                 )
                 return fit_append_entries(delta, entry_tokens), warning[:300]
         log.warning('Summarizer reply for chat %s rejected, retrying: %s',
@@ -424,7 +424,7 @@ def _run_summary_job(chat_id, batch_end_ids, job_token):
         ends = {end for end in batch_end_ids if end > watermark}
         stops = [i + 1 for i, mid in enumerate(ids) if mid in ends]
         if len(stops) != len(ends) or not stops or stops[-1] != len(ids):
-            raise ValueError('Chat history changed. Cozy will try again.')
+            raise ValueError('Chat history changed. Nanook will try again.')
         bounds = list(zip([0] + stops[:-1], stops))
 
         total = len(bounds)

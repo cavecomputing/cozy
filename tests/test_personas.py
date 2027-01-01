@@ -7,9 +7,9 @@ from io import BytesIO
 
 import pytest
 
-from cozy import shared
-import cozy.routes.personas as personas_module
-from cozy.png_utils import make_minimal_png
+from nanook import shared
+import nanook.routes.personas as personas_module
+from nanook.png_utils import make_minimal_png
 
 
 class TestPersonaList:
@@ -271,7 +271,7 @@ class TestChatPersona:
         """insert_message() leaves the transaction to its caller, so a write
         before it no longer meets "cannot start a transaction within a
         transaction"."""
-        from cozy.routes.messages import insert_message
+        from nanook.routes.messages import insert_message
         with shared.get_db() as conn:
             conn.execute('BEGIN IMMEDIATE')
             conn.execute("UPDATE chats SET author_note='first' WHERE id=?", (sample_chat['id'],))

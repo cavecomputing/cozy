@@ -6,7 +6,7 @@ COPY . .
 
 # Capture only the commit and branch exposed by .dockerignore, then discard the
 # Git metadata so neither it nor the repository history reaches the runtime image.
-RUN python cozy/build_info.py > .cozy-commit \
+RUN python nanook/build_info.py > .nanook-commit \
  && rm -rf .git
 
 
@@ -19,8 +19,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     gosu \
  && rm -rf /var/lib/apt/lists/*
 
-RUN groupadd -g "${GID}" cozy \
- && useradd -m -u "${UID}" -g cozy cozy
+RUN groupadd -g "${GID}" nanook \
+ && useradd -m -u "${UID}" -g nanook nanook
 
 WORKDIR /app
 
@@ -35,9 +35,9 @@ RUN uv sync --locked --no-dev
 COPY --from=source /source .
 
 RUN mkdir -p /data/characters /data/personas /data/themes /data/thumbs \
- && chown -R cozy:cozy /app /data
+ && chown -R nanook:nanook /app /data
 
-ENV COZY_DATA_DIR=/data
+ENV NANOOK_DATA_DIR=/data
 ENV PATH="/app/.venv/bin:$PATH"
 
 EXPOSE 5000
@@ -48,5 +48,5 @@ ENTRYPOINT ["/app/docker/entrypoint.sh"]
 # A reply being followed holds one thread until it ends, and each open page or
 # device following one is another, so four were all taken by four followers
 # and every other request, Stop among them, waited for a reply to finish.
-# docker/gunicorn.conf.py prints Cozy's banner once gunicorn is listening.
+# docker/gunicorn.conf.py prints Nanook's banner once gunicorn is listening.
 CMD ["gunicorn", "--config", "docker/gunicorn.conf.py", "--bind", "0.0.0.0:5000", "--worker-class", "gthread", "--threads", "16", "--timeout", "0", "app:app"]

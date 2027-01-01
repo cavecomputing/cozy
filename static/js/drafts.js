@@ -2,7 +2,7 @@ import { API } from './api.js';
 import { state, el, llm } from './state.js';
 import { autoResize } from './utils.js';
 
-const DRAFT_PREFIX = 'cozy/draft/';
+const DRAFT_PREFIX = 'nanook/draft/';
 
 function draftKey(chatId = state.activeChat?.id) {
     return chatId ? `${DRAFT_PREFIX}${chatId}` : null;

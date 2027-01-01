@@ -8,7 +8,7 @@
 export const VERSION_RE = /^\d+\.\d+$/;
 
 // "NanoBear v4.0" is NanoBear at version 4.0: a name may end in " v" and a
-// version. Mirrors VERSIONED_NAME_RE in cozy/defaults.py.
+// version. Mirrors VERSIONED_NAME_RE in nanook/defaults.py.
 const VERSIONED_NAME_RE = /^(.+?) v(\d+\.\d+)$/;
 
 /** A name as [the name before its version, the version], '' when it has none. */
@@ -18,7 +18,7 @@ export function splitVersion(name) {
 }
 
 /**
- * Order a preset by the version its name ends in, the way cozy/defaults.py's
+ * Order a preset by the version its name ends in, the way nanook/defaults.py's
  * version_key() does: the two halves as integers, a name without one lowest.
  */
 function versionKey(preset) {

@@ -11,18 +11,18 @@ sys.path.insert(0, os.path.dirname(__file__))
 
 # Importing app.py initializes the database. Force that import-time work into
 # a temp data directory so pytest never touches a production checkout's data/.
-_IMPORT_DATA_DIR = tempfile.TemporaryDirectory(prefix='cozy-test-import-')
-os.environ['COZY_DATA_DIR'] = _IMPORT_DATA_DIR.name
-# A COZY_PASSWORD left in the shell would put every route behind the sign-in
+_IMPORT_DATA_DIR = tempfile.TemporaryDirectory(prefix='nanook-test-import-')
+os.environ['NANOOK_DATA_DIR'] = _IMPORT_DATA_DIR.name
+# A NANOOK_PASSWORD left in the shell would put every route behind the sign-in
 # page; tests/test_auth.py sets the password itself.
-os.environ.pop('COZY_PASSWORD', None)
+os.environ.pop('NANOOK_PASSWORD', None)
 
 import app as app_module
-from cozy import card_store
-from cozy import shared
-from cozy import schema
-from cozy.routes import llm
-from cozy.png_utils import make_minimal_png
+from nanook import card_store
+from nanook import shared
+from nanook import schema
+from nanook.routes import llm
+from nanook.png_utils import make_minimal_png
 
 
 @pytest.fixture(scope='session', autouse=True)

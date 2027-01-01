@@ -1,9 +1,9 @@
-"""Content Cozy ships with: the two seeders that put bundled content into a
+"""Content Nanook ships with: the two seeders that put bundled content into a
 data directory, and what turns a prompt from before the fixed layout into one.
 
 Characters hand their content over once, tracked by a ``*_seeded`` flag that
 is never reset. Prompts are the exception and are
-restored on every start, which makes cozy/bundled/prompts/ — not the database —
+restored on every start, which makes nanook/bundled/prompts/ — not the database —
 the source of truth for which presets exist.
 """
 
@@ -12,14 +12,14 @@ import logging
 import os
 import re
 
-from cozy import shared
-from cozy.shared import get_db
+from nanook import shared
+from nanook.shared import get_db
 
-log = logging.getLogger('cozy')
+log = logging.getLogger('nanook')
 
 
 # ── Templates into plain text ───────────────────────────────────────────────
-# Cozy places the card, the persona, the lorebook and the memory itself now
+# Nanook places the card, the persona, the lorebook and the memory itself now
 # (the layout is in static/js/context-analysis.js), and a prompt is two boxes
 # of plain text. A template gives up what it used to place and keeps its words.
 
@@ -121,6 +121,15 @@ STANDARD_NANOBEAR_RE = re.compile(r'^NanoBear(?: v\d+\.\d+)?$')
 VERSIONED_NAME_RE = re.compile(r'^(.+?) v(\d+\.\d+)$')
 
 
+# Which layout a preset is sent in (static/js/context-analysis.js).
+PROMPT_TYPES = ('roleplay', 'story')
+
+
+def preset_name(filename):
+    """The name a preset file gives its preset: the filename minus .json, version included."""
+    return re.sub(r'\.json$', '', filename, flags=re.IGNORECASE).strip()
+
+
 def version_key(name):
     """Order two preset names by their version: "v2.10" above "v2.2", none below both.
 
@@ -139,19 +148,20 @@ def seed_default_prompts():
 
     This is the one seeder that keeps no bookkeeping and is **deliberately not
     once-only**: the directory is the source of truth, so a preset the user
-    deletes is back the next time Cozy starts. Removing one for good means
+    deletes is back the next time Nanook starts. Removing one for good means
     deleting its file — or, under Docker, rebuilding without it. That is the
     trade for the folder being the whole interface: drop a JSON file in and it
     appears on the next start, on new and existing installs alike.
 
     A preset's name is its *filename* minus .json, version included, as in
-    "NanoBear v4.0.json". So a revision ships as a new file, "NanoBear
-    v4.1.json", with the old one deleted: an install holding NanoBear v4.0
-    gains v4.1 beside it and the older row is left exactly as it is.
+    "NanoBear v4.0.json", the same as for an imported file. So a revision
+    ships as a new file, "NanoBear v4.1.json", with the old one deleted: an
+    install holding NanoBear v4.0 gains v4.1 beside it and the older row is
+    left exactly as it is.
 
     A name already present is skipped, never overwritten, so edits to a
     bundled preset survive a restart, and editing a file without renaming it
-    reaches nobody who already has it. Renaming a bundled preset in Cozy does
+    reaches nobody who already has it. Renaming a bundled preset in Nanook does
     not stick: the original name is missing again, and it comes back beside it.
 
     On a fresh install the *standard NanoBear* carrying the greatest version
@@ -174,7 +184,7 @@ def seed_default_prompts():
         for filename in sorted(os.listdir(shared.BUNDLED_PROMPTS_DIR)):
             if not filename.lower().endswith('.json') or filename.startswith('.'):
                 continue
-            name = filename[:-len('.json')]
+            name = preset_name(filename)
             if name in existing:
                 continue
             source = os.path.join(shared.BUNDLED_PROMPTS_DIR, filename)
@@ -183,6 +193,9 @@ def seed_default_prompts():
                     preset = json.load(handle)
                 content = preset['content']
                 post_history = preset.get('post_history_content', '')
+                prompt_type = preset.get('type', 'roleplay')
+                if prompt_type not in PROMPT_TYPES:
+                    raise ValueError(f'no such preset type: {prompt_type!r}')
             except (OSError, ValueError, KeyError, TypeError):
                 # A bundled preset is a nicety, not a reason to refuse to start.
                 # Log it and move on; the next start retries the file.
@@ -190,8 +203,8 @@ def seed_default_prompts():
                 continue
 
             cursor = conn.execute(
-                'INSERT INTO system_prompts (name, content, post_history_content) VALUES (?, ?, ?)',
-                (name, content, post_history),
+                'INSERT INTO system_prompts (name, content, post_history_content, type) VALUES (?, ?, ?, ?)',
+                (name, content, post_history, prompt_type),
             )
             existing.add(name)
             log.info('Added the bundled prompt %s', name)

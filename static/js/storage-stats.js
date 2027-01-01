@@ -24,7 +24,7 @@ const CATEGORY_META = [
     {
         key: 'other',
         label: 'Other',
-        description: 'Other files in Cozy\u2019s data folder',
+        description: 'Other files in Nanook\u2019s data folder',
     },
 ];
 

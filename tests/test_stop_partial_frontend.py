@@ -33,7 +33,7 @@ STREAM_SETUP = r"""
         let next = 0;
         globalThis.fetch = async (url, options = {}) => {
             requests.push({ url, method: options.method });
-            const id = new URL(url, 'http://cozy').searchParams.get('generation_id') || generation;
+            const id = new URL(url, 'http://nanook').searchParams.get('generation_id') || generation;
             return {
                 ok: true,
                 status,
@@ -286,13 +286,17 @@ SWIPE_SETUP = r"""
     import { generateSwipe, drawnMessages } from './static/js/messages.js';
 
     globalThis.DOMPurify = { sanitize: value => value };
-    globalThis.marked = { parse: value => value };
+    globalThis.marked = {
+        parse: value => value,
+        lexer: raw => Object.assign([{ type: 'paragraph', raw }], { links: {} }),
+        parser: tokens => tokens.map(token => token.raw).join(''),
+    };
     // renderThinkingBlock and showToast build real elements and reach into
     // them, so createElement has to hand back something navigable.
     function stubEl() {
         return {
             className: '', textContent: '', innerHTML: '', type: '', hidden: false, childNodes: [],
-            remove() {}, setAttribute() {}, appendChild() {}, insertBefore() {},
+            remove() {}, setAttribute() {}, appendChild() {}, insertBefore() {}, append() {}, replaceChildren() {},
             addEventListener() {},
             querySelector() { return stubEl(); },
             classList: { add() {}, remove() {}, toggle() {}, contains() { return false; } },
@@ -520,7 +524,7 @@ def test_a_swipe_reconnects_to_its_own_generation_and_keeps_the_slot():
         globalThis.fetch = async (url, options) => {
             urls.push(url);
             if (options.method === 'POST') return new Promise(() => {});
-            const id = new URL(url, 'http://cozy').searchParams.get('generation_id');
+            const id = new URL(url, 'http://nanook').searchParams.get('generation_id');
             assert.ok(llm.generationActive);
             return new Response('data: [DONE]\n'
                 + `data: {"generation_id":"${id}","status":"completed","saved":{"id":31,"content":"another take"}}\n`);
@@ -572,7 +576,7 @@ def test_streaming_reveal_does_not_flash_partial_thinking_tags():
         import { streamInto } from './static/js/messages.js';
 
         const rendered = [];
-        globalThis.marked = { parse: value => { rendered.push(value); return value; } };
+        marked.parser = ([{ raw }]) => { rendered.push(raw); return raw; };
         globalThis.performance = { now: (() => { let t = 100; return () => (t += 100); })() };
 
         const stream = streamInto(msgBody, contentEl);
@@ -587,6 +591,23 @@ def test_streaming_reveal_does_not_flash_partial_thinking_tags():
             assert.doesNotMatch(text, /<\/?think/);
         }
         assert.ok(rendered.includes('Hello'));
+    """)
+
+
+def test_stop_ends_a_reply_without_waiting_for_its_words_to_fade_in():
+    run_node_module(SWIPE_SETUP + r"""
+        import { streamInto } from './static/js/messages.js';
+
+        const stream = streamInto(msgBody, contentEl);
+        const { signal } = new AbortController();
+        globalThis.requestAnimationFrame = () => 1;   // a draw that is never reached
+        stream.onToken('Words still on their way');
+        llm.stopRequested = true;
+        const ended = await Promise.race([
+            stream.settle(signal).then(() => 'at once'),
+            new Promise(resolve => setTimeout(resolve, 100, 'still waiting')),
+        ]);
+        assert.equal(ended, 'at once');
     """)
 
 

@@ -348,14 +348,15 @@ function renderPresetDropdown() {
     const selectedExists = state.apiPresets.some(p => String(p.id) === selected);
     el.apiPreset.innerHTML = '';
 
-    // The picker appears once there is a preset to pick; until then it would
-    // only say "(no presets)". Its placeholder labels "nothing selected" and
-    // stays out of the menu so nobody can re-select nothing.
+    // The picker is the section's title once there is a preset to pick; until
+    // then the plain title stands. Its placeholder repeats that title for a
+    // connection that is not a preset, and stays out of the menu so nobody can
+    // re-select nothing.
     el.apiPreset.hidden = state.apiPresets.length === 0;
     const placeholder = document.createElement('option');
     placeholder.value = '';
     placeholder.disabled = true;
-    placeholder.textContent = 'Select preset…';
+    placeholder.textContent = 'Connection';
     placeholder.hidden = true;
     placeholder.selected = !selectedExists;
     el.apiPreset.appendChild(placeholder);

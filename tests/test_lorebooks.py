@@ -4,9 +4,9 @@ import json
 import os
 from io import BytesIO
 
-from cozy import shared
+from nanook import shared
 from helpers import v2_card
-from cozy.png_utils import extract_png_chara, write_png_chara
+from nanook.png_utils import extract_png_chara, write_png_chara
 
 
 def _make_book(name='Test Book', entries=None):
@@ -192,7 +192,7 @@ class TestMove:
 
         def full_disk(*args):
             raise OSError('No space left on device')
-        monkeypatch.setattr('cozy.card_store.write_file_atomic', full_disk)
+        monkeypatch.setattr('nanook.card_store.write_file_atomic', full_disk)
         client.application.config['PROPAGATE_EXCEPTIONS'] = False
         try:
             r = client.post(f'/api/lorebooks/{book_id}/move', json={'book': self.BOOK, 'to_character_id': char_id})

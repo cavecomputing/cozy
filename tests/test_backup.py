@@ -7,10 +7,10 @@ import tempfile
 import zipfile
 
 import app as app_module
-from cozy import schema, shared
-from cozy.png_utils import make_minimal_png
-from cozy.routes.settings import BACKUP_MANIFEST
-from cozy.schema import BASELINE_VERSION, before_update_path, database_version
+from nanook import schema, shared
+from nanook.png_utils import make_minimal_png
+from nanook.routes.settings import BACKUP_MANIFEST
+from nanook.schema import BASELINE_VERSION, before_update_path, database_version
 
 
 def create_character(client, name):
@@ -58,7 +58,7 @@ class TestBackupDownload:
             manifest = json.loads(archive.read(BACKUP_MANIFEST))
             database = archive.read(os.path.basename(shared.DATABASE))
 
-        assert manifest['app'] == 'cozy'
+        assert manifest['app'] == 'nanook'
         assert manifest['schema_version'] == database_version()
         assert database.startswith(b'SQLite format 3')
         assert 'themes/mine.css' in names
@@ -134,31 +134,31 @@ class TestBackupRestore:
     def test_restore_rejects_a_newer_schema_version(self, client):
         body = make_backup_bytes(
             {os.path.basename(shared.DATABASE): b'SQLite format 3\x00'},
-            manifest={'app': 'cozy', 'schema_version': database_version() + 1},
+            manifest={'app': 'nanook', 'schema_version': database_version() + 1},
         )
         r = restore(client, body)
         assert r.status_code == 409
-        assert 'newer version of Cozy' in r.get_json()['error']
+        assert 'newer version of Nanook' in r.get_json()['error']
 
     def test_restore_rejects_a_backup_from_before_the_baseline(self, client):
         create_character(client, 'Still Here')
         body = make_backup_bytes(
             {os.path.basename(shared.DATABASE): b'SQLite format 3\x00'},
-            manifest={'app': 'cozy', 'schema_version': BASELINE_VERSION - 1},
+            manifest={'app': 'nanook', 'schema_version': BASELINE_VERSION - 1},
         )
         r = restore(client, body)
         assert r.status_code == 409
-        assert 'older version of Cozy' in r.get_json()['error']
+        assert 'older version of Nanook' in r.get_json()['error']
         names = [c['name'] for c in client.get('/api/characters').get_json()]
         assert names == ['Still Here']
 
     def test_restore_rejects_files_that_are_not_backups(self, client):
         assert restore(client, b'this is not a zip').status_code == 400
-        no_manifest = make_backup_bytes({'cozy_chat.db': b'SQLite format 3\x00'})
+        no_manifest = make_backup_bytes({'nanook_chat.db': b'SQLite format 3\x00'})
         assert restore(client, no_manifest).status_code == 400
         no_database = make_backup_bytes(
             {'themes/mine.css': b'body {}'},
-            manifest={'app': 'cozy', 'schema_version': BASELINE_VERSION},
+            manifest={'app': 'nanook', 'schema_version': BASELINE_VERSION},
         )
         assert restore(client, no_database).status_code == 400
 
@@ -168,7 +168,7 @@ class TestBackupRestore:
                 os.path.basename(shared.DATABASE): b'SQLite format 3\x00',
                 '../escaped.txt': b'nope',
             },
-            manifest={'app': 'cozy', 'schema_version': BASELINE_VERSION},
+            manifest={'app': 'nanook', 'schema_version': BASELINE_VERSION},
         )
         r = restore(client, body)
         assert r.status_code == 400
@@ -176,13 +176,13 @@ class TestBackupRestore:
 
     def test_restore_refuses_a_database_naming_files_outside_the_data_directory(self, client):
         """Every route joins these names onto its folder and reads, writes or
-        deletes the result, so one that climbs out reached any file Cozy could:
+        deletes the result, so one that climbs out reached any file Nanook could:
         the card export sent it back and Delete removed it."""
         keeper = create_character(client, 'Still Here')
         persona = client.post('/api/personas', json={'name': 'Mine'}).get_json()
         outside = os.path.join(os.path.dirname(shared.DATA_DIR), 'outside.txt')
         with open(outside, 'w', encoding='utf-8') as handle:
-            handle.write('not Cozy\'s to touch')
+            handle.write('not Nanook\'s to touch')
         backup = download_backup(client)
         climbing = os.path.relpath(outside, shared.CHARACTERS_DIR)
         poisons = [
@@ -208,13 +208,13 @@ class TestBackupRestore:
                     members[os.path.basename(shared.DATABASE)] = handle.read()
             r = restore(client, make_backup_bytes(members, manifest=json.loads(backup.read(BACKUP_MANIFEST))))
             assert r.status_code == 400, (statement, values)
-            # Nothing was swapped in, so the routes still act on Cozy's own files.
+            # Nothing was swapped in, so the routes still act on Nanook's own files.
             export = client.get(f'/api/characters/{keeper["id"]}/export?fmt=png')
             assert export.data.startswith(b'\x89PNG'), (statement, values)
         assert client.delete(f'/api/characters/{keeper["id"]}').status_code == 200
         assert client.delete(f'/api/personas/{persona["id"]}').status_code == 200
         with open(outside, encoding='utf-8') as handle:
-            assert handle.read() == 'not Cozy\'s to touch'
+            assert handle.read() == 'not Nanook\'s to touch'
         # The same archive untouched still restores, so the check isn't refusing everything.
         members = {name: backup.read(name) for name in backup.namelist() if name != BACKUP_MANIFEST}
         assert restore(client, make_backup_bytes(members, manifest=json.loads(backup.read(BACKUP_MANIFEST)))).status_code == 200
@@ -225,14 +225,14 @@ class TestBackupRestore:
         create_character(client, 'Still Here')
         body = make_backup_bytes(
             {os.path.basename(shared.DATABASE): b'not a database at all'},
-            manifest={'app': 'cozy', 'schema_version': BASELINE_VERSION},
+            manifest={'app': 'nanook', 'schema_version': BASELINE_VERSION},
         )
         r = restore(client, body)
         assert r.status_code == 400
         names = [c['name'] for c in client.get('/api/characters').get_json()]
         assert names == ['Still Here']
 
-    def test_a_database_cozy_cannot_open_is_refused_before_anything_is_deleted(self, client):
+    def test_a_database_nanook_cannot_open_is_refused_before_anything_is_deleted(self, client):
         """An empty file opens in SQLite as a database with nothing in it, and
         so does any other app's. Either got past the check, the old data was
         deleted, and then init_db() refused what had replaced it."""
@@ -248,7 +248,7 @@ class TestBackupRestore:
         for database in (b'', another_apps):
             body = make_backup_bytes(
                 {os.path.basename(shared.DATABASE): database},
-                manifest={'app': 'cozy', 'schema_version': BASELINE_VERSION},
+                manifest={'app': 'nanook', 'schema_version': BASELINE_VERSION},
             )
             assert restore(client, body).status_code == 400
             names = [c['name'] for c in client.get('/api/characters').get_json()]
@@ -324,7 +324,7 @@ class TestBackupRestore:
         def broken_migration():
             raise sqlite3.OperationalError('no such column: imaginary')
 
-        monkeypatch.setattr('cozy.routes.settings.init_db', broken_migration)
+        monkeypatch.setattr('nanook.routes.settings.init_db', broken_migration)
         r = restore(client, backup)
         assert r.status_code == 500
         assert 'put back' in r.get_json()['error']
@@ -387,7 +387,24 @@ class TestBackupRestore:
 
     def test_restore_rejects_boolean_schema_version(self, client):
         archive = make_backup_bytes(
-            {'cozy_chat.db': b'not-read'},
-            manifest={'app': 'cozy', 'schema_version': True},
+            {'nanook_chat.db': b'not-read'},
+            manifest={'app': 'nanook', 'schema_version': True},
         )
         assert restore(client, archive).status_code == 400
+
+
+def test_a_backup_made_by_cozy_is_restored(client):
+    """Before v2.0.0 the app was called Cozy, and so were the files in a backup."""
+    create_character(client, 'From Cozy')
+    archive = download_backup(client)
+    manifest = {**json.loads(archive.read(BACKUP_MANIFEST)), 'app': 'cozy'}
+    members = {name: archive.read(name) for name in archive.namelist() if name != BACKUP_MANIFEST}
+    members['cozy_chat.db'] = members.pop(os.path.basename(shared.DATABASE))
+    members['cozy-backup.json'] = json.dumps(manifest)
+    create_character(client, 'Made Since')
+
+    r = restore(client, make_backup_bytes(members))
+
+    assert r.status_code == 200, r.get_json()
+    assert [c['name'] for c in client.get('/api/characters').get_json()] == ['From Cozy']
+    assert not os.path.exists(os.path.join(shared.DATA_DIR, 'cozy_chat.db'))

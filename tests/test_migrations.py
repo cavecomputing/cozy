@@ -2,12 +2,14 @@
 
 import os
 import sqlite3
+import subprocess
+import sys
 
 import pytest
 
-from cozy import shared
-from cozy import schema
-from cozy.routes.settings import get_settings
+from nanook import shared
+from nanook import schema
+from nanook.routes.settings import get_settings
 
 
 def _migration_rows():
@@ -22,8 +24,9 @@ def _migration_rows():
 
 
 def _back_to_version_27(conn):
-    """Undo migration 28: the presets table it renamed, with none of its rows."""
+    """Undo migrations 28 and 29: the presets table 28 renamed, with none of its rows."""
     conn.executescript("""
+        ALTER TABLE system_prompts DROP COLUMN type;
         DROP TABLE app_state;
         DROP TABLE connections;
         CREATE TABLE api_presets (
@@ -35,7 +38,7 @@ def _back_to_version_27(conn):
         CREATE TRIGGER forget_deleted_preset AFTER DELETE ON api_presets BEGIN
             UPDATE settings SET value = '' WHERE key = 'active_api_preset' AND value = CAST(old.id AS TEXT);
         END;
-        DELETE FROM schema_migrations WHERE version=28;
+        DELETE FROM schema_migrations WHERE version IN (28, 29);
     """)
 
 
@@ -473,6 +476,22 @@ def test_migration_28_keeps_a_connection_that_is_no_preset(client, active):
     assert (s['api_model'], s['context_max_tokens'], s['sampler_temperature']) == ('old-model', '8192', '0.4')
 
 
+def test_migration_29_makes_nanobear_story_a_story_preset_and_no_other(client):
+    with shared.get_db() as conn:
+        conn.execute('DELETE FROM system_prompts')
+        conn.execute('ALTER TABLE system_prompts DROP COLUMN type')
+        conn.execute('DELETE FROM schema_migrations WHERE version=29')
+        conn.executemany("INSERT INTO system_prompts (name, content) VALUES (?, 'kept')", [
+            (name,) for name in ('NanoBear v4.0', 'NanoBear Story v4.0', 'NanoBear Story', 'NanoBear Storyteller', 'Mine')])
+
+    schema.init_db()
+
+    with shared.get_db() as conn:
+        types = {row['name']: row['type'] for row in conn.execute("SELECT * FROM system_prompts WHERE content='kept'")}
+    assert {name for name, kind in types.items() if kind == 'story'} == {'NanoBear Story v4.0', 'NanoBear Story'}
+    assert len(types) == 5
+
+
 @pytest.mark.parametrize('version', range(schema.BASELINE_VERSION, schema.database_version() + 1))
 def test_a_later_rename_keeps_what_an_older_database_holds(version, sample_chat, monkeypatch, tmp_path):
     """Each migration builds its tables as they were then. When they shared one
@@ -494,3 +513,35 @@ def test_a_later_rename_keeps_what_an_older_database_holds(version, sample_chat,
     monkeypatch.setattr(shared, 'DATABASE', str(tmp_path / 'new.db'))
     schema.init_db()
     assert upgraded == tables()
+
+
+def test_a_cozy_database_is_kept_under_the_new_name(tmp_path, monkeypatch):
+    """Before v2.0.0 the database was cozy_chat.db. Its -wal goes along, since it
+    can hold changes the database file does not."""
+    monkeypatch.setattr(shared, 'DATABASE', str(tmp_path / 'nanook_chat.db'))
+    for ending in ('.db', '.db-wal', '.before-update.db'):
+        (tmp_path / f'cozy_chat{ending}').write_text(ending)
+
+    schema.adopt_cozy_database(str(tmp_path))
+
+    for ending in ('.db', '.db-wal', '.before-update.db'):
+        assert (tmp_path / f'nanook_chat{ending}').read_text() == ending
+        assert not (tmp_path / f'cozy_chat{ending}').exists()
+
+    # A database already there is never replaced.
+    (tmp_path / 'cozy_chat.db').write_text('older')
+    schema.adopt_cozy_database(str(tmp_path))
+    assert (tmp_path / 'nanook_chat.db').read_text() == '.db'
+
+
+def test_an_old_cozy_variable_stops_the_start():
+    """An unread COZY_PASSWORD would leave the app open to everyone."""
+    def start(**variables):
+        return subprocess.run([sys.executable, '-c', 'import nanook.shared'], cwd=shared.BASE_DIR,
+                              env={**os.environ, **variables}, capture_output=True, text=True)
+
+    refused = start(COZY_PASSWORD='secret')
+    assert refused.returncode and 'COZY_PASSWORD is now called NANOOK_PASSWORD' in refused.stderr
+    # docker/compose.yml passes the old name on empty when it isn't set.
+    assert start(COZY_PASSWORD='').returncode == 0
+    assert start(COZY_PASSWORD='secret', NANOOK_PASSWORD='secret').returncode == 0

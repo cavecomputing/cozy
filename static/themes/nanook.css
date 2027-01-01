@@ -1,4 +1,4 @@
-/* Cozy — the marshmallow logo's colours: slate-navy surfaces, the logo's cream for
+/* Nanook — the marshmallow logo's colours: slate-navy surfaces, the logo's cream for
    the text, labels, focus and the primary button, and soft pastels for
    speech, names, links and warnings so the cream stays in front */
 :root {
@@ -29,7 +29,6 @@
     --danger-bg-hover: color-mix(in srgb, var(--danger-color) 14%, transparent);
     --success-color:  #8ed09c;
     --cool-color:     #9dbbf2;   /* periwinkle — links, addresses, references */
-    --accent-alt:     var(--cool-color);   /* section icons */
 
     /* Elevation — the lifted shadow, for surfaces that genuinely float
        (flyouts, menus, toasts). */

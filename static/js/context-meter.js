@@ -234,9 +234,9 @@ function drawContextBoundary(analysis) {
     placeContextBoundary();
 }
 
-// Landing the separator flush with the top edge reads as having scrolled past
+// Landing the separator flush with the top fade reads as having scrolled past
 // it; a little headroom keeps it on screen as the landmark it is.
-const BOUNDARY_JUMP_MARGIN = 28;
+const BOUNDARY_JUMP_MARGIN = 4;
 const BOUNDARY_FLASH_MS = 1400;
 
 /**
@@ -255,7 +255,8 @@ export function jumpToContextBoundary() {
     // Instant, like scrollToBottom(): a `behavior: 'smooth'` scroll is silently
     // ignored on some embedded browsers, which would leave the jump doing
     // nothing at all. The flash below is what orients the user instead.
-    scroller.scrollTop = Math.max(0, scroller.scrollTop + offset - BOUNDARY_JUMP_MARGIN);
+    scroller.scrollTop = Math.max(0, scroller.scrollTop + offset
+        - parseFloat(getComputedStyle(scroller).scrollPaddingTop) - BOUNDARY_JUMP_MARGIN);
     // The scroll listener will work this out for itself, but not before an
     // in-flight token arrives and yanks the view back down.
     state.autoScroll = false;

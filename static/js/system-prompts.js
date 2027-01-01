@@ -10,12 +10,13 @@ import { newestPreset, splitVersion } from './preset-match.js';
 // ═══════════════════════════════════════════════════════════════════════════
 // PROMPT PRESETS
 // ═══════════════════════════════════════════════════════════════════════════
-// A preset is two boxes of plain text, System and Post-History. The layout
-// they are sent in belongs to context-analysis.js.
+// A preset is two boxes of plain text, System and Post-History, and a type,
+// roleplay or story, that picks the layout they are sent in. The layouts belong
+// to context-analysis.js.
 
 // The standard house prompt, "NanoBear" and "NanoBear v4.0". Any other word
 // after NanoBear ("NanoBear Story v4.0") makes a variant, never the default.
-// Mirrors STANDARD_NANOBEAR_RE in cozy/defaults.py.
+// Mirrors STANDARD_NANOBEAR_RE in nanook/defaults.py.
 const STANDARD_NANOBEAR_RE = /^NanoBear(?: v\d+\.\d+)?$/;
 
 function defaultPromptId() {
@@ -34,6 +35,7 @@ export function syncActivePromptFromEditors() {
     if (!p) return null;
     if (el.syspromptContent) p.content = el.syspromptContent.value;
     if (el.postHistoryContent) p.post_history_content = el.postHistoryContent.value;
+    if (el.promptType) p.type = el.promptType.value;
     return p;
 }
 
@@ -53,13 +55,14 @@ function decorateOption(prompt) {
     opt.textContent = prompt.name;
 }
 
-// The two boxes as the server last had them from this page. A save sends only
-// a box that differs, so an edit made on another device since is left alone.
-let savedBoxes = {};
+// The preset's fields as the server last had them from this page. A save sends
+// only one that differs, so an edit made on another device since is left alone.
+let savedFields = {};
 
-const readBoxes = () => ({
+const readFields = () => ({
     content: el.syspromptContent?.value ?? '',
     post_history_content: el.postHistoryContent?.value ?? '',
+    type: el.promptType?.value ?? 'roleplay',
 });
 
 function setEditorValues(prompt) {
@@ -67,14 +70,15 @@ function setEditorValues(prompt) {
     if (el.postHistoryContent) {
         el.postHistoryContent.value = prompt ? (prompt.post_history_content || '') : '';
     }
-    savedBoxes = readBoxes();
+    if (el.promptType) el.promptType.value = prompt ? prompt.type : 'roleplay';
+    savedFields = readFields();
 }
 
 export async function savePromptFields() {
     if (!state.activeSystemPromptId) return;
     if (!syncActivePromptFromEditors()) return;
-    const saved = savedBoxes;
-    const changed = changedFields(saved, readBoxes());
+    const saved = savedFields;
+    const changed = changedFields(saved, readFields());
     if (!Object.keys(changed).length) return;
     // Ahead of the answer, so a save that overlaps this one compares with it.
     Object.assign(saved, changed);
@@ -83,7 +87,7 @@ export async function savePromptFields() {
         flashSettingsSavedTick();
     } catch (e) {
         // Not saved after all, so the next save sends it again.
-        for (const box of Object.keys(changed)) delete saved[box];
+        for (const field of Object.keys(changed)) delete saved[field];
         console.warn('Failed to update prompt:', e);
     }
 }
@@ -141,6 +145,7 @@ export async function createSystemPrompt() {
             ...(source ? {
                 content: source.content || '',
                 post_history_content: source.post_history_content || '',
+                type: source.type,
             } : {}),
         });
         await loadSystemPrompts();
@@ -233,7 +238,7 @@ export function exportPreviewPayload() {
 }
 
 // ── Prompt preview ─────────────────────────────────────────────────────────
-// The two boxes in the layout Cozy sends them in, as the request builder's own
+// The two boxes in the layout Nanook sends them in, as the request builder's own
 // analysis pass rendered them; nothing is resolved a second time here. Scoped
 // to the layout on purpose: the [Start] alternation shim assembly may add has
 // no counterpart in the editor, and belongs to the whole-request preview behind
