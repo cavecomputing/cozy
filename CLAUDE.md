@@ -43,7 +43,7 @@ Versions follow Semantic Versioning (`MAJOR.MINOR.PATCH`), starting at `1.0.0`. 
    put the notes on it (`gh release edit v<version> --notes-file <file>`): what changed for a user
    since the last release, then how to update and what the update does to their data, such as a
    database migration or a new bundled preset. The
-   [v1.0.0 release](https://github.com/cavecomputing/cozy/releases/tag/v1.0.0) is the pattern.
+   [v1.0.0 release](https://github.com/cavecomputing/nanook/releases/tag/v1.0.0) is the pattern.
    Report the release's link with the rest.
 
 **Docs are the one exception.** A commit that changes only text for readers, such as
@@ -55,7 +55,7 @@ hashes. Such a commit has to touch nothing but those files, so split a change th
 A code fix that can't wait for a release still lands on `dev` first; ask the user before it reaches
 `main`, because it means a release.
 
-**The website is a branch of its own.** <https://cavecomputing.github.io/cozy/> is served by GitHub
+**The website is a branch of its own.** <https://cavecomputing.github.io/nanook/> is served by GitHub
 Pages from the root of `gh-pages`, an orphan branch: it shares no history with `dev` and is never
 merged with it. Change it from a worktree of its own
 (`git fetch origin gh-pages:gh-pages && git worktree add ../nanook-site gh-pages`), add files by name,
@@ -76,10 +76,8 @@ arrangement itself changes.
 
 Nanook was called Cozy before v2.0.0. "Cozy" stays in the places below and nowhere else.
 
-- **Addresses, until the owner renames the GitHub repository:** `cavecomputing/cozy`, the website's
-  `/cozy/`, the README's `cd cozy`, and the two guides named `*-cozy.md`, which the About page opens
-  on `main`. GitHub forwards the old repository name to the new one, never the other way, so they
-  change after the repository does.
+- **The two guides named `*-cozy.md`**, until the next release. The About page opens one of them on
+  `main`, so the file and that link change together.
 - **The Docker service `cozypub`.** Under a new name Docker leaves the old container running, and it
   holds the port.
 - **What an install or a browser may still hold from before v2.0.0:** `adopt_cozy_database()` and

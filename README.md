@@ -54,8 +54,8 @@ To use Nanook on your own computer, all you need is Git and
 [uv](https://docs.astral.sh/uv/) installed first.
 
 ```bash
-git clone https://github.com/cavecomputing/cozy.git
-cd cozy
+git clone https://github.com/cavecomputing/nanook.git
+cd nanook
 uv sync
 uv run app.py
 ```
