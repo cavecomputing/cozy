@@ -58,11 +58,13 @@ class TestBundledPresets:
         assert os.path.isdir(shared.BUNDLED_PROMPTS_DIR)
         assert _bundled_filenames()
 
-    def test_bundled_presets_hold_only_the_two_boxes(self):
+    def test_bundled_presets_hold_only_the_two_boxes_and_a_story_type(self):
         # The name, version included, is the filename; nothing else rides along.
         for filename in _bundled_filenames():
             preset = _read_preset(filename)
-            assert set(preset) == {'content', 'post_history_content'}, filename
+            story = {'type'} if filename.startswith('NanoBear Story') else set()
+            assert set(preset) == {'content', 'post_history_content'} | story, filename
+            assert preset.get('type', 'story') == 'story', filename
             assert preset['content'].strip(), filename
             # Plain text: Nanook adds the tags and places the card itself.
             text = (preset['content'], preset['post_history_content'])

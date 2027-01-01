@@ -658,7 +658,17 @@
                                 <p id="prompt-card-none" class="settings-hint" hidden></p>
                                 <textarea id="settings-sysprompt-content" class="form-textarea" data-prompt-box="system" placeholder="How the model should tell the story…"></textarea>
                                 <textarea id="settings-posthistory-content" class="form-textarea" data-prompt-box="post-history" placeholder="A last word before each reply…" hidden></textarea>
-                                <div class="settings-group prompt-card-switch">
+                                <div class="settings-group prompt-options">
+                                    <div class="settings-row settings-row--field">
+                                        <div class="settings-row-text">
+                                            <label class="settings-row-label" for="settings-prompt-type">Preset type</label>
+                                            <span class="settings-row-hint">Story puts everyone in one list.</span>
+                                        </div>
+                                        <select id="settings-prompt-type" class="form-input settings-select">
+                                            <option value="roleplay">Roleplay</option>
+                                            <option value="story">Story</option>
+                                        </select>
+                                    </div>
                                     <div class="settings-row">
                                         <label class="settings-row-label" for="settings-use-character-prompts">Use character prompts</label>
                                         <input type="checkbox" switch id="settings-use-character-prompts">
@@ -1170,22 +1180,28 @@
                 <h2 id="prompt-help-title" class="section-label panel-title panel-title--left">How the prompt is built</h2>
             </div>
             <div class="modal-body settings-help-body">
-                <p class="prompt-help-callout"><strong>You write two things and Nanook places the rest.</strong> The System box says how the model should tell the story, and the Post-History box is a last word before each reply. The character, your persona, the lorebook and the chat's memory go around them in one fixed layout.</p>
+                <p class="prompt-help-callout"><strong>You write two things and Nanook places the rest.</strong> The System box says how the model should tell the story, and the Post-History box is a last word before each reply. The character, your persona, the lorebook and the chat's memory go around them in a fixed layout. The <strong>preset type</strong>, roleplay or story, decides how your persona goes in.</p>
 
                 <h3>What is sent, in order</h3>
                 <ol class="prompt-help-tips">
                     <li><code>&lt;system_instructions&gt;</code> holds your System box.</li>
-                    <li><code>&lt;character&gt;</code> holds the card's description and personality, then its example messages in <code>&lt;example_dialogue&gt;</code>.</li>
-                    <li><code>&lt;user&gt;</code> holds your persona's description. With more than one persona in the chat, it holds each of them in a <code>&lt;persona&gt;</code> tag with its name.</li>
+                    <li>The character and your persona, laid out by the preset type. See <strong>Roleplay and story presets</strong> below.</li>
                     <li><code>&lt;world_info&gt;</code> holds the lorebook entries the chat brought up, then the card's scenario.</li>
                     <li><code>&lt;memory&gt;</code> holds the chat's Author's Note in <code>&lt;author_note&gt;</code> and its Auto Summary in <code>&lt;story_so_far&gt;</code>.</li>
-                    <li>The chat itself, oldest message first. With more than one persona in the chat, each of your messages starts with the name of the one who sent it.</li>
+                    <li>The chat itself, oldest message first. With more than one persona in the chat, a roleplay preset starts each of your messages with the name of the one who sent it.</li>
                     <li><code>&lt;post_history_instructions&gt;</code> holds your Post-History box.</li>
                 </ol>
                 <ul class="prompt-help-tips">
                     <li>Each tag carries a short note telling the model what it holds.</li>
-                    <li>A part with nothing in it is left out, tag and all. No persona description means no <code>&lt;user&gt;</code>, and an empty System box means no <code>&lt;system_instructions&gt;</code>.</li>
+                    <li>A part with nothing in it is left out, tag and all. An empty Author's Note means no <code>&lt;author_note&gt;</code>, and an empty System box means no <code>&lt;system_instructions&gt;</code>.</li>
                     <li>The Post-History box rides on the end of your latest message, so it is the last thing the model reads.</li>
+                </ul>
+
+                <h3>Roleplay and story presets</h3>
+                <p>Choose <strong>Preset type</strong> under the editor. It is saved with the preset.</p>
+                <ul class="prompt-help-tips">
+                    <li><strong>Roleplay</strong> is for playing your persona yourself. The character and your persona are kept apart. <code>&lt;character&gt;</code> holds the card's description and personality, then its example messages in <code>&lt;example_dialogue&gt;</code>. <code>&lt;user&gt;</code> holds your persona's description. With more than one persona in the chat, it holds each of them in a <code>&lt;persona&gt;</code> tag with its name.</li>
+                    <li><strong>Story</strong> is for having the model write everyone, your persona included. They are joined in one list, <code>&lt;characters&gt;</code>. The card's character and each persona in the chat get a <code>&lt;character&gt;</code> tag with their name. Your messages are sent as you typed them, with no name in front.</li>
                 </ul>
 
                 <h3>In the two boxes</h3>

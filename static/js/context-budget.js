@@ -127,6 +127,7 @@ export function contextInputs({ excludeLastN = 0, draftText = '', summaryText = 
         },
         persona: { name: persona.name, description: persona.description },
         scene: participants.scene.map(p => ({ name: p.name, description: p.description })),
+        story: prompt?.type === 'story',
         systemText: cardPrompt('system_prompt') || prompt?.content || '',
         postHistoryText: cardPrompt('post_history_instructions') || prompt?.post_history_content || '',
         lorebook: resolveActiveLorebook(state.activeChat, character, state.lorebooks),

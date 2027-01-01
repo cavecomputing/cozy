@@ -5717,7 +5717,7 @@ body:has(#send-btn.stop-mode) #chat-scroll > .message-container:last-child .msg-
     cursor: default;
 }
 
-.prompt-card-switch { margin-top: var(--space-4); }
+.prompt-options { margin-top: var(--space-4); }
 
 /* ── Lorebooks page ──────────────────────────────────────────────────────── */
 .lorebook-entries-count {

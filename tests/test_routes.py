@@ -228,6 +228,7 @@ class TestSystemPrompts:
             'name': 'Roundtrip v1.4',
             'content': 'You are {{char}}. End.',
             'post_history_content': '((OOC: End with motion.))',
+            'type': 'story',
         }).get_json()
 
         # Export
@@ -240,6 +241,7 @@ class TestSystemPrompts:
         assert body == {
             'content': 'You are {{char}}. End.',
             'post_history_content': '((OOC: End with motion.))',
+            'type': 'story',
         }
 
         # Re-importing a name already taken is a duplicate.
@@ -263,6 +265,7 @@ class TestSystemPrompts:
         assert imported['name'] == 'Roundtrip v1.5'
         assert imported['content'] == 'You are {{char}}. End.'
         assert imported['post_history_content'] == '((OOC: End with motion.))'
+        assert imported['type'] == 'story'
         assert imported['id'] != created['id']
 
     @pytest.mark.parametrize('name, filename', [
@@ -290,6 +293,15 @@ class TestSystemPrompts:
             content_type='multipart/form-data',
         )
         assert r.status_code == 400
+
+    def test_prompt_type_changes_alone_and_has_to_exist(self, client):
+        created = client.post('/api/system-prompts', json={'name': 'Mine', 'content': 'Words'}).get_json()
+        assert created['type'] == 'roleplay'
+        url = f'/api/system-prompts/{created["id"]}'
+        changed = client.put(url, json={'type': 'story'}).get_json()
+        assert (changed['type'], changed['content']) == ('story', 'Words')
+        assert client.put(url, json={'type': 'novel'}).status_code == 400
+        assert client.put(url, json={'content': 'New words'}).get_json()['type'] == 'story'
 
     def test_import_prompt_rejects_non_json(self, client):
         r = client.post(
@@ -335,6 +347,7 @@ class TestSystemPrompts:
         assert body['name'] == 'Legacy'
         assert body['content'] == 'system only'
         assert body['post_history_content'] == ''
+        assert body['type'] == 'roleplay'
 
     def test_import_turns_a_template_from_the_old_editor_into_plain_text(self, client):
         """A file exported before the fixed layout still imports, as its words."""

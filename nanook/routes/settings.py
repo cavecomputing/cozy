@@ -17,7 +17,7 @@ from flask import Blueprint, request, jsonify, Response
 
 from nanook import shared
 from nanook.defaults import (
-    VERSIONED_NAME_RE, plain_prompt, preset_name, seed_default_prompts, version_key,
+    PROMPT_TYPES, VERSIONED_NAME_RE, plain_prompt, preset_name, seed_default_prompts, version_key,
 )
 from nanook.schema import BASELINE_VERSION, adopt_cozy_database, before_update_path, database_version, init_db
 from nanook.shared import get_db, json_body, json_download, not_found, text_field
@@ -272,33 +272,36 @@ def list_system_prompts():
 
 # What a prompt holds besides its name, and what each is when a new prompt
 # leaves it out.
-NEW_PROMPT_TEXT = {
+NEW_PROMPT = {
     'content': '',
     'post_history_content': '',
+    'type': 'roleplay',
 }
 
 
-def _prompt_text(data, fallback):
-    """Read a prompt's text fields out of a request body or an imported file.
+def _prompt_fields(data, fallback):
+    """Read a prompt's fields out of a request body or an imported file.
 
     A field ``data`` leaves out takes its value from ``fallback``: the defaults
     for a new prompt, the stored row for an edit. Returns ``(fields, invalid)``,
     where ``invalid`` is None, or the 400 response for a field that is not a
-    string.
+    string or a type that does not exist.
     """
     fields = {}
-    for key in NEW_PROMPT_TEXT:
+    for key in NEW_PROMPT:
         fields[key] = data.get(key, fallback[key])
         if not isinstance(fields[key], str):
             return None, (jsonify({'error': f'"{key}" must be a string'}), 400)
+    if fields['type'] not in PROMPT_TYPES:
+        return None, (jsonify({'error': '"type" must be "roleplay" or "story"'}), 400)
     return fields, None
 
 
 def _insert_prompt(conn, name, fields):
     """Store a new prompt and return its row as a dict."""
     cur = conn.execute(
-        'INSERT INTO system_prompts (name, content, post_history_content) VALUES (?, ?, ?)',
-        (name, fields['content'], fields['post_history_content'])
+        'INSERT INTO system_prompts (name, content, post_history_content, type) VALUES (?, ?, ?, ?)',
+        (name, fields['content'], fields['post_history_content'], fields['type'])
     )
     return dict(conn.execute(
         'SELECT * FROM system_prompts WHERE id = ?', (cur.lastrowid,)
@@ -311,7 +314,7 @@ def create_system_prompt():
     name = text_field(data, 'name')
     if not name:
         return jsonify({'error': 'name is required'}), 400
-    fields, invalid = _prompt_text(data, NEW_PROMPT_TEXT)
+    fields, invalid = _prompt_fields(data, NEW_PROMPT)
     if invalid:
         return invalid
     fields['content'] = fields['content'].strip()
@@ -329,7 +332,7 @@ def update_system_prompt(prompt_id):
         if not row:
             return not_found('System prompt')
         name = text_field(data, 'name') or row['name']
-        fields, invalid = _prompt_text(data, row)
+        fields, invalid = _prompt_fields(data, row)
         if invalid:
             return invalid
         if conn.execute(
@@ -337,9 +340,9 @@ def update_system_prompt(prompt_id):
         ).fetchone():
             return jsonify({'error': f'A prompt named "{name}" already exists'}), 409
         conn.execute(
-            'UPDATE system_prompts SET name = ?, content = ?, post_history_content = ?, '
+            'UPDATE system_prompts SET name = ?, content = ?, post_history_content = ?, type = ?, '
             'updated_at = CURRENT_TIMESTAMP WHERE id = ?',
-            (name, fields['content'], fields['post_history_content'], prompt_id)
+            (name, fields['content'], fields['post_history_content'], fields['type'], prompt_id)
         )
         updated = conn.execute('SELECT * FROM system_prompts WHERE id = ?', (prompt_id,)).fetchone()
         return jsonify(dict(updated))
@@ -361,7 +364,8 @@ def import_system_prompt():
     """Create a paired prompt from an uploaded JSON file.
 
     Expects multipart upload with a ``file`` field whose contents parse as
-    ``{"content": str, "post_history_content": str}``. A file
+    ``{"content": str, "post_history_content": str, "type": "roleplay" | "story"}``,
+    roleplay for a file from before there were types. A file
     exported before the fixed layout holds two templates, and comes in as their
     plain text (plain_prompt() in nanook/defaults.py).
 
@@ -379,7 +383,7 @@ def import_system_prompt():
     if not isinstance(payload, dict):
         return jsonify({'error': 'Expected a JSON object'}), 400
 
-    fields, invalid = _prompt_text(payload, NEW_PROMPT_TEXT)
+    fields, invalid = _prompt_fields(payload, NEW_PROMPT)
     if invalid:
         return invalid
     name = preset_name(request.files['file'].filename)
@@ -398,10 +402,10 @@ def import_system_prompt():
 
 @settings_bp.route('/api/system-prompts/<int:prompt_id>/export', methods=['GET'])
 def export_system_prompt(prompt_id):
-    """Download a paired prompt as a {content, post_history_content} JSON file."""
+    """Download a paired prompt as a {content, post_history_content, type} JSON file."""
     with get_db() as conn:
         row = conn.execute(
-            'SELECT name, content, post_history_content FROM system_prompts WHERE id = ?',
+            'SELECT name, content, post_history_content, type FROM system_prompts WHERE id = ?',
             (prompt_id,)
         ).fetchone()
         if not row:
@@ -410,6 +414,7 @@ def export_system_prompt(prompt_id):
     body = {
         'content': row['content'],
         'post_history_content': row['post_history_content'],
+        'type': row['type'],
     }
     # Import names the preset by this filename, so it keeps all of the name but
     # the characters a file can't be called by. safe_download_name() would drop

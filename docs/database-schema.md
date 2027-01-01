@@ -14,7 +14,7 @@ and the database holds only an index of those files.
 | Explicit indexes | 10 |
 | Views | 2 |
 | Triggers | 1 |
-| Database version | 28 |
+| Database version | 29 |
 | Journal mode | WAL |
 | `synchronous` | NORMAL on startup (`init_db`), SQLite default (FULL) on request connections |
 | `foreign_keys` | ON, set on every connection |
@@ -428,7 +428,7 @@ CREATE TABLE app_state (
 
 Each prompt is a pair of plain text: `content` is the System prompt, sent in
 front of the chat, and `post_history_content` the Post-History prompt, sent
-after it. Nanook owns the layout around them, so neither holds tags or
+after it. Nanook owns the layout around them and `type` picks which one, so neither holds tags or
 placeholders for the card, the persona or the memory. Bundled prompts are
 restored from `nanook/bundled/prompts/` on every start, so a deleted one comes back,
 and the filename is the name. A name that ends in ` v` and a number, such as
@@ -442,6 +442,7 @@ and the filename is the name. A name that ends in ` v` and a number, such as
 | `post_history_content` | TEXT | `''` | The Post-History prompt, as typed. Sent after the history inside `<post_history_instructions>`; travels with its partner through import/export. |
 | `created_at` | DATETIME | `CURRENT_TIMESTAMP` | Creation. |
 | `updated_at` | DATETIME | `CURRENT_TIMESTAMP` | Last edit. |
+| `type` | TEXT | `'roleplay'` | `roleplay` sends the persona in a `<user>` tag of its own. `story` lists it with the character inside `<characters>`. Travels through import/export; a file without one is `roleplay`. |
 
 ```sql
 CREATE TABLE system_prompts (
@@ -450,7 +451,8 @@ CREATE TABLE system_prompts (
     content    TEXT NOT NULL DEFAULT '',
     post_history_content TEXT NOT NULL DEFAULT '',
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    type TEXT NOT NULL DEFAULT 'roleplay' CHECK (type IN ('roleplay', 'story'))
 )
 ```
 
@@ -559,7 +561,7 @@ A new database is created with the tables of version 23, which is the baseline,
 and `schema_migrations` records it as one row named `baseline`. The migrations
 in the registry in `nanook/schema.py` then run on it like on any other database,
 so a new database and an upgraded one end up with the same tables.
-The next migration is number 29.
+The next migration is number 30.
 
 | Version | Name | What it does |
 |---|---|---|
@@ -568,6 +570,7 @@ The next migration is number 29.
 | 26 | `text_only_in_swipes` | Moves each message's text into its swipes alone: adds `message_swipes.selected` and marks the swipe `messages.selected_swipe_id` named, or the first where it named none of that message's own, then drops `messages.content` and `messages.selected_swipe_id`. A message with no swipe first gets one holding its text. Adds the `message_texts` view. |
 | 27 | `enforce_links` | Rebuilds `characters`, `persona_versions`, `chats` and `reply_generations` with the foreign keys and `CHECK`s above, adds the `forget_deleted_prompt` trigger and the indexes `idx_chats_lorebook`, `idx_chats_persona`, `idx_scene_version` and `idx_system_prompt_name`. First it repairs rows those rules would refuse: a `NULL` in `characters.missing` or in a version's `tagline` or `description` becomes `0` or `''`, a chat's lorebook id is cleared when its lorebook is gone or the card's own book is in use, and a prompt that shares its name with an older one gets ` (<id>)` added to its name. |
 | 28 | `one_copy_per_connection` | Turns `api_presets` into `connections`, ids kept, and adds `app_state`. The connection in use moves out of `settings` into the preset it was also saved in, or into a row without a name when no preset was picked. Where the two copies differ, the one in `settings` wins, because Nanook was using it. The summarizer's endpoint, key and model move into a row of their own. A preset that lacks a sampler value takes the one in use. The moved rows are deleted from `settings`. |
+| 29 | `prompt_types` | Adds `system_prompts.type`. Presets named `NanoBear Story`, in any version, become `story`. Every other preset becomes `roleplay`, which is how all of them were sent before. |
 
 Pending migrations run once, in order, inside `init_db()`'s startup transaction. An entry that has
 shipped is never renumbered, renamed or reordered, and what it does never changes. Each one holds its
@@ -600,7 +603,7 @@ holds the one `baseline` row. That makes no difference to Nanook.
 There is no separate version number. The highest entry in the migration
 registry is the schema this build understands, or the baseline while the
 registry is empty. The highest row in a database's `schema_migrations` table
-is the schema that database is at. Both are currently 28.
+is the schema that database is at. Both are currently 29.
 
 Two other numbers are not the database version: the `version` in
 `pyproject.toml` is the release number, and the version on the About page
@@ -707,7 +710,8 @@ The directory, not the database, is the source of truth for which presets exist.
   missing again, so the bundled copy returns beside the renamed row.
 - A file that fails to parse is logged and skipped; the next start retries it.
 
-A bundled file holds only `content` and `post_history_content`. The preset's
+A bundled file holds only `content`, `post_history_content` and, for a story
+preset, `"type": "story"`. The preset's
 name is the **filename** minus `.json`, version included: `NanoBear v4.0.json`
 seeds as `NanoBear v4.0`. An imported file is named the same way.
 

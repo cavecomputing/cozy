@@ -9,11 +9,14 @@ Each time you send a message, Nanook sends the AI these parts, in this order:
 2. The character: its description and personality, then its example messages.
 3. The description of the selected [version of your persona](1-getting-started.md#keep-several-versions-of-one-persona).
    With several personas, each selected description appears under its persona's
-   name. Version labels stay out of the prompt.
+   name. Version labels stay out of the prompt. The
+   [preset type](#roleplay-and-story-presets) decides whether your personas are
+   kept apart from the character or listed together with it.
 4. The lorebook entries this chat brought up, then the character's scenario.
 5. The chat's Author's Note, then its Auto Summary.
-6. The chat messages, oldest first. With more than one persona in the chat,
-   each of your messages starts with the name of the persona who sent it.
+6. The chat messages, oldest first. With more than one persona in the chat, a
+   roleplay preset starts each of your messages with the name of the persona who
+   sent it.
 7. Your **Post-History** text, from **Settings → Prompt**.
 
 Nanook wraps each part in a labeled tag, so the AI can tell the parts apart. A
@@ -63,7 +66,8 @@ opens Help.
 
 ### Presets
 
-A preset is one saved pair of System and Post-History text. The title at the
+A preset is one saved pair of System and Post-History text, and its
+[type](#roleplay-and-story-presets). The title at the
 top of the Prompt page is the name of the preset in use. Click it to list your
 other presets, and click one to switch to it.
 
@@ -83,7 +87,7 @@ Nanook comes with two presets:
   and the AI plays the character and everyone else, in replies of about 150 to
   250 words.
 - **NanoBear Story** is for reading a story you are not in. The AI treats your
-  message as stage directions and writes the story.
+  message as stage directions and writes the story. Its type is **Story**.
 
 Both have an empty Post-History text.
 
@@ -105,9 +109,12 @@ like this:
 ```json
 {
   "content": "The System text.",
-  "post_history_content": "The Post-History text."
+  "post_history_content": "The Post-History text.",
+  "type": "roleplay"
 }
 ```
+
+The `type` is `roleplay` or `story`. A file without one is imported as roleplay.
 
 Two presets cannot have the same name, so a file whose name you already have is
 not imported. Change the version in the file's name, such as to
@@ -117,6 +124,49 @@ newer version of a bundled preset, and the older version stays.
 Do not rename or delete **NanoBear** or **NanoBear Story**. Nanook puts the
 bundled presets back each time it starts. To make your own version, open
 the **…** menu, choose **New** and edit the copy.
+
+### Roleplay and story presets
+
+Use **Roleplay** when you play your persona yourself. Use **Story** when the AI
+writes everyone, your persona included. To choose, open **Settings → Prompt** and
+set **Preset type**, under the editor. It is saved with the preset.
+
+The type changes how the AI is told about your persona:
+
+| | Roleplay | Story |
+|---|---|---|
+| **Your persona** | Kept apart from the character, and described as the one you play. | Listed together with the character, as one more character. |
+| **Several personas in the chat** | Each is described as one you play. | Each is one more character in the same list. |
+| **Your messages, with several personas** | Each starts with the name of the persona who sent it. | Sent as you typed them, because they are directions and not something a persona says or does. |
+
+With a roleplay preset, the AI gets the two apart, like this:
+
+```
+<character note="Who Mira is: background, looks and personality.">
+Mira's description, personality and example messages.
+</character>
+
+<user note="Alice, the character the user plays.">
+Alice's description.
+</user>
+```
+
+With a story preset, it gets one list:
+
+```
+<characters note="The characters in this story: background, looks and personality.">
+<character name="Mira">
+Mira's description, personality and example messages.
+</character>
+
+<character name="Alice">
+Alice's description.
+</character>
+</characters>
+```
+
+In both types `{{user}}` is the name of your persona. With several personas in
+the chat, it is the one marked **Speaking**.
 
 ### Use character prompts
 

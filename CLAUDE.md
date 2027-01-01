@@ -228,7 +228,7 @@ prompts are not.
   in [nanook/bundled/prompts/](nanook/bundled/prompts/) missing from `system_prompts` is reinserted, so the
   directory is the source of truth and a deleted preset comes back — removing one means deleting
   its file. A preset's name is the **filename**, version included: `NanoBear v4.0.json` holds only
-  `content` and `post_history_content` and seeds as `NanoBear v4.0`. Import and Export follow the
+  `content` and `post_history_content` (and a story preset `"type": "story"`) and seeds as `NanoBear v4.0`. Import and Export follow the
   same rule (`preset_name()`), so nothing reads a name from inside a file. There is no version or
   description field. A trailing ` v<major>.<minor>` (digits only) is the version, read off
   the name by `VERSIONED_NAME_RE` in [nanook/defaults.py](nanook/defaults.py), mirrored by
@@ -271,7 +271,7 @@ Migrations start at v1.0.0, by the owner's decision: nothing older is supported.
 `BASELINE_VERSION` (23, the database of v1.0.0) is what a new database is created at and the oldest one
 `init_db()` opens: on an older one it raises, before touching it, and names `LAST_UPGRADING_RELEASE`,
 the last release that can still upgrade it.
-`MIGRATIONS` holds 24 through 28, and the next migration is 29. Migration 24 separates
+`MIGRATIONS` holds 24 through 29, and the next migration is 30. Migration 24 separates
 `personas` from `persona_versions` and moves the former JSON scene list to
 `chat_scene_versions`. The API's `family_id` is the shared persona id. A speaker id,
 including `chats.persona_id` and `messages.persona_id`, is a version id.
@@ -323,9 +323,13 @@ the app-wide 20 MB cap when it is `None`, which would 413 any real backup.
 
 ### The prompt layout
 
-Nanook owns the layout of what is sent; a prompt is only the words in two boxes. `SYSTEM_LAYOUT` and
-`POST_HISTORY_LAYOUT` in [context-analysis.js](static/js/context-analysis.js) are that layout: which
-tag wraps which part, each tag's `note`, and the order. A part with nothing in it is left out, and
+Nanook owns the layout of what is sent; a prompt is only the words in two boxes, and a `type`. `ROLEPLAY_LAYOUT`,
+`STORY_LAYOUT` and `POST_HISTORY_LAYOUT` in [context-analysis.js](static/js/context-analysis.js) are
+that layout: which tag wraps which part, each tag's `note`, and the order. The type picks between
+the first two, which differ only in the people: a roleplay keeps the persona apart in `<user>`,
+because the user plays it, and a story lists it with the character in `<characters>`, because the
+model writes everyone. A story also sends the user's messages without the speaker's name in front,
+since they are directions. The tags and notes are not the user's to edit, by the owner's decision. A part with nothing in it is left out, and
 so is a tag left with nothing inside. Each saved prompt is **paired**, `content` (the System box)
 and `post_history_content` (the Post-History box, sent after the chat history); both live on the
 `system_prompts` row as plain text and travel together through the import/export endpoints in

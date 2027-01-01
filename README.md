@@ -33,7 +33,9 @@ Nanook was called Cozy before v2.0.0. To update from Cozy, see
 - **A context meter.** A bar above the chat box shows what fills the model's
   context: prompt, character, lorebook, summary and messages.
 - **Personas and prompt presets.** Keep several of each, and switch between
-  them with a [slash command](docs/2-using-cozy.md#slash-commands). Bring more
+  them with a [slash command](docs/2-using-cozy.md#slash-commands). A preset is
+  for [roleplay or for a story](docs/4-prompts-and-memory.md#roleplay-and-story-presets),
+  where the AI writes your persona too. Bring more
   than one persona into a chat when you play several characters at once, and
   keep [several versions](docs/1-getting-started.md#keep-several-versions-of-one-persona)
   of one persona for different stories.

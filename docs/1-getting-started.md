@@ -272,9 +272,11 @@ A small star beside a name marks the default persona.
 
 To play more than one persona in a chat, check the box beside each extra
 persona. **Speaking** marks the one who sends your next message. Click another
-name to switch speakers. The AI gets a description of everyone in the chat
-and the name of the persona who sent each of your messages. Uncheck a persona
-to remove them from the chat. The speaker always stays checked.
+name to switch speakers. The AI gets a description of everyone in the chat.
+With a [roleplay preset](4-prompts-and-memory.md#roleplay-and-story-presets), such
+as the default one, it also gets the name of the persona who sent each of your
+messages. Uncheck a persona to remove them from the chat. The speaker always
+stays checked.
 
 If you switch speakers while playing alone, the new persona replaces the
 previous one. If you have other participants, the previous speaker stays

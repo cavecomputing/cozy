@@ -151,6 +151,7 @@ export function initElements() {
         syspromptExport:     document.getElementById('settings-sysprompt-export'),
         syspromptImportFile: document.getElementById('settings-sysprompt-import-file'),
         promptBuilderTabs:   document.getElementById('prompt-builder-tabs'),
+        promptType:          document.getElementById('settings-prompt-type'),
         useCharacterPrompts: document.getElementById('settings-use-character-prompts'),
         promptCardCallout:   document.getElementById('prompt-card-callout'),
         promptCardText:      document.getElementById('prompt-card-text'),

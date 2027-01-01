@@ -430,6 +430,15 @@ def _one_copy_per_connection(conn):
     conn.executemany('DELETE FROM settings WHERE key=?', [(key,) for key in moved])
 
 
+def _prompt_types(conn):
+    """Say of each prompt whether it is for roleplay, as all were laid out
+    until now, or for a story, as the bundled NanoBear Story is."""
+    conn.execute('''ALTER TABLE system_prompts ADD COLUMN
+        type TEXT NOT NULL DEFAULT 'roleplay' CHECK (type IN ('roleplay', 'story'))''')
+    conn.execute("""UPDATE system_prompts SET type = 'story'
+                    WHERE name = 'NanoBear Story' OR name LIKE 'NanoBear Story v%'""")
+
+
 # (version, name, function taking the connection), numbered from the baseline up.
 MIGRATIONS = (
     (24, 'split_persona_versions', _split_persona_versions),
@@ -437,6 +446,7 @@ MIGRATIONS = (
     (26, 'text_only_in_swipes', _text_only_in_swipes),
     (27, 'enforce_links', _enforce_links),
     (28, 'one_copy_per_connection', _one_copy_per_connection),
+    (29, 'prompt_types', _prompt_types),
 )
 
 

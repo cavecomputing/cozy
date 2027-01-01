@@ -121,6 +121,10 @@ STANDARD_NANOBEAR_RE = re.compile(r'^NanoBear(?: v\d+\.\d+)?$')
 VERSIONED_NAME_RE = re.compile(r'^(.+?) v(\d+\.\d+)$')
 
 
+# Which layout a preset is sent in (static/js/context-analysis.js).
+PROMPT_TYPES = ('roleplay', 'story')
+
+
 def preset_name(filename):
     """The name a preset file gives its preset: the filename minus .json, version included."""
     return re.sub(r'\.json$', '', filename, flags=re.IGNORECASE).strip()
@@ -189,6 +193,9 @@ def seed_default_prompts():
                     preset = json.load(handle)
                 content = preset['content']
                 post_history = preset.get('post_history_content', '')
+                prompt_type = preset.get('type', 'roleplay')
+                if prompt_type not in PROMPT_TYPES:
+                    raise ValueError(f'no such preset type: {prompt_type!r}')
             except (OSError, ValueError, KeyError, TypeError):
                 # A bundled preset is a nicety, not a reason to refuse to start.
                 # Log it and move on; the next start retries the file.
@@ -196,8 +203,8 @@ def seed_default_prompts():
                 continue
 
             cursor = conn.execute(
-                'INSERT INTO system_prompts (name, content, post_history_content) VALUES (?, ?, ?)',
-                (name, content, post_history),
+                'INSERT INTO system_prompts (name, content, post_history_content, type) VALUES (?, ?, ?, ?)',
+                (name, content, post_history, prompt_type),
             )
             existing.add(name)
             log.info('Added the bundled prompt %s', name)

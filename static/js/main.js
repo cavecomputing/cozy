@@ -875,6 +875,10 @@ function bindSettingsHandlers() {
     el.syspromptContent?.addEventListener('blur', savePromptFields);
     el.postHistoryContent?.addEventListener('input', handleSystemPromptInput);
     el.postHistoryContent?.addEventListener('blur', savePromptFields);
+    el.promptType?.addEventListener('change', () => {
+        savePromptFields();
+        updateContextViews();
+    });
     el.syspromptNew?.addEventListener('click', createSystemPrompt);
     el.syspromptRename?.addEventListener('click', renameSystemPrompt);
     el.syspromptDelete?.addEventListener('click', deleteSystemPrompt);

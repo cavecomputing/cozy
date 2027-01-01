@@ -25,23 +25,20 @@ const CONTEXT_SOURCES = [
     { id: 'unused', label: 'Unused' },
 ];
 
-// What Nanook sends around the two boxes of the Prompt page, and the only
-// layout there is. A tag holds values by name and tags of its own, each tag
+// What Nanook sends around the two boxes of the Prompt page, and one fixed
+// layout for each type of preset. A tag holds values by name and tags of its own, each tag
 // says what it is in a note, and one with nothing to hold is not sent.
 const tag = (name, attributes, ...parts) => ({ name, attributes, parts });
-const SYSTEM_LAYOUT = [
+const CARD_PARTS = [
+    'description',
+    'personality',
+    tag('example_dialogue', 'note="How {{char}} talks and acts. A style reference, not events in this story."',
+        'mesExamples'),
+];
+const systemLayout = (...people) => [
     tag('system_instructions', 'status="enabled" note="How to tell this story. Follow it throughout."',
         'system'),
-    tag('character', 'note="Who {{char}} is: background, looks and personality."',
-        'description',
-        'personality',
-        tag('example_dialogue', 'note="How {{char}} talks and acts. A style reference, not events in this story."',
-            'mesExamples')),
-    tag('user', 'note="{{user}}, the character the user plays."',
-        'persona'),
-    // In its place when the user plays more than one persona in the chat.
-    tag('user', 'note="The characters the user plays. Each of the user\'s messages starts with the name of the one speaking."',
-        'scene'),
+    ...people,
     tag('world_info', 'note="Facts about the setting. True unless the story changes them."',
         'lorebook',
         'scenario'),
@@ -51,6 +48,24 @@ const SYSTEM_LAYOUT = [
         tag('story_so_far', 'note="What happened earlier in this chat, summarized."',
             'summary')),
 ];
+// The two types of preset differ in how the people are laid out. In a roleplay
+// the user plays a persona. In a story the model writes everyone, so a persona
+// is one more character.
+const ROLEPLAY_LAYOUT = systemLayout(
+    tag('character', 'note="Who {{char}} is: background, looks and personality."',
+        ...CARD_PARTS),
+    tag('user', 'note="{{user}}, the character the user plays."',
+        'persona'),
+    // In its place when the user plays more than one persona in the chat.
+    tag('user', 'note="The characters the user plays. Each of the user\'s messages starts with the name of the one speaking."',
+        'scene'),
+);
+const STORY_LAYOUT = systemLayout(
+    tag('characters', 'note="The characters in this story: background, looks and personality."',
+        tag('character', 'name="{{char}}"',
+            ...CARD_PARTS),
+        'cast'),
+);
 const POST_HISTORY_LAYOUT = [
     tag('post_history_instructions', 'status="enabled" note="For the reply you write now."',
         'postHistory'),
@@ -63,6 +78,7 @@ const SOURCE_BY_VALUE = {
     mesExamples: 'character_card',
     persona: 'persona',
     scene: 'persona',
+    cast: 'persona',
     lorebook: 'lorebook',
     scenario: 'character_card',
     authorNote: 'author_note',
@@ -203,18 +219,21 @@ function layoutValues(inputs, lorebookText, names) {
     // A box of the Prompt page is prose. The same few variables work in it and
     // any other stands for nothing, a card's {{original}} above all.
     const box = text => filled(text).replace(/\{\{[^{}\n]*\}\}/g, '').trim();
+    // Each persona's own name stands for {{user}} in its description.
+    const named = (tagName, members) => members.map(member => [
+        `<${tagName} name="${member.name}">`,
+        resolveTemplateVariables(member.description, { ...names, user: member.name }),
+        `</${tagName}>`,
+    ].filter(Boolean).join('\n')).join('\n\n');
     return {
         system: box(inputs.systemText),
         description: filled(character.description),
         personality: filled(character.personality),
         mesExamples: filled(character.mes_example),
         persona: playsSeveral ? '' : filled(persona.description),
-        // Each persona's own name stands for {{user}} in its description.
-        scene: playsSeveral ? inputs.scene.map(member => [
-            `<persona name="${member.name}">`,
-            resolveTemplateVariables(member.description, { ...names, user: member.name }),
-            '</persona>',
-        ].filter(Boolean).join('\n')).join('\n\n') : '',
+        scene: playsSeveral ? named('persona', inputs.scene) : '',
+        cast: playsSeveral ? named('character', inputs.scene)
+            : filled(persona.description) && named('character', [{ ...persona, name: names.user }]),
         lorebook: filled(lorebookText),
         scenario: filled(character.scenario),
         authorNote: filled(inputs.authorNote),
@@ -231,7 +250,7 @@ function assembleMessages(selectedMessages, inputs, resolvedLore) {
     const values = layoutValues(inputs, lorebookContents.join('\n---\n'), names);
 
     const messages = [];
-    const system = trackedMessage('system', layOut(SYSTEM_LAYOUT, values, names));
+    const system = trackedMessage('system', layOut(inputs.story ? STORY_LAYOUT : ROLEPLAY_LAYOUT, values, names));
     if (system.content) messages.push(system);
 
     for (const message of selectedMessages) {
@@ -241,8 +260,10 @@ function assembleMessages(selectedMessages, inputs, resolvedLore) {
         // a greeting copied from a card reads the same to the model as to you.
         const content = resolveNames(parseThinkingContent(message.text || '').response, names);
         if (!content) continue;
-        // With several personas, your messages say which of them is speaking.
-        const speaker = inputs.scene.length > 1 && message.role === 'user'
+        // With several personas, your messages say which of them is speaking. In
+        // a story they are directions, which a name in front would make that
+        // persona's own doing.
+        const speaker = !inputs.story && inputs.scene.length > 1 && message.role === 'user'
             ? `${message.personaName || names.user}: ` : '';
         messages.push(trackedMessage(
             message.role === 'user' ? 'user' : 'assistant',

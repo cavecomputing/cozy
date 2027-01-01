@@ -155,6 +155,65 @@ def test_several_personas_in_a_chat_each_get_their_own_tag_and_name_their_messag
     run_node_module(code)
 
 
+def test_a_story_preset_lists_the_personas_with_the_character():
+    """In a story the model writes everyone, so the card's character and every
+    persona in the chat share one <characters> list, and your messages go out as
+    typed. Everything around the people is as in a roleplay."""
+    code = BASE_NODE_SETUP + r"""
+        state.personas = [
+            { id: 1, name: 'Morgan', description: '{{user}} is curious about {{char}}.' },
+            { id: 2, name: 'Sam', description: '{{user}} carries the bags for {{char}}.' },
+            { id: 3, name: 'Nell', description: '' },
+        ];
+        state.activePersona = state.personas[0];
+        state.activeCharacter = { name: 'Mira', description: 'A careful tester.', mes_example: '{{char}}: Noted.', scenario: 'A lab.' };
+        state.activeChat = { scene_persona_ids: [] };
+        usePrompt('Write {{char}} and {{user}}.');
+        state.messages = [
+            { id: 1, role: 'user', text: 'Hi.', persona: { name: 'Sam' } },
+            { id: 2, role: 'character', text: 'Welcome.' },
+        ];
+        const roleplay = analyzeContext({ draftText: 'Mira leaves.' });
+        state.systemPrompts[0].type = 'story';
+        const alone = analyzeContext({ draftText: 'Mira leaves.' });
+        assert.notEqual(alone, roleplay);
+
+        const card = [
+            '<characters note="The characters in this story: background, looks and personality.">',
+            '<character name="Mira">',
+            'A careful tester.',
+            '',
+            '<example_dialogue note="How Mira talks and acts. A style reference, not events in this story.">',
+            'Mira: Noted.',
+            '</example_dialogue>',
+            '</character>',
+        ];
+        const morgan = ['', '<character name="Morgan">', 'Morgan is curious about Mira.', '</character>'];
+        const around = people => [
+            inSystemTag('Write Mira and Morgan.'), '', ...people, '</characters>', '',
+            '<world_info note="Facts about the setting. True unless the story changes them.">', 'A lab.', '</world_info>',
+        ].join('\n');
+        assert.equal(alone.messages[0].content, around([...card, ...morgan]));
+
+        // Everyone ticked in the persona menu joins the list, and no message is
+        // headed by a name: it is a direction, not that persona's doing.
+        state.activeChat.scene_persona_ids = [3, 2];
+        const several = analyzeContext({ draftText: 'Mira leaves.' });
+        assert.equal(several.messages[0].content, around([...card, ...morgan,
+            '', '<character name="Sam">', 'Sam carries the bags for Mira.', '</character>',
+            '', '<character name="Nell">', '</character>']));
+        assert.deepEqual(several.messages.slice(1).map(m => m.content), ['Hi.', 'Welcome.', 'Mira leaves.']);
+        assert.deepEqual(several.segments.map(s => s.id).slice(0, 5),
+            ['system_prompt', 'character_card', 'persona', 'message_history', 'current_draft']);
+
+        // A persona that says nothing, alone, is left out as in a roleplay.
+        state.activeChat.scene_persona_ids = [];
+        state.activePersona = state.personas[2];
+        assert.doesNotMatch(analyzeContext().messages[0].content, /Nell"/);
+    """
+    run_node_module(code)
+
+
 def test_prompt_editor_draft_syncs_active_prompt_before_persistence():
     """The token meter should see prompt edits without waiting for autosave."""
     code = r"""
@@ -170,11 +229,13 @@ def test_prompt_editor_draft_syncs_active_prompt_before_persistence():
         }];
         el.syspromptContent = { value: 'live system draft' };
         el.postHistoryContent = { value: 'live user draft' };
+        el.promptType = { value: 'story' };
 
         const active = syncActivePromptFromEditors();
 
         assert.equal(active.content, 'live system draft');
         assert.equal(active.post_history_content, 'live user draft');
+        assert.equal(active.type, 'story');
         assert.equal(state.systemPrompts[0], active);
     """
     run_node_module(code)
