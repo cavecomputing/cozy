@@ -118,7 +118,7 @@ in red, Nanook cannot read what is in it as a JSON object and sends none of it.
 
 ---
 
-**Next:** [Running Nanook](6-running-cozy.md) explains Docker, other devices,
+**Next:** [Running Nanook](6-running-nanook.md) explains Docker, other devices,
 passwords, backups and updating.
 
 Back to the [list of all guides](../README.md#documentation).

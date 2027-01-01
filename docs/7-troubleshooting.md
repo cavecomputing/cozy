@@ -41,9 +41,9 @@ Another program is using port 5000. Either stop that program, or give Nanook a
 different port:
 
 - **Python:** start Nanook with `uv run app.py --port 8080`. See
-  [Use a different address or port](6-running-cozy.md#use-a-different-address-or-port).
+  [Use a different address or port](6-running-nanook.md#use-a-different-address-or-port).
 - **Docker:** change the port in `docker/compose.yml`. See
-  [Use a different port](6-running-cozy.md#use-a-different-port).
+  [Use a different port](6-running-nanook.md#use-a-different-port).
 
 ## No models appear
 
@@ -102,7 +102,7 @@ Nanook says which of two causes it was.
 
 In both cases Nanook keeps the part of the reply that arrived. To get a new
 version, click the right arrow (**→**) on the reply. The new version is added
-as another [swipe](2-using-cozy.md#get-a-different-reply-swipes).
+as another [swipe](2-using-nanook.md#get-a-different-reply-swipes).
 
 ## A sampler causes errors
 
@@ -145,7 +145,7 @@ See
 
 Set a new password and restart Nanook. There is no other way to reset it. The
 sign-in page exists only when `NANOOK_PASSWORD` is set. See
-[Require a password](6-running-cozy.md#require-a-password).
+[Require a password](6-running-nanook.md#require-a-password).
 
 ## You cannot change files in `data/`
 
@@ -164,14 +164,14 @@ docker compose up -d
 1. Stop Nanook.
 2. Copy the `data/` folder to a safe place, if you have not already.
 3. Run the update commands again. They are in
-   [Update Nanook](6-running-cozy.md#update-nanook).
+   [Update Nanook](6-running-nanook.md#update-nanook).
 4. If it fails again, read the first error in the log.
 
 Do not delete `data/` to fix an update. That folder holds your chats and
 settings.
 
 To return to the version you had before, see
-[Go back after an update](6-running-cozy.md#go-back-after-an-update).
+[Go back after an update](6-running-nanook.md#go-back-after-an-update).
 
 ## The database is too old
 
@@ -187,7 +187,7 @@ database versions 21 and 22. To update the database:
 2. Run `git checkout v1.2.2`, then start Nanook once. It updates the database
    to version 28.
 3. Stop Nanook.
-4. Run `git checkout main`, then follow [Update Nanook](6-running-cozy.md#update-nanook).
+4. Run `git checkout main`, then follow [Update Nanook](6-running-nanook.md#update-nanook).
 
 A backup file from before v1.0.0 is refused in the same way when you restore
 it. Restore it in Nanook v1.2.2 instead, then update as above.

@@ -76,8 +76,6 @@ arrangement itself changes.
 
 Nanook was called Cozy before v2.0.0. "Cozy" stays in the places below and nowhere else.
 
-- **The two guides named `*-cozy.md`**, until the next release. The About page opens one of them on
-  `main`, so the file and that link change together.
 - **The Docker service `cozypub`.** Under a new name Docker leaves the old container running, and it
   holds the port.
 - **What an install or a browser may still hold from before v2.0.0:** `adopt_cozy_database()` and

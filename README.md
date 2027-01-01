@@ -10,7 +10,7 @@
 Nanook is an AI roleplay app meant to be easy to use. Talking to characters is easy, importing and making characters is easy, configuring things is easy. Easy, cozy, and simple. Any OpenAI-compatible API is supported as well as the Anthropic API.
 
 Nanook was called Cozy before v2.0.0. To update from Cozy, see
-[Update from Cozy](docs/6-running-cozy.md#update-from-cozy).
+[Update from Cozy](docs/6-running-nanook.md#update-from-cozy).
 
 <p align="center">
   <img src="assets/5.png" alt="Chat view on desktop" width="49%">
@@ -22,7 +22,7 @@ Nanook was called Cozy before v2.0.0. To update from Cozy, see
 - **Character cards.** Nanook reads and writes V2 cards, the `.png` and `.json`
   format SillyTavern uses. Drop a card onto the window to import it.
 - **Swipes, edits and branches.** Ask for another version of a reply, change
-  any message, or [branch a chat](docs/2-using-cozy.md#branch-a-chat) to try a
+  any message, or [branch a chat](docs/2-using-nanook.md#branch-a-chat) to try a
   different direction.
 - **Replies that finish without you.** Once a message is sent, the reply is
   written and saved even if you lock your phone or close the page.
@@ -33,7 +33,7 @@ Nanook was called Cozy before v2.0.0. To update from Cozy, see
 - **A context meter.** A bar above the chat box shows what fills the model's
   context: prompt, character, lorebook, summary and messages.
 - **Personas and prompt presets.** Keep several of each, and switch between
-  them with a [slash command](docs/2-using-cozy.md#slash-commands). A preset is
+  them with a [slash command](docs/2-using-nanook.md#slash-commands). A preset is
   for [roleplay or for a story](docs/4-prompts-and-memory.md#roleplay-and-story-presets),
   where the AI writes your persona too. Bring more
   than one persona into a chat when you play several characters at once, and
@@ -45,8 +45,8 @@ Nanook was called Cozy before v2.0.0. To update from Cozy, see
 - **Phone friendly.** The same app works on a phone and can be added to the
   Home Screen.
 - **Your data stays with you.** Everything is in one folder, with
-  [backup and restore](docs/6-running-cozy.md#back-up-and-restore) built in
-  and an optional [password](docs/6-running-cozy.md#require-a-password).
+  [backup and restore](docs/6-running-nanook.md#back-up-and-restore) built in
+  and an optional [password](docs/6-running-nanook.md#require-a-password).
 
 ## Quick start
 
@@ -63,7 +63,7 @@ uv run app.py
 Then open <http://localhost:5000> in your browser.
 
 To run Nanook on a server or with Docker instead, see
-[Running Nanook](docs/6-running-cozy.md).
+[Running Nanook](docs/6-running-nanook.md).
 
 Hooray! You are up and running! :D
 But don't forget to do the first-start configuration below.
@@ -119,7 +119,7 @@ uv run app.py
 ```
 
 To update a Docker or server installation instead, see
-[Update Nanook](docs/6-running-cozy.md#update-nanook).
+[Update Nanook](docs/6-running-nanook.md#update-nanook).
 
 ## Mobile use
 
@@ -147,9 +147,9 @@ the saved answer. If the connection drops, Nanook retries automatically while th
 
 Without a password, anything that can reach Nanook can read your chats and use
 your API key. Set `NANOOK_PASSWORD` and every device has to sign in first; see
-[Require a password](docs/6-running-cozy.md#require-a-password). Even then, only do
+[Require a password](docs/6-running-nanook.md#require-a-password). Even then, only do
 this on a network you trust, or reach Nanook through a VPN. See
-[Let other devices connect](docs/6-running-cozy.md#let-other-devices-connect).
+[Let other devices connect](docs/6-running-nanook.md#let-other-devices-connect).
 
 ## Documentation
 
@@ -158,7 +158,7 @@ and each one ends with a link to the next.
 
 1. [Getting started](docs/1-getting-started.md): connect an AI server, add a
    character, and set up your persona.
-2. [Using Nanook](docs/2-using-cozy.md): what you can do in a chat. Swipes,
+2. [Using Nanook](docs/2-using-nanook.md): what you can do in a chat. Swipes,
    editing, branches, slash commands and keyboard shortcuts.
 3. [Themes](docs/3-user-themes.md): change the colors, or make a theme of your
    own.
@@ -167,7 +167,7 @@ and each one ends with a link to the next.
    meter and Auto Summaries.
 5. [Sampler settings](docs/5-sampler-settings.md): what each sampler does, and
    which servers accept it.
-6. [Running Nanook](docs/6-running-cozy.md): Docker, other devices, a password,
+6. [Running Nanook](docs/6-running-nanook.md): Docker, other devices, a password,
    where your data is, backups and updating.
 7. [Troubleshooting](docs/7-troubleshooting.md): common problems and how to
    fix each one.
