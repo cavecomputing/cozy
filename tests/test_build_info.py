@@ -128,7 +128,7 @@ def test_about_page_links_known_build(client, monkeypatch):
 
     body = client.get('/').get_data(as_text=True)
 
-    assert f'Build <a href="https://github.com/cavecomputing/cozy/commit/{COMMIT}"' in body
+    assert f'Build <a href="https://github.com/cavecomputing/nanook/commit/{COMMIT}"' in body
     assert f'<code>v0.0.0+dev.{COMMIT[:7]}.dirty</code>' in body
 
 
@@ -137,9 +137,9 @@ def test_about_page_links_a_release_to_its_github_release(client, monkeypatch):
 
     body = client.get('/').get_data(as_text=True)
 
-    assert 'Version <a href="https://github.com/cavecomputing/cozy/releases/tag/v1.0.0"' in body
+    assert 'Version <a href="https://github.com/cavecomputing/nanook/releases/tag/v1.0.0"' in body
     assert '<code>v1.0.0</code>' in body
-    assert 'github.com/cavecomputing/cozy/commit/' not in body
+    assert 'github.com/cavecomputing/nanook/commit/' not in body
 
 
 def test_page_carrying_the_build_is_revalidated(client):
