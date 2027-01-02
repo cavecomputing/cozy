@@ -1077,6 +1077,35 @@ body:not(.mobile-drawer-open) #mobile-backdrop { pointer-events: none; }
     gap: 0.1rem;
 }
 
+/* A tap on the composer: the page is already laid out above the keyboard, and
+   the chat and a copy of the composer slide up to there from where they were
+   (main.js). The chat reaches that much further up meanwhile, so that it
+   starts with the same lines in view. The real composer is all but clear and
+   not hidden: an iPhone draws no caret in a field that can't be seen. */
+@keyframes composerRise { from { translate: 0 var(--composer-rise); } }
+@keyframes chatRise { from { translate: 0 var(--chat-rise); } }
+
+.composer-rising #chat-history {
+    clip-path: inset(-1px 0 calc(-1 * var(--composer-rise)));
+}
+
+.composer-rising #chat-scroll {
+    margin-top: calc(-1 * var(--chat-rise));
+    animation: chatRise var(--motion-slide) var(--ease-slide);
+}
+
+.composer-rising :is(.scroll-to-bottom-btn, .composer-stand-in),
+.composer-rising #chat-history::after {
+    animation: composerRise var(--motion-slide) var(--ease-slide);
+}
+
+.composer-rising #input-container:not(.composer-stand-in) { opacity: 0.001; }
+
+#input-container.composer-stand-in {
+    position: absolute;
+    inset: auto 0 0;
+}
+
 /* A third of the view, measured above the keyboard while it is up, so the
    chat keeps the rest of what the keyboard leaves. */
 #user-input,

@@ -659,6 +659,7 @@ export function savePrefs() {
         activePersonaId:  state.activePersona?.id ?? null,
         openFamilies:     state.openFamilies,
         lastVersions:     state.lastVersions,
+        keyboardHeights:  state.keyboardHeights,
         settingsSection:  state.settingsSection,
         sidebarHidden:    document.documentElement.classList.contains('sidebar-hidden'),
     }));

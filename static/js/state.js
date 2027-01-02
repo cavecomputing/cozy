@@ -19,6 +19,7 @@ export const state = {
     activePersona:    null,
     openFamilies:     [],       // family ids whose versions are open in the persona menu
     lastVersions:     {},       // family id → last version chosen for that persona
+    keyboardHeights:  {},       // page width → what the phone's keyboard last covered of it
     _savedPersonaId:  null,
     apiModel:         '',
     systemPrompts:       [],
