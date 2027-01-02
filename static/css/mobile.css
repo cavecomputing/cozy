@@ -663,10 +663,14 @@ body:not(.mobile-drawer-open) #mobile-backdrop { pointer-events: none; }
     text-overflow: ellipsis;
     white-space: nowrap;
     pointer-events: none;   /* a tap on it is one on the picture */
-    transition: opacity var(--motion-base);
+    /* Back only once the picture is small again. */
+    transition: opacity var(--motion-base) var(--motion-slide);
 }
 
-#main-content > header #header-avatar.enlarged + #current-char-name { opacity: 0; }
+#main-content > header #header-avatar.enlarged + #current-char-name {
+    opacity: 0;
+    transition-delay: 0s;
+}
 
 /* With nobody to picture, a plain title level with the menu button. */
 #main-content > header #header-avatar[hidden] + #current-char-name {
@@ -1093,19 +1097,14 @@ body:not(.mobile-drawer-open) #mobile-backdrop { pointer-events: none; }
     justify-content: stretch;
     z-index: 200;
     box-shadow: 0 0 24px rgba(0, 0, 0, 0.22);
-    --offstage: 100%;
     transition: transform var(--motion-slide) var(--ease-slide);
 }
 
-/* Settings comes from the side its button and the sidebar are on, and its back
-   arrow points there. */
-#settings-flyout { --offstage: -100%; }
-
-/* A page comes in whole from the right, or Settings from the left, and goes
-   back out there. */
+/* Settings, every page in it and the character editor come in whole from the
+   left, the side the sidebar and their way back are on, and go back out there. */
 .modal-overlay[hidden] {
     opacity: 1;
-    transform: translateX(var(--offstage));
+    transform: translateX(-100%);
     transition: transform var(--motion-slide) var(--ease-slide), visibility var(--motion-slide),
                 content-visibility var(--motion-slide) allow-discrete;
 }
@@ -1147,7 +1146,7 @@ body:not(.mobile-drawer-open) #mobile-backdrop { pointer-events: none; }
 
 /* ── Character editor ─────────────────────────────────────────────────── */
 /* The editor is a phone Settings page: its name centred in the top bar
-   between Import/Export (Import alone for a new character) and Close as round
+   between Close and Import/Export (Import alone for a new character) as round
    buttons, the tabs a segmented control, and each field a cell with its label inside. */
 :is(#char-modal, .settings-submodal) .modal-header {
     display: grid;
@@ -1162,11 +1161,12 @@ body:not(.mobile-drawer-open) #mobile-backdrop { pointer-events: none; }
 .settings-submodal .modal-header-actions { grid-area: 1 / 3; justify-self: end; }
 .settings-help-back span { display: none; }
 #char-modal .modal-header-actions { display: contents; }
-#char-modal :is(.export-dropdown, #import-card-btn) { grid-area: 1 / 1; justify-self: start; }
-#modal-close-btn { grid-area: 1 / 3; justify-self: end; }
+#char-modal :is(.export-dropdown, #import-card-btn) { grid-area: 1 / 3; justify-self: end; }
+#modal-close-btn { grid-area: 1 / 1; justify-self: start; }
 
 /* Import/Export is its icon alone; its menu names what it does. */
 #export-card-btn > :not(svg:first-child) { display: none; }
+#export-menu { left: auto; right: 0; }
 
 /* The picture's top and foot are the name cell's: the cell's padding, the
    label's cap height, the gap under it and the field, in the label's type
@@ -1424,7 +1424,7 @@ body:not(.mobile-drawer-open) #mobile-backdrop { pointer-events: none; }
 .settings-nav-item::after { margin-left: var(--space-3); }
 
 /* The list and the page lie in the one place, the page over the list. A page
-   slides in from the right while the list gives way a little to the left, and
+   slides in from the left while the list gives way a little to the right, and
    Back runs it the other way. */
 .settings-shell {
     display: grid;
@@ -1442,12 +1442,12 @@ body:not(.mobile-drawer-open) #mobile-backdrop { pointer-events: none; }
 
 .settings-shell:not(.in-detail) .settings-pane {
     visibility: hidden;
-    transform: translateX(100%);
+    transform: translateX(-100%);
 }
 
 .settings-shell.in-detail .settings-nav {
     visibility: hidden;
-    transform: translateX(-30%);
+    transform: translateX(30%);
 }
 
 /* The list marks no page as current: the back arrow is enough. */

@@ -126,7 +126,7 @@ Claude's own format. Four things are different there:
 
 The key is stored in Nanook's database in your data folder, as plain text. Nanook
 never shows the full key again after you type it. See
-[What is stored as plain text](6-running-cozy.md#what-is-stored-as-plain-text).
+[What is stored as plain text](6-running-nanook.md#what-is-stored-as-plain-text).
 
 ## 2. Check the samplers
 
@@ -342,6 +342,6 @@ The reply appears a few words at a time.
 
 ---
 
-**Next:** [Using Nanook](2-using-cozy.md) explains what you can do in a chat.
+**Next:** [Using Nanook](2-using-nanook.md) explains what you can do in a chat.
 
 Back to the [list of all guides](../README.md#documentation).

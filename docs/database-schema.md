@@ -2,7 +2,7 @@
 
 This page is for developers who work on Nanook's code. You do not need it to
 use Nanook. For where your data is and how to back it up, see
-[Where your data is](6-running-cozy.md#where-your-data-is).
+[Where your data is](6-running-nanook.md#where-your-data-is).
 
 Nanook keeps everything except character cards in one SQLite file,
 `data/nanook_chat.db`. A character card is a PNG file in `data/characters/`,
@@ -639,7 +639,7 @@ files in `data/characters/` that hold the card data. The `thumbs/` cache is
 rebuilt on demand, so a backup leaves it out.
 
 For the user's side of backup and restore, see
-[Back up and restore](6-running-cozy.md#back-up-and-restore).
+[Back up and restore](6-running-nanook.md#back-up-and-restore).
 
 ## What a new database holds
 

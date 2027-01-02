@@ -10,7 +10,7 @@ services:
     restart: unless-stopped
     environment:
       # Optional: put NANOOK_PASSWORD='…' in docker/.env to require a password.
-      # Left unset, Nanook has no sign-in. See docs/6-running-cozy.md.
+      # Left unset, Nanook has no sign-in. See docs/6-running-nanook.md.
       - NANOOK_PASSWORD=${NANOOK_PASSWORD:-}
       # Its name before v2.0.0. Passed on so that Nanook can refuse to start
       # without a password when docker/.env still has the old name.

@@ -421,7 +421,7 @@ the old story. Nanook keeps earlier complete entries and summarizes the rest
 as needed before your next reply. This can add API costs.
 
 The old summary is deleted when you confirm, and it cannot be brought back. If
-you might want it back, [download a backup](6-running-cozy.md#back-up-and-restore)
+you might want it back, [download a backup](6-running-nanook.md#back-up-and-restore)
 first.
 
 Resetting does not change your chat messages.
@@ -509,7 +509,7 @@ response tokens**.
 
 ### Branches
 
-A [branch](2-using-cozy.md#branch-a-chat) keeps the summary of the chat it was
+A [branch](2-using-nanook.md#branch-a-chat) keeps the summary of the chat it was
 made from, and Auto Summary stays on in it.
 
 - If you branch at a reply that is newer than everything in the summary, the

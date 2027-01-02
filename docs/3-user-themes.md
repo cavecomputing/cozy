@@ -44,7 +44,7 @@ creates it the first time it starts.
 
 - If you set `NANOOK_DATA_DIR`, the folder is `themes/` inside that directory
   instead. See
-  [Store the data somewhere else](6-running-cozy.md#store-the-data-somewhere-else).
+  [Store the data somewhere else](6-running-nanook.md#store-the-data-somewhere-else).
 - Under Docker it is the same `data/themes/` folder on your computer. You do not
   need to copy anything into the container.
 
@@ -143,7 +143,7 @@ The theme you pick is saved in the browser, not on the server. So:
   shows **Nanook Light** instead if the old file name ended in `-light`.
 
 Themes are part of your data. **Download backup** includes them. See
-[Back up and restore](6-running-cozy.md#back-up-and-restore).
+[Back up and restore](6-running-nanook.md#back-up-and-restore).
 
 ## Start from a different built-in theme
 
@@ -374,7 +374,7 @@ which tells those servers when you open Nanook. It can also hide or cover parts
 of the page. Lines that contain `url(` with an address starting `http` are the
 ones to look at.
 
-If you use a [password](6-running-cozy.md#require-a-password): theme files are sent
+If you use a [password](6-running-nanook.md#require-a-password): theme files are sent
 to a browser before it signs in, so that the sign-in page can use your theme.
 Do not write anything private in a theme file.
 
@@ -394,7 +394,7 @@ Check each of these, in order:
 3. You reloaded the page after you created the file.
 4. Under Docker on Linux, you were able to save the file. Nanook's container
    owns `data/`, so your own account may not be allowed to write there. See
-   [File permissions on Linux](6-running-cozy.md#file-permissions-on-linux).
+   [File permissions on Linux](6-running-nanook.md#file-permissions-on-linux).
 
 ### The theme is in the list, but the page looks wrong
 
