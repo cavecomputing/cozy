@@ -1287,11 +1287,15 @@ input[type="checkbox"]:checked::after {
     min-height: 0;
 }
 
-/* The star after a pinned character's name. While the ⋯ shows it takes the
-   star's place, so the name doesn't shift on hover; the menu says Unpin. */
-.char-item:hover .char-pin-mark,
-.char-item:focus-within .char-pin-mark {
-    display: none;
+/* The star after a pinned character's name. Where the ⋯ waits for a hover it
+   takes the star's place, so the name doesn't shift; the menu says Unpin. In a
+   phone-narrow window or on a touch screen it doesn't (see Touch screens), so
+   the star stays. */
+@media (min-width: 769px) and (hover: hover) {
+    .char-item:hover .char-pin-mark,
+    .char-item:focus-within .char-pin-mark {
+        display: none;
+    }
 }
 
 .char-pin-mark {
