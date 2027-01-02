@@ -2,7 +2,9 @@
 <html lang="en" data-build="{{ build_info.display }}">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
+    <!-- No interactive-widget: main.js fits the page to the keyboard, and Safari
+         27.3 would shorten it as well. -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>Nanook</title>
     <link id="theme-stylesheet" rel="stylesheet" href="/themes/nanook.css?v={{ theme_versions.get('nanook', '') }}">
     <script>
