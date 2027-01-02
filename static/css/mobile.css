@@ -663,10 +663,14 @@ body:not(.mobile-drawer-open) #mobile-backdrop { pointer-events: none; }
     text-overflow: ellipsis;
     white-space: nowrap;
     pointer-events: none;   /* a tap on it is one on the picture */
-    transition: opacity var(--motion-base);
+    /* Back only once the picture is small again. */
+    transition: opacity var(--motion-base) var(--motion-slide);
 }
 
-#main-content > header #header-avatar.enlarged + #current-char-name { opacity: 0; }
+#main-content > header #header-avatar.enlarged + #current-char-name {
+    opacity: 0;
+    transition-delay: 0s;
+}
 
 /* With nobody to picture, a plain title level with the menu button. */
 #main-content > header #header-avatar[hidden] + #current-char-name {
