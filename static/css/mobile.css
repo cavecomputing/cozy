@@ -296,6 +296,7 @@ body:not(.mobile-drawer-open) #mobile-backdrop { pointer-events: none; }
 .sidebar-top,
 #user-profile-container {
     transition: opacity var(--motion-slide) var(--ease-slide), scale var(--motion-slide) var(--ease-slide),
+                transform-origin 0s var(--origin-wait, var(--motion-slide)), margin-bottom var(--motion-slide) steps(3, jump-start),
                 box-shadow var(--motion-base) ease, background-color var(--motion-base) ease;
 }
 
@@ -303,6 +304,12 @@ body:not(.mobile-drawer-open) #mobile-backdrop { pointer-events: none; }
     z-index: 1;
     opacity: 1;
     scale: 1.025;
+    /* It grows downwards, and the 3px that adds go below it, one at a time, so
+       that the gaps to the rows around it stay as they were. It goes on
+       shrinking to its top edge until it is back. */
+    transform-origin: 50% 0;
+    --origin-wait: 0s;
+    margin-bottom: 5px;
     box-shadow: 0 0 0 1px var(--line-faint), var(--shadow-lift);
 }
 
