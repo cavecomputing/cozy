@@ -261,6 +261,7 @@ Nanook works the same on a phone, with these differences:
 - **Press and hold a character to pin, edit, archive or delete them.** The
   buttons slide out from under the name. Lift your finger and tap one, or slide
   to one and let go. To close them, tap anywhere else.
+  In a chat, press and hold the picture at the top for the same buttons.
 - **Press and hold a message to see its buttons.** The newest reply always
   shows its own, under its last line.
 - **The chats panel and the memory panel open from the bottom.** Pull one down

@@ -631,7 +631,7 @@ body:not(.mobile-drawer-open) #mobile-backdrop { pointer-events: none; }
 #header-avatar {
     --avatar-size: 54px;
     position: absolute;
-    z-index: 0;   /* its dimmed page goes behind the picture, not the header */
+    z-index: 1;   /* its dimmed page goes behind the picture, not the header */
     top: 2px;
     left: calc(50% - var(--avatar-size) / 2);
     width: var(--avatar-size);
@@ -642,10 +642,13 @@ body:not(.mobile-drawer-open) #mobile-backdrop { pointer-events: none; }
     background: none;
     color: var(--fg);
     cursor: pointer;
+    transition: left var(--motion-slide) var(--ease-slide), top var(--motion-slide) var(--ease-slide),
+                border-radius var(--motion-slide) var(--ease-slide);
 }
 
-/* The page dims behind the enlarged picture. */
-#header-avatar::before {
+/* The page dims behind the enlarged picture, and behind the row. */
+#header-avatar::before,
+#header-row::before {
     content: '';
     position: fixed;
     z-index: -1;
@@ -722,9 +725,64 @@ body:not(.mobile-drawer-open) #mobile-backdrop { pointer-events: none; }
     height: 100%;
 }
 
-#header-avatar.enlarged::before {
+#header-avatar.enlarged::before,
+#header-avatar.as-row ~ #header-row::before {
     opacity: 1;
     visibility: visible;
+}
+
+/* Held, the picture becomes the character's row from the sidebar, tray and all
+   (openHeaderRow). The row is uncovered from the picture's place outwards, and
+   the picture slides to its own place in the row, over the one drawn there. */
+#header-row {
+    display: block;
+    position: absolute;
+    z-index: 0;
+    top: 10px;
+    left: 0.6rem;
+    right: 0.6rem;
+    margin: 0;
+    visibility: hidden;
+    transition: visibility var(--motion-slide);
+}
+
+#header-avatar.as-row ~ #header-row { visibility: visible; }
+
+#header-row > .char-item {
+    scale: none;
+    margin: 0;
+    box-shadow: none;
+    clip-path: inset(0 calc(50% - 27px) 8px round 14px);
+    transition: clip-path var(--motion-slide) var(--ease-slide);
+}
+
+#header-avatar.as-row ~ #header-row > .char-item { clip-path: inset(0 round 14px 14px 14px 4px); }
+
+#header-row .avatar { visibility: hidden; }
+
+/* The name waits until the picture has gone by. */
+#header-row .char-name {
+    opacity: 0;
+    transition: opacity var(--motion-fast);
+}
+
+#header-avatar.as-row ~ #header-row .char-name {
+    opacity: 1;
+    transition: opacity var(--motion-base) 0.15s;
+}
+
+#header-avatar.as-row {
+    top: 16px;
+    left: calc(1.2rem + 20px - var(--avatar-size) / 2);
+    border-radius: 10px;
+    pointer-events: none;
+}
+
+#header-avatar.as-row .avatar {
+    width: 40px;
+    height: 40px;
+    margin-left: -20px;
+    box-shadow: none;
 }
 
 /* A tag over the picture's lower edge. */
@@ -748,10 +806,13 @@ body:not(.mobile-drawer-open) #mobile-backdrop { pointer-events: none; }
     transition: opacity var(--motion-base) var(--motion-slide);
 }
 
-#main-content > header #header-avatar.enlarged + #current-char-name {
+#main-content > header #header-avatar:is(.enlarged, .as-row) + #current-char-name {
     opacity: 0;
     transition-delay: 0s;
 }
+
+/* The row opens right under it. */
+#main-content > header #header-avatar.as-row + #current-char-name { transition: none; }
 
 /* With nobody to picture, a plain title level with the menu button. */
 #main-content > header #header-avatar[hidden] + #current-char-name {

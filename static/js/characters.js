@@ -136,7 +136,18 @@ export function noteChatActivity(charId, stamp) {
 
 /** Close the row menu. Returns true when it was open, so Escape knows to stop. */
 export function closeCharMenu() {
-    return closeRowMenu(el.charRowMenu, el.sidebar, '.char-menu-btn');
+    el.headerAvatar.classList.remove('as-row');
+    return closeRowMenu(el.charRowMenu, document, '.char-menu-btn');
+}
+
+/** Turn the picture at the top of the chat into the open character's row, as
+ *  the sidebar has it, with its tray out. closeCharMenu() turns it back. */
+export function openHeaderRow() {
+    const char = state.characters.find(c => c.id === state.activeCharacter.id);
+    const row = charRow(char, lastChatAt.get(char.id), true);
+    el.headerRow.replaceChildren(row);
+    toggleCharMenu(row.querySelector('.char-menu-btn'), char);
+    el.headerAvatar.classList.add('as-row');
 }
 
 /** Open the row menu for `char` beside its ⋯ button, or close it when that
@@ -148,7 +159,7 @@ export function toggleCharMenu(trigger, char, fromKeyboard = false) {
     const phone = window.matchMedia(MOBILE_SHELL_QUERY).matches;
     toggleRowMenu({
         menu: el.charRowMenu,
-        scope: el.sidebar,
+        scope: document,
         triggerSelector: '.char-menu-btn',
         trigger,
         idKey: 'charId',

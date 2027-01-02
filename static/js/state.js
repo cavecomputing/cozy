@@ -104,6 +104,7 @@ export function initElements() {
         mainContent:     document.getElementById('main-content'),
         currentCharName: document.getElementById('current-char-name'),
         headerAvatar:    document.getElementById('header-avatar'),
+        headerRow:       document.getElementById('header-row'),
         chatHistory:     document.getElementById('chat-scroll'),
         emptyState:      document.getElementById('empty-state'),
         emptyStateTitle: document.getElementById('empty-state-title'),

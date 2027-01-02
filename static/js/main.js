@@ -11,7 +11,7 @@ import {
 } from './utils.js';
 import { openMobileSidebar, closeMobileSidebar, bindDrawerDrag, springEasing, fingerSpeed, DRAG_SLOP_PX, COAST_S } from './drawer.js';
 import { applyTheme, fadeToTheme, loadThemeList, renderThemePicker } from './themes.js';
-import { loadCharacters, refreshCharacters, selectCharacter, deleteCharacter, renderCharList, toggleCharMenu, closeCharMenu, charMenuShut, setArchived, toggleArchivedSection, refreshRecentTimes, toggleRecentMenu } from './characters.js';
+import { loadCharacters, refreshCharacters, selectCharacter, deleteCharacter, renderCharList, toggleCharMenu, closeCharMenu, charMenuShut, openHeaderRow, setArchived, toggleArchivedSection, refreshRecentTimes, toggleRecentMenu } from './characters.js';
 import { selectChat, createNewChat, deleteChat, exportChat, startChatRename, importChat, handleChatImportFile, renderChats, refreshOpenChat, refreshChats, switchBranch, toggleChatMenu, closeChatMenu } from './chats.js';
 import { startEditing, finishEditing, handleSwipeAction, drawnMessages, drawOlderMessages, drawOlderNearTop, shownText, updateTopButtons } from './messages.js';
 import { Modal } from './modal.js';
@@ -278,7 +278,7 @@ function closeInnerLayer() {
 // the swipe to its own Back.
 const panelOpen = () => !el.settingsFlyout.hidden || !el.chatFlyout.hidden
     || el.memoryFlyout?.hidden === false || el.personaDropup.classList.contains('show')
-    || el.headerAvatar.classList.contains('enlarged')
+    || el.headerAvatar.matches('.enlarged, .as-row')
     || !document.getElementById('char-modal').hidden || document.body.classList.contains('mobile-drawer-open');
 
 const setupOpen = () => !document.getElementById('setup').hidden;
@@ -533,6 +533,7 @@ function bindFlyoutHandlers() {
     });
     Flyouts.register('persona', closePersonaDropup);
     Flyouts.register('avatar', () => enlargeHeaderAvatar(false));
+    Flyouts.register('tray', closeCharMenu);
     // Its dimmed page is part of the button, so a tap anywhere puts it back.
     el.headerAvatar.addEventListener('click', () =>
         enlargeHeaderAvatar(!el.headerAvatar.classList.contains('enlarged')));
@@ -1516,8 +1517,9 @@ function bindMessageHandlers() {
 // On a touch phone a message's buttons stay hidden until it is pressed and
 // held (mobile.css decides which rows hide). The bar
 // opens just above the finger, or below it when the finger is too near the top
-// of the transcript for the bar to fit above. Holding a character's row opens
-// its tray, where the same finger can slide on to a button and let go.
+// of the transcript for the bar to fit above. Holding a character's row, or
+// the picture at the top of the chat, opens its tray, where the same finger can
+// slide on to a button and let go.
 const HOLD_MS = 450;
 const heldQuery = window.matchMedia('(max-width: 768px) and (hover: none), (max-height: 500px) and (hover: none)');
 let heldContainer = null;
@@ -1543,14 +1545,15 @@ function bindHeldActions() {
         spent = choosing = false;
         const { clientX, clientY } = e.touches[0];
         start = { clientX, clientY };
-        const row = e.target.closest('#char-list .char-item');
+        const character = e.target.closest('#char-list .char-item, #header-avatar:not(.enlarged)');
         if (el.charRowMenu.contains(e.target)) return;
         if (heldQuery.matches) spent = closeCharMenu();
-        if (row && heldQuery.matches) {
+        if (character && heldQuery.matches) {
             timer = setTimeout(() => {
                 spent = choosing = true;
-                row.dispatchEvent(new Event('held', { bubbles: true }));
-                toggleCharMenu(row.querySelector('.char-menu-btn'), state.characters.find(c => c.id === Number(row.dataset.charId)));
+                character.dispatchEvent(new Event('held', { bubbles: true }));
+                if (character === el.headerAvatar) openHeaderRow();
+                else toggleCharMenu(character.querySelector('.char-menu-btn'), state.characters.find(c => c.id === Number(character.dataset.charId)));
             }, HOLD_MS);
             return;
         }
