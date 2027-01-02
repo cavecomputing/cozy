@@ -11,7 +11,7 @@ import {
 } from './utils.js';
 import { openMobileSidebar, closeMobileSidebar, bindDrawerDrag, springEasing, fingerSpeed, DRAG_SLOP_PX, COAST_S } from './drawer.js';
 import { applyTheme, fadeToTheme, loadThemeList, renderThemePicker } from './themes.js';
-import { loadCharacters, refreshCharacters, selectCharacter, deleteCharacter, renderCharList, toggleCharMenu, closeCharMenu, setArchived, toggleArchivedSection, refreshRecentTimes, toggleRecentMenu } from './characters.js';
+import { loadCharacters, refreshCharacters, selectCharacter, deleteCharacter, renderCharList, toggleCharMenu, closeCharMenu, charMenuShut, setArchived, toggleArchivedSection, refreshRecentTimes, toggleRecentMenu } from './characters.js';
 import { selectChat, createNewChat, deleteChat, exportChat, startChatRename, importChat, handleChatImportFile, renderChats, refreshOpenChat, refreshChats, switchBranch, toggleChatMenu, closeChatMenu } from './chats.js';
 import { startEditing, finishEditing, handleSwipeAction, drawnMessages, drawOlderMessages, drawOlderNearTop, shownText, updateTopButtons } from './messages.js';
 import { Modal } from './modal.js';
@@ -1053,13 +1053,15 @@ function bindCharacterHandlers() {
     setInterval(refreshRecentTimes, 60_000);
 
     // Row menu — acts on the row it was opened from
-    el.charRowMenu.addEventListener('click', e => {
+    el.charRowMenu.addEventListener('click', async e => {
         const action = e.target.closest('[data-action]')?.dataset.action;
         if (!action) return;
         e.stopPropagation();
         const id   = parseInt(el.charRowMenu.dataset.charId, 10);
         const char = state.characters.find(c => c.id === id);
         closeCharMenu();
+        // These two draw the list again, which would cut the slide short.
+        if (action === 'pin' || action === 'archive') await charMenuShut();
         if (action === 'edit') {
             if (char) Modal.open(char);
         } else if (action === 'pin') {
@@ -1084,7 +1086,10 @@ function bindCharacterHandlers() {
         if (!e.target.closest('#recent-chars, #recent-btn')) toggleRecentMenu(false);
     }, true);
     // The menu is placed once, so it can't follow the rows as the list scrolls.
-    el.charList.parentElement.addEventListener('scroll', closeCharMenu, { passive: true });
+    // A phone's tray is in its row and can.
+    el.charList.parentElement.addEventListener('scroll', () => {
+        if (!el.charList.contains(el.charRowMenu)) closeCharMenu();
+    }, { passive: true });
     bindRowMenuKeys(el.sidebar, el.charRowMenu, '.char-menu-btn', closeCharMenu);
     // The same keys while Recent is open, returning to the clock.
     bindRowMenuKeys(el.sidebar, el.recentChars, '#recent-btn', () => toggleRecentMenu(false));
@@ -1511,8 +1516,8 @@ function bindMessageHandlers() {
 // On a touch phone a message's buttons stay hidden until it is pressed and
 // held (mobile.css decides which rows hide). The bar
 // opens just above the finger, or below it when the finger is too near the top
-// of the transcript for the bar to fit above. A character's ⋯ hides the same
-// way, and holding the row opens its menu.
+// of the transcript for the bar to fit above. Holding a character's row opens
+// its tray, where the same finger can slide on to a button and let go.
 const HOLD_MS = 450;
 const heldQuery = window.matchMedia('(max-width: 768px) and (hover: none), (max-height: 500px) and (hover: none)');
 let heldContainer = null;
@@ -1525,16 +1530,26 @@ function closeHeldActions() {
 function bindHeldActions() {
     let timer = 0;
     let start = null;
-    let heldRow = false;
+    let spent = false;     // this touch opened or closed a tray, so it is not a tap
+    let choosing = false;  // and is still down since opening one
+    let aimed = null;      // the tray button it has slid on to
+    const aim = button => {
+        aimed?.classList.remove('aimed');
+        aimed = button;
+        aimed?.classList.add('aimed');
+    };
     document.addEventListener('touchstart', e => {
         clearTimeout(timer);
-        heldRow = false;
+        spent = choosing = false;
         const { clientX, clientY } = e.touches[0];
         start = { clientX, clientY };
         const row = e.target.closest('#char-list .char-item');
-        if (row && heldQuery.matches && !e.target.closest('.char-menu-btn')) {
+        if (el.charRowMenu.contains(e.target)) return;
+        if (heldQuery.matches) spent = closeCharMenu();
+        if (row && heldQuery.matches) {
             timer = setTimeout(() => {
-                heldRow = true;
+                spent = choosing = true;
+                row.dispatchEvent(new Event('held', { bubbles: true }));
                 toggleCharMenu(row.querySelector('.char-menu-btn'), state.characters.find(c => c.id === Number(row.dataset.charId)));
             }, HOLD_MS);
             return;
@@ -1556,13 +1571,23 @@ function bindHeldActions() {
     }, { passive: true });
     document.addEventListener('touchmove', e => {
         const t = e.touches[0];
-        if (start && Math.hypot(t.clientX - start.clientX, t.clientY - start.clientY) > 10) clearTimeout(timer);
-    }, { passive: true });
+        const strayed = start && Math.hypot(t.clientX - start.clientX, t.clientY - start.clientY) > 10;
+        if (strayed) clearTimeout(timer);
+        if (!choosing) return;
+        e.preventDefault();   // or the list scrolls
+        if (strayed) aim(document.elementFromPoint(t.clientX, t.clientY)?.closest('#char-row-menu button'));
+    }, { passive: false });
     document.addEventListener('touchend', e => {
         clearTimeout(timer);
-        if (heldRow) e.preventDefault();   // or it ends in a tap, which would open the character
+        if (spent && e.cancelable) e.preventDefault();   // or it ends in a tap, which would open the character
+        const chosen = aimed;
+        aim(null);
+        chosen?.click();
     }, { passive: false });
-    document.addEventListener('touchcancel', () => clearTimeout(timer), { passive: true });
+    document.addEventListener('touchcancel', () => {
+        clearTimeout(timer);
+        aim(null);
+    }, { passive: true });
     el.chatHistory.addEventListener('scroll', closeHeldActions, { passive: true });
 }
 

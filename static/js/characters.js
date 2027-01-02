@@ -1,7 +1,7 @@
 import { state, el, icons } from './state.js';
 import { API } from './api.js';
 import { confirmDialog } from './confirm.js';
-import { applyAvatar, AVATAR, compareCharacters, recentCharacters, parseDbStamp, timeAgo, showToast, updateComposerState, showEmptyState, showHeaderCharacter, savePrefs, closeRowMenu, toggleRowMenu, updateTabTitle } from './utils.js';
+import { applyAvatar, AVATAR, compareCharacters, recentCharacters, parseDbStamp, timeAgo, showToast, updateComposerState, showEmptyState, showHeaderCharacter, savePrefs, closeRowMenu, toggleRowMenu, updateTabTitle, MOBILE_SHELL_QUERY } from './utils.js';
 import { closeMobileSidebar } from './drawer.js';
 import { loadChats, renderChats } from './chats.js';
 import { renderPersonaList, updateUserProfile } from './personas.js';
@@ -141,8 +141,11 @@ export function closeCharMenu() {
 
 /** Open the row menu for `char` beside its ⋯ button, or close it when that
  *  row's menu is the one already showing. `fromKeyboard` puts focus on the
- *  first item, the way a menu button opened with Enter or Space should. */
+ *  first item, the way a menu button opened with Enter or Space should.
+ *  On a phone it is a tray that slides out of the row itself. */
 export function toggleCharMenu(trigger, char, fromKeyboard = false) {
+    const row = trigger.closest('.char-item');
+    const phone = window.matchMedia(MOBILE_SHELL_QUERY).matches;
     toggleRowMenu({
         menu: el.charRowMenu,
         scope: el.sidebar,
@@ -159,13 +162,28 @@ export function toggleCharMenu(trigger, char, fromKeyboard = false) {
             menu.querySelector('[data-row-pin]').hidden = !!(char.missing || char.archived);
             menu.querySelector('[data-action="pin"] span').textContent = char.pinned ? 'Unpin' : 'Pin';
             menu.querySelector('[data-action="archive"] span').textContent = char.archived ? 'Unarchive' : 'Archive';
+            if (phone) row.append(menu);
+            else el.charList.parentElement.after(menu);
+            menu.getBoundingClientRect();   // a tray slides from shut
         },
         // Out past the sidebar's right edge, level with the row.
         desktopAnchor: (box, _at, height) => ({
-            top: Math.min(trigger.closest('.char-item').getBoundingClientRect().top, box.bottom - height) - box.top,
+            top: Math.min(row.getBoundingClientRect().top, box.bottom - height) - box.top,
             left: box.width + 6,
         }),
     });
+    // The list scrolls along, so that a tray low in the view isn't cut off.
+    const follow = () => {
+        if (!phone || el.charRowMenu.hidden) return;
+        row.scrollIntoView({ block: 'nearest' });
+        if (el.charRowMenu.getAnimations().length) requestAnimationFrame(follow);
+    };
+    follow();
+}
+
+/** Once the tray is back in its row, or at once where the menu has no slide. */
+export function charMenuShut() {
+    return Promise.allSettled(el.charRowMenu.getAnimations().map(slide => slide.finished));
 }
 
 /** Slide the Archived section open or shut. Its rows come out from under its

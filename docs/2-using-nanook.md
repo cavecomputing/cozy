@@ -259,7 +259,8 @@ Nanook works the same on a phone, with these differences:
   is the **New character** row. Beside a character's name is when you last
   wrote to them.
 - **Press and hold a character to pin, edit, archive or delete them.** The
-  open character also shows the **⋯** button, which opens the same menu.
+  buttons slide out from under the name. Lift your finger and tap one, or slide
+  to one and let go. To close them, tap anywhere else.
 - **Press and hold a message to see its buttons.** The newest reply always
   shows its own, under its last line.
 - **The chats panel and the memory panel open from the bottom.** Pull one down

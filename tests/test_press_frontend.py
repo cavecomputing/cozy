@@ -51,6 +51,13 @@ def test_a_tap_always_shows_and_a_scroll_never_does():
             await wait(120);
             assert.ok(!row.pressed);
         }
+        // Held until it opened something, the row lets go with the finger still down.
+        send('pointerdown', row);
+        await wait(120);
+        assert.ok(row.pressed);
+        send('held');
+        await wait(30);
+        assert.ok(!row.pressed);
         // A tap shorter than the wait shows all the same.
         send('pointerdown', row);
         assert.ok(!row.pressed);

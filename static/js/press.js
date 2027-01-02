@@ -85,4 +85,5 @@ export function bindPressFeedback() {
     }, true);
     document.addEventListener('pointerup', () => end(true), true);
     document.addEventListener('pointercancel', () => end(false), true);
+    document.addEventListener('held', () => end(false));   // it opened something instead
 }

@@ -168,6 +168,7 @@ export function bindDrawerDrag(panelOpen) {
         surface.addEventListener('pointermove', follow);
         surface.addEventListener('pointerup', release);
         surface.addEventListener('pointercancel', release);
+        surface.addEventListener('held', () => { drag = null; });   // the finger is choosing from a row's tray
         // Taking the capture fires one of these at the row the touch began on
         // too, which bubbles here and is not an end.
         surface.addEventListener('lostpointercapture', e => e.target === surface && release(e));

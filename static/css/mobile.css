@@ -249,6 +249,7 @@ body:not(.mobile-drawer-open) #mobile-backdrop { pointer-events: none; }
    this list, so it needs the same to leave a leftward drag to Nanook. */
 .sidebar-scrollable {
     padding-inline: 0.6rem;
+    scroll-padding-block: var(--list-fade);   /* an opening tray stops clear of the fades */
     touch-action: pan-y;
 }
 
@@ -269,22 +270,95 @@ body:not(.mobile-drawer-open) #mobile-backdrop { pointer-events: none; }
     border-radius: 10px;
 }
 
-/* When you last wrote, where the open character has its ⋯. */
-.char-list .char-item:not(.active) .recent-time {
+/* When you last wrote. */
+.char-list .recent-time {
     display: block;
     font-size: var(--text-md);
     font-weight: 400;
 }
 
-/* On a touch phone only the open character shows its ⋯. Holding any other row
-   opens the same menu (bindHeldActions in main.js), and shows the row's ⋯ in
-   place of the time while it is open. A character whose file is missing can't
-   be opened, so its ⋯ stays. */
+/* On a touch phone no row has a ⋯: holding one opens its menu
+   (bindHeldActions in main.js). */
 @media (hover: none) {
-    .char-item:not(.active, .missing) .char-item-actions:not(:has([aria-expanded="true"])),
-    .char-list .char-item:has([aria-expanded="true"]) .recent-time {
-        display: none;
-    }
+    .char-item-actions { display: none; }
+}
+
+/* The menu is a tray here (toggleCharMenu moves it into the row). The row
+   lifts, everything else dims, and the buttons slide out from under it, the
+   rows below making room. Its height goes by whole pixels, as the Archived
+   section's does. */
+.char-item {
+    flex-wrap: wrap;
+    row-gap: 0;
+}
+
+.char-item,
+.sidebar-top,
+#user-profile-container {
+    transition: opacity var(--motion-slide) var(--ease-slide), scale var(--motion-slide) var(--ease-slide),
+                box-shadow var(--motion-base) ease, background-color var(--motion-base) ease;
+}
+
+.char-item:has(.char-menu-btn[aria-expanded="true"]) {
+    z-index: 1;
+    opacity: 1;
+    scale: 1.025;
+    box-shadow: 0 0 0 1px var(--line-faint), var(--shadow-lift);
+}
+
+#sidebar:has(.char-menu-btn[aria-expanded="true"]) :is(.char-item:not(:has([aria-expanded="true"])), .char-archived-btn, .sidebar-top, #user-profile-container) {
+    opacity: 0.35;
+}
+
+.char-item > .char-row-menu {
+    --drawn: 70px;
+    position: static;
+    display: flex;
+    align-items: flex-end;
+    gap: var(--space-2);
+    flex: 0 0 100%;
+    min-width: 0;
+    height: round(var(--drawn), 1px);
+    padding: 0 var(--space-3);
+    overflow: hidden;
+    border: 0;
+    background: none;
+    box-shadow: none;
+    animation: none;
+    transition: --drawn var(--motion-slide) var(--ease-slide), visibility var(--motion-slide);
+}
+
+.char-item > .char-row-menu[hidden] { --drawn: 0px; }
+
+.char-item > .char-row-menu li { flex: 1; }
+
+.char-item > .char-row-menu .export-menu-sep { display: none; }
+
+.char-item > .char-row-menu button {
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    height: 60px;
+    margin-bottom: var(--space-3);
+    padding: 0;
+    border-radius: 12px;
+    background-color: color-mix(in srgb, currentColor 7%, transparent);
+    font-size: var(--text-sm);
+    font-weight: 500;
+}
+
+/* In the open character's bubble Delete takes its ink too: no theme's red
+   reads on its accent. */
+.char-item > .char-row-menu button:not(.char-row-menu-danger),
+.char-item.active > .char-row-menu button { color: inherit; }
+
+/* The finger that opened it, still down, is on this one. */
+.char-item > .char-row-menu button.aimed { background-color: color-mix(in srgb, currentColor 22%, transparent); }
+
+.char-item > .char-row-menu svg {
+    width: 19px;
+    height: 19px;
+    color: inherit;
 }
 
 .recent-list .char-select-btn {
