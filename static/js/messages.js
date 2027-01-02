@@ -768,6 +768,8 @@ export function startEditing(messageEl, typed = null) {
     const editParsed = parseThinkingContent(text);
     contentDiv.textContent = typed ?? (editParsed.hasThinking ? editParsed.response : text);
     contentDiv.contentEditable = 'plaintext-only';
+    // Swap toolbar to Save / Cancel
+    actionsBar.replaceChildren(...buildEditActions().childNodes);
     // preventScroll: don't let the browser "scroll the focused element into
     // view". The message sits inside the #chat-scroll container, and on iOS
     // WebKit that focus-scroll overshoots and yanks the whole page up (the
@@ -780,9 +782,6 @@ export function startEditing(messageEl, typed = null) {
     range.collapse(false);
     window.getSelection().removeAllRanges();
     window.getSelection().addRange(range);
-
-    // Swap toolbar to Save / Cancel
-    actionsBar.replaceChildren(...buildEditActions().childNodes);
 
     const handler = e => {
         // Match the composer: on touch shells Enter is the on-screen keyboard's

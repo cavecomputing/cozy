@@ -15,15 +15,17 @@
     --frame-right:  env(safe-area-inset-right, 0px);
     --frame-bottom: env(safe-area-inset-bottom, 0px);
     --frame-left:   env(safe-area-inset-left, 0px);
-    /* What the keyboard leaves of the home indicator's inset (see body). */
-    --frame-bottom-uncovered: max(0px, var(--frame-bottom) - (100dvh - var(--settings-viewport-height, 100dvh)));
+    /* What the keyboard covers, from the view it leaves (keyboard.js), and
+       what it leaves of the home indicator's inset (see body). */
+    --keyboard-height: calc(100dvh - var(--settings-viewport-height, 100dvh));
+    --frame-bottom-uncovered: max(0px, var(--frame-bottom) - var(--keyboard-height));
 }
 
 /* The page is pinned to the view the keyboard leaves, as Settings is. iOS
    shrinks the visual viewport for the keyboard but not the layout viewport,
    and scrolls only far enough to show the caret, so a 100dvh page left the
-   foot of the composer under the keyboard. main.js measures the view
-   (fitSettingsViewport); the fallbacks are the whole screen. The home
+   foot of the composer under the keyboard. keyboard.js measures the
+   view (fitPage); the fallbacks are the whole screen. The home
    indicator's inset lies under the keyboard while it is up, so only what
    the keyboard leaves of it is padded. */
 body {
@@ -1077,35 +1079,6 @@ body:not(.mobile-drawer-open) #mobile-backdrop { pointer-events: none; }
     gap: 0.1rem;
 }
 
-/* A tap on the composer: the page is already laid out above the keyboard, and
-   the chat and a copy of the composer slide up to there from where they were
-   (main.js). The chat reaches that much further up meanwhile, so that it
-   starts with the same lines in view. The real composer is all but clear and
-   not hidden: an iPhone draws no caret in a field that can't be seen. */
-@keyframes composerRise { from { translate: 0 var(--composer-rise); } }
-@keyframes chatRise { from { translate: 0 var(--chat-rise); } }
-
-.composer-rising #chat-history {
-    clip-path: inset(-1px 0 calc(-1 * var(--composer-rise)));
-}
-
-.composer-rising #chat-scroll {
-    margin-top: calc(-1 * var(--chat-rise));
-    animation: chatRise var(--motion-slide) var(--ease-slide);
-}
-
-.composer-rising :is(.scroll-to-bottom-btn, .composer-stand-in),
-.composer-rising #chat-history::after {
-    animation: composerRise var(--motion-slide) var(--ease-slide);
-}
-
-.composer-rising #input-container:not(.composer-stand-in) { opacity: 0.001; }
-
-#input-container.composer-stand-in {
-    position: absolute;
-    inset: auto 0 0;
-}
-
 /* A third of the view, measured above the keyboard while it is up, so the
    chat keeps the rest of what the keyboard leaves. */
 #user-input,
@@ -1167,18 +1140,19 @@ body:not(.mobile-drawer-open) #mobile-backdrop { pointer-events: none; }
 
 #sheet-backdrop { display: block; }
 
-/* A card at the foot of the screen, as Settings' menus are, on their colour and
-   corners (the rule they share is under .settings-modal). It covers the
-   composer whole, or that shows round its edge. */
+/* A card at the foot of the screen, or on the keyboard while that is up, as
+   Settings' menus are, on their colour and corners (the rule they share is
+   under .settings-modal). It covers the composer whole, or that shows round
+   its edge. */
 .chat-flyout {
     position: fixed;
     left: calc(0.5rem + var(--frame-left));
     right: calc(0.5rem + var(--frame-right));
-    bottom: calc(0.375rem + var(--frame-bottom));
+    bottom: calc(0.375rem + var(--frame-bottom-uncovered) + var(--keyboard-height));
     width: auto;
     min-width: 0;
     max-width: none;
-    max-height: min(60dvh, 440px);
+    max-height: min(60dvh, 440px, var(--settings-viewport-height, 100dvh) - var(--frame-top) - 0.75rem);
     background-color: var(--surface-card);
     border: 0;
     box-shadow: none;
@@ -1191,7 +1165,7 @@ body:not(.mobile-drawer-open) #mobile-backdrop { pointer-events: none; }
    it is. */
 .chat-flyout[hidden] {
     opacity: 1;
-    transform: translateY(calc(100% + 0.375rem + var(--frame-bottom)));
+    transform: translateY(calc(100% + 0.375rem + var(--frame-bottom-uncovered) + var(--keyboard-height)));
     transition: transform var(--motion-slide) var(--ease-slide), visibility var(--motion-slide),
                 content-visibility var(--motion-slide) allow-discrete;
 }
@@ -1260,6 +1234,7 @@ body:not(.mobile-drawer-open) #mobile-backdrop { pointer-events: none; }
     position: fixed;
     inset: 0;
     margin-left: 0;
+    pointer-events: auto;   /* its edges too: a tap there is not one on the chat */
     padding: var(--frame-top) var(--frame-right) var(--frame-bottom) var(--frame-left);
     background: var(--bg-color);
     overflow: hidden;
@@ -1286,6 +1261,8 @@ body:not(.mobile-drawer-open) #mobile-backdrop { pointer-events: none; }
     height: 100%;
     border-radius: 0;
     border: none;
+    box-shadow: none;
+    clip-path: none;
 }
 
 .modal-header {
@@ -1400,7 +1377,11 @@ body:not(.mobile-drawer-open) #mobile-backdrop { pointer-events: none; }
     box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
 }
 
-#char-modal .modal-body { padding: var(--space-5); }
+/* The keyboard covers the editor's foot, so its fields scroll that much further. */
+#char-modal .modal-body {
+    padding: var(--space-5) var(--space-5) calc(var(--space-5) + var(--keyboard-height));
+    scroll-padding-block: var(--space-5) calc(var(--space-5) + var(--keyboard-height));
+}
 
 .tab-panel { gap: var(--space-4); }
 
@@ -1632,16 +1613,6 @@ body:not(.mobile-drawer-open) #mobile-backdrop { pointer-events: none; }
     .settings-shell .settings-nav-item.active:hover {
         background-color: var(--surface-quiet);
     }
-}
-
-/* iOS shrinks the visual viewport for the keyboard without resizing the
-   layout viewport, so 100dvh leaves the modal's footer under the keyboard.
-   main.js measures visualViewport and publishes it as this custom property;
-   the fallback is what non-iOS browsers use. */
-.settings-modal {
-    width: 100%;
-    max-width: 100%;
-    height: var(--settings-viewport-height, 100dvh);
 }
 
 /* A help page and a preview are pages of Settings, on its ground. The
@@ -2102,7 +2073,7 @@ body:not(.mobile-drawer-open) #mobile-backdrop { pointer-events: none; }
    foot. Tapped, it opens full screen under the top bar: while it has focus
    it fills the settings shell, the nearest positioned box that the page
    does not scroll, and the top bar trades its arrow and help for Done.
-   FULL_SCREEN_TEXT in main.js names the same fields, for Back and Esc. */
+   FULL_SCREEN_TEXT in keyboard.js names the same fields, for Back and Esc. */
 .prompt-section-right > .form-textarea,
 #settings-extra-params,
 .lorebook-entry-content {
@@ -2185,18 +2156,12 @@ body:has(> :is(#settings-flyout, #char-modal):not([hidden])) > :is(#main-content
    still, so a drag on it does not scroll the page behind. */
 .settings-pane:has(:is(.nanook-select-menu, .export-menu, .sampler-popover):not([hidden])) { overflow: hidden; }
 
-/* Over the .modal-overlay inset, which otherwise pins the top to the
-   layout viewport while Safari scrolls the keyboard's view down, leaving
-   the chat showing under a settings page cut off above. */
+/* Settings' ground fills the screen, under the keyboard too, and what is on it
+   keeps to the view the keyboard leaves, wherever Safari has scrolled that. */
 #settings-flyout.modal-overlay,
 .settings-submodal.modal-overlay {
-    top: var(--settings-viewport-top, 0px);
-    bottom: auto;
-    height: var(--settings-viewport-height, 100dvh);
-    /* The home indicator's inset is only at the screen's foot: with the
-       keyboard up the view ends at the keyboard, so only what that leaves of
-       it is padded, or there is a strip above the keyboard. */
-    padding-bottom: var(--frame-bottom-uncovered);
+    padding-top: calc(var(--frame-top) + var(--settings-viewport-top, 0px));
+    padding-bottom: calc(var(--frame-bottom-uncovered) + var(--keyboard-height) - var(--settings-viewport-top, 0px));
 }
 
 /* A dialog is centred in what the keyboard leaves of the screen, by the
@@ -2205,7 +2170,7 @@ body:has(> :is(#settings-flyout, #char-modal):not([hidden])) > :is(#main-content
    dimming still covers the screen. */
 .confirm-overlay {
     padding-top: calc(1rem + var(--settings-viewport-top, 0px));
-    padding-bottom: calc(1rem + 100dvh - var(--settings-viewport-top, 0px) - var(--settings-viewport-height, 100dvh));
+    padding-bottom: calc(1rem + var(--keyboard-height) - var(--settings-viewport-top, 0px));
 }
 
 .settings-submodal .modal-body { padding: var(--space-5); }

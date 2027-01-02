@@ -6,10 +6,11 @@ import { API, prefetchSelection, dropPrefetched, serverBuild } from './api.js';
 import {
     autoResize, scrollToBottom, showToast, Flyouts, savePrefs,
     debounce, updateComposerState, atGlidePosition, copyText, stopGeneration, MOBILE_SHELL_QUERY,
-    withBusy, flashSettingsSavedTick, toggleSidebar, dismissApiNotice, updateTabTitle, keepChatBottom,
+    withBusy, flashSettingsSavedTick, toggleSidebar, dismissApiNotice, updateTabTitle,
     updateScrollButton, closeExportMenu, bindExportMenu, openSettingsSection,
 } from './utils.js';
 import { openMobileSidebar, closeMobileSidebar, bindDrawerDrag, springEasing, fingerSpeed, DRAG_SLOP_PX, COAST_S } from './drawer.js';
+import { bindKeyboard, FULL_SCREEN_TEXT } from './keyboard.js';
 import { applyTheme, fadeToTheme, loadThemeList, renderThemePicker } from './themes.js';
 import { loadCharacters, refreshCharacters, selectCharacter, deleteCharacter, renderCharList, toggleCharMenu, closeCharMenu, charMenuShut, openHeaderRow, setArchived, toggleArchivedSection, refreshRecentTimes, toggleRecentMenu } from './characters.js';
 import { selectChat, createNewChat, deleteChat, exportChat, startChatRename, importChat, handleChatImportFile, renderChats, refreshOpenChat, refreshChats, switchBranch, toggleChatMenu, closeChatMenu } from './chats.js';
@@ -97,10 +98,6 @@ function loadPrefs() {
 // SETTINGS NAV (macOS-style two-pane)
 // ═══════════════════════════════════════════════════════════════════════════
 const isMobileSettings = () => window.matchMedia(MOBILE_SHELL_QUERY).matches;
-
-// The long texts the phone opens full screen while they have focus; the same
-// list as in mobile.css.
-const FULL_SCREEN_TEXT = '.prompt-section-right > .form-textarea, #settings-extra-params, .lorebook-entry-content';
 
 function applySettingsSection(key, { drillIntoOnMobile = false } = {}) {
     state.settingsSection = key;
@@ -716,91 +713,6 @@ function bindSettingsHandlers() {
         if (el.settingsShell.classList.contains('in-detail')) exitSettingsDetail();
         else closeSettingsFlyout();
     });
-
-    // Safari's keyboard shrinks the visual viewport without changing 100dvh.
-    // Leave pinch zoom to the browser; only follow the keyboard-sized viewport.
-    // The phone's page is sized by it too, so the chat keeps its newest lines.
-    // A view as tall as the screen has no keyboard, so nothing to follow: an
-    // installed iPhone app woken from the lock screen can go on reporting the
-    // view as scrolled down after the keyboard has gone, and the page pinned
-    // there sat that far down, its foot off the screen and dead to taps. The
-    // scroll back to the top undoes whatever of that the browser still holds.
-    let expectedKeyboard = 0;
-    const keyboardHeight = () => isMobileSettings() && window.visualViewport?.scale === 1
-        ? document.documentElement.clientHeight - window.visualViewport.height : 0;
-    const fitSettingsViewport = () => {
-        const viewport = window.visualViewport;
-        const unzoomed = isMobileSettings() && viewport?.scale === 1;
-        const covered = Math.max(keyboardHeight(), expectedKeyboard);
-        const fit = unzoomed && covered > 1;
-        if (unzoomed && !fit) window.scrollTo(0, 0);
-        keepChatBottom(() => {
-            document.documentElement.style.setProperty('--settings-viewport-height', fit ? `${document.documentElement.clientHeight - covered}px` : '100dvh');
-            document.documentElement.style.setProperty('--settings-viewport-top', fit ? `${viewport.offsetTop}px` : '0px');
-        });
-    };
-    window.visualViewport?.addEventListener('resize', () => {
-        fitSettingsViewport();
-        const focused = document.activeElement;
-        if (isMobileSettings() && window.visualViewport.scale === 1
-            && el.settingsFlyout.contains(focused) && focused.matches('input, textarea')) {
-            requestAnimationFrame(() => focused.scrollIntoView({ block: 'center' }));
-        }
-    });
-    window.visualViewport?.addEventListener('scroll', fitSettingsViewport);
-    // A woken phone need not say the view changed while it slept.
-    document.addEventListener('visibilitychange', fitSettingsViewport);
-    fitSettingsViewport();
-
-    // An iPhone says how much its keyboard covers only once that is on its way
-    // up, and until then it moves the whole page to keep the composer in view.
-    // So a tap on the composer lays the page out for the keyboard at once, by
-    // what it covered last time: the composer is then clear of it, and the
-    // iPhone has nothing to move. What is seen slides up from where it was,
-    // with a copy standing in for the composer: the iPhone goes by where the
-    // real one is at every moment, so that one can't slide. A keyboard that
-    // never comes, as with a real one attached, is waited for a second.
-    let composerTouchedAt = -Infinity, keyboardTimer = 0;
-    const endComposerRise = () => {
-        el.mainContent.querySelector('.composer-stand-in')?.remove();
-        keepChatBottom(() => el.mainContent.classList.remove('composer-rising'));
-    };
-    const endKeyboardWait = () => {
-        clearTimeout(keyboardTimer);
-        endComposerRise();
-        expectedKeyboard = 0;
-        fitSettingsViewport();
-    };
-    el.userInput.addEventListener('pointerdown', e => {
-        if (e.pointerType === 'touch') composerTouchedAt = e.timeStamp;
-    });
-    el.userInput.addEventListener('focus', e => {
-        if (!isMobileSettings() || e.timeStamp - composerTouchedAt > 1000 || keyboardHeight() > 1) return;
-        keyboardTimer = setTimeout(() => {
-            const keyboard = keyboardHeight();
-            state.keyboardHeights[window.innerWidth] = keyboard > 100 ? keyboard : 0;
-            savePrefs();
-            endKeyboardWait();
-        }, 1000);
-        expectedKeyboard = state.keyboardHeights[window.innerWidth] || 0;
-        if (!expectedKeyboard) return;
-        // A chat too short to fill the view rises less than the composer, or not at all.
-        const tops = () => [el.inputContainer, el.chatHistory.lastElementChild]
-            .map(box => box?.getBoundingClientRect().top ?? 0);
-        const [composerTop, chatTop] = tops();
-        const standIn = el.inputContainer.cloneNode(true);
-        fitSettingsViewport();
-        const [composerEnd, chatEnd] = tops();
-        el.mainContent.style.setProperty('--composer-rise', `${composerTop - composerEnd}px`);
-        el.mainContent.style.setProperty('--chat-rise', `${chatTop - chatEnd}px`);
-        standIn.classList.add('composer-stand-in');
-        standIn.inert = true;
-        el.mainContent.append(standIn);
-        standIn.querySelector('textarea').scrollTop = el.userInput.scrollTop;
-        standIn.addEventListener('animationend', e => e.target === standIn && endComposerRise());
-        keepChatBottom(() => el.mainContent.classList.add('composer-rising'));
-    });
-    el.userInput.addEventListener('blur', endKeyboardWait);
 
     window.matchMedia(MOBILE_SHELL_QUERY).addEventListener('change', () => {
         exitSettingsDetail();
@@ -1975,6 +1887,7 @@ async function init() {
     bindDrawerDrag(panelOpen);
     bindBackButton();
     bindSettingsHandlers();
+    bindKeyboard();
     initStorageStats();
     bindBackupHandlers();
     bindCharacterHandlers();

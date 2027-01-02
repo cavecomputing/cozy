@@ -6,7 +6,7 @@
 import { el } from './state.js';
 import { MOBILE_SHELL_QUERY } from './utils.js';
 
-const SLIDE_MS = 450;
+export const SLIDE_MS = 450;
 const SPRING = 17.5;       // the pull of the spring that slides it, per second
 const SIDEBAR_SHIFT = 28;  // % of its width the sidebar itself moves, for depth
 

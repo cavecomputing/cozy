@@ -433,6 +433,17 @@ message's text or swipes on the element, where a redraw from `state.messages`
 and the bubble it replaces can disagree. That is how a new swipe was once lost
 and the next edit landed on a different one.
 
+### The phone's keyboard
+
+[keyboard.js](static/js/keyboard.js) is the one place that deals with it, for every text field. An
+iPhone moves the whole page to keep a field in view and only then says how tall its keyboard is, so
+a tap lays the page out for the keyboard at once, by the height it had last time, and copies of what
+moved slide into place over the real thing. Never fix this for one field. A field is covered when the
+list it scrolls in, or the card it stands on at the screen's foot, is in `BOXES`, and when the CSS
+places that by `--keyboard-height` or `--settings-viewport-height`
+([mobile.css](static/css/mobile.css)). The viewport meta tag names no `interactive-widget`: Safari
+27.3 acts on it, and would fit the page a second time.
+
 ### Dialogue quote marks
 
 [rp-dialogue.js](static/js/rp-dialogue.js) owns which quote marks count as speech for the
