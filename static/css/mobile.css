@@ -1097,12 +1097,12 @@ body:not(.mobile-drawer-open) #mobile-backdrop { pointer-events: none; }
     transition: transform var(--motion-slide) var(--ease-slide);
 }
 
-/* Settings comes from the side its button and the sidebar are on, and its back
-   arrow points there. */
-#settings-flyout { --offstage: -100%; }
+/* Settings comes from the side its button and the sidebar are on, and so does
+   every page in it, so each goes back out the way its back arrow points. */
+:is(#settings-flyout, .settings-submodal) { --offstage: -100%; }
 
-/* A page comes in whole from the right, or Settings from the left, and goes
-   back out there. */
+/* The character editor comes in whole from the right, or Settings from the
+   left, and goes back out there. */
 .modal-overlay[hidden] {
     opacity: 1;
     transform: translateX(var(--offstage));
@@ -1424,7 +1424,7 @@ body:not(.mobile-drawer-open) #mobile-backdrop { pointer-events: none; }
 .settings-nav-item::after { margin-left: var(--space-3); }
 
 /* The list and the page lie in the one place, the page over the list. A page
-   slides in from the right while the list gives way a little to the left, and
+   slides in from the left while the list gives way a little to the right, and
    Back runs it the other way. */
 .settings-shell {
     display: grid;
@@ -1442,12 +1442,12 @@ body:not(.mobile-drawer-open) #mobile-backdrop { pointer-events: none; }
 
 .settings-shell:not(.in-detail) .settings-pane {
     visibility: hidden;
-    transform: translateX(100%);
+    transform: translateX(-100%);
 }
 
 .settings-shell.in-detail .settings-nav {
     visibility: hidden;
-    transform: translateX(-30%);
+    transform: translateX(30%);
 }
 
 /* The list marks no page as current: the back arrow is enough. */
